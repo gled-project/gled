@@ -40,14 +40,15 @@ namespace
     XR_SPACE_LOCATION_POSITION_VALID_BIT | XR_SPACE_LOCATION_ORIENTATION_VALID_BIT;
 
   // Read locks on the camera base and its parents for one frame, so the
-  // ridden frame and both eyes see a moving base at the same place.
+  // ridden frame and both eyes see a moving base at the same place. The
+  // PupilInfo goes first, as in its MIRs that lock the chain (SetCameraBase).
   struct BaseChainLock
   {
-    std::vector<ZNode*> fLocked;
+    std::vector<ZGlass*> fLocked;
     BaseChainLock(PupilInfo* pi)
     {
-      ZNode *n;
-      { GLensReadHolder _lck(pi); n = pi->GetCameraBase(); }
+      pi->ReadLock(); fLocked.push_back(pi);
+      ZNode *n = pi->GetCameraBase();
       while (n) { n->ReadLock(); fLocked.push_back(n); n = n->GetParent(); }
     }
     ~BaseChainLock() { for (auto i = fLocked.rbegin(); i != fLocked.rend(); ++i) (*i)->ReadUnlock(); }
