@@ -22,9 +22,9 @@ public:
   Explosion_GL_Rnr(Explosion* idol);
   virtual ~Explosion_GL_Rnr();
 
-  // virtual void PreDraw(RnrDriver* rd);
+  virtual void PreDraw(RnrDriver* rd);
   // virtual void Draw(RnrDriver* rd);
-  // virtual void PostDraw(RnrDriver* rd);
+  virtual void PostDraw(RnrDriver* rd);
 
   // virtual void Render(RnrDriver* rd);
 

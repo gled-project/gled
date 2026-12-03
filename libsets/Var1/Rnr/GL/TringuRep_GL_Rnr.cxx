@@ -64,6 +64,28 @@ AlBuffer* TringuRep_GL_Rnr::find_sound(const TString& effect)
 
 //==============================================================================
 
+void TringuRep_GL_Rnr::CreateRnrScheme(RnrDriver* rd, RnrScheme* sch)
+{
+  PARENT::CreateRnrScheme(rd, sch);
+
+  // Tringula's lists are called after the terrain's draw op, also at level 4,
+  // and only when the terrain is drawn.
+  OptoStructs::ZLinkDatum *ld   = fImg->GetLinkDatum("Tringula");
+  OptoStructs::ZGlassImg  *timg = ld && ld->GetToGlass() ? ld->GetToImg() : 0;
+  if (timg == 0 || ! mTringuRep->GetRnrSelf())
+    return;
+
+  sch->AddDep(timg);
+  static const char* const lists[] =
+    { "Statos", "Dynos", "Flyers", "LandMarks", "Tubes", "Explosions" };
+  for (const char* name : lists)
+  {
+    OptoStructs::ZLinkDatum *l = timg->GetLinkDatum(name);
+    if (l && l->GetToGlass())
+      sch->Add(4, rd->GetRnr(l->GetToImg()), RnrOp::K_Call);
+  }
+}
+
 //void TringuRep_GL_Rnr::PreDraw(RnrDriver* rd) {}
 
 void TringuRep_GL_Rnr::Draw(RnrDriver* rd)
@@ -89,15 +111,8 @@ void TringuRep_GL_Rnr::Draw(RnrDriver* rd)
       PARENT::Draw(rd);
   }
 
-  // Brutally descend into Tringula's extendios and tubes.
-  // Could use render scheme.
-  // Even better, could be a bit smart about what needs to be drawn.
-  // Results of the last collision detection pass could be used.
-  rd->Render(rd->GetLensRnr(*T.mStatos));
-  rd->Render(rd->GetLensRnr(*T.mDynos));
-  rd->Render(rd->GetLensRnr(*T.mFlyers));
-  rd->Render(rd->GetLensRnr(*T.mLandMarks));
-  rd->Render(rd->GetLensRnr(*T.mTubes));
+  // Tringula's extendios, tubes and explosions are call ops of the program,
+  // after this draw; see CreateRnrScheme().
 
   // Render selected Extendios.
   TSPupilInfo &PI = * TR.GetPupilInfo();
@@ -117,14 +132,6 @@ void TringuRep_GL_Rnr::Draw(RnrDriver* rd)
       TringTvor_GL_Rnr::RenderCEBBox(ext->GetMesh()->GetTTvor()->mCtrExtBox, 1.01f, false);
       glPopMatrix();
     }
-  }
-
-  {
-    GL_Capability_Switch ligt_off(GL_LIGHTING, false);
-    GL_Capability_Switch blnd_on (GL_BLEND,    true);
-    GL_Boolean_Holder    dbuf_off(GL_DEPTH_WRITEMASK, false, glDepthMask);
-    GL_Enum_Holder       beq_max (GL_BLEND_EQUATION_RGB, GL_MAX, glBlendEquation);
-    rd->Render(rd->GetLensRnr(*T.mExplosions));
   }
 
   // Handle Extendio sound-effects.
