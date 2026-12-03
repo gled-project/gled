@@ -67,7 +67,7 @@ void make_overlay();
 
 const Text_t* trimesh_layout = "ZGlass(Name,Title[22]):TriMesh(M[8],Surf[8],COM,J)";
 
-void tringula(Int_t mode=2, Int_t faces_per_patch=1000)
+void tringula(Int_t mode=2, Int_t faces_per_patch=512)
 {
   g_faces_per_patch = faces_per_patch;
 

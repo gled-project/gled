@@ -132,7 +132,7 @@ reports a GL modelview that differs from the driver's position stack at a cull
 test, and a culled box whose corners are not all outside one clip plane.
 
 The terrain of `tringula.C(mode, faces_per_patch)` is split into patches of
-about that many triangles (default 1000, 0 for none). Patches are culled by
+about that many triangles (default 512, 0 for none). Patches are culled by
 their box and, while GL culls back faces, by their normal cone; check mode
 confirms each cone cull triangle by triangle. Smooth and flat shading draw from
 vertex buffers; `GLED_RNR_VBO=0` turns them off. Check mode confirms the flat
