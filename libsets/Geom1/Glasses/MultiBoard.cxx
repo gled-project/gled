@@ -51,13 +51,13 @@ void MultiBoard::Prev()
 {
   ZImage* i = dynamic_cast<ZImage*>(mSlides->ElementBefore(mTexture.get()));
   if(i == 0) First();
-  else	     SetTexture(i);
+  else       SetTexture(i);
 }
 
 void MultiBoard::Next()
 {
   ZImage* i = dynamic_cast<ZImage*>(mSlides->ElementAfter(mTexture.get()));
   if(i == 0) Last();
-  else	     SetTexture(i);
+  else       SetTexture(i);
 }
 

@@ -93,7 +93,7 @@ void WSSeed::on_insert(iterator it)
     if(p != 0) {
       m->mPrevPoint = p;
       if(p->mNextPoint == 0)
-	delta_len += p->mStretch;
+        delta_len += p->mStretch;
       p->mNextPoint = m;
       break;
     }
@@ -149,11 +149,11 @@ void WSSeed::on_rebuild()
     n = dynamic_cast<WSPoint*>(i->fLens);
     if(n != 0) {
       if(p != 0) {
-	n->mPrevPoint = p;
-	p->mNextPoint = n;
-	mTrueLength += p->mStretch;
+        n->mPrevPoint = p;
+        p->mNextPoint = n;
+        mTrueLength += p->mStretch;
       } else {
-	m_first_point = n;
+        m_first_point = n;
       }
       m_last_point = p = n;
       ++m_num_points;
@@ -394,7 +394,7 @@ void WSSeed::ring(ZTrans& lcf, WSPoint* f, Double_t t)
   Double_t w = f->mCoffs(3, 0) + f->mCoffs(3, 1)*t +
     f->mCoffs(3, 2)*t2 + f->mCoffs(3, 3)*t3;
   Double_t dwdt = TMath::ATan(f->mCoffs(3, 1) + 2*f->mCoffs(3, 2)*t +
-			      3*f->mCoffs(3, 3)*t2);
+                              3*f->mCoffs(3, 3)*t2);
   Double_t dwc = TMath::Cos(dwdt);
   Double_t dws = TMath::Sin(dwdt);
 
@@ -484,10 +484,10 @@ void WSSeed::TimeTick(Double_t t, Double_t dt)
 
 
 void WSSeed::MakeLissajou(Double_t t_min, Double_t t_max, Int_t n_points,
-			  Double_t ax, Double_t wx, Double_t dx,
-			  Double_t ay, Double_t wy, Double_t dy,
-			  Double_t az, Double_t wz, Double_t dz,
-			  Float_t def_width)
+                          Double_t ax, Double_t wx, Double_t dx,
+                          Double_t ay, Double_t wy, Double_t dy,
+                          Double_t az, Double_t wz, Double_t dz,
+                          Float_t def_width)
 {
   // Creates a WeaverSymbol following a Lissajou curve.
   // Each coordinate specified as: x(t) = ax * sin(wx * t + dx).
@@ -526,8 +526,8 @@ void WSSeed::MakeLissajou(Double_t t_min, Double_t t_max, Int_t n_points,
 }
 
 void WSSeed::MakeFromFormulas(Double_t t_min, Double_t t_max, Int_t n_points,
-			      TString fx, TString fy, TString fz,
-			      Float_t def_width)
+                              TString fx, TString fy, TString fz,
+                              Float_t def_width)
 {
   // Creates a WeaverSymbol following formulas for x, y and z.
   // The name of the time variable in formulas is 'x' and thus one

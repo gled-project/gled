@@ -15,7 +15,7 @@ private:
   void _init();
   void _setup_lens();
 protected:
-  ZNodeLink*	           mZNodeLink;
+  ZNodeLink*               mZNodeLink;
   OptoStructs::ZLinkDatum* mLensLD;
 
 public:

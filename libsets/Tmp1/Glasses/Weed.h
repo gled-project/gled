@@ -38,9 +38,9 @@ protected:
   TString  mStart;            // X{GST} 7 Textor()  
   ZLink<ZVector> mRules;      // X{GS}  L {}
   
-  ZColor	 mLineColor;        // X{GSP} 7 ColorButt()
-  ZColor	 mLeafColor;        // X{GSP} 7 ColorButt()
-  ZColor	 mFlowerColor;        // X{GSP} 7 ColorButt()
+  ZColor         mLineColor;        // X{GSP} 7 ColorButt()
+  ZColor         mLeafColor;        // X{GSP} 7 ColorButt()
+  ZColor         mFlowerColor;        // X{GSP} 7 ColorButt()
 
 public:
   Weed(const Text_t* n="Weed", const Text_t* t=0);

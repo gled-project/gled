@@ -15,31 +15,31 @@ class MetaWeedInfo : public ZGlass {
 
 public:
   enum BoxType_e { BT_None=0,
-		   BT_Flat, BT_Up, BT_ThinUp, BT_Engraved, BT_Border
+                   BT_Flat, BT_Up, BT_ThinUp, BT_Engraved, BT_Border
   };
 
 private:
   void _init();
 
 protected:
-  Int_t		mX;      // X{GS} 7 Value(-range=>[0,256,1], -join=>1)
-  Int_t		mY;      // X{GS} 7 Value(-range=>[0,256,1])
-  Int_t		mW;      // X{GS} 7 Value(-range=>[0,256,1], -join=>1)
-  Int_t		mH;      // X{GS} 7 Value(-range=>[0,256,1])
+  Int_t         mX;      // X{GS} 7 Value(-range=>[0,256,1], -join=>1)
+  Int_t         mY;      // X{GS} 7 Value(-range=>[0,256,1])
+  Int_t         mW;      // X{GS} 7 Value(-range=>[0,256,1], -join=>1)
+  Int_t         mH;      // X{GS} 7 Value(-range=>[0,256,1])
 
-  Bool_t	bColorP; // X{GS}  7 Bool(-join=>1)
-  ZColor	mColor;  // X{PGS} 7 ColorButt()
+  Bool_t        bColorP; // X{GS}  7 Bool(-join=>1)
+  ZColor        mColor;  // X{PGS} 7 ColorButt()
 
-  Bool_t	bLabelP; // X{GS}  7 Bool()
+  Bool_t        bLabelP; // X{GS}  7 Bool()
 
-  Bool_t	bAlignP;  // X{GS} 7 Bool(-join=>1)
-  Bool_t	bAInside; // X{GS} 7 Bool()
-  Char_t	mALtRt;   // X{GS} 7 Value(-range=>[-1,1,1], -join=>1)
-  Char_t	mAUpDn;   // X{GS} 7 Value(-range=>[-1,1,1])
+  Bool_t        bAlignP;  // X{GS} 7 Bool(-join=>1)
+  Bool_t        bAInside; // X{GS} 7 Bool()
+  Char_t        mALtRt;   // X{GS} 7 Value(-range=>[-1,1,1], -join=>1)
+  Char_t        mAUpDn;   // X{GS} 7 Value(-range=>[-1,1,1])
 
-  BoxType_e	mBoxType; // X{GS} 7 PhonyEnum()
-  Bool_t	bBDown;   // X{GS} 7 Bool(-join=>1)
-  Bool_t	bBFrame;  // X{GS} 7 Bool()
+  BoxType_e     mBoxType; // X{GS} 7 PhonyEnum()
+  Bool_t        bBDown;   // X{GS} 7 Bool(-join=>1)
+  Bool_t        bBFrame;  // X{GS} 7 Bool()
 
 public:
   MetaWeedInfo(const Text_t* n="MetaWeedInfo", const Text_t* t=0) :

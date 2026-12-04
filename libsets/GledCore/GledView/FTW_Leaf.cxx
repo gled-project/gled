@@ -62,8 +62,8 @@ namespace
 /* static */
 FTW_Leaf*
 FTW_Leaf::Construct(FTW_Nest* nest, FTW_Leaf* parent,
-		    OS::ZGlassImg* img,
-		    bool is_list_member, bool is_link_desc)
+                    OS::ZGlassImg* img,
+                    bool is_list_member, bool is_link_desc)
 {
   FTW_Leaf* l;
   if(img && img->IsList())
@@ -76,8 +76,8 @@ FTW_Leaf::Construct(FTW_Nest* nest, FTW_Leaf* parent,
 }
 
 FTW_Leaf::FTW_Leaf(FTW_Nest* nest, FTW_Leaf* parent,
-		   OS::ZGlassImg* img,
-		   bool is_list_member, bool is_link_desc) :
+                   OS::ZGlassImg* img,
+                   bool is_list_member, bool is_link_desc) :
   Fl_Pack(0,0,1,1),
   A_View(img),
   mNest(nest), mParent(parent),
@@ -248,8 +248,8 @@ void FTW_Leaf::CollapseLinks()
 
 void FTW_Leaf::CollExp()
 {
-  if(FractionOfExpandedAnts() <= 0.5)	ExpandLinks();
-  else					CollapseLinks();
+  if(FractionOfExpandedAnts() <= 0.5)   ExpandLinks();
+  else                                  CollapseLinks();
 }
 
 float FTW_Leaf::FractionOfExpandedAnts()
@@ -411,7 +411,7 @@ void FTW_Leaf::recolor_name()
 void FTW_Leaf::modify_box_color(Fl_Color mod, bool on_p)
 {
   Fl_Color c = (Fl_Color)(on_p ? wExpander->color() + mod : wExpander->color() - mod);
-  wExpander->color(c);	   wExpander->redraw();
+  wExpander->color(c);     wExpander->redraw();
   wListExpander->color(c); wListExpander->redraw();
 }
 

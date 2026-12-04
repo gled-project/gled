@@ -1,26 +1,26 @@
 //----------------------------------------------------------------------
 /**
- *	Contains code for homogeneous points.
- *	\file		IceHPoint.cpp
- *	\author		Pierre Terdiman
- *	\date		April, 4, 2000
+ *      Contains code for homogeneous points.
+ *      \file           IceHPoint.cpp
+ *      \author         Pierre Terdiman
+ *      \date           April, 4, 2000
  */
 //----------------------------------------------------------------------
 
 //----------------------------------------------------------------------
 /**
- *	Homogeneous point.
+ *      Homogeneous point.
  *
- *	Use it:
- *	- for clipping in homogeneous space (standard way)
- *	- to differentiate between points (w=1) and vectors (w=0).
- *	- in some cases you can also use it instead of Point for padding reasons.
+ *      Use it:
+ *      - for clipping in homogeneous space (standard way)
+ *      - to differentiate between points (w=1) and vectors (w=0).
+ *      - in some cases you can also use it instead of Point for padding reasons.
  *
- *	\class		HPoint
- *	\author		Pierre Terdiman
- *	\version	1.0
- *	\warning	No cross-product in 4D.
- *	\warning	HPoint *= Matrix3x3 doesn't exist, the matrix is first casted to a 4x4
+ *      \class          HPoint
+ *      \author         Pierre Terdiman
+ *      \version        1.0
+ *      \warning        No cross-product in 4D.
+ *      \warning        HPoint *= Matrix3x3 doesn't exist, the matrix is first casted to a 4x4
  */
 //----------------------------------------------------------------------
 

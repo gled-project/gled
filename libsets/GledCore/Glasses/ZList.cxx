@@ -74,12 +74,12 @@ Int_t ZList::RebuildListRefs(An_ID_Demangler* idd)
     {
       try
       {
-	lens->IncRefCount(this);
-	mElements.push_back(element(lens, mNextId++)); ++mSize;
+        lens->IncRefCount(this);
+        mElements.push_back(element(lens, mNextId++)); ++mSize;
       }
       catch(...)
       {
-	++ret;
+        ++ret;
       }
     }
     else
@@ -366,37 +366,37 @@ ZList* ZList::AssertPath(const Text_t* path, const Text_t* new_el_type)
     case GNS::url_token::list_sel: {
       ZGlass* e = l->GetElementByName(*i);
       if(e != 0) {
-	l = dynamic_cast<ZList*>(e);
-	if(l == 0)
-	  throw(_eh + "path element is not a list.");
+        l = dynamic_cast<ZList*>(e);
+        if(l == 0)
+          throw(_eh + "path element is not a list.");
       } else {
-	if(l->GetQueen() != mQueen)
-	  throw(_eh + "path leading to another queen.");
+        if(l->GetQueen() != mQueen)
+          throw(_eh + "path leading to another queen.");
 
-	if(mQueen->GetKing()->GetLightType() == ZKing::LT_Fire) {
-	  ZGlass* g = GledNS::ConstructLens(new_el_fid);
-	  if(g == 0) throw(_eh + "direct lens construction failed.");
-	  g->SetName(i->Data());
-	  mQueen->CheckIn(g); l->Add(g);
-	  l = dynamic_cast<ZList*>(g);
-	} else {
-	  std::unique_ptr<ZMIR> att_mir( l->S_Add(0) );
-	  std::unique_ptr<ZMIR> inst_mir
-	    ( mQueen->S_InstantiateWAttach
-	      (new_el_fid.fLid, new_el_fid.fCid, i->Data()) );
-	  inst_mir->ChainMIR(att_mir.get());
+        if(mQueen->GetKing()->GetLightType() == ZKing::LT_Fire) {
+          ZGlass* g = GledNS::ConstructLens(new_el_fid);
+          if(g == 0) throw(_eh + "direct lens construction failed.");
+          g->SetName(i->Data());
+          mQueen->CheckIn(g); l->Add(g);
+          l = dynamic_cast<ZList*>(g);
+        } else {
+          std::unique_ptr<ZMIR> att_mir( l->S_Add(0) );
+          std::unique_ptr<ZMIR> inst_mir
+            ( mQueen->S_InstantiateWAttach
+              (new_el_fid.fLid, new_el_fid.fCid, i->Data()) );
+          inst_mir->ChainMIR(att_mir.get());
 
-	  std::unique_ptr<ZMIR_RR> res( mSaturn->ShootMIRWaitResult(inst_mir) );
-	  if(res->HasException())
-	    throw(_eh + "got exception: " + res->fException.Data());
-	  if(res->HasResult()) {
-	    ID_t id; *res >> id;
-	    l = dynamic_cast<ZList*>(mSaturn->DemangleID(id));
-	  } else
-	    throw(_eh + "bad MIR result.");
-	}
-	if(l == 0)
-	  throw(_eh + "instantiation of missing element failed.");
+          std::unique_ptr<ZMIR_RR> res( mSaturn->ShootMIRWaitResult(inst_mir) );
+          if(res->HasException())
+            throw(_eh + "got exception: " + res->fException.Data());
+          if(res->HasResult()) {
+            ID_t id; *res >> id;
+            l = dynamic_cast<ZList*>(mSaturn->DemangleID(id));
+          } else
+            throw(_eh + "bad MIR result.");
+        }
+        if(l == 0)
+          throw(_eh + "instantiation of missing element failed.");
       }
       break;
     }
@@ -412,7 +412,7 @@ ZList* ZList::AssertPath(const Text_t* path, const Text_t* new_el_type)
 }
 
 void ZList::Swallow(ZGlass* entry, Bool_t replace_p,
-		    const Text_t* path, const Text_t* new_el_type)
+                    const Text_t* path, const Text_t* new_el_type)
 {
   // A helper function for adding configuration DB entries.
   // Mostly intended for use from scripts.

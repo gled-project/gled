@@ -6,8 +6,8 @@ void demo_scene_elements()
 /**************************************************************************/
 
 void _dse_init_orto_base(gled::ZList* cbs, gled::ZList* cis, Float_t z_size,
-			 Float_t dist, Int_t coord, Int_t up_axis,
-			 const Text_t* bname, const Text_t* iname)
+                         Float_t dist, Int_t coord, Int_t up_axis,
+                         const Text_t* bname, const Text_t* iname)
 {
   using namespace gled;
 
@@ -36,8 +36,8 @@ void _dse_init_orto_base(gled::ZList* cbs, gled::ZList* cis, Float_t z_size,
 }
 
 void dse_make_camera_bases(gled::ZList* cont, gled::ZNode* up_ref, Int_t up_axis,
-			   Float_t orto_dist,
-			   Float_t px, Float_t py, Float_t pz)
+                           Float_t orto_dist,
+                           Float_t px, Float_t py, Float_t pz)
 {
   // Creates camera bases and camera infos for orthographic viewing.
   // The last parameters define location of "default perspective view

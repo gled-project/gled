@@ -15,7 +15,7 @@ private:
   void _init();
 
 protected:
-  ScreenText*	mScreenText;
+  ScreenText*   mScreenText;
 
 public:
   ScreenText_GL_Rnr(ScreenText* idol) :

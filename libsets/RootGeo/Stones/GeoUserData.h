@@ -19,8 +19,8 @@ private:
 protected:
 
 public:
-  Bool_t	bIsImported;
-  GeoMesh*	fMesh;       //!
+  Bool_t        bIsImported;
+  GeoMesh*      fMesh;       //!
 
   GeoUserData(Bool_t impp=false) :
     bIsImported(impp), fMesh(0)

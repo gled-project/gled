@@ -18,8 +18,8 @@ private:
   void _init();
 
 protected:
-  GlobalLamps*		mGlobalLamps;
-  std::list<Lamp_GL_Rnr*>	mLampsOn;
+  GlobalLamps*          mGlobalLamps;
+  std::list<Lamp_GL_Rnr*>       mLampsOn;
 
 public:
   GlobalLamps_GL_Rnr(GlobalLamps* idol) :

@@ -128,7 +128,7 @@ void WarmAmoeba::WAMove()
       Float_t swap = m_Y(0u); m_Y(0u) = m_Y(ilo); m_Y(ilo) = swap;
       for (Int_t n = 0; n < m_n; ++n)
       {
-	swap = P(0u,n); P(0u,n) = P(ilo,n); P(ilo,n) = swap;
+        swap = P(0u,n); P(0u,n) = P(ilo,n); P(ilo,n) = swap;
       }
       break;
     }
@@ -144,20 +144,20 @@ void WarmAmoeba::WAMove()
       ytry = Ooze(ihi, yhi, 0.5);
       if (ytry >= ysave)
       {
-	for (Int_t i = 0; i < m_n; ++i)
+        for (Int_t i = 0; i < m_n; ++i)
         {
-	  if (i != ilo)
+          if (i != ilo)
           {
-	    for (Int_t j = 0; j < m_n; ++j)
+            for (Int_t j = 0; j < m_n; ++j)
             {
-	      m_Psum(j) = 0.5*(P(i,j) + P(ilo,j));
-	      P(i,j) = m_Psum(j);
-	    }
-	    m_Y(i) = hTrueMaster->Foon(m_Psum);
-	  }
-	}
-	m_iter -= m_n;
-	_calc_psum();
+              m_Psum(j) = 0.5*(P(i,j) + P(ilo,j));
+              P(i,j) = m_Psum(j);
+            }
+            m_Y(i) = hTrueMaster->Foon(m_Psum);
+          }
+        }
+        m_iter -= m_n;
+        _calc_psum();
       }
     }
     else

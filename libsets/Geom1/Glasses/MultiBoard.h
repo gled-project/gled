@@ -19,7 +19,7 @@ private:
   void _init();
 
 protected:
-  ZLink<ZHashList>	mSlides;	// X{gS} L{}
+  ZLink<ZHashList>      mSlides;        // X{gS} L{}
 
 public:
   MultiBoard(const Text_t* n="MultiBoard", const Text_t* t=0) :

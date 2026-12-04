@@ -2,11 +2,11 @@
 //----------------------------------------------------------------------
 
 /**
- *	Planes-triangle overlap test.
- *	\param          in_clip_mask	[in] bitmask for active planes
- *	\return         true if triangle overlap planes
- *	\warning THIS IS A CONSERVATIVE TEST !! Some triangles will be
- *	returned as intersecting, while they're not!
+ *      Planes-triangle overlap test.
+ *      \param          in_clip_mask    [in] bitmask for active planes
+ *      \return         true if triangle overlap planes
+ *      \warning THIS IS A CONSERVATIVE TEST !! Some triangles will be
+ *      returned as intersecting, while they're not!
  */
 //----------------------------------------------------------------------
 inline_ bool PlanesCollider::PlanesTriOverlap(udword in_clip_mask)

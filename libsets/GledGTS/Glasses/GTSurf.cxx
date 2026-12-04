@@ -476,34 +476,34 @@ void GTSurf::GenerateSphereThetaConst(UInt_t order)
       if (i + 1 >= me.fN) ++i;
       if (theta > theta0 + dtheta_max || i >= me.fN)
       {
-	if (i - i0 > 1)
-	{
-	  Double_t z = z_sum / (i - i0);
-	  for (Int_t j = i0; j < i; ++j)
-	  {
-	    Int_t jj = me.fIdcs[j];
-	    gts::Vec3 &p = m->geo().position(verts[jj]);
-	    p.z = me.fPhis[jj] > 0 ? z : -z;
-	    Double_t fac = p.x*p.x + p.y*p.y;
-	    if (fac > 1e-18)
-	    {
-	      fac = sqrt((1.0 - z*z) / fac);
-	      p.x *= fac;
-	      p.y *= fac;
-	    }
-	    else
-	    {
-	      p.z = p.z > 0 ? 1.0 : -1.0;
-	    }
-	  }
-	}
-	theta0 = theta;
-	z_sum  = me.fMVec[ii];
-	i0     = i;
+        if (i - i0 > 1)
+        {
+          Double_t z = z_sum / (i - i0);
+          for (Int_t j = i0; j < i; ++j)
+          {
+            Int_t jj = me.fIdcs[j];
+            gts::Vec3 &p = m->geo().position(verts[jj]);
+            p.z = me.fPhis[jj] > 0 ? z : -z;
+            Double_t fac = p.x*p.x + p.y*p.y;
+            if (fac > 1e-18)
+            {
+              fac = sqrt((1.0 - z*z) / fac);
+              p.x *= fac;
+              p.y *= fac;
+            }
+            else
+            {
+              p.z = p.z > 0 ? 1.0 : -1.0;
+            }
+          }
+        }
+        theta0 = theta;
+        z_sum  = me.fMVec[ii];
+        i0     = i;
       }
       else
       {
-	z_sum += me.fMVec[ii];
+        z_sum += me.fMVec[ii];
       }
       ++i;
     }

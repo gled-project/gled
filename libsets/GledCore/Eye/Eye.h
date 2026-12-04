@@ -49,11 +49,11 @@ protected:
   lpImgConsumer_t          mImgConsumers;
   mpQueen2Int_t            mQueenLensCount;
 
-  Saturn*	mSaturn;	// X{g}
-  SaturnInfo*	mSaturnInfo;	// X{g}
-  EyeInfo*	mEyeInfo;	// X{g}
+  Saturn*       mSaturn;        // X{g}
+  SaturnInfo*   mSaturnInfo;    // X{g}
+  EyeInfo*      mEyeInfo;       // X{g}
 
-  TSocket*	mSatSocket;     // X{g}
+  TSocket*      mSatSocket;     // X{g}
   Int_t         mSatSocketFd;   // X{g}
 
   int           mMaxManageLoops;
@@ -105,7 +105,7 @@ public:
   OptoStructs::ZGlassImg* GetCurrentGammaImg();
 
   // Socketing
-  Int_t	Manage(int fd);
+  Int_t Manage(int fd);
 
   void Send(TMessage* m);
   void Send(ZMIR& c);

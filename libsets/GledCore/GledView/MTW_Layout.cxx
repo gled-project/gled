@@ -93,8 +93,8 @@ void MTW_Layout::Parse(int cell_w)
       GVNS::lpWeedInfo_t& wis = ci->fViewPart->fWeedList;
       GVNS::lpWeedInfo_i  wi  = wis.begin();
       while(wi != wis.end()) {
-	members.push_back((*wi)->fName);
-	++wi;
+        members.push_back((*wi)->fName);
+        ++wi;
       }
     }
     new_classes.push_back( Class(ci) );
@@ -104,7 +104,7 @@ void MTW_Layout::Parse(int cell_w)
       GNS::deparen_string(*m, mmb_name, width_arg, "{[", true);
       GVNS::WeedInfo* mi = ci->fViewPart->FindWeedInfo(mmb_name);
       if(mi==0) {
-	throw _eh + "member '"+mmb_name+"' not found for class '"+cls_name+"'";
+        throw _eh + "member '"+mmb_name+"' not found for class '"+cls_name+"'";
       }
       int w = atoi(width_arg.Data());
       if(w == 0) w = TMath::Max(mi->fWidth, FGS::swm_label_width(*m, cell_w));
@@ -143,11 +143,11 @@ Fl_Group* MTW_Layout::CreateLabelGroup()
       Fl_Box* b = new Fl_Box(x, 1, m->fW, 1, m->fWeedInfo->fName.Data());
       b->box(FL_EMBOSSED_BOX);
       if((int)(m->fWeedInfo->fName.Length()) >= m->fW)
-	b->align(FL_ALIGN_INSIDE|FL_ALIGN_LEFT|FL_ALIGN_CLIP);
+        b->align(FL_ALIGN_INSIDE|FL_ALIGN_LEFT|FL_ALIGN_CLIP);
       else
-	b->align(FL_ALIGN_INSIDE|FL_ALIGN_CLIP);
+        b->align(FL_ALIGN_INSIDE|FL_ALIGN_CLIP);
       if(m->fWeedInfo->fName.Length() > m->fW) {
-	b->tooltip(m->fWeedInfo->fName.Data());
+        b->tooltip(m->fWeedInfo->fName.Data());
       }
       x += m->fW;
     }

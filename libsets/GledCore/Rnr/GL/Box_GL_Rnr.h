@@ -14,7 +14,7 @@ class Box_GL_Rnr : public ZNode_GL_Rnr {
 private:
 
 protected:
-  Box*	mBox;
+  Box*  mBox;
 
 public:
   Box_GL_Rnr(Box* idol) : ZNode_GL_Rnr(idol), mBox(idol) {}

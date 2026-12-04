@@ -12,15 +12,15 @@ class TH1;
 
 namespace gled {
 
-typedef std::vector<TH1**>			vppHisto_t;
-typedef std::vector<TH1**>::iterator		vppHisto_i;
+typedef std::vector<TH1**>                      vppHisto_t;
+typedef std::vector<TH1**>::iterator            vppHisto_i;
 
 class ZHistoGroup {
 
 protected:
-  TDirectory*		mDir;		// X{g}
+  TDirectory*           mDir;           // X{g}
 
-  vppHisto_t		mHistos;
+  vppHisto_t            mHistos;
 
 public:
   ZHistoGroup(const Text_t* name, const Text_t* title);

@@ -18,29 +18,29 @@ class MTW_Layout : public Fl_Window, public Fl_SWM_Client {
 
 public:
   struct Member {
-    GledViewNS::WeedInfo*	fWeedInfo;
-    int				fW;
+    GledViewNS::WeedInfo*       fWeedInfo;
+    int                         fW;
     Member(GledViewNS::WeedInfo* wi, int w=0) : fWeedInfo(wi), fW(w) {}
   };
-  typedef std::list<Member>			lMember_t;
-  typedef std::list<Member>::iterator	lMember_i;
+  typedef std::list<Member>                     lMember_t;
+  typedef std::list<Member>::iterator   lMember_i;
 
   struct Class {
-    GledNS::ClassInfo*		fClassInfo;
-    lMember_t			fMembers;
-    int				fFullW;
+    GledNS::ClassInfo*          fClassInfo;
+    lMember_t                   fMembers;
+    int                         fFullW;
     Class(GledNS::ClassInfo* ci) : fClassInfo(ci), fFullW(0) {}
   };
-  typedef std::list<Class>			lClass_t;
-  typedef std::list<Class>::iterator		lClass_i;
+  typedef std::list<Class>                      lClass_t;
+  typedef std::list<Class>::iterator            lClass_i;
 
 protected:
-  FTW_Nest*	mNest;		// X{g}
+  FTW_Nest*     mNest;          // X{g}
 
-  lClass_t	mClasses;	// X{r}
-  bool		bIsValid;	// X{g}
+  lClass_t      mClasses;       // X{r}
+  bool          bIsValid;       // X{g}
 
-  Fl_Input*	wLaySpecs;	// X{g}
+  Fl_Input*     wLaySpecs;      // X{g}
 
 public:
   MTW_Layout(FTW_Nest* nest);

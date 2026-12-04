@@ -16,7 +16,7 @@ private:
   void _init();
 
 protected:
-  ZGeoOvl*	mZGeoOvl;
+  ZGeoOvl*      mZGeoOvl;
 
 public:
   ZGeoOvl_GL_Rnr(ZGeoOvl* idol) : ZGeoNode_GL_Rnr(idol), mZGeoOvl(idol) { _init(); }

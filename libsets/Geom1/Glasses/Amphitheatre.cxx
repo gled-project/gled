@@ -62,7 +62,7 @@ void Amphitheatre::AdEnlightenment()
 /**************************************************************************/
 
 void Amphitheatre::CreateChairs(Float_t radius, Float_t xoffset, Float_t z,
-				Float_t dphi_deg, Int_t nchair)
+                                Float_t dphi_deg, Int_t nchair)
 {
   Float_t dphi = dphi_deg * TMath::DegToRad();
   Float_t step = dphi / (nchair - 1);
@@ -97,10 +97,10 @@ void Amphitheatre::AddGuest(ZNode* guest)
     if(gp != 0) {
       std::unique_ptr<ZTrans> t( ZNode::BtoA(this, guest) );
       if(t.get() != 0) {
-	Double_t s[3];
-	t->Unscale(s[0], s[1], s[2]);
-	guest->SetTrans(*t);
-	guest->SetScales(s[0], s[1], s[2]);
+        Double_t s[3];
+        t->Unscale(s[0], s[1], s[2]);
+        guest->SetTrans(*t);
+        guest->SetScales(s[0], s[1], s[2]);
       }
     }
     guest->SetParent(this);
@@ -146,8 +146,8 @@ Amphitheatre::Chair* Amphitheatre::closest_free_chair(const ZPoint& pos)
       Double_t r2 = dr.Mag2();
       if (r2 < min_r2)
       {
-	min_r2 = r2;
-	min_ch = i;
+        min_r2 = r2;
+        min_ch = i;
       }
     }
   }
@@ -163,7 +163,7 @@ void Amphitheatre::chair_hunt(Double_t t, Double_t dt)
 
   Bool_t changep = false;
 
-  typedef std::list<ZNode*>		 lpZNode_t;
+  typedef std::list<ZNode*>              lpZNode_t;
   typedef std::list<ZNode*>::iterator lpZNode_i;
 
   lpZNode_t nodes;
@@ -231,9 +231,9 @@ void Amphitheatre::chair_hunt(Double_t t, Double_t dt)
       Double_t d = y.Mag();
       if (d < rxM)
       {
-	if (d < rxm) { y *= rxm/d; d = rxm; }
-	y *= mRepX0*(1/d - 1/rxm)/d;
-	f += y;
+        if (d < rxm) { y *= rxm/d; d = rxm; }
+        y *= mRepX0*(1/d - 1/rxm)/d;
+        f += y;
       }
     }
     // loop over taken chairs
@@ -241,15 +241,15 @@ void Amphitheatre::chair_hunt(Double_t t, Double_t dt)
     {
       if (! i->freep())
       {
-	ZPoint y = i->fNode->RefTrans().GetPos();
-	y -= x;
-	Double_t d = y.Mag();
-	if (d < rxM)
-	{
-	  if(d < rxm) { y *= rxm/d; d = rxm; }
-	  y *= mRepX0*(1/d - 1/rxm)/d;
-	  f += y;
-	}
+        ZPoint y = i->fNode->RefTrans().GetPos();
+        y -= x;
+        Double_t d = y.Mag();
+        if (d < rxM)
+        {
+          if(d < rxm) { y *= rxm/d; d = rxm; }
+          y *= mRepX0*(1/d - 1/rxm)/d;
+          f += y;
+        }
       }
     }
 

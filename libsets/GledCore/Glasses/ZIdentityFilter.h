@@ -18,8 +18,8 @@ private:
   void _init();
 
 protected:
-  ZLink<ZIdentity>	mIdentity;	// X{gS} L{}
-  UChar_t		mOnMatch;	// X{gS} 7 PhonyEnum(-type=>ZMirFilter::Result_e, -names=>[R_Allow,R_Deny], -width=>6)
+  ZLink<ZIdentity>      mIdentity;      // X{gS} L{}
+  UChar_t               mOnMatch;       // X{gS} 7 PhonyEnum(-type=>ZMirFilter::Result_e, -names=>[R_Allow,R_Deny], -width=>6)
 
 public:
   ZIdentityFilter(const Text_t* n="ZIdentityFilter", const Text_t* t=0) :

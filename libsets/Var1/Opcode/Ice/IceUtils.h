@@ -1,10 +1,10 @@
 //----------------------------------------------------------------------
 
 /**
- *	Contains misc. useful macros & defines.
- *	\file		IceUtils.h
- *	\author		Pierre Terdiman (collected from various sources)
- *	\date		April, 4, 2000
+ *      Contains misc. useful macros & defines.
+ *      \file           IceUtils.h
+ *      \author         Pierre Terdiman (collected from various sources)
+ *      \date           April, 4, 2000
  */
 //----------------------------------------------------------------------
 
@@ -13,12 +13,12 @@
 #ifndef __ICEUTILS_H__
 #define __ICEUTILS_H__
 
-#define START_RUNONCE	{ static bool __RunOnce__ = false;	if(!__RunOnce__){
-#define END_RUNONCE		__RunOnce__ = true;}}
+#define START_RUNONCE   { static bool __RunOnce__ = false;      if(!__RunOnce__){
+#define END_RUNONCE             __RunOnce__ = true;}}
 
 //! Reverse all the bits in a 32 bit word (from Steve Baker's Cute Code Collection)
 //! (each line can be done in any order.
-inline_ void	ReverseBits(udword& n)
+inline_ void    ReverseBits(udword& n)
 {
   n = ((n >>  1) & 0x55555555) | ((n <<  1) & 0xaaaaaaaa);
   n = ((n >>  2) & 0x33333333) | ((n <<  2) & 0xcccccccc);
@@ -31,7 +31,7 @@ inline_ void	ReverseBits(udword& n)
 
 //! Count the number of '1' bits in a 32 bit word (from Steve Baker's
 //  Cute Code Collection)
-inline_ udword	CountBits(udword n)
+inline_ udword  CountBits(udword n)
 {
   // This relies of the fact that the count of n bits can NOT overflow
   // an n bit interger. EG: 1 bit count takes a 1 bit interger, 2 bit counts
@@ -48,7 +48,7 @@ inline_ udword	CountBits(udword n)
 }
 
 //! Even faster?
-inline_ udword	CountBits2(udword bits)
+inline_ udword  CountBits2(udword bits)
 {
   bits = bits - ((bits >> 1) & 0x55555555);
   bits = ((bits >> 2) & 0x33333333) + (bits & 0x33333333);
@@ -56,12 +56,12 @@ inline_ udword	CountBits2(udword bits)
   return (bits * 0x01010101) >> 24;
 }
 
-//! Spread out bits.	EG	00001111  ->   0101010101
-//! 				00001010  ->   0100010000
+//! Spread out bits.    EG      00001111  ->   0101010101
+//!                             00001010  ->   0100010000
 //! This is used to interleve to intergers to produce a `Morten Key'
 //! used in Space Filling Curves (See DrDobbs Journal, July 1999)
 //! Order is important.
-inline_ void	SpreadBits(udword& n)
+inline_ void    SpreadBits(udword& n)
 {
   n = ( n & 0x0000ffff) | (( n & 0xffff0000) << 16);
   n = ( n & 0x000000ff) | (( n & 0x0000ff00) <<  8);
@@ -76,7 +76,7 @@ inline_ void	SpreadBits(udword& n)
 // bits into the lower bits. This process yields a bit vector with the
 // same most significant 1 as x, but all 1's below it. Adding 1 to
 // that value yields the next largest power of 2. For a 32-bit value:
-inline_ udword	nlpo2(udword x)
+inline_ udword  nlpo2(udword x)
 {
   x |= (x >> 1);
   x |= (x >> 2);
@@ -87,19 +87,19 @@ inline_ udword	nlpo2(udword x)
 }
 
 //! Test to see if a number is an exact power of two (from Steve Baker's Cute Code Collection)
-inline_ bool	IsPowerOfTwo(udword n)		{ return ((n&(n-1))==0); }
+inline_ bool    IsPowerOfTwo(udword n)          { return ((n&(n-1))==0); }
 
 //! Zero the least significant '1' bit in a word. (from Steve Baker's Cute Code Collection)
-inline_ void	ZeroLeastSetBit(udword& n)	{ n&=(n-1); }
+inline_ void    ZeroLeastSetBit(udword& n)      { n&=(n-1); }
 
 //! Set the least significant N bits in a word. (from Steve Baker's Cute Code Collection)
-inline_ void	SetLeastNBits(udword& x, udword n) { x|=~(~0<<n); }
+inline_ void    SetLeastNBits(udword& x, udword n) { x|=~(~0<<n); }
 
 //! Classic XOR swap (from Steve Baker's Cute Code Collection)
-//! x ^= y;		/* x' = (x^y) */
-//! y ^= x;		/* y' = (y^(x^y)) = x */
-//! x ^= y;		/* x' = (x^y)^x = y */
-inline_ void	Swap(udword& x, udword& y)	{ x ^= y; y ^= x; x ^= y; }
+//! x ^= y;             /* x' = (x^y) */
+//! y ^= x;             /* y' = (y^(x^y)) = x */
+//! x ^= y;             /* x' = (x^y)^x = y */
+inline_ void    Swap(udword& x, udword& y)      { x ^= y; y ^= x; x ^= y; }
 
 //! Little/Big endian (from Steve Baker's Cute Code Collection)
 //!
@@ -114,21 +114,21 @@ inline_ void	Swap(udword& x, udword& y)	{ x ^= y; y ^= x; x ^= y; }
 //!      integer 1 on BIG endian: 00000000 00000000 00000000 00000001
 //!   integer 1 on LITTLE endian: 00000001 00000000 00000000 00000000
 //!---------------------------------------------------------------------------
-//! int IsLittleEndian()	{ int x=1;	return ( ((char*)(&x))[0] );	}
-inline_ char	LittleEndian()	{ int i = 1; return *((char*)&i); }
+//! int IsLittleEndian()        { int x=1;      return ( ((char*)(&x))[0] );    }
+inline_ char    LittleEndian()  { int i = 1; return *((char*)&i); }
 
 //!< Alternative abs function
-inline_ udword	abs_(sdword x)	{ sdword y= x >> 31; return (x^y)-y;	 }
+inline_ udword  abs_(sdword x)  { sdword y= x >> 31; return (x^y)-y;     }
 
 //!< Alternative min function
-inline_ sdword	min_(sdword a, sdword b) { sdword delta = b-a; return a + (delta&(delta>>31)); }
+inline_ sdword  min_(sdword a, sdword b) { sdword delta = b-a; return a + (delta&(delta>>31)); }
 
 // Determine if one of the bytes in a 4 byte word is zero
-inline_	bool	HasNullByte(udword x)		{ return ((x + 0xfefefeff) & (~x) & 0x80808080); }
+inline_ bool    HasNullByte(udword x)           { return ((x + 0xfefefeff) & (~x) & 0x80808080); }
 
 // To find the smallest 1 bit in a word  EG: ~~~~~~10---0    =>    0----010---0
-inline_	udword	LowestOneBit(udword w)		{ return ((w) & (~(w)+1)); }
-//	inline_	udword	LowestOneBit_(udword w)	{ return ((w) & (-(w))); }
+inline_ udword  LowestOneBit(udword w)          { return ((w) & (~(w)+1)); }
+//      inline_ udword  LowestOneBit_(udword w) { return ((w) & (-(w))); }
 
 // Most Significant 1 Bit
 // Given a binary integer value x, the most significant 1 bit (highest numbered element of a bit set)
@@ -136,7 +136,7 @@ inline_	udword	LowestOneBit(udword w)		{ return ((w) & (~(w)+1)); }
 // This process yields a bit vector with the same most significant 1 as x, but all 1's below it.
 // Bitwise AND of the original value with the complement of the "folded" value shifted down by one
 // yields the most significant bit. For a 32-bit value:
-inline_ udword	msb32(udword x)
+inline_ udword  msb32(udword x)
 {
   x |= (x >> 1);
   x |= (x >> 2);
@@ -160,20 +160,20 @@ inline_ udword	msb32(udword x)
 
   (JCAB on Flipcode)
 */
-inline_ float	FeedbackFilter(float val, float& memory, float sharpness)
+inline_ float   FeedbackFilter(float val, float& memory, float sharpness)
 {
   ASSERT(sharpness>=0.0f && sharpness<=1.0f && "Invalid sharpness value in feedback filter");
-  if(sharpness<0.0f)	sharpness = 0.0f;
-  else	if(sharpness>1.0f)	sharpness = 1.0f;
+  if(sharpness<0.0f)    sharpness = 0.0f;
+  else  if(sharpness>1.0f)      sharpness = 1.0f;
   return memory = val * sharpness + memory * (1.0f - sharpness);
 }
 
-	//! If you can guarantee that your input domain (i.e. value of x) is slightly
-	//! limited (abs(x) must be < ((1<<31u)-32767)), then you can use the
-	//! following code to clamp the resulting value into [-32768,+32767] range:
-inline_ int	ClampToInt16(int x)
+        //! If you can guarantee that your input domain (i.e. value of x) is slightly
+        //! limited (abs(x) must be < ((1<<31u)-32767)), then you can use the
+        //! following code to clamp the resulting value into [-32768,+32767] range:
+inline_ int     ClampToInt16(int x)
 {
-  //		ASSERT(abs(x) < (int)((1<<31u)-32767));
+  //            ASSERT(abs(x) < (int)((1<<31u)-32767));
 
   int delta = 32767 - x;
   x += (delta>>31) & delta;
@@ -194,52 +194,52 @@ inline_ Type TClamp(const Type& x, const Type& lo, const Type& hi)
 template<class Type>
 inline_ void TSort(Type& a, Type& b)
 {
-  if(a>b)	TSwap(a, b);
+  if(a>b)       TSwap(a, b);
 }
 
 template<class Type>
 inline_ void TSort(Type& a, Type& b, Type& c)
 {
-  if(a>b)	TSwap(a, b);
-  if(b>c)	TSwap(b, c);
-  if(a>b)	TSwap(a, b);
-  if(b>c)	TSwap(b, c);
+  if(a>b)       TSwap(a, b);
+  if(b>c)       TSwap(b, c);
+  if(a>b)       TSwap(a, b);
+  if(b>c)       TSwap(b, c);
 }
 
 // Prevent nasty user-manipulations (strategy borrowed from Charles Bloom)
-// #define PREVENT_COPY(curclass)	void operator = (const curclass& object)	{	ASSERT(!"Bad use of operator =");	}
+// #define PREVENT_COPY(curclass)       void operator = (const curclass& object)        {       ASSERT(!"Bad use of operator =");       }
 // ... actually this is better !
-#define PREVENT_COPY(cur_class)	private: cur_class(const cur_class& object); cur_class& operator=(const cur_class& object);
+#define PREVENT_COPY(cur_class) private: cur_class(const cur_class& object); cur_class& operator=(const cur_class& object);
 
 //! TO BE DOCUMENTED
-#define OFFSET_OF(Class, Member)	(size_t)&(((Class*)0)->Member)
+#define OFFSET_OF(Class, Member)        (size_t)&(((Class*)0)->Member)
 //! TO BE DOCUMENTED
-#define ARRAYSIZE(p)			(sizeof(p)/sizeof(p[0]))
+#define ARRAYSIZE(p)                    (sizeof(p)/sizeof(p[0]))
 
 //----------------------------------------------------------------------
 /**
- *	Returns the alignment of the input address.
- *	\fn			Alignment()
- *	\param		address	[in] address to check
- *	\return		the best alignment (e.g. 1 for odd addresses, etc)
+ *      Returns the alignment of the input address.
+ *      \fn                     Alignment()
+ *      \param          address [in] address to check
+ *      \return         the best alignment (e.g. 1 for odd addresses, etc)
  */
 //----------------------------------------------------------------------
 FUNCTION ICECORE_API udword Alignment(udword address);
 
-#define IS_ALIGNED_2(x)		((x&1)==0)
-#define IS_ALIGNED_4(x)		((x&3)==0)
-#define IS_ALIGNED_8(x)		((x&7)==0)
+#define IS_ALIGNED_2(x)         ((x&1)==0)
+#define IS_ALIGNED_4(x)         ((x&3)==0)
+#define IS_ALIGNED_8(x)         ((x&7)==0)
 
 // Compute implicit coords from an index:
 // The idea is to get back 2D coords from a 1D index.
 // For example:
 //
-// 0		1	2	...	nbu-1
-// nbu		nbu+1	i	...
+// 0            1       2       ...     nbu-1
+// nbu          nbu+1   i       ...
 //
 // We have i, we're looking for the equivalent (u=2, v=1) location.
-//		i = u + v*nbu
-// <=>	i/nbu = u/nbu + v
+//              i = u + v*nbu
+// <=>  i/nbu = u/nbu + v
 // Since 0 <= u < nbu, u/nbu = 0 (integer)
 // Hence: v = i/nbu
 // Then we simply put it back in the original equation to compute u = i - v*nbu
@@ -249,8 +249,8 @@ inline_ void Compute2DCoords(udword& u, udword& v, udword i, udword nbu)
   u = i - (v * nbu);
 }
 
-// In 3D:	i = u + v*nbu + w*nbu*nbv
-// <=>		i/(nbu*nbv) = u/(nbu*nbv) + v/nbv + w
+// In 3D:       i = u + v*nbu + w*nbu*nbv
+// <=>          i/(nbu*nbv) = u/(nbu*nbv) + v/nbv + w
 // u/(nbu*nbv) is 0 since u/nbu was 0 already.
 // v/nbv is 0 as well for the same reason.
 // Hence w = i/(nbu*nbv)

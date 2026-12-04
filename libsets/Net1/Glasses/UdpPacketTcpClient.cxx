@@ -80,7 +80,7 @@ entry_point:
       mListenerThread = 0;
       if (bExitOnFailure)
       {
-	Gled::theOne->Exit(2);
+        Gled::theOne->Exit(2);
       }
       return;
     }
@@ -119,15 +119,15 @@ entry_point:
       else
       {
         if (s->TestBit(TSocket::kBrokenConn))
-	{
-	  sel.fRead.Remove(mSocket);
-	  delete mSocket;
-	  mSocket = 0;
+        {
+          sel.fRead.Remove(mSocket);
+          delete mSocket;
+          mSocket = 0;
 
-	  // printf("%sSocket closed, reentering creation etc.\n", _eh.Data());
+          // printf("%sSocket closed, reentering creation etc.\n", _eh.Data());
 
-	  goto entry_point;
-	}
+          goto entry_point;
+        }
       }
     }
   }

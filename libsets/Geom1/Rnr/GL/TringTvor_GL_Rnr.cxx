@@ -118,7 +118,7 @@ void TringTvor_GL_Rnr::SetNormalArray(TringTvor::Mode_e mode, Float_t* narr)
     if (narr == 0)
     {
       if (! mTT.HasNorms())
-	throw _eh + "No vertex normals.";
+        throw _eh + "No vertex normals.";
       narr = mTT.Norms();
     }
     mNMode = mode;
@@ -129,7 +129,7 @@ void TringTvor_GL_Rnr::SetNormalArray(TringTvor::Mode_e mode, Float_t* narr)
     if (narr == 0)
     {
       if (! mTT.HasTringNorms())
-	throw _eh + "No triangle normals.";
+        throw _eh + "No triangle normals.";
       narr = mTT.TringNorms();
     }
     mNMode = mode;
@@ -186,8 +186,8 @@ void TringTvor_GL_Rnr::EndSetup()
       bTriangleStrips = true;
   }
   else if ((mNMode == TT::M_PerTriangle) &&
-	   (mCMode == TT::M_PerTriangle || mCMode == TT::M_None) &&
-	   (mTMode == TT::M_PerVertex   || mTMode == TT::M_None))
+           (mCMode == TT::M_PerTriangle || mCMode == TT::M_None) &&
+           (mTMode == TT::M_PerVertex   || mTMode == TT::M_None))
   {
     // Flat
     mRenderMode = RM_Flat;
@@ -399,7 +399,7 @@ void TringTvor_GL_Rnr::render_smooth(Int_t t0, Int_t nt, Int_t s0, Int_t ns)
   if (bTriangleStrips)
   {
     glMultiDrawElements(GL_TRIANGLE_STRIP, mTT.mStripLens + s0, GL_UNSIGNED_INT,
-			(const GLvoid**) (mTT.mStripBegs + s0), ns);
+                        (const GLvoid**) (mTT.mStripBegs + s0), ns);
   }
   else
   {
@@ -431,10 +431,10 @@ void TringTvor_GL_Rnr::render_flat(Int_t t0, Int_t nt, Int_t s0, Int_t ns)
       Int_t  n          = mTT.mStripLens[i] - 2;
       while (n-- > 0)
       {
-	glNormal3fv(mTT.TriangleNormal(*tring_idxp));
-	if (col_p) glColor4ubv(TriangleColor(*tring_idxp));
-	++tring_idxp;
-	glArrayElement(*(idxp++));
+        glNormal3fv(mTT.TriangleNormal(*tring_idxp));
+        if (col_p) glColor4ubv(TriangleColor(*tring_idxp));
+        ++tring_idxp;
+        glArrayElement(*(idxp++));
       }
       glEnd();
     }

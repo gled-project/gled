@@ -17,14 +17,14 @@ private:
   void _init();
 
 protected:
-  TString	mCommand;	// X{GS} 7 Textor();
-  FILE*		mPipe;		//!
+  TString       mCommand;       // X{GS} 7 Textor();
+  FILE*         mPipe;          //!
 
-  UInt_t	mWaitTimeMS;	// X{GS} 7 Value(-range=>[1,1000000,1,1]);
+  UInt_t        mWaitTimeMS;    // X{GS} 7 Value(-range=>[1,1000000,1,1]);
 
-  GCondition	mSendCond;	//!
+  GCondition    mSendCond;      //!
 
-  lStr_t	mPending;	//!
+  lStr_t        mPending;       //!
 
   void feed_commands();
 
@@ -38,8 +38,8 @@ public:
 
   virtual void Operate(Operator::Arg* op_arg);
 
-  void PostCommand(TString& command);	// X{E}
-  void ClearPendingCommands();		// X{E}
+  void PostCommand(TString& command);   // X{E}
+  void ClearPendingCommands();          // X{E}
 
 #include "PipeEventor.h7"
   ClassDef(PipeEventor, 1);

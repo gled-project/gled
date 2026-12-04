@@ -52,7 +52,7 @@ TabletStrokeList::~TabletStrokeList()
 //==============================================================================
 
 void TabletStrokeList::calculate_qubic_coeffs(const vSTabletPoint_t& vec, Int_t i,
-					      CCoefs& c)
+                                              CCoefs& c)
 {
   const STabletPoint& pm = vec[i-1];
   const STabletPoint& p0 = vec[i];
@@ -106,9 +106,9 @@ void TabletStrokeList::MakeKDStuff()
 
       if (mAlgorithm == PA_CubicInterpolation)
       {
-	mCCoefs.push_back(CCoefs());
-	if (i < max)
-	  calculate_qubic_coeffs(stepper->mPoints, i, mCCoefs.back());
+        mCCoefs.push_back(CCoefs());
+        if (i < max)
+          calculate_qubic_coeffs(stepper->mPoints, i, mCCoefs.back());
       }
     }
   }
@@ -144,7 +144,7 @@ void TabletStrokeList::PrintClose(Float_t x, Float_t y, Float_t rad)
   mKDTree->FindInRange(point, rad, res);
 
   printf("TabletStrokeList::PrintClose npoints=%d, all stored=%d\n",
-	 (Int_t) res.size(), (Int_t) mPointRefs.size());
+         (Int_t) res.size(), (Int_t) mPointRefs.size());
 }
 
 //==============================================================================
@@ -194,7 +194,7 @@ namespace
 }
 
 void TabletStrokeList::distance_derivatives(Float_t t, const HPointF& P, const CCoefs& c,
-					    Float_t& d1, Float_t& d2)
+                                            Float_t& d1, Float_t& d2)
 {
   const HPointF &A = c.A, &B = c.B, &C = c.C, &D = c.D;
   const HPointF At  = A  * t;
@@ -210,7 +210,7 @@ void TabletStrokeList::distance_derivatives(Float_t t, const HPointF& P, const C
 }
 
 bool TabletStrokeList::find_closest_points(Double_t x, Double_t y, Double_t z,
-					   Int_t id[2], Double_t vm[2])
+                                           Int_t id[2], Double_t vm[2])
 {
   Float_t       in_point[2] = { (Float_t) x, (Float_t) y };
   std::vector<Int_t> result;
@@ -242,8 +242,8 @@ bool TabletStrokeList::find_closest_points(Double_t x, Double_t y, Double_t z,
 }
 
 void TabletStrokeList::get_linear_approx(Double_t x, Double_t y, Double_t z,
-					 Int_t id[2], Double_t vm[2],
-					 Double_t& value, STabletPoint* point)
+                                         Int_t id[2], Double_t vm[2],
+                                         Double_t& value, STabletPoint* point)
 {
   value = vm[0];  if (point) *point = *mPointRefs[id[0]];
 
@@ -275,8 +275,8 @@ void TabletStrokeList::get_linear_approx(Double_t x, Double_t y, Double_t z,
 }
 
 void TabletStrokeList::get_cubic_approx(Double_t x, Double_t y, Double_t z,
-					Int_t id[2], Double_t vm[2],
-					Double_t& value, STabletPoint* point)
+                                        Int_t id[2], Double_t vm[2],
+                                        Double_t& value, STabletPoint* point)
 {
   value = vm[0]; if (point) *point = *mPointRefs[id[0]];
 
@@ -332,7 +332,7 @@ void TabletStrokeList::get_cubic_approx(Double_t x, Double_t y, Double_t z,
 }
 
 void TabletStrokeList::add_gradient(HPointD& g, Double_t x, Double_t y, Double_t z,
-				    Double_t value, STabletPoint* point)
+                                    Double_t value, STabletPoint* point)
 {
   const Double_t Dsqr = sqr(x - point->x) + sqr(y - point->y) + sqr(z - point->z);
   const Double_t f    = 2.0 * mPotentialExp * value / Dsqr;

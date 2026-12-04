@@ -1,50 +1,50 @@
 //----------------------------------------------------------------------
 /*
- *	OPCODE - Optimized Collision Detection
- *	Copyright (C) 2001 Pierre Terdiman
- *	Homepage: http://www.codercorner.com/Opcode.htm
+ *      OPCODE - Optimized Collision Detection
+ *      Copyright (C) 2001 Pierre Terdiman
+ *      Homepage: http://www.codercorner.com/Opcode.htm
  */
 //----------------------------------------------------------------------
 
 //----------------------------------------------------------------------
 /**
- *	Contains code for tree builders.
- *	\file		OPC_TreeBuilders.cpp
- *	\author		Pierre Terdiman
- *	\date		March, 20, 2001
+ *      Contains code for tree builders.
+ *      \file           OPC_TreeBuilders.cpp
+ *      \author         Pierre Terdiman
+ *      \date           March, 20, 2001
  */
 //----------------------------------------------------------------------
 
 //----------------------------------------------------------------------
 /**
- *	A builder for AABB-trees of vertices.
+ *      A builder for AABB-trees of vertices.
  *
- *	\class		AABBTreeOfVerticesBuilder
- *	\author		Pierre Terdiman
- *	\version	1.3
- *	\date		March, 20, 2001
+ *      \class          AABBTreeOfVerticesBuilder
+ *      \author         Pierre Terdiman
+ *      \version        1.3
+ *      \date           March, 20, 2001
  */
 //----------------------------------------------------------------------
 
 //----------------------------------------------------------------------
 /**
- *	A builder for AABB-trees of AABBs.
+ *      A builder for AABB-trees of AABBs.
  *
- *	\class		AABBTreeOfAABBsBuilder
- *	\author		Pierre Terdiman
- *	\version	1.3
- *	\date		March, 20, 2001
+ *      \class          AABBTreeOfAABBsBuilder
+ *      \author         Pierre Terdiman
+ *      \version        1.3
+ *      \date           March, 20, 2001
  */
 //----------------------------------------------------------------------
 
 //----------------------------------------------------------------------
 /**
- *	A builder for AABB-trees of triangles.
+ *      A builder for AABB-trees of triangles.
  *
- *	\class		AABBTreeOfTrianglesBuilder
- *	\author		Pierre Terdiman
- *	\version	1.3
- *	\date		March, 20, 2001
+ *      \class          AABBTreeOfTrianglesBuilder
+ *      \author         Pierre Terdiman
+ *      \version        1.3
+ *      \date           March, 20, 2001
  */
 //----------------------------------------------------------------------
 
@@ -57,16 +57,16 @@ using namespace Opcode;
 //----------------------------------------------------------------------
 /**
  * Computes the AABB of a set of primitives.
- * \param   primitives	[in] list of indices of primitives
- * \param   nb_prims	[in] number of indices
- * \param   global_box	[out] global AABB enclosing the set of input primitives
+ * \param   primitives  [in] list of indices of primitives
+ * \param   nb_prims    [in] number of indices
+ * \param   global_box  [out] global AABB enclosing the set of input primitives
  * \return  true if success
  */
 //----------------------------------------------------------------------
 bool AABBTreeOfAABBsBuilder::ComputeGlobalBox(const udword* primitives, udword nb_prims, AABB& global_box) const
 {
   // Checkings
-  if(!primitives || !nb_prims)	return false;
+  if(!primitives || !nb_prims)  return false;
 
   // Initialize global box
   global_box = mAABBArray[primitives[0]];
@@ -82,10 +82,10 @@ bool AABBTreeOfAABBsBuilder::ComputeGlobalBox(const udword* primitives, udword n
 
 //----------------------------------------------------------------------
 /**
- *	Computes the splitting value along a given axis for a given primitive.
- *	\param		index		[in] index of the primitive to split
- *	\param		axis		[in] axis index (0,1,2)
- *	\return		splitting value
+ *      Computes the splitting value along a given axis for a given primitive.
+ *      \param          index           [in] index of the primitive to split
+ *      \param          axis            [in] axis index (0,1,2)
+ *      \return         splitting value
  */
 //----------------------------------------------------------------------
 float AABBTreeOfAABBsBuilder::GetSplittingValue(udword index, udword axis) const
@@ -98,16 +98,16 @@ float AABBTreeOfAABBsBuilder::GetSplittingValue(udword index, udword axis) const
 //----------------------------------------------------------------------
 /**
  * Computes the AABB of a set of primitives.
- * \param  primitives	[in] list of indices of primitives
- * \param  nb_prims	[in] number of indices
- * \param  global_box	[out] global AABB enclosing the set of input primitives
+ * \param  primitives   [in] list of indices of primitives
+ * \param  nb_prims     [in] number of indices
+ * \param  global_box   [out] global AABB enclosing the set of input primitives
  * \return true if success
  */
 //----------------------------------------------------------------------
 bool AABBTreeOfTrianglesBuilder::ComputeGlobalBox(const udword* primitives, udword nb_prims, AABB& global_box) const
 {
   // Checkings
-  if(!primitives || !nb_prims)	return false;
+  if(!primitives || !nb_prims)  return false;
 
   // Initialize global box
   Point Min(MAX_FLOAT, MAX_FLOAT, MAX_FLOAT);
@@ -130,38 +130,38 @@ bool AABBTreeOfTrianglesBuilder::ComputeGlobalBox(const udword* primitives, udwo
 //----------------------------------------------------------------------
 /**
  * Computes the splitting value along a given axis for a given primitive.
- * \param	index		[in] index of the primitive to split
- * \param	axis		[in] axis index (0,1,2)
- * \return	splitting value
+ * \param       index           [in] index of the primitive to split
+ * \param       axis            [in] axis index (0,1,2)
+ * \return      splitting value
  */
 //----------------------------------------------------------------------
 float AABBTreeOfTrianglesBuilder::GetSplittingValue(udword index, udword axis) const
 {
   // Compute correct component from center of triangle
-  //	return	(mVerts[mTriList[index].mVRef[0]][axis]
-  //			+mVerts[mTriList[index].mVRef[1]][axis]
-  //			+mVerts[mTriList[index].mVRef[2]][axis])*INV3;
+  //    return  (mVerts[mTriList[index].mVRef[0]][axis]
+  //                    +mVerts[mTriList[index].mVRef[1]][axis]
+  //                    +mVerts[mTriList[index].mVRef[2]][axis])*INV3;
 
   VertexPointers VP;
   mIMesh->GetTriangle(VP, index);
 
   // Compute correct component from center of triangle
   return ((*VP.Vertex[0])[axis] +
-	  (*VP.Vertex[1])[axis] +
-	  (*VP.Vertex[2])[axis])*INV3;
+          (*VP.Vertex[1])[axis] +
+          (*VP.Vertex[2])[axis])*INV3;
 }
 
 //----------------------------------------------------------------------
 /**
  * Computes the splitting value along a given axis for a given node.
- * \param  primitives	[in] list of indices of primitives
- * \param  nb_prims	[in] number of indices
- * \param  global_box	[in] global AABB enclosing the set of input primitives
- * \param  axis		[in] axis index (0,1,2)
+ * \param  primitives   [in] list of indices of primitives
+ * \param  nb_prims     [in] number of indices
+ * \param  global_box   [in] global AABB enclosing the set of input primitives
+ * \param  axis         [in] axis index (0,1,2)
  * \return splitting value
  */
 //----------------------------------------------------------------------
-float AABBTreeOfTrianglesBuilder::GetSplittingValue(const udword* primitives, udword nb_prims, const AABB& global_box, udword axis)	const
+float AABBTreeOfTrianglesBuilder::GetSplittingValue(const udword* primitives, udword nb_prims, const AABB& global_box, udword axis)     const
 {
   if(mSettings.mRules&SPLIT_GEOM_CENTER)
     {
@@ -185,16 +185,16 @@ float AABBTreeOfTrianglesBuilder::GetSplittingValue(const udword* primitives, ud
 //----------------------------------------------------------------------
 /**
  * Computes the AABB of a set of primitives.
- * \param  primitives	[in] list of indices of primitives
- * \param  nb_prims	[in] number of indices
- * \param  global_box	[out] global AABB enclosing the set of input primitives
+ * \param  primitives   [in] list of indices of primitives
+ * \param  nb_prims     [in] number of indices
+ * \param  global_box   [out] global AABB enclosing the set of input primitives
  * \return true if success
  */
 //----------------------------------------------------------------------
 bool AABBTreeOfVerticesBuilder::ComputeGlobalBox(const udword* primitives, udword nb_prims, AABB& global_box) const
 {
   // Checkings
-  if(!primitives || !nb_prims)	return false;
+  if(!primitives || !nb_prims)  return false;
 
   // Initialize global box
   global_box.SetEmpty();
@@ -211,9 +211,9 @@ bool AABBTreeOfVerticesBuilder::ComputeGlobalBox(const udword* primitives, udwor
 //----------------------------------------------------------------------
 /**
  * Computes the splitting value along a given axis for a given primitive.
- * \param	index		[in] index of the primitive to split
- * \param	axis		[in] axis index (0,1,2)
- * \return	splitting value
+ * \param       index           [in] index of the primitive to split
+ * \param       axis            [in] axis index (0,1,2)
+ * \return      splitting value
  */
 //----------------------------------------------------------------------
 float AABBTreeOfVerticesBuilder::GetSplittingValue(udword index, udword axis) const
@@ -225,11 +225,11 @@ float AABBTreeOfVerticesBuilder::GetSplittingValue(udword index, udword axis) co
 //----------------------------------------------------------------------
 /**
  *Computes the splitting value along a given axis for a given node.
- * \param  primitives	[in] list of indices of primitives
- * \param  nb_prims	[in] number of indices
- * \param  global_box	[in] global AABB enclosing the set of input primitives
- * \param  axis		[in] axis index (0,1,2)
- * \return	splitting value
+ * \param  primitives   [in] list of indices of primitives
+ * \param  nb_prims     [in] number of indices
+ * \param  global_box   [in] global AABB enclosing the set of input primitives
+ * \param  axis         [in] axis index (0,1,2)
+ * \return      splitting value
  */
 //----------------------------------------------------------------------
 float AABBTreeOfVerticesBuilder::GetSplittingValue(const udword* primitives, udword nb_prims, const AABB& global_box, udword axis) const

@@ -20,7 +20,7 @@ private:
   void _init();
 
 protected:
-  UChar_t	mMapNoneTo;	// X{GS} 7 PhonyEnum(-type=>Result_e, -width=>6)
+  UChar_t       mMapNoneTo;     // X{GS} 7 PhonyEnum(-type=>Result_e, -width=>6)
 
 public:
   ZMirFilter(const Text_t* n="ZMirFilter", const Text_t* t=0) : ZGlass(n,t)
@@ -58,9 +58,9 @@ ZMirFilter::Result_e ZMirFilter::FinaliseResult(ZMirFilter::Result_e r)
 inline
 ZMirFilter::Result_e ZMirFilter::NegateResult(ZMirFilter::Result_e r)
 {
-  if(r == R_Allow) 	return R_Deny;
-  else if(r == R_Deny)	return R_Allow;
-  else			return r;
+  if(r == R_Allow)      return R_Deny;
+  else if(r == R_Deny)  return R_Allow;
+  else                  return r;
 }
 
 } // endnamespace gled

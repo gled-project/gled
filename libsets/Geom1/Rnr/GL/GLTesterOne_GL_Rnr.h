@@ -15,7 +15,7 @@ private:
   void _init();
 
 protected:
-  GLTesterOne*	mGLTesterOne;
+  GLTesterOne*  mGLTesterOne;
 
 public:
   GLTesterOne_GL_Rnr(GLTesterOne* idol) :

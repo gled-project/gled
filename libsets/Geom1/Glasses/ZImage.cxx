@@ -66,17 +66,17 @@ namespace {
     // Display the image's dimensions to the user.
     ILint fmt, typ;
     printf("Width: %d  Height: %d  Depth: %d Bytespp: %d Bpp: %d\n",
-	   ilGetInteger(IL_IMAGE_WIDTH),
-	   ilGetInteger(IL_IMAGE_HEIGHT),
-	   ilGetInteger(IL_IMAGE_DEPTH),
-	   ilGetInteger(IL_IMAGE_BYTES_PER_PIXEL),
-	   ilGetInteger(IL_IMAGE_BITS_PER_PIXEL));
+           ilGetInteger(IL_IMAGE_WIDTH),
+           ilGetInteger(IL_IMAGE_HEIGHT),
+           ilGetInteger(IL_IMAGE_DEPTH),
+           ilGetInteger(IL_IMAGE_BYTES_PER_PIXEL),
+           ilGetInteger(IL_IMAGE_BITS_PER_PIXEL));
 
     fmt = ilGetInteger(IL_IMAGE_FORMAT);
     typ = ilGetInteger(IL_IMAGE_TYPE);
 
     printf("Format: %s  Type: %s\n",
-	   fmt2name(fmt), typ2name(typ));
+           fmt2name(fmt), typ2name(typ));
   }
 
 }
@@ -494,14 +494,14 @@ int ZImage::gl_format()
 {
   ILint fmt = ilGetInteger(IL_IMAGE_FORMAT);
   switch(fmt) {
-  case IL_COLOR_INDEX:		return GL_COLOR_INDEX;
-  case IL_RGB:			return GL_RGB;
-  case IL_RGBA:			return GL_RGBA;
-  case IL_BGR:			return GL_BGR;
-  case IL_BGRA:			return GL_BGRA;
-  case IL_LUMINANCE:		return GL_LUMINANCE;
-  case IL_LUMINANCE_ALPHA:	return GL_LUMINANCE_ALPHA;
-  default:			return 0;
+  case IL_COLOR_INDEX:          return GL_COLOR_INDEX;
+  case IL_RGB:                  return GL_RGB;
+  case IL_RGBA:                 return GL_RGBA;
+  case IL_BGR:                  return GL_BGR;
+  case IL_BGRA:                 return GL_BGRA;
+  case IL_LUMINANCE:            return GL_LUMINANCE;
+  case IL_LUMINANCE_ALPHA:      return GL_LUMINANCE_ALPHA;
+  default:                      return 0;
   }
 
 }
@@ -510,14 +510,14 @@ int ZImage::gl_type()
 {
   ILint typ = ilGetInteger(IL_IMAGE_TYPE);
   switch(typ) {
-  case IL_BYTE:			return GL_BYTE;
-  case IL_UNSIGNED_BYTE:	return GL_UNSIGNED_BYTE;
-  case IL_SHORT:		return GL_SHORT;
-  case IL_UNSIGNED_SHORT:	return GL_UNSIGNED_SHORT;
-  case IL_INT:			return GL_INT;
-  case IL_UNSIGNED_INT:		return GL_UNSIGNED_INT;
-  case IL_FLOAT:		return GL_FLOAT;
-  case IL_DOUBLE:		return GL_DOUBLE;
+  case IL_BYTE:                 return GL_BYTE;
+  case IL_UNSIGNED_BYTE:        return GL_UNSIGNED_BYTE;
+  case IL_SHORT:                return GL_SHORT;
+  case IL_UNSIGNED_SHORT:       return GL_UNSIGNED_SHORT;
+  case IL_INT:                  return GL_INT;
+  case IL_UNSIGNED_INT:         return GL_UNSIGNED_INT;
+  case IL_FLOAT:                return GL_FLOAT;
+  case IL_DOUBLE:               return GL_DOUBLE;
   default: return 0;
   }
 }

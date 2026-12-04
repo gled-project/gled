@@ -18,11 +18,11 @@ private:
   void _init();
 
 protected:
-  WGlButton*	mWGlButton;
-  RnrModStore	mFontRMS;
-  RnrModStore	mFrameRMS;
+  WGlButton*    mWGlButton;
+  RnrModStore   mFontRMS;
+  RnrModStore   mFrameRMS;
 
-  Bool_t	bBelowMouse;
+  Bool_t        bBelowMouse;
 
 public:
   WGlButton_GL_Rnr(WGlButton* idol) :

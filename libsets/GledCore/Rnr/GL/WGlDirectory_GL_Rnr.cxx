@@ -94,35 +94,35 @@ void WGlDirectory_GL_Rnr::Draw(RnrDriver* rd)
       TString lens_name((*i)->GetName());
       if (M.bDrawTitle)
       {
-	// name
-	Float_t ntw = M.mTextDx*M.mNameFraction;
-	glPushMatrix();
-	glTranslatef(M.mTextOx, M.mTextOy, M.mTextOz);
-	glRotatef( M.mTextA1, 0, 0, 1);
-	glRotatef(-M.mTextA2, 0, 1, 0);
-	glRotatef( M.mTextA3, 1, 0, 0);
-	FSR.FullRender(txf, lens_name, ntw, M.mTextDy, belowmouse);
-	glPopMatrix();
-	// title
-	glPushMatrix();
-	glTranslatef( ntw + M.mTextOx, M.mTextOy, M.mTextOz);
-	glRotatef( M.mTextA1, 0, 0, 1);
-	glRotatef(-M.mTextA2, 0, 1, 0);
-	glRotatef( M.mTextA3, 1, 0, 0);
-	TString lens_title((*i)->GetTitle());
-	FSR.FullRender(txf, lens_title,  M.mTextDx-ntw, M.mTextDy, belowmouse);
-	glPopMatrix();
+        // name
+        Float_t ntw = M.mTextDx*M.mNameFraction;
+        glPushMatrix();
+        glTranslatef(M.mTextOx, M.mTextOy, M.mTextOz);
+        glRotatef( M.mTextA1, 0, 0, 1);
+        glRotatef(-M.mTextA2, 0, 1, 0);
+        glRotatef( M.mTextA3, 1, 0, 0);
+        FSR.FullRender(txf, lens_name, ntw, M.mTextDy, belowmouse);
+        glPopMatrix();
+        // title
+        glPushMatrix();
+        glTranslatef( ntw + M.mTextOx, M.mTextOy, M.mTextOz);
+        glRotatef( M.mTextA1, 0, 0, 1);
+        glRotatef(-M.mTextA2, 0, 1, 0);
+        glRotatef( M.mTextA3, 1, 0, 0);
+        TString lens_title((*i)->GetTitle());
+        FSR.FullRender(txf, lens_title,  M.mTextDx-ntw, M.mTextDy, belowmouse);
+        glPopMatrix();
       }
       else
       {
-	// name
-	glPushMatrix();
-	glTranslatef(M.mTextOx, M.mTextOy, M.mTextOz);
-	glRotatef( M.mTextA1, 0, 0, 1);
-	glRotatef(-M.mTextA2, 0, 1, 0);
-	glRotatef( M.mTextA3, 1, 0, 0);
-	FSR.FullRender(txf, lens_name, M.mTextDx, M.mTextDy, belowmouse);
-	glPopMatrix();
+        // name
+        glPushMatrix();
+        glTranslatef(M.mTextOx, M.mTextOy, M.mTextOz);
+        glRotatef( M.mTextA1, 0, 0, 1);
+        glRotatef(-M.mTextA2, 0, 1, 0);
+        glRotatef( M.mTextA3, 1, 0, 0);
+        FSR.FullRender(txf, lens_name, M.mTextDx, M.mTextDy, belowmouse);
+        glPopMatrix();
       }
     }
     rd->GL()->PopName();

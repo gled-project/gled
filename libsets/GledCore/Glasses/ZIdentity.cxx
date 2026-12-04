@@ -32,7 +32,7 @@ void ZIdentity::AdEnlightenment()
   PARENT_GLASS::AdEnlightenment();
   if(mActiveMEEs == 0) {
     assign_link<ZHashList>(mActiveMEEs, FID(), "ActiveMEEs",
-			   GForm("ActiveMEEs of %s", GetName()));
+                           GForm("ActiveMEEs of %s", GetName()));
     mActiveMEEs->SetElementFID(ZMirEmittingEntity::FID());
   }
 }

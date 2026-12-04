@@ -41,19 +41,19 @@ protected:
   TString       mCmdName;       // X{GS}
   lStr_t        mArgs;
 
-  SaturnInfo*	mSaturnInfo;	// X{g}
-  Saturn*     mSaturn;	// X{g}
-  Bool_t      bIsSun;		// X{G}
-  GKeyRSA*    mSunKey;	// X{g}
+  SaturnInfo*   mSaturnInfo;    // X{g}
+  Saturn*     mSaturn;  // X{g}
+  Bool_t      bIsSun;           // X{G}
+  GKeyRSA*    mSunKey;  // X{g}
 
-  Bool_t	bQuit;		// X{G}
-  Bool_t	bHasPrompt;	// X{G}
-  Bool_t	bShowSplash;	// X{G}
-  Bool_t	bPreExec;       // X{G}
-  TString	mPreExecString; // X{G}
-  Bool_t	bAutoSpawn;	// X{G}
+  Bool_t        bQuit;          // X{G}
+  Bool_t        bHasPrompt;     // X{G}
+  Bool_t        bShowSplash;    // X{G}
+  Bool_t        bPreExec;       // X{G}
+  TString       mPreExecString; // X{G}
+  Bool_t        bAutoSpawn;     // X{G}
   Bool_t        bEarlySrvSock;  // X{G}
-  Bool_t	bAllowMoons;	// X{G}
+  Bool_t        bAllowMoons;    // X{G}
   Bool_t        bIsDaemon;      // X{G}
   TString       mRootWebDisplay;// X{G}
   FILE         *mPidFile;
@@ -61,26 +61,26 @@ protected:
   Bool_t        bSetupFinished;
   std::list<ZMIR*>   mAfterSetupMirs;
 
-  Bool_t	bRootAppRunning;// X{G}
+  Bool_t        bRootAppRunning;// X{G}
   TApplication *mRootApp;       // X{g}
 
-  GMutex	mLoggingMutex;
-  TString	mLogFileName;
-  FILE*		mLogFile;
-  TString	mOutFileName;
-  TString	mErrFileName;
+  GMutex        mLoggingMutex;
+  TString       mLogFileName;
+  FILE*         mLogFile;
+  TString       mOutFileName;
+  TString       mErrFileName;
 
   TString       mIncDir;        // X{G}
   TString       mLibDir;        // X{G}
   TString       mDataDir;       // X{G}
   TString       mHomeDir;       // X{G}
 
-  TString	mAuthDir;	 // X{GS}
-  TString	mDefEyeIdentity; // X{GS}
+  TString       mAuthDir;        // X{GS}
+  TString       mDefEyeIdentity; // X{GS}
 
-  TString	mRenderers;      // X{GS}
+  TString       mRenderers;      // X{GS}
 
-  GCondition*	mExitCondVar;
+  GCondition*   mExitCondVar;
   GThread*      mRootAppThread;  // X{g}
   GThread*      mExitThread;
 
@@ -145,7 +145,7 @@ public:
 
   virtual EyeInfo* SpawnEye(const TString& libset, const TString& eyector);
   virtual EyeInfo* SpawnEye(EyeInfo* ei, ZGlass* ud,
-			    const TString& libset, const TString& eyector)
+                            const TString& libset, const TString& eyector)
   { return 0; }
 
   static void AssertLibSet(const Text_t* lib_set);

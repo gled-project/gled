@@ -136,12 +136,12 @@ void MTW_ClassView::BuildVerticalView()
     }
     if(fImg->IsList() && mShell->GetShellInfo()->GetCollAList()) {
       if(children() > 5 ) { // AList
-	FGS_DECLARE_CAST(pec, child(3), FGS::PackEntryCollapsor);
-	if(pec) h += pec->collexp(false);
+        FGS_DECLARE_CAST(pec, child(3), FGS::PackEntryCollapsor);
+        if(pec) h += pec->collexp(false);
       }
       if(children() > 7 ) { // First descendant
-	FGS_DECLARE_CAST(pec, child(5), FGS::PackEntryCollapsor);
-	if(pec) h += pec->collexp(false);
+        FGS_DECLARE_CAST(pec, child(5), FGS::PackEntryCollapsor);
+        if(pec) h += pec->collexp(false);
       }
     }
   }
@@ -162,25 +162,25 @@ void MTW_ClassView::BuildByLayout(MTW_Layout* layout)
     {
       GNS::ClassInfo* cinfo = c->fClassInfo;
       if(GNS::IsA(mGlass, cinfo->fFid)) {
-	MTW_SubView* sv = (cinfo->fViewPart->fooSVCreator)(cinfo, this, mGlass);
-	int x = 0, maxh=0;
-	for(MTW_Layout::lMember_i m=c->fMembers.begin(); m!=c->fMembers.end(); ++m) {
-	  Fl_Widget* w = sv->CreateWeed(m->fWeedInfo);
-	  if(w == 0) {
-	    w = new Fl_Box(FL_FLAT_BOX, x, 0, m->fW, m->fWeedInfo->fHeight, 0);
-	  } else {
-	    w->resize(x, 0, m->fW, m->fWeedInfo->fHeight);
-	    w->label(0);
-	  }
-	  x += m->fW;
-	  maxh = TMath::Max(maxh, m->fWeedInfo->fHeight);
-	}
-	sv->end();
-	sv->resize(0,0,x,maxh);
-	mSubViews.push_back(sv);
-	win_h = TMath::Max(maxh, win_h);
+        MTW_SubView* sv = (cinfo->fViewPart->fooSVCreator)(cinfo, this, mGlass);
+        int x = 0, maxh=0;
+        for(MTW_Layout::lMember_i m=c->fMembers.begin(); m!=c->fMembers.end(); ++m) {
+          Fl_Widget* w = sv->CreateWeed(m->fWeedInfo);
+          if(w == 0) {
+            w = new Fl_Box(FL_FLAT_BOX, x, 0, m->fW, m->fWeedInfo->fHeight, 0);
+          } else {
+            w->resize(x, 0, m->fW, m->fWeedInfo->fHeight);
+            w->label(0);
+          }
+          x += m->fW;
+          maxh = TMath::Max(maxh, m->fWeedInfo->fHeight);
+        }
+        sv->end();
+        sv->resize(0,0,x,maxh);
+        mSubViews.push_back(sv);
+        win_h = TMath::Max(maxh, win_h);
       } else {
-	Fl_Box* b = new Fl_Box(0,0,c->fFullW,1); b->box(FL_FLAT_BOX);
+        Fl_Box* b = new Fl_Box(0,0,c->fFullW,1); b->box(FL_FLAT_BOX);
       }
       win_w += c->fFullW;
     }

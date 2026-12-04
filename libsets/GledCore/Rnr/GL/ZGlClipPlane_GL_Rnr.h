@@ -15,7 +15,7 @@ private:
   void _init();
 
 protected:
-  ZGlClipPlane*	mZGlClipPlane;
+  ZGlClipPlane* mZGlClipPlane;
   Int_t         mClipId;
 
 public:

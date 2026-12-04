@@ -16,7 +16,7 @@ private:
   void _init();
 
 protected:
-  DibotryoidHerb*	mDibotryoidHerb;
+  DibotryoidHerb*       mDibotryoidHerb;
   
   virtual void DrawSymbol(Turtle& turtle, GrowingPlant::Segment& p);
   virtual void DrawStep(Turtle& turtle, GrowingPlant::Segment& p);

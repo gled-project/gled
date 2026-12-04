@@ -10,15 +10,15 @@ using namespace gled;
 /**************************************************************************/
 
 void RectTerrain_GL_Rnr::check(double xf, double yf,
-			       GLdouble* pm, GLdouble* mm, GLint* v)
+                               GLdouble* pm, GLdouble* mm, GLint* v)
 {
   GLdouble x,y,z;
   int ret = gluProject(xf*mTerrain->mNx*mTerrain->mDx,
-		       yf*mTerrain->mNy*mTerrain->mDy,
-		       0,
-		       mm, pm, v, &x, &y, &z);
+                       yf*mTerrain->mNy*mTerrain->mDy,
+                       0,
+                       mm, pm, v, &x, &y, &z);
   printf("RectTerr: [%4.1f,%4.1f] %1d x=%7.2f y=%7.2f z=%7.2f\n",
-	 xf, -yf, ret, x,y,z);
+         xf, -yf, ret, x,y,z);
 }
 
 void RectTerrain_GL_Rnr::setup_coltex_vars()
@@ -47,7 +47,7 @@ void RectTerrain_GL_Rnr::Draw(RnrDriver* rd)
       break;
     case RectTerrain::OM_Center:
       glTranslatef(-0.5*T.mNx*T.mDx,
-		   -0.5*T.mNy*T.mDy, 0);
+                   -0.5*T.mNy*T.mDy, 0);
       break;
     default:
       break;
@@ -85,7 +85,7 @@ void RectTerrain_GL_Rnr::Render(RnrDriver* rd)
     glBegin(GL_QUADS);
     for(Int_t i=mMinX; i<=mMaxX; ++i) {
       for(Int_t j=mMinY; j<=mMaxY; ++j) {
-	MkBox(i, j);
+        MkBox(i, j);
       }
     }
     glEnd();
@@ -99,7 +99,7 @@ void RectTerrain_GL_Rnr::Render(RnrDriver* rd)
     for(Int_t i=mMinX; i<mMaxX; ++i) {
       glBegin(GL_QUAD_STRIP);
       for(Int_t j=mMinY; j<=mMaxY; ++j) {
-	MkVN(i, j); MkVN(i+1, j);
+        MkVN(i, j); MkVN(i+1, j);
       }
       glEnd();
     }

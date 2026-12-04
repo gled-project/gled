@@ -1,10 +1,10 @@
 //----------------------------------------------------------------------
 
 /**
- *	Contains code for segments.
- *	\file		IceSegment.h
- *	\author		Pierre Terdiman
- *	\date		April, 4, 2000
+ *      Contains code for segments.
+ *      \file           IceSegment.h
+ *      \author         Pierre Terdiman
+ *      \date           April, 4, 2000
  */
 //----------------------------------------------------------------------
 
@@ -25,13 +25,13 @@ public:
   //! Destructor
   ~Segment() {}
 
-  const	Point&	GetOrigin() const	{ return mP0; }
-  Point	ComputeDirection()  const	{ return mP1 - mP0; }
-  void	ComputeDirection(Point& dir) const { dir = mP1 - mP0; }
-  float	ComputeLength()       const	{ return mP1.Distance(mP0); }
-  float	ComputeSquareLength() const	{ return mP1.SquareDistance(mP0); }
+  const Point&  GetOrigin() const       { return mP0; }
+  Point ComputeDirection()  const       { return mP1 - mP0; }
+  void  ComputeDirection(Point& dir) const { dir = mP1 - mP0; }
+  float ComputeLength()       const     { return mP1.Distance(mP0); }
+  float ComputeSquareLength() const     { return mP1.SquareDistance(mP0); }
 
-  void	SetOriginDirection(const Point& origin, const Point& direction)
+  void  SetOriginDirection(const Point& origin, const Point& direction)
   {
     mP0 = mP1 = origin;
     mP1 += direction;
@@ -39,18 +39,18 @@ public:
 
   //----------------------------------------------------------------------
   /**
-   *	Computes a point on the segment
-   *	\param		pt	[out] point on segment
-   *	\param		t	[in] point's parameter [t=0 => pt = mP0, t=1 => pt = mP1]
+   *    Computes a point on the segment
+   *    \param          pt      [out] point on segment
+   *    \param          t       [in] point's parameter [t=0 => pt = mP0, t=1 => pt = mP1]
    */
   //----------------------------------------------------------------------
-  void	ComputePoint(Point& pt, float t) const { pt = mP0 + t * (mP1 - mP0); }
+  void  ComputePoint(Point& pt, float t) const { pt = mP0 + t * (mP1 - mP0); }
 
-  float	SquareDistance(const Point& point, float* t=0) const;
-  float	Distance(const Point& point, float* t=0) const { return sqrtf(SquareDistance(point, t));	}
+  float SquareDistance(const Point& point, float* t=0) const;
+  float Distance(const Point& point, float* t=0) const { return sqrtf(SquareDistance(point, t));        }
 
-  Point	mP0;		//!< Start of segment
-  Point	mP1;		//!< End of segment
+  Point mP0;            //!< Start of segment
+  Point mP1;            //!< End of segment
 };
 
 

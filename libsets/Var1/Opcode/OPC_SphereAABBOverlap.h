@@ -2,10 +2,10 @@
 //----------------------------------------------------------------------
 
 /**
- *	Sphere-AABB overlap test, based on Jim Arvo's code.
- *	\param		center		[in] box center
- *	\param		extents		[in] box extents
- *	\return		true on overlap
+ *      Sphere-AABB overlap test, based on Jim Arvo's code.
+ *      \param          center          [in] box center
+ *      \param          extents         [in] box extents
+ *      \return         true on overlap
  */
 //----------------------------------------------------------------------
 inline_ bool SphereCollider::SphereAABBOverlap(const Point& center, const Point& extents)

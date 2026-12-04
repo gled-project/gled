@@ -1,91 +1,91 @@
 //----------------------------------------------------------------------
 /*
- *	OPCODE - Optimized Collision Detection
- *	Copyright (C) 2001 Pierre Terdiman
- *	Homepage: http://www.codercorner.com/Opcode.htm
+ *      OPCODE - Optimized Collision Detection
+ *      Copyright (C) 2001 Pierre Terdiman
+ *      Homepage: http://www.codercorner.com/Opcode.htm
  */
 //----------------------------------------------------------------------
 
 //----------------------------------------------------------------------
 /**
- *	Contains code for OPCODE models.
- *	\file		OPC_Model.cpp
- *	\author		Pierre Terdiman
- *	\date		March, 20, 2001
+ *      Contains code for OPCODE models.
+ *      \file           OPC_Model.cpp
+ *      \author         Pierre Terdiman
+ *      \date           March, 20, 2001
  */
 //----------------------------------------------------------------------
 
 //----------------------------------------------------------------------
 /**
- *	The main collision wrapper, for all trees. Supported trees are:
- *	- Normal trees (2*N-1 nodes, full size)
- *	- No-leaf trees (N-1 nodes, full size)
- *	- Quantized trees (2*N-1 nodes, half size)
- *	- Quantized no-leaf trees (N-1 nodes, half size)
+ *      The main collision wrapper, for all trees. Supported trees are:
+ *      - Normal trees (2*N-1 nodes, full size)
+ *      - No-leaf trees (N-1 nodes, full size)
+ *      - Quantized trees (2*N-1 nodes, half size)
+ *      - Quantized no-leaf trees (N-1 nodes, half size)
  *
- *	Usage:
+ *      Usage:
  *
- *	1) Create a static mesh interface using callbacks or
- *	pointers. (see OPC_MeshInterface.cpp).  Keep it around in your
- *	app, since a pointer to this interface is saved internally and
- *	used until you release the collision structures.
+ *      1) Create a static mesh interface using callbacks or
+ *      pointers. (see OPC_MeshInterface.cpp).  Keep it around in your
+ *      app, since a pointer to this interface is saved internally and
+ *      used until you release the collision structures.
  *
- *	2) Build a Model using a creation structure:
+ *      2) Build a Model using a creation structure:
  *
- *	\code
- *		Model Sample;
+ *      \code
+ *              Model Sample;
  *
- *		OPCODECREATE OPCC;
- *		OPCC.IMesh		= ...;
- *		OPCC.Rules		= ...;
- *		OPCC.NoLeaf		= ...;
- *		OPCC.Quantized		= ...;
- *		OPCC.KeepOriginal	= ...;
- *		bool Status = Sample.Build(OPCC);
- *	\endcode
+ *              OPCODECREATE OPCC;
+ *              OPCC.IMesh              = ...;
+ *              OPCC.Rules              = ...;
+ *              OPCC.NoLeaf             = ...;
+ *              OPCC.Quantized          = ...;
+ *              OPCC.KeepOriginal       = ...;
+ *              bool Status = Sample.Build(OPCC);
+ *      \endcode
  *
- *	3) Create a tree collider and set it up:
+ *      3) Create a tree collider and set it up:
  *
- *	\code
- *		AABBTreeCollider TC;
- *		TC.SetFirstContact(...);
- *		TC.SetFullBoxBoxTest(...);
- *		TC.SetFullPrimBoxTest(...);
- *		TC.SetTemporalCoherence(...);
- *	\endcode
+ *      \code
+ *              AABBTreeCollider TC;
+ *              TC.SetFirstContact(...);
+ *              TC.SetFullBoxBoxTest(...);
+ *              TC.SetFullPrimBoxTest(...);
+ *              TC.SetTemporalCoherence(...);
+ *      \endcode
  *
- *	4) Perform a collision query
+ *      4) Perform a collision query
  *
- *	\code
- *		// Setup cache
- *		static BVTCache ColCache;
- *		ColCache.Model0 = &Model0;
- *		ColCache.Model1 = &Model1;
+ *      \code
+ *              // Setup cache
+ *              static BVTCache ColCache;
+ *              ColCache.Model0 = &Model0;
+ *              ColCache.Model1 = &Model1;
  *
- *		// Collision query
- *		bool IsOk = TC.Collide(ColCache, World0, World1);
+ *              // Collision query
+ *              bool IsOk = TC.Collide(ColCache, World0, World1);
  *
- *		// Get collision status => if true, objects overlap
- *		bool Status = TC.GetContactStatus();
+ *              // Get collision status => if true, objects overlap
+ *              bool Status = TC.GetContactStatus();
  *
- *		// Number of colliding pairs and list of pairs
- *		udword NbPairs = TC.GetNbPairs();
- *		const Pair* p  = TC.GetPairs()
- *	\endcode
+ *              // Number of colliding pairs and list of pairs
+ *              udword NbPairs = TC.GetNbPairs();
+ *              const Pair* p  = TC.GetPairs()
+ *      \endcode
  *
- *	5) Stats
+ *      5) Stats
  *
- *	\code
- *	Model0.GetUsedBytes()	= number of bytes used for this collision tree
- *	TC.GetNbBVBVTests()	= number of BV-BV overlap tests performed during last query
- *	TC.GetNbPrimPrimTests()	= number of Triangle-Triangle overlap tests performed during last query
- *	TC.GetNbBVPrimTests()	= number of Triangle-BV overlap tests performed during last query
- *	\endcode
+ *      \code
+ *      Model0.GetUsedBytes()   = number of bytes used for this collision tree
+ *      TC.GetNbBVBVTests()     = number of BV-BV overlap tests performed during last query
+ *      TC.GetNbPrimPrimTests() = number of Triangle-Triangle overlap tests performed during last query
+ *      TC.GetNbBVPrimTests()   = number of Triangle-BV overlap tests performed during last query
+ *      \endcode
  *
- *	\class		Model
- *	\author		Pierre Terdiman
- *	\version	1.3
- *	\date		March, 20, 2001
+ *      \class          Model
+ *      \author         Pierre Terdiman
+ *      \version        1.3
+ *      \date           March, 20, 2001
  */
 //----------------------------------------------------------------------
 
@@ -97,19 +97,19 @@ using namespace Opcode;
 
 //----------------------------------------------------------------------
 /**
- *	Constructor.
+ *      Constructor.
  */
 //----------------------------------------------------------------------
 Model::Model()
 {
-#ifdef __MESHMERIZER_H__	// Collision hulls only supported within ICE !
-  mHull	= 0;
+#ifdef __MESHMERIZER_H__        // Collision hulls only supported within ICE !
+  mHull = 0;
 #endif // __MESHMERIZER_H__
 }
 
 //----------------------------------------------------------------------
 /**
- *	Destructor.
+ *      Destructor.
  */
 //----------------------------------------------------------------------
 Model::~Model()
@@ -119,22 +119,22 @@ Model::~Model()
 
 //----------------------------------------------------------------------
 /**
- *	Releases the model.
+ *      Releases the model.
  */
 //----------------------------------------------------------------------
 void Model::Release()
 {
   ReleaseBase();
-#ifdef __MESHMERIZER_H__	// Collision hulls only supported within ICE !
+#ifdef __MESHMERIZER_H__        // Collision hulls only supported within ICE !
   DELETESINGLE(mHull);
 #endif // __MESHMERIZER_H__
 }
 
 //----------------------------------------------------------------------
 /**
- *	Builds a collision model.
- *	\param		create		[in] model creation structure
- *	\return		true if success
+ *      Builds a collision model.
+ *      \param          create          [in] model creation structure
+ *      \return         true if success
  */
 //----------------------------------------------------------------------
 bool Model::Build(const OPCODECREATE& create)
@@ -148,7 +148,7 @@ bool Model::Build(const OPCODECREATE& create)
 
   // Look for degenerate faces.
   udword NbDegenerate = create.mIMesh->CheckTopology();
-  if(NbDegenerate)	printf("OPCODE WARNING: found %d degenerate faces in model! Collision might report wrong results!\n", NbDegenerate);
+  if(NbDegenerate)      printf("OPCODE WARNING: found %d degenerate faces in model! Collision might report wrong results!\n", NbDegenerate);
   // We continue nonetheless.... 
 
   Release(); // Discard previous tree [Opcode 1.3, thanks Adam]
@@ -175,9 +175,9 @@ bool Model::Build(const OPCODECREATE& create)
   // so we use an AABBTreeOfTrianglesBuilder.....
   {
     AABBTreeOfTrianglesBuilder TB;
-    TB.mIMesh		= create.mIMesh;
-    TB.mSettings	= create.mSettings;
-    TB.mNbPrimitives	= NbTris;
+    TB.mIMesh           = create.mIMesh;
+    TB.mSettings        = create.mSettings;
+    TB.mNbPrimitives    = NbTris;
     if(!mSource->Build(&TB)) return false;
   }
 
@@ -185,10 +185,10 @@ bool Model::Build(const OPCODECREATE& create)
   if(!CreateTree(create.mNoLeaf, create.mQuantized)) return false;
 
   // 3-2) Create optimized tree
-  if(!mTree->Build(mSource))	return false;
+  if(!mTree->Build(mSource))    return false;
 
   // 3-3) Delete generic tree if needed
-  if(!create.mKeepOriginal)	DELETESINGLE(mSource);
+  if(!create.mKeepOriginal)     DELETESINGLE(mSource);
 
 #ifdef __MESHMERIZER_H__
   // 4) Convex hull
@@ -200,11 +200,11 @@ bool Model::Build(const OPCODECREATE& create)
 
       CONVEXHULLCREATE CHC;
       // ### doesn't work with strides
-      CHC.NbVerts		= create.mIMesh->GetNbVertices();
-      CHC.Vertices		= create.mIMesh->GetVerts();
-      CHC.UnifyNormals		= true;
-      CHC.ReduceVertices	= true;
-      CHC.WordFaces		= false;
+      CHC.NbVerts               = create.mIMesh->GetNbVertices();
+      CHC.Vertices              = create.mIMesh->GetVerts();
+      CHC.UnifyNormals          = true;
+      CHC.ReduceVertices        = true;
+      CHC.WordFaces             = false;
       mHull->Compute(CHC);
     }
 #endif // __MESHMERIZER_H__
@@ -214,12 +214,12 @@ bool Model::Build(const OPCODECREATE& create)
 
 //----------------------------------------------------------------------
 /**
- *	Gets the number of bytes used by the tree.
- *	\return		amount of bytes used
+ *      Gets the number of bytes used by the tree.
+ *      \return         amount of bytes used
  */
 //----------------------------------------------------------------------
 udword Model::GetUsedBytes() const
 {
-  if(!mTree)	return 0;
+  if(!mTree)    return 0;
   return mTree->GetUsedBytes();
 }

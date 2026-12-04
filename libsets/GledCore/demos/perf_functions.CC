@@ -16,7 +16,7 @@ void run_eventor(Eventor* e)
 }
 
 TH1F* measure_nps(Eventor* e, PerfMeterOperator* pmo,
-		  const Text_t* name, Int_t N, Int_t M)
+                  const Text_t* name, Int_t N, Int_t M)
 {
   Double_t delta = 0.05;
 
@@ -29,7 +29,7 @@ TH1F* measure_nps(Eventor* e, PerfMeterOperator* pmo,
     nps = N/e->GetTotalTime();
     if(i==0) {
       histo = new TH1F(name, GForm("%s Test", name),
-		       100, nps*(1-delta), nps*(1+delta));
+                       100, nps*(1-delta), nps*(1+delta));
     }
     histo->Fill(nps);
   }

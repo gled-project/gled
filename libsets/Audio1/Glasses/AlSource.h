@@ -35,7 +35,7 @@ protected:
   Float_t     mConeOuterAngle; // X{GS} Ray{Cone} 7 Value(-range=>[0,360,1,1000])
   Float_t     mConeOuterGain;  // X{GS} Ray{Cone} 7 Value(-range=>[0,1,  1,1000])
 
-  UInt_t      mAlSrc;	//!
+  UInt_t      mAlSrc;   //!
 
 public:
   AlSource(const Text_t* n="AlSource", const Text_t* t=0) :

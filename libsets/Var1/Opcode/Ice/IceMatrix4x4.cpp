@@ -1,36 +1,36 @@
 //----------------------------------------------------------------------
 /**
- *	Contains code for 4x4 matrices.
- *	\file		IceMatrix4x4.cpp
- *	\author		Pierre Terdiman
- *	\date		April, 4, 2000
+ *      Contains code for 4x4 matrices.
+ *      \file           IceMatrix4x4.cpp
+ *      \author         Pierre Terdiman
+ *      \date           April, 4, 2000
  */
 //----------------------------------------------------------------------
 
 //----------------------------------------------------------------------
 /**
- *	4x4 matrix.
- *	DirectX-compliant, ie row-column order, ie m[Row][Col].
- *	Same as:
- *	m11  m12  m13  m14	first row.
- *	m21  m22  m23  m24	second row.
- *	m31  m32  m33  m34	third row.
- *	m41  m42  m43  m44	fourth row.
- *	Translation is (m41, m42, m43), (m14, m24, m34, m44) = (0, 0, 0, 1).
- *	Stored in memory as m11 m12 m13 m14 m21...
+ *      4x4 matrix.
+ *      DirectX-compliant, ie row-column order, ie m[Row][Col].
+ *      Same as:
+ *      m11  m12  m13  m14      first row.
+ *      m21  m22  m23  m24      second row.
+ *      m31  m32  m33  m34      third row.
+ *      m41  m42  m43  m44      fourth row.
+ *      Translation is (m41, m42, m43), (m14, m24, m34, m44) = (0, 0, 0, 1).
+ *      Stored in memory as m11 m12 m13 m14 m21...
  *
- *	Multiplication rules:
+ *      Multiplication rules:
  *
- *	[x'y'z'1] = [xyz1][M]
+ *      [x'y'z'1] = [xyz1][M]
  *
- *	x' = x*m11 + y*m21 + z*m31 + m41
- *	y' = x*m12 + y*m22 + z*m32 + m42
- *	z' = x*m13 + y*m23 + z*m33 + m43
- *	1' =     0 +     0 +     0 + m44
+ *      x' = x*m11 + y*m21 + z*m31 + m41
+ *      y' = x*m12 + y*m22 + z*m32 + m42
+ *      z' = x*m13 + y*m23 + z*m33 + m43
+ *      1' =     0 +     0 +     0 + m44
  *
- *	\class		Matrix4x4
- *	\author		Pierre Terdiman
- *	\version	1.0
+ *      \class          Matrix4x4
+ *      \author         Pierre Terdiman
+ *      \version        1.0
  *
  *      MT comment: This is what I'd call column major. The
  *      multiplication rules are strange, but that's what one gets
@@ -49,13 +49,13 @@ using namespace Opcode;
 
 //----------------------------------------------------------------------
 /**
- *	Inverts a PR matrix. (which only contains a rotation and a translation)
- *	This is faster and less subject to FPU errors than the generic inversion code.
+ *      Inverts a PR matrix. (which only contains a rotation and a translation)
+ *      This is faster and less subject to FPU errors than the generic inversion code.
  *
- *	\relates	Matrix4x4
- *	\fn		InvertPRMatrix(Matrix4x4& dest, const Matrix4x4& src)
- *	\param		dest	[out] destination matrix
- *	\param		src	[in]  source matrix
+ *      \relates        Matrix4x4
+ *      \fn             InvertPRMatrix(Matrix4x4& dest, const Matrix4x4& src)
+ *      \param          dest    [out] destination matrix
+ *      \param          src     [in]  source matrix
  */
 //----------------------------------------------------------------------
 ICEMATHS_API void Opcode::InvertPRMatrix(Matrix4x4& dest, const Matrix4x4& src)
@@ -112,7 +112,7 @@ Matrix4x4& Matrix4x4::Invert()
   Matrix4x4 Temp;
 
   if(fabsf(Det) < MATRIX4X4_EPSILON)
-    return *this;		// The matrix is not invertible! Singular case!
+    return *this;               // The matrix is not invertible! Singular case!
 
   float IDet = 1.0f / Det;
 

@@ -76,7 +76,7 @@ void ZGeoNode::AssertUserData()
     if (userdata->fMesh == 0) {
       TGeoVolume* vol = GetVolume();
       const TBuffer3D& buff = GetVolume()->GetShape()->
-	GetBuffer3D(TBuffer3D::kRawSizes|TBuffer3D::kRaw, false);
+        GetBuffer3D(TBuffer3D::kRawSizes|TBuffer3D::kRaw, false);
       userdata->fMesh = new GeoMesh(buff);
       userdata->bIsImported = true;
       vol->SetField(userdata);
@@ -121,12 +121,12 @@ void ZGeoNode::ImportByRegExp(const Text_t* target, TRegexp filter)
 
       // add only nodes with volume names maching filter
       if (!vname.Contains(filter)){
-	continue;
+        continue;
       }
 
       TGeoShape* s = v->GetShape();
       if(s) {
-	sname = s->GetName();
+        sname = s->GetName();
       }
     }
     insert_node(geon, holder, GForm("%s::%s", vname.Data(), sname.Data()));
@@ -167,7 +167,7 @@ void ZGeoNode::ImportUnimported(const Text_t* target)
       vname = v->GetName();
       TGeoShape* s = v->GetShape();
       if(s) {
-	sname = s->GetName();
+        sname = s->GetName();
       }
 
       GeoUserData* ud = dynamic_cast<GeoUserData*> (v->GetField());
@@ -211,7 +211,7 @@ void ZGeoNode::ImportNodes()
       vname = v->GetName();
       TGeoShape* s = v->GetShape();
       if(s) {
-	sname = s->GetName();
+        sname = s->GetName();
       }
     }
     insert_node(geon, this, GForm("%s::%s", vname, sname));
@@ -250,7 +250,7 @@ void ZGeoNode::ImportNodesWCollect()
       vname = v->GetName();
       TGeoShape* s = v->GetShape();
       if(s) {
-	sname = s->GetName();
+        sname = s->GetName();
       }
     }
 
@@ -280,7 +280,7 @@ void ZGeoNode::ImportNodesRec(Int_t depth)
 
     for(lpZGeoNode_i n=l.begin(); n!=l.end(); ++n) {
       if((*n)->mNNodes > 0)
-	(*n)->ImportNodesRec(depth - 1);
+        (*n)->ImportNodesRec(depth - 1);
     }
   }
 }
@@ -290,7 +290,7 @@ void ZGeoNode::ImportNodesRec(Int_t depth)
 /***************************************************************************/
 
 void ZGeoNode::SaveToFile(Bool_t as_top_level, Bool_t save_links,
-			  const Text_t* file)
+                          const Text_t* file)
 {
   static const Exc_t _eh("ZGeoNode::SaveToFile ");
 
@@ -391,7 +391,7 @@ void ZGeoNode::setup_color(Float_t alpha)
 /**************************************************************************/
 
 ZGeoNode* ZGeoNode::insert_node(TGeoNode* geon, ZNode* holder,
-			        const Text_t* title)
+                                const Text_t* title)
 {
   // Creates ZGeoNode object from exported TGeoNode and adds it
   // to mGlasses list.
@@ -477,7 +477,7 @@ Bool_t ZGeoNode::locate_tnode(ZGeoNode* zn, TGeoNode* cur_node)
     TIter next_node(cur_node->GetVolume()->GetNodes());
     while((n = (TGeoNode*)next_node())) {
       if (locate_tnode(zn, n)){
-	return true;
+        return true;
       }
     }
   }

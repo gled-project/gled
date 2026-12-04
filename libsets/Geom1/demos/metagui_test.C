@@ -178,7 +178,7 @@ void metagui_test()
 
   CREATE_ADD_GLASS(rot_time, TimeMaker, rot_eventor, "TimeMaker", 0);
   CREATE_ATT_GLASS(time_display, TimeScreenText, rot_time, AddClient,
-		   "TimeScreenText", 0);
+                   "TimeScreenText", 0);
   time_display->SetY(1);
   time_display->SetFormat("time: %.1f s");
   g_scene->Add(time_display);
@@ -191,7 +191,7 @@ void metagui_test()
   //--------------------------------
 
   CREATE_ATT_GLASS(clipplane, ZGlClipPlane, morphs[1], SetRnrMod,
-		   "ClipPlane", 0);
+                   "ClipPlane", 0);
   // clipplane->SetRnrSelf(false);
   // morphs[1]->MoveLF(3, 2);
 
@@ -294,7 +294,7 @@ void metagui_test()
 
     ZList* laytop = register_GledCore_layouts();
     laytop->Swallow("MetaGui", new ZGlass ("WeedView",
-					   "ZGlass(Name[12]) : MetaWeedInfo(*)"));
+                                           "ZGlass(Name[12]) : MetaWeedInfo(*)"));
 
     const Text_t* eye_name   = "Eye";
     const Text_t* shell_name = "Shell";

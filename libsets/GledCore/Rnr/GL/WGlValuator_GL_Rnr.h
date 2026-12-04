@@ -18,12 +18,12 @@ private:
   void _init();
 
 protected:
-  WGlValuator*	mWGlValuator;
+  WGlValuator*  mWGlValuator;
 
-  RnrModStore	mFontRMS;
-  RnrModStore	mFrameRMS;
+  RnrModStore   mFontRMS;
+  RnrModStore   mFrameRMS;
 
-  Bool_t	bBelowMouse;
+  Bool_t        bBelowMouse;
 
   Int_t         mX, mY;
   Double_t      mButtFac;

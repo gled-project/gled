@@ -16,7 +16,7 @@ class ZHistoDir;
 class ZHisto {
 
 protected:
-  ZHistoManager*	mManager;	//! X{gs}
+  ZHistoManager*        mManager;       //! X{gs}
 
 public:
   ZHisto(ZHistoManager* m=0) : mManager(m) {}

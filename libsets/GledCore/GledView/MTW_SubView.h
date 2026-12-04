@@ -24,16 +24,16 @@ namespace OptoStructs {
 
 struct MTW_Widths
 {
-  int	full, weed, label;
+  int   full, weed, label;
   MTW_Widths(int i=0, int j=0, int k=0) : full(i), weed(j), label(k) {}
   MTW_Widths& operator+=(MTW_Widths& r);
 };
 
 struct MTW_Vertical_Stats {
-  int   	fMaxFullW, fMaxGreedyJoinW;
-  int		fMaxOutsideLabeledW, fMaxLabelW;
-  bool		bRightLabelPair;
-  MTW_Widths	fUse;
+  int           fMaxFullW, fMaxGreedyJoinW;
+  int           fMaxOutsideLabeledW, fMaxLabelW;
+  bool          bRightLabelPair;
+  MTW_Widths    fUse;
 
   MTW_Vertical_Stats();
   void Consolidate(float max_align_grow, float max_join_grow);
@@ -41,16 +41,16 @@ struct MTW_Vertical_Stats {
 };
 
 struct MTW_Weed {
-  Fl_Widget*			fWeed;
-  GledViewNS::WeedInfo*		fWeedInfo;
+  Fl_Widget*                    fWeed;
+  GledViewNS::WeedInfo*         fWeedInfo;
 
   MTW_Weed(Fl_Widget* wee, GledViewNS::WeedInfo* wi) :
     fWeed(wee), fWeedInfo(wi) {}
   MTW_Widths GetWidths(int cell_w);
 };
 
-typedef std::list<MTW_Weed>			lMTW_Weed_t;
-typedef std::list<MTW_Weed>::iterator	lMTW_Weed_i;
+typedef std::list<MTW_Weed>                     lMTW_Weed_t;
+typedef std::list<MTW_Weed>::iterator   lMTW_Weed_i;
 
 /**************************************************************************/
 // MTW_SubView
@@ -59,11 +59,11 @@ typedef std::list<MTW_Weed>::iterator	lMTW_Weed_i;
 class MTW_SubView : public Fl_Group
 {
 protected:
-  GledNS::ClassInfo*	mClassInfo; // X{g}
-  MTW_View*		mView;	    // Access to ZGlassImg, Eye
-  lMTW_Weed_t		mWeeds;     // X{r}
-  lMTW_Weed_t		mDataWeeds; // X{r}
-  lMTW_Weed_t		mLinkWeeds; // X{r}
+  GledNS::ClassInfo*    mClassInfo; // X{g}
+  MTW_View*             mView;      // Access to ZGlassImg, Eye
+  lMTW_Weed_t           mWeeds;     // X{r}
+  lMTW_Weed_t           mDataWeeds; // X{r}
+  lMTW_Weed_t           mLinkWeeds; // X{r}
 
   static const Text_t* sTextorTooltip;
 

@@ -1,18 +1,18 @@
 //----------------------------------------------------------------------
 
 /*
- *	OPCODE - Optimized Collision Detection
- *	Copyright (C) 2001 Pierre Terdiman
- *	Homepage: http://www.codercorner.com/Opcode.htm
+ *      OPCODE - Optimized Collision Detection
+ *      Copyright (C) 2001 Pierre Terdiman
+ *      Homepage: http://www.codercorner.com/Opcode.htm
  */
 //----------------------------------------------------------------------
 
 //----------------------------------------------------------------------
 /**
- *	Contains code for tree builders.
- *	\file		OPC_TreeBuilders.h
- *	\author		Pierre Terdiman
- *	\date		March, 20, 2001
+ *      Contains code for tree builders.
+ *      \file           OPC_TreeBuilders.h
+ *      \author         Pierre Terdiman
+ *      \date           March, 20, 2001
  */
 //----------------------------------------------------------------------
 
@@ -54,42 +54,42 @@ public:
     mNbPrimitives(0),
     mNodeBase(0),
     mCount(0),
-    mNbInvalidSplits(0)	{}
+    mNbInvalidSplits(0) {}
   //! Destructor
   virtual ~AABBTreeBuilder() {}
 
   //----------------------------------------------------------------------
   /**
-   *	Computes the AABB of a set of primitives.
-   *	\param	primitives	[in] list of indices of primitives
-   *	\param	nb_prims	[in] number of indices
-   *	\param	global_box	[out] global AABB enclosing the set of input primitives
-   *	\return	true if success
+   *    Computes the AABB of a set of primitives.
+   *    \param  primitives      [in] list of indices of primitives
+   *    \param  nb_prims        [in] number of indices
+   *    \param  global_box      [out] global AABB enclosing the set of input primitives
+   *    \return true if success
    */
   //----------------------------------------------------------------------
-  virtual bool ComputeGlobalBox(const udword* primitives, udword nb_prims, AABB& global_box)	const	= 0;
+  virtual bool ComputeGlobalBox(const udword* primitives, udword nb_prims, AABB& global_box)    const   = 0;
 
   //----------------------------------------------------------------------
   /**
-   *	Computes the splitting value along a given axis for a given primitive.
-   *	\param	index		[in] index of the primitive to split
-   *	\param	axis		[in] axis index (0,1,2)
-   *	\return	splitting value
+   *    Computes the splitting value along a given axis for a given primitive.
+   *    \param  index           [in] index of the primitive to split
+   *    \param  axis            [in] axis index (0,1,2)
+   *    \return splitting value
    */
   //----------------------------------------------------------------------
   virtual float GetSplittingValue(udword index, udword axis) const = 0;
 
   //----------------------------------------------------------------------
   /**
-   *	Computes the splitting value along a given axis for a given node.
-   *	\param	primitives	[in] list of indices of primitives
-   *	\param	nb_prims	[in] number of indices
-   *	\param	global_box	[in] global AABB enclosing the set of input primitives
-   *	\param	axis		[in] axis index (0,1,2)
-   *	\return	splitting value
+   *    Computes the splitting value along a given axis for a given node.
+   *    \param  primitives      [in] list of indices of primitives
+   *    \param  nb_prims        [in] number of indices
+   *    \param  global_box      [in] global AABB enclosing the set of input primitives
+   *    \param  axis            [in] axis index (0,1,2)
+   *    \return splitting value
    */
   //----------------------------------------------------------------------
-  virtual float GetSplittingValue(const udword* primitives, udword nb_prims, const AABB& global_box, udword axis)	const
+  virtual float GetSplittingValue(const udword* primitives, udword nb_prims, const AABB& global_box, udword axis)       const
   {
     // Default split value = middle of the axis (using only the box)
     return global_box.GetCenter(axis);
@@ -97,50 +97,50 @@ public:
 
   //----------------------------------------------------------------------
   /**
-   *	Validates node subdivision. This is called each time a node is
-   *	considered for subdivision, during tree building.
-   *	\param	primitives	[in] list of indices of primitives
-   *	\param	nb_prims	[in] number of indices
-   *	\param	global_box	[in] global AABB enclosing the set of input primitives
-   *	\return	true if the node should be subdivised
+   *    Validates node subdivision. This is called each time a node is
+   *    considered for subdivision, during tree building.
+   *    \param  primitives      [in] list of indices of primitives
+   *    \param  nb_prims        [in] number of indices
+   *    \param  global_box      [in] global AABB enclosing the set of input primitives
+   *    \return true if the node should be subdivised
    */
   //----------------------------------------------------------------------
   virtual bool ValidateSubdivision(const udword* primitives, udword nb_prims, const AABB& global_box)
   {
     // Check the user-defined limit
-    if(nb_prims<=mSettings.mLimit)	return false;
+    if(nb_prims<=mSettings.mLimit)      return false;
 
     return true;
   }
 
-  BuildSettings	mSettings;	//!< Splitting rules & split limit [Opcode 1.3]
-  udword	mNbPrimitives;	//!< Total number of primitives.
-  void*		mNodeBase;	//!< Address of node pool [Opcode 1.3]
+  BuildSettings mSettings;      //!< Splitting rules & split limit [Opcode 1.3]
+  udword        mNbPrimitives;  //!< Total number of primitives.
+  void*         mNodeBase;      //!< Address of node pool [Opcode 1.3]
 
   // Stats
   void   SetCount(udword nb)      { mCount=nb;     }
   void   IncreaseCount(udword nb) { mCount+=nb;    }
   udword GetCount() const         { return mCount; }
   void   SetNbInvalidSplits(udword nb)  { mNbInvalidSplits=nb;     }
-  void   IncreaseNbInvalidSplits()	{ mNbInvalidSplits++;      }
-  udword GetNbInvalidSplits()	const	{ return mNbInvalidSplits; }
+  void   IncreaseNbInvalidSplits()      { mNbInvalidSplits++;      }
+  udword GetNbInvalidSplits()   const   { return mNbInvalidSplits; }
 
 private:
-  udword	mCount;			//!< Stats: number of nodes created
-  udword	mNbInvalidSplits;	//!< Stats: number of invalid splits
+  udword        mCount;                 //!< Stats: number of nodes created
+  udword        mNbInvalidSplits;       //!< Stats: number of invalid splits
 };
 
 class OPCODE_API AABBTreeOfVerticesBuilder : public AABBTreeBuilder
 {
 public:
   //! Constructor
-  AABBTreeOfVerticesBuilder() : mVertexArray(0)	{}
+  AABBTreeOfVerticesBuilder() : mVertexArray(0) {}
   //! Destructor
   virtual ~AABBTreeOfVerticesBuilder() {}
 
-  override(AABBTreeBuilder) bool  ComputeGlobalBox(const udword* primitives, udword nb_prims, AABB& global_box)	const;
-  override(AABBTreeBuilder) float GetSplittingValue(udword index, udword axis)									const;
-  override(AABBTreeBuilder) float GetSplittingValue(const udword* primitives, udword nb_prims, const AABB& global_box, udword axis)	const;
+  override(AABBTreeBuilder) bool  ComputeGlobalBox(const udword* primitives, udword nb_prims, AABB& global_box) const;
+  override(AABBTreeBuilder) float GetSplittingValue(udword index, udword axis)                                                                  const;
+  override(AABBTreeBuilder) float GetSplittingValue(const udword* primitives, udword nb_prims, const AABB& global_box, udword axis)     const;
 
   const Point*  mVertexArray;  //!< Shortcut to an app-controlled array of vertices.
 };
@@ -153,7 +153,7 @@ public:
   //! Destructor
   virtual ~AABBTreeOfAABBsBuilder() {}
 
-  override(AABBTreeBuilder) bool  ComputeGlobalBox(const udword* primitives, udword nb_prims, AABB& global_box)	const;
+  override(AABBTreeBuilder) bool  ComputeGlobalBox(const udword* primitives, udword nb_prims, AABB& global_box) const;
   override(AABBTreeBuilder) float GetSplittingValue(udword index, udword axis) const;
 
   const AABB*  mAABBArray;  //!< Shortcut to an app-controlled array of AABBs.
@@ -167,11 +167,11 @@ public:
   //! Destructor
   virtual ~AABBTreeOfTrianglesBuilder() {}
 
-  override(AABBTreeBuilder) bool  ComputeGlobalBox(const udword* primitives, udword nb_prims, AABB& global_box)	const;
+  override(AABBTreeBuilder) bool  ComputeGlobalBox(const udword* primitives, udword nb_prims, AABB& global_box) const;
   override(AABBTreeBuilder) float GetSplittingValue(udword index, udword axis) const;
   override(AABBTreeBuilder) float GetSplittingValue(const udword* primitives, udword nb_prims, const AABB& global_box, udword axis) const;
 
-  const MeshInterface*  mIMesh;	//!< Shortcut to an app-controlled mesh interface
+  const MeshInterface*  mIMesh; //!< Shortcut to an app-controlled mesh interface
 };
 
 

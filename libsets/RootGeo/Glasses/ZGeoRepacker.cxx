@@ -57,7 +57,7 @@ void ZGeoRepacker::repack_geometry(ZGeoNode* zgnode, TGeoVolume* parent_volume)
   tnode = zgnode->GetTNode();
   if(tnode == 0) {
     printf("Null node for %s; assuming it's a holder and descending.\n",
-	   zgnode->Identify().Data());
+           zgnode->Identify().Data());
 
     recurse_p = true;
     tvolume = parent_volume;
@@ -119,7 +119,7 @@ ZGeoRepacker::dump_shape_tree(ZGeoNode* zgnode, TGeoShapeExtract* parent)
   tnode = zgnode->GetTNode();
   if(tnode == 0) {
     printf("Null node for %s; assuming it's a holder and descending.\n",
-	   zgnode->Identify().Data());
+           zgnode->Identify().Data());
     goto do_dump;
   }
 
@@ -137,7 +137,7 @@ do_dump:
   trans *= zgnode->RefTrans();
 
   TGeoShapeExtract* gse = new TGeoShapeExtract(zgnode->GetName(),
-					       zgnode->GetTitle());
+                                               zgnode->GetTitle());
   gse->SetTrans(trans.Array());
   gse->SetRGBA (zgnode->PtrColor()->array());
   gse->mRnrSelf     = zgnode->GetRnrSelf();

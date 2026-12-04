@@ -26,7 +26,7 @@ using namespace gled;
 GMutex::GMutex(Init_e e)
 {
   // This can't fail ... so says the pthread man
-  pthread_mutexattr_t	attr;
+  pthread_mutexattr_t   attr;
   pthread_mutexattr_init(&attr);
   switch(e) {
   case fast:
@@ -53,9 +53,9 @@ GMutex::Lock_e GMutex::Lock()
 {
   int ret = pthread_mutex_lock(&mMut);
   switch(ret) {
-  case 0:	return ok;
-  case EDEADLK:	return deadlock;
-  default:	return bad_init;
+  case 0:       return ok;
+  case EDEADLK: return deadlock;
+  default:      return bad_init;
   }
 }
 
@@ -63,9 +63,9 @@ GMutex::Lock_e GMutex::TryLock()
 {
   int ret = pthread_mutex_trylock(&mMut);
   switch(ret) {
-  case 0:	return ok;
-  case EBUSY:	return busy;
-  default:	return bad_init;
+  case 0:       return ok;
+  case EBUSY:   return busy;
+  default:      return bad_init;
   }
 }
 
@@ -73,9 +73,9 @@ GMutex::Lock_e GMutex::Unlock()
 {
   int ret = pthread_mutex_unlock(&mMut);
   switch(ret) {
-  case 0:	return ok;
-  case EPERM:	return perm_fail;
-  default:	return bad_init;
+  case 0:       return ok;
+  case EPERM:   return perm_fail;
+  default:      return bad_init;
   }
 }
 

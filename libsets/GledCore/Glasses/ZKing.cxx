@@ -70,13 +70,13 @@ void ZKing::BlessMIR(ZMIR& mir)
   if(mir.fBeta) {
     if(mir.fBetaID > mMaxID) {
       throw(_eh + GForm("beta '%s', id=%d: dependency check failed.",
-			mir.fBeta->GetName(), mir.fBetaID));
+                        mir.fBeta->GetName(), mir.fBetaID));
     }
   }
   if(mir.fGamma) {
     if(mir.fGammaID > mMaxID) {
       throw(_eh + GForm("gamma '%s', id=%d: dependency check failed.",
-			    mir.fGamma->GetName(), mir.fGammaID));
+                            mir.fGamma->GetName(), mir.fGammaID));
     }
   }
 
@@ -212,8 +212,8 @@ void ZKing::reflect_queen(ZQueen* queen_to_mirror, SaturnInfo* moon)
       queen_to_mirror->add_reflector(moon);
       queen_to_mirror->WriteUnlock();
       ISdebug(0, GForm("%s Sending queen '%s' to moon '%s'; length=%d",
-		       _eh.Data(), queen_to_mirror->GetName(),
-		       moon->GetName(), mir->Length()));
+                       _eh.Data(), queen_to_mirror->GetName(),
+                       moon->GetName(), mir->Length()));
       mSaturn->PostMIR(mir);
       moon->hQueens.insert(queen_to_mirror);
 
@@ -228,7 +228,7 @@ void ZKing::reflect_queen(ZQueen* queen_to_mirror, SaturnInfo* moon)
       queen_to_mirror->add_reflector(moon);
       // Request_mirror
       std::unique_ptr<ZMIR> mir(S_reflect_queen(queen_to_mirror,
-					 mSaturn->GetSaturnInfo()));
+                                         mSaturn->GetSaturnInfo()));
       mir->SetCaller(mSaturn->GetSaturnInfo());
       mir->SetRecipient(mSaturn->GetSaturnInfo()->GetMaster());
       mSaturn->PostMIR(mir);
@@ -259,7 +259,7 @@ void ZKing::activate_queen(ZQueen* queen)
   queen->SetAwaitingSceptre(false);
 
   ISmess(GForm("%s queen '%s' arrived for king '%s'",
-	       _eh.Data(), queen->GetName(), GetName()));
+               _eh.Data(), queen->GetName(), GetName()));
 
   mSaturn->RefQueenLoadCnd().Lock();
   mSaturn->SetQueenLoadNum(mSaturn->GetQueenLoadNum() - 1);

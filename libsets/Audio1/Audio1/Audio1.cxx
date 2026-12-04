@@ -20,23 +20,23 @@ void Audio1::CheckAlError(const Exc_t& eh)
     switch (err)
     {
       case AL_INVALID_NAME:
-	ISerr(eh + "Invalid name parameter.");
-	break;
+        ISerr(eh + "Invalid name parameter.");
+        break;
       case AL_INVALID_ENUM:
-	ISerr(eh + "Invalid parameter.");
-	break;
+        ISerr(eh + "Invalid parameter.");
+        break;
       case AL_INVALID_VALUE:
-	ISerr(eh + "Invalid enum parameter value.");
-	break;
+        ISerr(eh + "Invalid enum parameter value.");
+        break;
       case AL_INVALID_OPERATION:
-	ISerr(eh + "Illegal call.");
-	break;
+        ISerr(eh + "Illegal call.");
+        break;
       case AL_OUT_OF_MEMORY:
-	ISerr(eh + "Unable to allocate memory.");
-	break;
+        ISerr(eh + "Unable to allocate memory.");
+        break;
       default:
-	ISerr(eh + "Unknown error.");
-	break;
+        ISerr(eh + "Unknown error.");
+        break;
     }
   }
 }

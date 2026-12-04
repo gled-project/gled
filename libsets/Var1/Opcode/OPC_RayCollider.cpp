@@ -1,129 +1,129 @@
 //----------------------------------------------------------------------
 /*
- *	OPCODE - Optimized Collision Detection
- *	Copyright (C) 2001 Pierre Terdiman
- *	Homepage: http://www.codercorner.com/Opcode.htm
+ *      OPCODE - Optimized Collision Detection
+ *      Copyright (C) 2001 Pierre Terdiman
+ *      Homepage: http://www.codercorner.com/Opcode.htm
  */
 //----------------------------------------------------------------------
 
 //----------------------------------------------------------------------
 /**
- *	Contains code for a ray collider.
- *	\file		OPC_RayCollider.cpp
- *	\author		Pierre Terdiman
- *	\date		June, 2, 2001
+ *      Contains code for a ray collider.
+ *      \file           OPC_RayCollider.cpp
+ *      \author         Pierre Terdiman
+ *      \date           June, 2, 2001
  */
 //----------------------------------------------------------------------
 
 //----------------------------------------------------------------------
 /**
- *	Contains a ray-vs-tree collider.
- *	This class performs a stabbing query on an AABB tree, i.e. does a ray-mesh collision.
+ *      Contains a ray-vs-tree collider.
+ *      This class performs a stabbing query on an AABB tree, i.e. does a ray-mesh collision.
  *
- *	HIGHER DISTANCE BOUND:
+ *      HIGHER DISTANCE BOUND:
  *      =====================
  *
- *	If P0 and P1 are two 3D points, let's define:
- *	- d = distance between P0 and P1
- *	- Origin	= P0
- *	- Direction	= (P1 - P0) / d = normalized direction vector
- *	- A parameter t such as a point P on the line (P0,P1) is P = Origin + t * Direction
- *	- t = 0  -->  P = P0
- *	- t = d  -->  P = P1
+ *      If P0 and P1 are two 3D points, let's define:
+ *      - d = distance between P0 and P1
+ *      - Origin        = P0
+ *      - Direction     = (P1 - P0) / d = normalized direction vector
+ *      - A parameter t such as a point P on the line (P0,P1) is P = Origin + t * Direction
+ *      - t = 0  -->  P = P0
+ *      - t = d  -->  P = P1
  *
- *	Then we can define a general "ray" as:
+ *      Then we can define a general "ray" as:
  *
- *		struct Ray
- *		{
- *			Point	Origin;
- *			Point	Direction;
- *		};
+ *              struct Ray
+ *              {
+ *                      Point   Origin;
+ *                      Point   Direction;
+ *              };
  *
- *	But it actually maps three different things:
- *	- a segment,   when 0 <= t <= d
- *	- a half-line, when 0 <= t < +infinity, or -infinity < t <= d
- *	- a line,      when -infinity < t < +infinity
+ *      But it actually maps three different things:
+ *      - a segment,   when 0 <= t <= d
+ *      - a half-line, when 0 <= t < +infinity, or -infinity < t <= d
+ *      - a line,      when -infinity < t < +infinity
  *
- *	In Opcode, we support segment queries, which yield half-line queries by
+ *      In Opcode, we support segment queries, which yield half-line queries by
  *      setting d = +infinity. We don't support line-queries. If you need them,
  *      shift the origin along the ray by an appropriate margin.
  *
- *	In short, the lower bound is always 0, and you can setup the higher
+ *      In short, the lower bound is always 0, and you can setup the higher
  *      bound "d" with RayCollider::SetMaxDist().
  *
- *	Query	|segment		|half-line	|line
- *	--------|-----------------------|---------------|----------------
- *	Usages	|-shadow feelers	|-raytracing	|-
- *		|-sweep tests		|-in/out tests	|
+ *      Query   |segment                |half-line      |line
+ *      --------|-----------------------|---------------|----------------
+ *      Usages  |-shadow feelers        |-raytracing    |-
+ *              |-sweep tests           |-in/out tests  |
  *
- *	FIRST CONTACT:
+ *      FIRST CONTACT:
  *      =============
  *
- *	- You can setup "first contact" mode or "all contacts" mode with
+ *      - You can setup "first contact" mode or "all contacts" mode with
  *        RayCollider::SetFirstContact().
- *	- In "first contact" mode we return as soon as the ray hits one face.
+ *      - In "first contact" mode we return as soon as the ray hits one face.
  *        If can be useful e.g. for shadow feelers, where you want to know
  *        whether the path to the light is free or not (a boolean answer is enough).
- *	- In "all contacts" mode we return all faces hit by the ray.
+ *      - In "all contacts" mode we return all faces hit by the ray.
  *
- *	TEMPORAL COHERENCE:
+ *      TEMPORAL COHERENCE:
  *      ==================
  *
- *	- You can enable or disable temporal coherence with
+ *      - You can enable or disable temporal coherence with
  *        RayCollider::SetTemporalCoherence().
- *	- It currently only works in "first contact" mode.
+ *      - It currently only works in "first contact" mode.
  *        MT, 2.5.2009: Why? This really should not matter, as the triangle index
  *        is passed in by the user ... and is thus selected by the user.
  *        This condition has been commented out in InitQuery().
  *
- *	- If temporal coherence is enabled, the previously hit triangle is
+ *      - If temporal coherence is enabled, the previously hit triangle is
  *        cached during the first query. Then, next queries start by colliding
  *        the ray against the cached triangle. If they still collide, we
  *        return immediately.
  *
- *	CLOSEST HIT:
+ *      CLOSEST HIT:
  *      ===========
  *
- *	- You can enable or disable "closest hit" with RayCollider::SetClosestHit().
- *	- It currently only works in "all contacts" mode.
- *	- If closest hit is enabled, only the one hit (closest so far)
- *	  is stored during traversal.
+ *      - You can enable or disable "closest hit" with RayCollider::SetClosestHit().
+ *      - It currently only works in "all contacts" mode.
+ *      - If closest hit is enabled, only the one hit (closest so far)
+ *        is stored during traversal.
  *
- *	BACKFACE CULLING:
+ *      BACKFACE CULLING:
  *      ================
  *
- *	- You can enable or disable backface culling with RayCollider::SetCulling().
- *	- If culling is enabled, ray will not hit back faces (only front faces).
- *		
+ *      - You can enable or disable backface culling with RayCollider::SetCulling().
+ *      - If culling is enabled, ray will not hit back faces (only front faces).
+ *              
  *
  *
- *	\class		RayCollider
- *	\author		Pierre Terdiman
- *	\version	1.3
- *	\date		June, 2, 2001
+ *      \class          RayCollider
+ *      \author         Pierre Terdiman
+ *      \version        1.3
+ *      \date           June, 2, 2001
  */
 //----------------------------------------------------------------------
 
 //----------------------------------------------------------------------
 /**
- *	This class describes a face hit by a ray or segment.
- *	This is a particular class dedicated to stabbing queries.
+ *      This class describes a face hit by a ray or segment.
+ *      This is a particular class dedicated to stabbing queries.
  *
- *	\class		CollisionFace
- *	\author		Pierre Terdiman
- *	\version	1.3
- *	\date		March, 20, 2001
+ *      \class          CollisionFace
+ *      \author         Pierre Terdiman
+ *      \version        1.3
+ *      \date           March, 20, 2001
  */
 //----------------------------------------------------------------------
 
 //----------------------------------------------------------------------
 /**
- *	This class is a dedicated collection of CollisionFace.
+ *      This class is a dedicated collection of CollisionFace.
  *
- *	\class		CollisionFaces
- *	\author		Pierre Terdiman
- *	\version	1.3
- *	\date		March, 20, 2001
+ *      \class          CollisionFaces
+ *      \author         Pierre Terdiman
+ *      \version        1.3
+ *      \date           March, 20, 2001
  */
 //----------------------------------------------------------------------
 
@@ -151,9 +151,9 @@ using namespace Opcode;
   if(mHitCallback) (mHitCallback)(mStabbedFace, mUserData);
 
 #define UPDATE_CACHE                    \
-  if(cache && GetContactStatus())	\
+  if(cache && GetContactStatus())       \
   {                                     \
-    *cache	= mStabbedFace.mFaceID; \
+    *cache      = mStabbedFace.mFaceID; \
   }
 
 #else
@@ -184,15 +184,15 @@ using namespace Opcode;
   if(cache && GetContactStatus() && mStabbedFaces)            \
   {                                                           \
     const CollisionFace* Current = mStabbedFaces->GetFaces(); \
-    if(Current)	*cache	= Current->mFaceID;                   \
-    else	*cache	= OPC_INVALID_ID;                     \
+    if(Current) *cache  = Current->mFaceID;                   \
+    else        *cache  = OPC_INVALID_ID;                     \
   }
 
 #endif
 
 #define SEGMENT_PRIM(prim_index, flag)                                  \
   /* Request vertices from the app */                                   \
-  VertexPointers VP;	mIMesh->GetTriangle(VP, prim_index);            \
+  VertexPointers VP;    mIMesh->GetTriangle(VP, prim_index);            \
                                                                         \
   /* Perform ray-tri overlap test and return */                         \
   if(RayTriOverlap(*VP.Vertex[0], *VP.Vertex[1], *VP.Vertex[2]))        \
@@ -207,7 +207,7 @@ using namespace Opcode;
 
 #define RAY_PRIM(prim_index, flag)                                      \
   /* Request vertices from the app */                                   \
-  VertexPointers VP;	mIMesh->GetTriangle(VP, prim_index);            \
+  VertexPointers VP;    mIMesh->GetTriangle(VP, prim_index);            \
                                                                         \
   /* Perform ray-tri overlap test and return */                         \
   if(RayTriOverlap(*VP.Vertex[0], *VP.Vertex[1], *VP.Vertex[2]))        \
@@ -218,27 +218,27 @@ using namespace Opcode;
 
 //----------------------------------------------------------------------
 /**
- *	Constructor.
+ *      Constructor.
  */
 //----------------------------------------------------------------------
 RayCollider::RayCollider() :
-  mNbRayBVTests		(0),
-  mNbRayPrimTests	(0),
-  mNbIntersections	(0),
-  mCulling		(true),
+  mNbRayBVTests         (0),
+  mNbRayPrimTests       (0),
+  mNbIntersections      (0),
+  mCulling              (true),
 #ifdef OPC_RAYHIT_CALLBACK
-  mHitCallback		(0),
-  mUserData		(0),
+  mHitCallback          (0),
+  mUserData             (0),
 #else
-  mClosestHit		(false),
-  mStabbedFaces		(0),
+  mClosestHit           (false),
+  mStabbedFaces         (0),
 #endif
-  mMaxDist		(MAX_FLOAT)
+  mMaxDist              (MAX_FLOAT)
 {}
 
 //----------------------------------------------------------------------
 /**
- *	Destructor.
+ *      Destructor.
  */
 //----------------------------------------------------------------------
 RayCollider::~RayCollider()
@@ -246,9 +246,9 @@ RayCollider::~RayCollider()
 
 //----------------------------------------------------------------------
 /**
- *	Validates current settings. You should call this method after
- *	all the settings and callbacks have been defined.
- *	\return	0 if everything is ok, else a string describing the problem
+ *      Validates current settings. You should call this method after
+ *      all the settings and callbacks have been defined.
+ *      \return 0 if everything is ok, else a string describing the problem
  */
 //----------------------------------------------------------------------
 const char* RayCollider::ValidateSettings()
@@ -272,17 +272,17 @@ const char* RayCollider::ValidateSettings()
 
 //----------------------------------------------------------------------
 /**
- *	Generic stabbing query for generic OPCODE models. After the call,
+ *      Generic stabbing query for generic OPCODE models. After the call,
  *      access the results:
- *	- with GetContactStatus()
- *	- in the user-provided destination array
+ *      - with GetContactStatus()
+ *      - in the user-provided destination array
  *
- *	\param		world_ray	[in] stabbing ray in world space
- *	\param		model		[in] Opcode model to collide with
- *	\param		world		[in] model's world matrix, or 0
- *	\param		cache		[in] a possibly cached face index, or 0
- *	\return		true if success
- *	\warning	SCALE NOT SUPPORTED. The matrices must contain
+ *      \param          world_ray       [in] stabbing ray in world space
+ *      \param          model           [in] Opcode model to collide with
+ *      \param          world           [in] model's world matrix, or 0
+ *      \param          cache           [in] a possibly cached face index, or 0
+ *      \return         true if success
+ *      \warning        SCALE NOT SUPPORTED. The matrices must contain
  *                      rotation & translation parts only.
  */
 //----------------------------------------------------------------------
@@ -302,20 +302,20 @@ bool RayCollider::Collide(const Ray& world_ray,   const Model& model,
       const AABBQuantizedNoLeafTree* Tree = (const AABBQuantizedNoLeafTree*)model.GetTree();
 
       // Setup dequantization coeffs
-      mCenterCoeff	= Tree->mCenterCoeff;
-      mExtentsCoeff	= Tree->mExtentsCoeff;
+      mCenterCoeff      = Tree->mCenterCoeff;
+      mExtentsCoeff     = Tree->mExtentsCoeff;
 
       // Perform stabbing query
-      if(IR(mMaxDist)!=IEEE_MAX_FLOAT)	_SegmentStab(Tree->GetNodes());
-      else				_RayStab(Tree->GetNodes());
+      if(IR(mMaxDist)!=IEEE_MAX_FLOAT)  _SegmentStab(Tree->GetNodes());
+      else                              _RayStab(Tree->GetNodes());
     }
     else
     {
       const AABBNoLeafTree* Tree = (const AABBNoLeafTree*)model.GetTree();
 
       // Perform stabbing query
-      if(IR(mMaxDist)!=IEEE_MAX_FLOAT)	_SegmentStab(Tree->GetNodes());
-      else				_RayStab(Tree->GetNodes());
+      if(IR(mMaxDist)!=IEEE_MAX_FLOAT)  _SegmentStab(Tree->GetNodes());
+      else                              _RayStab(Tree->GetNodes());
     }
   }
   else
@@ -325,20 +325,20 @@ bool RayCollider::Collide(const Ray& world_ray,   const Model& model,
       const AABBQuantizedTree* Tree = (const AABBQuantizedTree*)model.GetTree();
 
       // Setup dequantization coeffs
-      mCenterCoeff	= Tree->mCenterCoeff;
-      mExtentsCoeff	= Tree->mExtentsCoeff;
+      mCenterCoeff      = Tree->mCenterCoeff;
+      mExtentsCoeff     = Tree->mExtentsCoeff;
 
       // Perform stabbing query
-      if(IR(mMaxDist)!=IEEE_MAX_FLOAT)	_SegmentStab(Tree->GetNodes());
-      else				_RayStab(Tree->GetNodes());
+      if(IR(mMaxDist)!=IEEE_MAX_FLOAT)  _SegmentStab(Tree->GetNodes());
+      else                              _RayStab(Tree->GetNodes());
     }
     else
     {
       const AABBCollisionTree* Tree = (const AABBCollisionTree*)model.GetTree();
 
       // Perform stabbing query
-      if(IR(mMaxDist)!=IEEE_MAX_FLOAT)	_SegmentStab(Tree->GetNodes());
-      else				_RayStab(Tree->GetNodes());
+      if(IR(mMaxDist)!=IEEE_MAX_FLOAT)  _SegmentStab(Tree->GetNodes());
+      else                              _RayStab(Tree->GetNodes());
     }
   }
 
@@ -349,47 +349,47 @@ bool RayCollider::Collide(const Ray& world_ray,   const Model& model,
 
 //----------------------------------------------------------------------
 /**
- *	Format information about the last query.
+ *      Format information about the last query.
  *
- *	\param		ray	[in] stabbing ray in world space
- *	\return		string containg information about last query
+ *      \param          ray     [in] stabbing ray in world space
+ *      \return         string containg information about last query
  */
 //----------------------------------------------------------------------
 std::string RayCollider::CollideInfo(bool status, const Ray& ray)
 {
   char buf[256];
   sprintf(buf, "Ray-Collide-Info: status=%s, nfaces=%d, nbvt=%d, nprt=%d, ni=%d\n"
-	  "  ray_orig = %6.2f, %6.2f, %6.2f; ray_dir = %6.2f, %6.2f, %6.2f.",
-	  status ? "ok" : "failed", mStabbedFaces->GetNbFaces(),
-	  mNbRayBVTests, mNbRayPrimTests, mNbIntersections,
-	  ray.mOrig.x, ray.mOrig.y, ray.mOrig.z,
-	  ray.mDir.x, ray.mDir.y, ray.mDir.z);
+          "  ray_orig = %6.2f, %6.2f, %6.2f; ray_dir = %6.2f, %6.2f, %6.2f.",
+          status ? "ok" : "failed", mStabbedFaces->GetNbFaces(),
+          mNbRayBVTests, mNbRayPrimTests, mNbIntersections,
+          ray.mOrig.x, ray.mOrig.y, ray.mOrig.z,
+          ray.mDir.x, ray.mDir.y, ray.mDir.z);
   return std::string(buf);
 }
 
 //----------------------------------------------------------------------
 /**
- *	Initializes a stabbing query :
- *	- reset stats & contact status
- *	- compute ray in local space
- *	- check temporal coherence
+ *      Initializes a stabbing query :
+ *      - reset stats & contact status
+ *      - compute ray in local space
+ *      - check temporal coherence
  *
- *	\param		world_ray	[in] stabbing ray in world space
- *	\param		world		[in] object's world matrix, or 0
- *	\param		face_id		[in] index of previously stabbed triangle
- *	\return		true if we can return immediately
- *	\warning	SCALE NOT SUPPORTED. The matrix must contain rotation & translation parts only.
+ *      \param          world_ray       [in] stabbing ray in world space
+ *      \param          world           [in] object's world matrix, or 0
+ *      \param          face_id         [in] index of previously stabbed triangle
+ *      \return         true if we can return immediately
+ *      \warning        SCALE NOT SUPPORTED. The matrix must contain rotation & translation parts only.
  */
 //----------------------------------------------------------------------
 bool RayCollider::InitQuery(const Ray& world_ray, const Matrix4x4* world, udword* face_id)
 {
   // Reset stats & contact status
   Collider::InitQuery();
-  mNbRayBVTests		= 0;
-  mNbRayPrimTests	= 0;
-  mNbIntersections	= 0;
+  mNbRayBVTests         = 0;
+  mNbRayPrimTests       = 0;
+  mNbIntersections      = 0;
 #ifndef OPC_RAYHIT_CALLBACK
-  if(mStabbedFaces)	mStabbedFaces->Reset();
+  if(mStabbedFaces)     mStabbedFaces->Reset();
 #endif
 
   // Compute ray in local space
@@ -405,8 +405,8 @@ bool RayCollider::InitQuery(const Ray& world_ray, const Matrix4x4* world, udword
   }
   else
   {
-    mDir	= world_ray.mDir;
-    mOrigin	= world_ray.mOrig;
+    mDir        = world_ray.mDir;
+    mOrigin     = world_ray.mOrig;
   }
 
   // 4) Special case: 1-triangle meshes [Opcode 1.3]
@@ -451,12 +451,12 @@ bool RayCollider::InitQuery(const Ray& world_ray, const Matrix4x4* world, udword
   else
   {
     // For Ray-AABB overlap
-    //	udword x = SIR(mDir.x)-1;
-    //	udword y = SIR(mDir.y)-1;
-    //	udword z = SIR(mDir.z)-1;
-    //	mData.x = FR(x);
-    //	mData.y = FR(y);
-    //	mData.z = FR(z);
+    //  udword x = SIR(mDir.x)-1;
+    //  udword y = SIR(mDir.y)-1;
+    //  udword z = SIR(mDir.z)-1;
+    //  mData.x = FR(x);
+    //  mData.y = FR(y);
+    //  mData.z = FR(z);
 
     // Precompute mFDir;
     mFDir.x = fabsf(mDir.x);
@@ -469,11 +469,11 @@ bool RayCollider::InitQuery(const Ray& world_ray, const Matrix4x4* world, udword
 
 //----------------------------------------------------------------------
 /**
- *	Stabbing query for vanilla AABB trees.
- *	\param		world_ray		[in] stabbing ray in world space
- *	\param		tree			[in] AABB tree
- *	\param		box_indices		[out] indices of stabbed boxes
- *	\return		true if success
+ *      Stabbing query for vanilla AABB trees.
+ *      \param          world_ray               [in] stabbing ray in world space
+ *      \param          tree                    [in] AABB tree
+ *      \param          box_indices             [out] indices of stabbed boxes
+ *      \return         true if success
  */
 //----------------------------------------------------------------------
 bool RayCollider::Collide(const Ray& world_ray, const AABBTree* tree, Container& box_indices)
@@ -486,15 +486,15 @@ bool RayCollider::Collide(const Ray& world_ray, const AABBTree* tree, Container&
   ASSERT( !(FirstContactEnabled() && TemporalCoherenceEnabled()) );
 
   // Checkings
-  if(!tree)			return false;
+  if(!tree)                     return false;
 
   // Init collision query
   // Basically this is only called to initialize precomputed data
-  if(InitQuery(world_ray))	return true;
+  if(InitQuery(world_ray))      return true;
 
   // Perform stabbing query
-  if(IR(mMaxDist)!=IEEE_MAX_FLOAT)	_SegmentStab(tree, box_indices);
-  else					_RayStab(tree, box_indices);
+  if(IR(mMaxDist)!=IEEE_MAX_FLOAT)      _SegmentStab(tree, box_indices);
+  else                                  _RayStab(tree, box_indices);
 
   return true;
 }
@@ -502,8 +502,8 @@ bool RayCollider::Collide(const Ray& world_ray, const AABBTree* tree, Container&
 
 //----------------------------------------------------------------------
 /**
- *	Recursive stabbing query for normal AABB trees.
- *	\param		node	[in] current collision node
+ *      Recursive stabbing query for normal AABB trees.
+ *      \param          node    [in] current collision node
  */
 //----------------------------------------------------------------------
 void RayCollider::_SegmentStab(const AABBCollisionNode* node)
@@ -527,8 +527,8 @@ void RayCollider::_SegmentStab(const AABBCollisionNode* node)
 
 //----------------------------------------------------------------------
 /**
- *	Recursive stabbing query for quantized AABB trees.
- *	\param		node	[in] current collision node
+ *      Recursive stabbing query for quantized AABB trees.
+ *      \param          node    [in] current collision node
  */
 //----------------------------------------------------------------------
 void RayCollider::_SegmentStab(const AABBQuantizedNode* node)
@@ -539,7 +539,7 @@ void RayCollider::_SegmentStab(const AABBQuantizedNode* node)
   const Point Extents(float(Box.mExtents[0]) * mExtentsCoeff.x, float(Box.mExtents[1]) * mExtentsCoeff.y, float(Box.mExtents[2]) * mExtentsCoeff.z);
 
   // Perform Segment-AABB overlap test
-  if(!SegmentAABBOverlap(Center, Extents))	return;
+  if(!SegmentAABBOverlap(Center, Extents))      return;
 
   if(node->IsLeaf())
   {
@@ -557,14 +557,14 @@ void RayCollider::_SegmentStab(const AABBQuantizedNode* node)
 
 //----------------------------------------------------------------------
 /**
- *	Recursive stabbing query for no-leaf AABB trees.
- *	\param		node	[in] current collision node
+ *      Recursive stabbing query for no-leaf AABB trees.
+ *      \param          node    [in] current collision node
  */
 //----------------------------------------------------------------------
 void RayCollider::_SegmentStab(const AABBNoLeafNode* node)
 {
   // Perform Segment-AABB overlap test
-  if(!SegmentAABBOverlap(node->mAABB.mCenter, node->mAABB.mExtents))	return;
+  if(!SegmentAABBOverlap(node->mAABB.mCenter, node->mAABB.mExtents))    return;
 
   if(node->HasPosLeaf())
   {
@@ -583,8 +583,8 @@ void RayCollider::_SegmentStab(const AABBNoLeafNode* node)
 
 //----------------------------------------------------------------------
 /**
- *	Recursive stabbing query for quantized no-leaf AABB trees.
- *	\param		node	[in] current collision node
+ *      Recursive stabbing query for quantized no-leaf AABB trees.
+ *      \param          node    [in] current collision node
  */
 //----------------------------------------------------------------------
 void RayCollider::_SegmentStab(const AABBQuantizedNoLeafNode* node)
@@ -595,7 +595,7 @@ void RayCollider::_SegmentStab(const AABBQuantizedNoLeafNode* node)
   const Point Extents(float(Box.mExtents[0]) * mExtentsCoeff.x, float(Box.mExtents[1]) * mExtentsCoeff.y, float(Box.mExtents[2]) * mExtentsCoeff.z);
 
   // Perform Segment-AABB overlap test
-  if(!SegmentAABBOverlap(Center, Extents))	return;
+  if(!SegmentAABBOverlap(Center, Extents))      return;
 
   if(node->HasPosLeaf())
   {
@@ -614,9 +614,9 @@ void RayCollider::_SegmentStab(const AABBQuantizedNoLeafNode* node)
 
 //----------------------------------------------------------------------
 /**
- *	Recursive stabbing query for vanilla AABB trees.
- *	\param		node		[in] current collision node
- *	\param		box_indices	[out] indices of stabbed boxes
+ *      Recursive stabbing query for vanilla AABB trees.
+ *      \param          node            [in] current collision node
+ *      \param          box_indices     [out] indices of stabbed boxes
  */
 //----------------------------------------------------------------------
 void RayCollider::_SegmentStab(const AABBTreeNode* node, Container& box_indices)
@@ -625,7 +625,7 @@ void RayCollider::_SegmentStab(const AABBTreeNode* node, Container& box_indices)
   Point Center, Extents;
   node->GetAABB()->GetCenter(Center);
   node->GetAABB()->GetExtents(Extents);
-  if(!SegmentAABBOverlap(Center, Extents))	return;
+  if(!SegmentAABBOverlap(Center, Extents))      return;
 
   if(node->IsLeaf())
   {
@@ -640,8 +640,8 @@ void RayCollider::_SegmentStab(const AABBTreeNode* node, Container& box_indices)
 
 //----------------------------------------------------------------------
 /**
- *	Recursive stabbing query for normal AABB trees.
- *	\param		node	[in] current collision node
+ *      Recursive stabbing query for normal AABB trees.
+ *      \param          node    [in] current collision node
  */
 //----------------------------------------------------------------------
 void RayCollider::_RayStab(const AABBCollisionNode* node)
@@ -665,8 +665,8 @@ void RayCollider::_RayStab(const AABBCollisionNode* node)
 
 //----------------------------------------------------------------------
 /**
- *	Recursive stabbing query for quantized AABB trees.
- *	\param		node	[in] current collision node
+ *      Recursive stabbing query for quantized AABB trees.
+ *      \param          node    [in] current collision node
  */
 //----------------------------------------------------------------------
 void RayCollider::_RayStab(const AABBQuantizedNode* node)
@@ -677,7 +677,7 @@ void RayCollider::_RayStab(const AABBQuantizedNode* node)
   const Point Extents(float(Box.mExtents[0]) * mExtentsCoeff.x, float(Box.mExtents[1]) * mExtentsCoeff.y, float(Box.mExtents[2]) * mExtentsCoeff.z);
 
   // Perform Ray-AABB overlap test
-  if(!RayAABBOverlap(Center, Extents))	return;
+  if(!RayAABBOverlap(Center, Extents))  return;
 
   if(node->IsLeaf())
   {
@@ -695,8 +695,8 @@ void RayCollider::_RayStab(const AABBQuantizedNode* node)
 
 //----------------------------------------------------------------------
 /**
- *	Recursive stabbing query for no-leaf AABB trees.
- *	\param		node	[in] current collision node
+ *      Recursive stabbing query for no-leaf AABB trees.
+ *      \param          node    [in] current collision node
  */
 //----------------------------------------------------------------------
 void RayCollider::_RayStab(const AABBNoLeafNode* node)
@@ -721,8 +721,8 @@ void RayCollider::_RayStab(const AABBNoLeafNode* node)
 
 //----------------------------------------------------------------------
 /**
- *	Recursive stabbing query for quantized no-leaf AABB trees.
- *	\param		node	[in] current collision node
+ *      Recursive stabbing query for quantized no-leaf AABB trees.
+ *      \param          node    [in] current collision node
  */
 //----------------------------------------------------------------------
 void RayCollider::_RayStab(const AABBQuantizedNoLeafNode* node)
@@ -737,7 +737,7 @@ void RayCollider::_RayStab(const AABBQuantizedNoLeafNode* node)
                       float(Box.mExtents[2]) * mExtentsCoeff.z);
 
   // Perform Ray-AABB overlap test
-  if(!RayAABBOverlap(Center, Extents))	return;
+  if(!RayAABBOverlap(Center, Extents))  return;
 
   if(node->HasPosLeaf())
   {
@@ -756,9 +756,9 @@ void RayCollider::_RayStab(const AABBQuantizedNoLeafNode* node)
 
 //----------------------------------------------------------------------
 /**
- *	Recursive stabbing query for vanilla AABB trees.
- *	\param		node		[in] current collision node
- *	\param		box_indices	[out] indices of stabbed boxes
+ *      Recursive stabbing query for vanilla AABB trees.
+ *      \param          node            [in] current collision node
+ *      \param          box_indices     [out] indices of stabbed boxes
  */
 //----------------------------------------------------------------------
 void RayCollider::_RayStab(const AABBTreeNode* node, Container& box_indices)
@@ -767,7 +767,7 @@ void RayCollider::_RayStab(const AABBTreeNode* node, Container& box_indices)
   Point Center, Extents;
   node->GetAABB()->GetCenter(Center);
   node->GetAABB()->GetExtents(Extents);
-  if(!RayAABBOverlap(Center, Extents))	return;
+  if(!RayAABBOverlap(Center, Extents))  return;
 
   if(node->IsLeaf())
   {

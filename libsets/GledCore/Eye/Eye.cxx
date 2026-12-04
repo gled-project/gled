@@ -258,14 +258,14 @@ Int_t Eye::PrintObservedLenses(ZQueen* q, bool dump_views)
     if (i->first->GetQueen() == q)
     {
       printf("%3d. %s, N_views=%d, N_links=%u\n", ++cnt,
-	     i->first->Identify().Data(), (Int_t) i->second->fViews.size(), i->second->fRefCount);
+             i->first->Identify().Data(), (Int_t) i->second->fViews.size(), i->second->fRefCount);
       if (dump_views)
       {
-	Int_t vcnt = 0;
-	for (OS::lpA_View_i j = i->second->fViews.begin(); j != i->second->fViews.end(); ++j)
-	{
-	  printf("    %3d. %s\n", ++vcnt, typeid(**j).name());
-	}
+        Int_t vcnt = 0;
+        for (OS::lpA_View_i j = i->second->fViews.begin(); j != i->second->fViews.end(); ++j)
+        {
+          printf("    %3d. %s\n", ++vcnt, typeid(**j).name());
+        }
       }
     }
   }
@@ -332,11 +332,11 @@ Int_t Eye::Manage(int fd)
   while (true)
   {
     ssize_t len = recv(mSatSocketFd, &ray_ptr, sizeof(Ray*),
-		       MSG_DONTWAIT);
+                       MSG_DONTWAIT);
     if (len < 0)
     {
       if (errno == EWOULDBLOCK)
-	break;
+        break;
 
       ISerr(_eh + "recv error: " + strerror(errno));
       break;
@@ -367,27 +367,27 @@ Int_t Eye::Manage(int fd)
       OS::ZGlassImg* a = fAlphaImg = alpha_it->second;
 
       {
-	GLensReadHolder(a->fLens);
+        GLensReadHolder(a->fLens);
 
-	a->PreAbsorption(ray);
+        a->PreAbsorption(ray);
 
-	OS::lpA_View_i i = a->fViews.begin();
-	while (i != a->fViews.end())
-	{
-	  // Be careful! Views can come and go in response to Rays.
-	  // !!! Should rays really be delivered to new views?
-	  // !!! Also, operator-- on begin() is not necessarily a good idea.
-	  OS::A_View* v = *i; --i;
-	  v->AbsorbRay(ray);
-	  ++i; if(*i == v) ++i;
-	}
+        OS::lpA_View_i i = a->fViews.begin();
+        while (i != a->fViews.end())
+        {
+          // Be careful! Views can come and go in response to Rays.
+          // !!! Should rays really be delivered to new views?
+          // !!! Also, operator-- on begin() is not necessarily a good idea.
+          OS::A_View* v = *i; --i;
+          v->AbsorbRay(ray);
+          ++i; if(*i == v) ++i;
+        }
 
-	a->PostAbsorption(ray);
+        a->PostAbsorption(ray);
       }
 
       if (ray.fRQN == RayNS::RQN_death)
       {
-	RemoveImage(a, true);
+        RemoveImage(a, true);
       }
     }
 
@@ -409,7 +409,7 @@ Int_t Eye::Manage(int fd)
   } // end while (true)
 
   ISdebug(6, GForm("%s got %d message(s), %d ray(s) in this gulp",
-		   _eh.Data(), all_count, ray_count));
+                   _eh.Data(), all_count, ray_count));
 
   PostManage(ray_count);
 

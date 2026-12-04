@@ -16,7 +16,7 @@ class ZNode : public ZList
   MAC_RNR_FRIENDS(ZNode);
 
 private:
-  void		_init();
+  void          _init();
 
 protected:
   // ZList
@@ -24,26 +24,26 @@ protected:
 
   //----------------------------------------------------------------------
 
-  TimeStamp_t	mStampReqTrans;	//! TimeStamp of last change of mTrans
-  ZTrans	mTrans;		//  X{RPG} Transform from parent
+  TimeStamp_t   mStampReqTrans; //! TimeStamp of last change of mTrans
+  ZTrans        mTrans;         //  X{RPG} Transform from parent
 
   // Position and Rotation widgets
   // 777 Trans_Pos_Ctrl(Methodbase=>'Pos', Methodname=>'Pos', Transname=>'Trans')
   // 777 Trans_Rot_Ctrl(Methodbase=>'Rot', Methodname=>'Rot', Transname=>'Trans')
 
-  Bool_t	bUseScale;	// X{GSt}  7 Bool(-join=>1)
-  Bool_t	bUseOM;		// X{GSt}  7 Bool(-join=>1)
-  Float_t	mOM;		// X{GSt}  7 Value(-range=>[-32, 32, 1,1000])
-  Float_t	mSx;		// X{GSt}  7 Value(-range=>[0,1000, 1,1000], -join=>1)
-  Float_t	mSy;		// X{GSt}  7 Value(-range=>[0,1000, 1,1000], -join=>1)
-  Float_t	mSz;		// X{GSt}  7 Value(-range=>[0,1000, 1,1000])
+  Bool_t        bUseScale;      // X{GSt}  7 Bool(-join=>1)
+  Bool_t        bUseOM;         // X{GSt}  7 Bool(-join=>1)
+  Float_t       mOM;            // X{GSt}  7 Value(-range=>[-32, 32, 1,1000])
+  Float_t       mSx;            // X{GSt}  7 Value(-range=>[0,1000, 1,1000], -join=>1)
+  Float_t       mSy;            // X{GSt}  7 Value(-range=>[0,1000, 1,1000], -join=>1)
+  Float_t       mSz;            // X{GSt}  7 Value(-range=>[0,1000, 1,1000])
 
-  ZLink<ZNode>	mParent;	// X{gS} L{} Structural parent
-  Bool_t	bKeepParent;	// X{GS} 7 Bool()
+  ZLink<ZNode>  mParent;        // X{gS} L{} Structural parent
+  Bool_t        bKeepParent;    // X{GS} 7 Bool()
 
   // Per-lens render flags, applied over the render rules (docs/render-rules.md).
-  Bool_t	bRnrSelf;	// X{GSx} 7 Bool(-join=>1)
-  Bool_t	bRnrElements;	// X{GSx} 7 Bool()
+  Bool_t        bRnrSelf;       // X{GSx} 7 Bool(-join=>1)
+  Bool_t        bRnrElements;   // X{GSx} 7 Bool()
 public:
   void RnrOnForDaughters();     // X{ED}  7 MButt(-join=>1)
   void RnrOffForDaughters();    // X{ED}  7 MButt()
@@ -51,9 +51,9 @@ public:
   void RnrElmsOffForDaughters();// X{ED}  7 MButt()
 
 protected:
-  ZLink<ZGlass>	mRnrMod;	// X{gS} L{}
-  Bool_t	bModSelf;	// X{GSx} 7 Bool(-join=>1)
-  Bool_t	bModElements;	// X{GSx} 7 Bool()
+  ZLink<ZGlass> mRnrMod;        // X{gS} L{}
+  Bool_t        bModSelf;       // X{GSx} 7 Bool(-join=>1)
+  Bool_t        bModElements;   // X{GSx} 7 Bool()
 public:
   void MakeRnrModList(ZGlass* optional_element=0); // X{E} C{1} 7 MCWButt()
   void AddRnrMod(ZGlass* el);                      // X{E} C{1}
@@ -61,7 +61,7 @@ public:
 public:
   ZNode(const Text_t* n="ZNode", const Text_t* t=0) : ZList(n, t) {_init();}
 
-  Int_t	Level();
+  Int_t Level();
 
   // ZTrans wrappers
   //----------------

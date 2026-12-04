@@ -1,28 +1,28 @@
 //----------------------------------------------------------------------
 /*
- *	OPCODE - Optimized Collision Detection
- *	Copyright (C) 2001 Pierre Terdiman
- *	Homepage: http://www.codercorner.com/Opcode.htm
+ *      OPCODE - Optimized Collision Detection
+ *      Copyright (C) 2001 Pierre Terdiman
+ *      Homepage: http://www.codercorner.com/Opcode.htm
  */
 //----------------------------------------------------------------------
 
 //----------------------------------------------------------------------
 /**
- *	Contains code for an LSS collider.
- *	\file		OPC_LSSCollider.cpp
- *	\author		Pierre Terdiman
- *	\date		December, 28, 2002
+ *      Contains code for an LSS collider.
+ *      \file           OPC_LSSCollider.cpp
+ *      \author         Pierre Terdiman
+ *      \date           December, 28, 2002
  */
 //----------------------------------------------------------------------
 
 //----------------------------------------------------------------------
 /**
- *	Contains a lss-vs-tree collider.
+ *      Contains a lss-vs-tree collider.
  *
- *	\class		LSSCollider
- *	\author		Pierre Terdiman
- *	\version	1.3
- *	\date		December, 28, 2002
+ *      \class          LSSCollider
+ *      \author         Pierre Terdiman
+ *      \version        1.3
+ *      \date           December, 28, 2002
  */
 //----------------------------------------------------------------------
 
@@ -43,7 +43,7 @@ using namespace Opcode;
 //! LSS-triangle overlap test
 #define LSS_PRIM(prim_index, flag)                               \
   /* Request vertices from the app */                            \
-  VertexPointers VP;	mIMesh->GetTriangle(VP, prim_index);     \
+  VertexPointers VP;    mIMesh->GetTriangle(VP, prim_index);     \
                                                                  \
   /* Perform LSS-tri overlap test */                             \
   if(LSSTriOverlap(*VP.Vertex[0], *VP.Vertex[1], *VP.Vertex[2])) \
@@ -53,18 +53,18 @@ using namespace Opcode;
 
 //----------------------------------------------------------------------
 /**
- *	Constructor.
+ *      Constructor.
  */
 //----------------------------------------------------------------------
 LSSCollider::LSSCollider()
 {
-  //	mCenter.Zero();
-  //	mRadius2 = 0.0f;
+  //    mCenter.Zero();
+  //    mRadius2 = 0.0f;
 }
 
 //----------------------------------------------------------------------
 /**
- *	Destructor.
+ *      Destructor.
  */
 //----------------------------------------------------------------------
 LSSCollider::~LSSCollider()
@@ -72,24 +72,24 @@ LSSCollider::~LSSCollider()
 
 //----------------------------------------------------------------------
 /**
- *	Generic collision query for generic OPCODE models. After the call, access the results:
- *	- with GetContactStatus()
- *	- with GetNbTouchedPrimitives()
- *	- with GetTouchedPrimitives()
+ *      Generic collision query for generic OPCODE models. After the call, access the results:
+ *      - with GetContactStatus()
+ *      - with GetNbTouchedPrimitives()
+ *      - with GetTouchedPrimitives()
  *
- *	\param		cache			[in/out] an lss cache
- *	\param		lss				[in] collision lss in local space
- *	\param		model			[in] Opcode model to collide with
- *	\param		worldl			[in] lss world matrix, or 0
- *	\param		worldm			[in] model's world matrix, or 0
- *	\return		true if success
- *	\warning	SCALE NOT SUPPORTED. The matrices must contain rotation & translation parts only.
+ *      \param          cache                   [in/out] an lss cache
+ *      \param          lss                             [in] collision lss in local space
+ *      \param          model                   [in] Opcode model to collide with
+ *      \param          worldl                  [in] lss world matrix, or 0
+ *      \param          worldm                  [in] model's world matrix, or 0
+ *      \return         true if success
+ *      \warning        SCALE NOT SUPPORTED. The matrices must contain rotation & translation parts only.
  */
 //----------------------------------------------------------------------
 bool LSSCollider::Collide(LSSCache& cache, const LSS& lss, const Model& model, const Matrix4x4* worldl, const Matrix4x4* worldm)
 {
   // Checkings
-  if(!Setup(&model))	return false;
+  if(!Setup(&model))    return false;
 
   // Init collision query
   if(InitQuery(cache, lss, worldl, worldm)) return true;
@@ -101,20 +101,20 @@ bool LSSCollider::Collide(LSSCache& cache, const LSS& lss, const Model& model, c
           const AABBQuantizedNoLeafTree* Tree = (const AABBQuantizedNoLeafTree*)model.GetTree();
 
           // Setup dequantization coeffs
-          mCenterCoeff	= Tree->mCenterCoeff;
-          mExtentsCoeff	= Tree->mExtentsCoeff;
+          mCenterCoeff  = Tree->mCenterCoeff;
+          mExtentsCoeff = Tree->mExtentsCoeff;
 
           // Perform collision query
-          if(SkipPrimitiveTests())	_CollideNoPrimitiveTest(Tree->GetNodes());
-          else				_Collide(Tree->GetNodes());
+          if(SkipPrimitiveTests())      _CollideNoPrimitiveTest(Tree->GetNodes());
+          else                          _Collide(Tree->GetNodes());
         }
       else
         {
           const AABBNoLeafTree* Tree = (const AABBNoLeafTree*)model.GetTree();
 
           // Perform collision query
-          if(SkipPrimitiveTests())	_CollideNoPrimitiveTest(Tree->GetNodes());
-          else				_Collide(Tree->GetNodes());
+          if(SkipPrimitiveTests())      _CollideNoPrimitiveTest(Tree->GetNodes());
+          else                          _Collide(Tree->GetNodes());
         }
     }
   else
@@ -124,20 +124,20 @@ bool LSSCollider::Collide(LSSCache& cache, const LSS& lss, const Model& model, c
           const AABBQuantizedTree* Tree = (const AABBQuantizedTree*)model.GetTree();
 
           // Setup dequantization coeffs
-          mCenterCoeff	= Tree->mCenterCoeff;
-          mExtentsCoeff	= Tree->mExtentsCoeff;
+          mCenterCoeff  = Tree->mCenterCoeff;
+          mExtentsCoeff = Tree->mExtentsCoeff;
 
           // Perform collision query
-          if(SkipPrimitiveTests())	_CollideNoPrimitiveTest(Tree->GetNodes());
-          else				_Collide(Tree->GetNodes());
+          if(SkipPrimitiveTests())      _CollideNoPrimitiveTest(Tree->GetNodes());
+          else                          _Collide(Tree->GetNodes());
         }
       else
         {
           const AABBCollisionTree* Tree = (const AABBCollisionTree*)model.GetTree();
 
           // Perform collision query
-          if(SkipPrimitiveTests())	_CollideNoPrimitiveTest(Tree->GetNodes());
-          else				_Collide(Tree->GetNodes());
+          if(SkipPrimitiveTests())      _CollideNoPrimitiveTest(Tree->GetNodes());
+          else                          _Collide(Tree->GetNodes());
         }
     }
 
@@ -146,17 +146,17 @@ bool LSSCollider::Collide(LSSCache& cache, const LSS& lss, const Model& model, c
 
 //----------------------------------------------------------------------
 /**
- *	Initializes a collision query :
- *	- reset stats & contact status
- *	- setup matrices
- *	- check temporal coherence
+ *      Initializes a collision query :
+ *      - reset stats & contact status
+ *      - setup matrices
+ *      - check temporal coherence
  *
- *	\param		cache		[in/out] an lss cache
- *	\param		lss			[in] lss in local space
- *	\param		worldl		[in] lss world matrix, or 0
- *	\param		worldm		[in] model's world matrix, or 0
- *	\return		true if we can return immediately
- *	\warning	SCALE NOT SUPPORTED. The matrices must contain rotation & translation parts only.
+ *      \param          cache           [in/out] an lss cache
+ *      \param          lss                     [in] lss in local space
+ *      \param          worldl          [in] lss world matrix, or 0
+ *      \param          worldm          [in] model's world matrix, or 0
+ *      \return         true if we can return immediately
+ *      \warning        SCALE NOT SUPPORTED. The matrices must contain rotation & translation parts only.
  */
 //----------------------------------------------------------------------
 bool LSSCollider::InitQuery(LSSCache& cache, const LSS& lss, const Matrix4x4* worldl, const Matrix4x4* worldm)
@@ -228,7 +228,7 @@ bool LSSCollider::InitQuery(LSSCache& cache, const LSS& lss, const Matrix4x4* wo
               LSS_PRIM(PreviouslyTouchedFace, OPC_TEMPORAL_CONTACT)
 
               // Return immediately if possible
-              if(GetContactStatus())	return true;
+              if(GetContactStatus())    return true;
             }
           // else no face has been touched during previous query
           // => we'll have to perform a normal query
@@ -239,17 +239,17 @@ bool LSSCollider::InitQuery(LSSCache& cache, const LSS& lss, const Matrix4x4* wo
 
           // ### rewrite this
 
-          LSS Test(mSeg, lss.mRadius);	// in model space
+          LSS Test(mSeg, lss.mRadius);  // in model space
           LSS Previous(cache.Previous, sqrtf(cache.Previous.mRadius));
 
-          //			if(cache.Previous.Contains(Test))
+          //                    if(cache.Previous.Contains(Test))
           if(IsCacheValid(cache) && Previous.Contains(Test))
             {
               // - if N is included in P, return previous list
               // => we simply leave the list (mTouchedFaces) unchanged
 
               // Set contact status if needed
-              if(mTouchedPrimitives->GetNbEntries())	mFlags |= OPC_TEMPORAL_CONTACT;
+              if(mTouchedPrimitives->GetNbEntries())    mFlags |= OPC_TEMPORAL_CONTACT;
 
               // In any case we don't need to do a query
               return true;
@@ -263,7 +263,7 @@ bool LSSCollider::InitQuery(LSSCache& cache, const LSS& lss, const Matrix4x4* wo
 
               // Make a fat sphere so that coherence will work for subsequent frames
               mRadius2 *= cache.FatCoeff;
-              //				mRadius2 = (lss.mRadius * cache.FatCoeff)*(lss.mRadius * cache.FatCoeff);
+              //                                mRadius2 = (lss.mRadius * cache.FatCoeff)*(lss.mRadius * cache.FatCoeff);
 
 
               // Update cache with query data (signature for cached faces)
@@ -284,11 +284,11 @@ bool LSSCollider::InitQuery(LSSCache& cache, const LSS& lss, const Matrix4x4* wo
 
 //----------------------------------------------------------------------
 /**
- *	Collision query for vanilla AABB trees.
- *	\param		cache		[in/out] an lss cache
- *	\param		lss			[in] collision lss in world space
- *	\param		tree		[in] AABB tree
- *	\return		true if success
+ *      Collision query for vanilla AABB trees.
+ *      \param          cache           [in/out] an lss cache
+ *      \param          lss                     [in] collision lss in world space
+ *      \param          tree            [in] AABB tree
+ *      \return         true if success
  */
 //----------------------------------------------------------------------
 bool LSSCollider::Collide(LSSCache& cache, const LSS& lss, const AABBTree* tree)
@@ -299,7 +299,7 @@ bool LSSCollider::Collide(LSSCache& cache, const LSS& lss, const AABBTree* tree)
   ASSERT( !(FirstContactEnabled() && TemporalCoherenceEnabled()) );
 
   // Checkings
-  if(!tree)	return false;
+  if(!tree)     return false;
 
   // Init collision query
   if(InitQuery(cache, lss)) return true;
@@ -312,10 +312,10 @@ bool LSSCollider::Collide(LSSCache& cache, const LSS& lss, const AABBTree* tree)
 
 //----------------------------------------------------------------------
 /**
- *	Checks the LSS completely contains the box. In which case we can end the query sooner.
- *	\param		bc	[in] box center
- *	\param		be	[in] box extents
- *	\return		true if the LSS contains the whole box
+ *      Checks the LSS completely contains the box. In which case we can end the query sooner.
+ *      \param          bc      [in] box center
+ *      \param          be      [in] box extents
+ *      \return         true if the LSS contains the whole box
  */
 //----------------------------------------------------------------------
 inline_ bool LSSCollider::LSSContainsBox(const Point& bc, const Point& be)
@@ -325,9 +325,9 @@ inline_ bool LSSCollider::LSSContainsBox(const Point& bc, const Point& be)
 }
 
 #define TEST_BOX_IN_LSS(center, extents)\
-  if(LSSContainsBox(center, extents))	\
+  if(LSSContainsBox(center, extents))   \
     {                                   \
-      /* Set contact status */		\
+      /* Set contact status */          \
       mFlags |= OPC_CONTACT;            \
       _Dump(node);                      \
       return;                           \
@@ -335,8 +335,8 @@ inline_ bool LSSCollider::LSSContainsBox(const Point& bc, const Point& be)
 
 //----------------------------------------------------------------------
 /**
- *	Recursive collision query for normal AABB trees.
- *	\param		node	[in] current collision node
+ *      Recursive collision query for normal AABB trees.
+ *      \param          node    [in] current collision node
  */
 //----------------------------------------------------------------------
 void LSSCollider::_Collide(const AABBCollisionNode* node)
@@ -362,8 +362,8 @@ void LSSCollider::_Collide(const AABBCollisionNode* node)
 
 //----------------------------------------------------------------------
 /**
- *	Recursive collision query for normal AABB trees, without primitive tests.
- *	\param		node	[in] current collision node
+ *      Recursive collision query for normal AABB trees, without primitive tests.
+ *      \param          node    [in] current collision node
  */
 //----------------------------------------------------------------------
 void LSSCollider::_CollideNoPrimitiveTest(const AABBCollisionNode* node)
@@ -389,8 +389,8 @@ void LSSCollider::_CollideNoPrimitiveTest(const AABBCollisionNode* node)
 
 //----------------------------------------------------------------------
 /**
- *	Recursive collision query for quantized AABB trees.
- *	\param		node	[in] current collision node
+ *      Recursive collision query for quantized AABB trees.
+ *      \param          node    [in] current collision node
  */
 //----------------------------------------------------------------------
 void LSSCollider::_Collide(const AABBQuantizedNode* node)
@@ -401,7 +401,7 @@ void LSSCollider::_Collide(const AABBQuantizedNode* node)
   const Point Extents(float(Box.mExtents[0]) * mExtentsCoeff.x, float(Box.mExtents[1]) * mExtentsCoeff.y, float(Box.mExtents[2]) * mExtentsCoeff.z);
 
   // Perform LSS-AABB overlap test
-  if(!LSSAABBOverlap(Center, Extents))	return;
+  if(!LSSAABBOverlap(Center, Extents))  return;
 
   TEST_BOX_IN_LSS(Center, Extents)
 
@@ -421,8 +421,8 @@ void LSSCollider::_Collide(const AABBQuantizedNode* node)
 
 //----------------------------------------------------------------------
 /**
- *	Recursive collision query for quantized AABB trees, without primitive tests.
- *	\param		node	[in] current collision node
+ *      Recursive collision query for quantized AABB trees, without primitive tests.
+ *      \param          node    [in] current collision node
  */
 //----------------------------------------------------------------------
 void LSSCollider::_CollideNoPrimitiveTest(const AABBQuantizedNode* node)
@@ -433,7 +433,7 @@ void LSSCollider::_CollideNoPrimitiveTest(const AABBQuantizedNode* node)
   const Point Extents(float(Box.mExtents[0]) * mExtentsCoeff.x, float(Box.mExtents[1]) * mExtentsCoeff.y, float(Box.mExtents[2]) * mExtentsCoeff.z);
 
   // Perform LSS-AABB overlap test
-  if(!LSSAABBOverlap(Center, Extents))	return;
+  if(!LSSAABBOverlap(Center, Extents))  return;
 
   TEST_BOX_IN_LSS(Center, Extents)
 
@@ -453,8 +453,8 @@ void LSSCollider::_CollideNoPrimitiveTest(const AABBQuantizedNode* node)
 
 //----------------------------------------------------------------------
 /**
- *	Recursive collision query for no-leaf AABB trees.
- *	\param		node	[in] current collision node
+ *      Recursive collision query for no-leaf AABB trees.
+ *      \param          node    [in] current collision node
  */
 //----------------------------------------------------------------------
 void LSSCollider::_Collide(const AABBNoLeafNode* node)
@@ -464,19 +464,19 @@ void LSSCollider::_Collide(const AABBNoLeafNode* node)
 
   TEST_BOX_IN_LSS(node->mAABB.mCenter, node->mAABB.mExtents)
 
-    if(node->HasPosLeaf())	{ LSS_PRIM(node->GetPosPrimitive(), OPC_CONTACT) }
-    else			_Collide(node->GetPos());
+    if(node->HasPosLeaf())      { LSS_PRIM(node->GetPosPrimitive(), OPC_CONTACT) }
+    else                        _Collide(node->GetPos());
 
   if(ContactFound()) return;
 
-  if(node->HasNegLeaf())	{ LSS_PRIM(node->GetNegPrimitive(), OPC_CONTACT) }
-  else				_Collide(node->GetNeg());
+  if(node->HasNegLeaf())        { LSS_PRIM(node->GetNegPrimitive(), OPC_CONTACT) }
+  else                          _Collide(node->GetNeg());
 }
 
 //----------------------------------------------------------------------
 /**
- *	Recursive collision query for no-leaf AABB trees, without primitive tests.
- *	\param		node	[in] current collision node
+ *      Recursive collision query for no-leaf AABB trees, without primitive tests.
+ *      \param          node    [in] current collision node
  */
 //----------------------------------------------------------------------
 void LSSCollider::_CollideNoPrimitiveTest(const AABBNoLeafNode* node)
@@ -486,19 +486,19 @@ void LSSCollider::_CollideNoPrimitiveTest(const AABBNoLeafNode* node)
 
   TEST_BOX_IN_LSS(node->mAABB.mCenter, node->mAABB.mExtents)
 
-    if(node->HasPosLeaf())	{ SET_CONTACT(node->GetPosPrimitive(), OPC_CONTACT) }
-    else			_CollideNoPrimitiveTest(node->GetPos());
+    if(node->HasPosLeaf())      { SET_CONTACT(node->GetPosPrimitive(), OPC_CONTACT) }
+    else                        _CollideNoPrimitiveTest(node->GetPos());
 
   if(ContactFound()) return;
 
-  if(node->HasNegLeaf())	{ SET_CONTACT(node->GetNegPrimitive(), OPC_CONTACT) }
-  else				_CollideNoPrimitiveTest(node->GetNeg());
+  if(node->HasNegLeaf())        { SET_CONTACT(node->GetNegPrimitive(), OPC_CONTACT) }
+  else                          _CollideNoPrimitiveTest(node->GetNeg());
 }
 
 //----------------------------------------------------------------------
 /**
- *	Recursive collision query for quantized no-leaf AABB trees.
- *	\param		node	[in] current collision node
+ *      Recursive collision query for quantized no-leaf AABB trees.
+ *      \param          node    [in] current collision node
  */
 //----------------------------------------------------------------------
 void LSSCollider::_Collide(const AABBQuantizedNoLeafNode* node)
@@ -509,23 +509,23 @@ void LSSCollider::_Collide(const AABBQuantizedNoLeafNode* node)
   const Point Extents(float(Box.mExtents[0]) * mExtentsCoeff.x, float(Box.mExtents[1]) * mExtentsCoeff.y, float(Box.mExtents[2]) * mExtentsCoeff.z);
 
   // Perform LSS-AABB overlap test
-  if(!LSSAABBOverlap(Center, Extents))	return;
+  if(!LSSAABBOverlap(Center, Extents))  return;
 
   TEST_BOX_IN_LSS(Center, Extents)
 
-    if(node->HasPosLeaf())	{ LSS_PRIM(node->GetPosPrimitive(), OPC_CONTACT) }
-    else			_Collide(node->GetPos());
+    if(node->HasPosLeaf())      { LSS_PRIM(node->GetPosPrimitive(), OPC_CONTACT) }
+    else                        _Collide(node->GetPos());
 
   if(ContactFound()) return;
 
-  if(node->HasNegLeaf())	{ LSS_PRIM(node->GetNegPrimitive(), OPC_CONTACT) }
-  else				_Collide(node->GetNeg());
+  if(node->HasNegLeaf())        { LSS_PRIM(node->GetNegPrimitive(), OPC_CONTACT) }
+  else                          _Collide(node->GetNeg());
 }
 
 //----------------------------------------------------------------------
 /**
- *	Recursive collision query for quantized no-leaf AABB trees, without primitive tests.
- *	\param		node	[in] current collision node
+ *      Recursive collision query for quantized no-leaf AABB trees, without primitive tests.
+ *      \param          node    [in] current collision node
  */
 //----------------------------------------------------------------------
 void LSSCollider::_CollideNoPrimitiveTest(const AABBQuantizedNoLeafNode* node)
@@ -536,23 +536,23 @@ void LSSCollider::_CollideNoPrimitiveTest(const AABBQuantizedNoLeafNode* node)
   const Point Extents(float(Box.mExtents[0]) * mExtentsCoeff.x, float(Box.mExtents[1]) * mExtentsCoeff.y, float(Box.mExtents[2]) * mExtentsCoeff.z);
 
   // Perform LSS-AABB overlap test
-  if(!LSSAABBOverlap(Center, Extents))	return;
+  if(!LSSAABBOverlap(Center, Extents))  return;
 
   TEST_BOX_IN_LSS(Center, Extents)
 
-    if(node->HasPosLeaf())	{ SET_CONTACT(node->GetPosPrimitive(), OPC_CONTACT) }
-    else			_CollideNoPrimitiveTest(node->GetPos());
+    if(node->HasPosLeaf())      { SET_CONTACT(node->GetPosPrimitive(), OPC_CONTACT) }
+    else                        _CollideNoPrimitiveTest(node->GetPos());
 
   if(ContactFound()) return;
 
-  if(node->HasNegLeaf())	{ SET_CONTACT(node->GetNegPrimitive(), OPC_CONTACT) }
-  else				_CollideNoPrimitiveTest(node->GetNeg());
+  if(node->HasNegLeaf())        { SET_CONTACT(node->GetNegPrimitive(), OPC_CONTACT) }
+  else                          _CollideNoPrimitiveTest(node->GetNeg());
 }
 
 //----------------------------------------------------------------------
 /**
- *	Recursive collision query for vanilla AABB trees.
- *	\param		node	[in] current collision node
+ *      Recursive collision query for vanilla AABB trees.
+ *      \param          node    [in] current collision node
  */
 //----------------------------------------------------------------------
 void LSSCollider::_Collide(const AABBTreeNode* node)
@@ -561,7 +561,7 @@ void LSSCollider::_Collide(const AABBTreeNode* node)
   Point Center, Extents;
   node->GetAABB()->GetCenter(Center);
   node->GetAABB()->GetExtents(Extents);
-  if(!LSSAABBOverlap(Center, Extents))	return;
+  if(!LSSAABBOverlap(Center, Extents))  return;
 
   if(node->IsLeaf() || LSSContainsBox(Center, Extents))
     {
@@ -577,13 +577,13 @@ void LSSCollider::_Collide(const AABBTreeNode* node)
 
 
 //----------------------------------------------------------------------
-//	Constructor.
+//      Constructor.
 //----------------------------------------------------------------------
 HybridLSSCollider::HybridLSSCollider()
 {}
 
 //----------------------------------------------------------------------
-//	Destructor.
+//      Destructor.
 //----------------------------------------------------------------------
 HybridLSSCollider::~HybridLSSCollider()
 {}
@@ -594,7 +594,7 @@ bool HybridLSSCollider::Collide(LSSCache& cache, const LSS& lss, const HybridMod
   mFlags |= OPC_NO_PRIMITIVE_TESTS;
 
   // Checkings
-  if(!Setup(&model))	return false;
+  if(!Setup(&model))    return false;
 
   // Init collision query
   if(InitQuery(cache, lss, worldl, worldm)) return true;
@@ -625,8 +625,8 @@ bool HybridLSSCollider::Collide(LSSCache& cache, const LSS& lss, const HybridMod
           const AABBQuantizedNoLeafTree* Tree = (const AABBQuantizedNoLeafTree*)model.GetTree();
 
           // Setup dequantization coeffs
-          mCenterCoeff	= Tree->mCenterCoeff;
-          mExtentsCoeff	= Tree->mExtentsCoeff;
+          mCenterCoeff  = Tree->mCenterCoeff;
+          mExtentsCoeff = Tree->mExtentsCoeff;
 
           // Perform collision query - we don't want primitive tests here!
           _CollideNoPrimitiveTest(Tree->GetNodes());
@@ -646,8 +646,8 @@ bool HybridLSSCollider::Collide(LSSCache& cache, const LSS& lss, const HybridMod
           const AABBQuantizedTree* Tree = (const AABBQuantizedTree*)model.GetTree();
 
           // Setup dequantization coeffs
-          mCenterCoeff	= Tree->mCenterCoeff;
-          mExtentsCoeff	= Tree->mExtentsCoeff;
+          mCenterCoeff  = Tree->mCenterCoeff;
+          mExtentsCoeff = Tree->mExtentsCoeff;
 
           // Perform collision query - we don't want primitive tests here!
           _CollideNoPrimitiveTest(Tree->GetNodes());

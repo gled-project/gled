@@ -74,15 +74,15 @@ void ZNode_GL_Rnr::PostDraw(RnrDriver* rd)
     if(nrc_lens->GetRnrNames() && bSuppressNameLabel == false &&
        mNode->mName != "")
       {
-	TString name( mNode->GetName() );
-	GLTextNS::RnrTextBar(rd, name);
+        TString name( mNode->GetName() );
+        GLTextNS::RnrTextBar(rd, name);
       }
     if(nrc_lens->GetRnrAxes()) {
       Float_t w = nrc_lens->GetAxeWidth(), wold,
-	      l = nrc_lens->GetAxeLength();
+              l = nrc_lens->GetAxeLength();
       if(w != 0) {
-	glGetFloatv(GL_LINE_WIDTH, &wold);
-	glLineWidth(w);
+        glGetFloatv(GL_LINE_WIDTH, &wold);
+        glLineWidth(w);
       }
       glBegin(GL_LINES);
       glColor3f(1,0,0); glVertex3f(0,0,0); glVertex3f(l,0,0);
@@ -90,7 +90,7 @@ void ZNode_GL_Rnr::PostDraw(RnrDriver* rd)
       glColor3f(0,0,1); glVertex3f(0,0,0); glVertex3f(0,0,l);
       glEnd();
       if(w != 0) {
-	glLineWidth(wold);
+        glLineWidth(wold);
       }
     }
   }

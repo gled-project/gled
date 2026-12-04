@@ -51,15 +51,15 @@ public:
 
 #define SRefCountedNV_DecRefCount_macro \
   Int_t DecRefCount(Int_t rc=1) \
-  {				\
-    mRCMutex.Lock();		\
-    mRefCount -= rc;		\
-    Int_t ret = mRefCount;	\
-    if (mRefCount <= 0)		\
-      delete this;		\
-    else			\
-      mRCMutex.Unlock();	\
-    return ret;			\
+  {                             \
+    mRCMutex.Lock();            \
+    mRefCount -= rc;            \
+    Int_t ret = mRefCount;      \
+    if (mRefCount <= 0)         \
+      delete this;              \
+    else                        \
+      mRCMutex.Unlock();        \
+    return ret;                 \
   }
 
 } // endnamespace gled

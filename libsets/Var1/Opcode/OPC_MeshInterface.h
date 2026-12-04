@@ -1,18 +1,18 @@
 //----------------------------------------------------------------------
 
 /*
- *	OPCODE - Optimized Collision Detection
- *	Copyright (C) 2001 Pierre Terdiman
- *	Homepage: http://www.codercorner.com/Opcode.htm
+ *      OPCODE - Optimized Collision Detection
+ *      Copyright (C) 2001 Pierre Terdiman
+ *      Homepage: http://www.codercorner.com/Opcode.htm
  */
 //----------------------------------------------------------------------
 
 //----------------------------------------------------------------------
 /**
- *	Contains a mesh interface.
- *	\file		OPC_MeshInterface.h
- *	\author		Pierre Terdiman
- *	\date		November, 27, 2002
+ *      Contains a mesh interface.
+ *      \file           OPC_MeshInterface.h
+ *      \author         Pierre Terdiman
+ *      \date           November, 27, 2002
  */
 //----------------------------------------------------------------------
 
@@ -23,7 +23,7 @@
 
 struct VertexPointers
 {
-  const Point*	Vertex[3];
+  const Point*  Vertex[3];
 
   bool BackfaceCulling(const Point& source)
   {
@@ -42,10 +42,10 @@ struct VertexPointers
 #ifdef OPC_USE_CALLBACKS
 //----------------------------------------------------------------------
 /**
- *	User-callback, called by OPCODE to request vertices from the app.
- *	\param		triangle_index	[in] face index for which the system is requesting the vertices
- *	\param		triangle		[out] triangle's vertices (must be provided by the user)
- *	\param		user_data		[in] user-defined data from SetCallback()
+ *      User-callback, called by OPCODE to request vertices from the app.
+ *      \param          triangle_index  [in] face index for which the system is requesting the vertices
+ *      \param          triangle                [out] triangle's vertices (must be provided by the user)
+ *      \param          user_data               [in] user-defined data from SetCallback()
  */
 //----------------------------------------------------------------------
 typedef void (*RequestCallback) (udword triangle_index, VertexPointers& triangle, void* user_data);
@@ -59,20 +59,20 @@ public:
   ~MeshInterface();
 
   // Common settings
-  udword GetNbTriangles()	const	{ return mNbTris;  }
-  udword GetNbVertices()	const	{ return mNbVerts; }
-  void   SetNbTriangles(udword nb)	{ mNbTris = nb;    }
-  void   SetNbVertices(udword nb)	{ mNbVerts = nb;   }
+  udword GetNbTriangles()       const   { return mNbTris;  }
+  udword GetNbVertices()        const   { return mNbVerts; }
+  void   SetNbTriangles(udword nb)      { mNbTris = nb;    }
+  void   SetNbVertices(udword nb)       { mNbVerts = nb;   }
 
 #ifdef OPC_USE_CALLBACKS
   // Callback settings
 
   //----------------------------------------------------------------------
   /**
-   *	Callback control: setups object callback. Must provide triangle-vertices for a given triangle index.
-   *	\param		callback	[in] user-defined callback
-   *	\param		user_data	[in] user-defined data
-   *	\return		true if success
+   *    Callback control: setups object callback. Must provide triangle-vertices for a given triangle index.
+   *    \param          callback        [in] user-defined callback
+   *    \param          user_data       [in] user-defined data
+   *    \return         true if success
    */
   //----------------------------------------------------------------------
   bool  SetCallback(RequestCallback callback, void* user_data);
@@ -83,25 +83,25 @@ public:
 
   //----------------------------------------------------------------------
   /**
-   *	Pointers control: setups object pointers. Must provide access to faces and vertices for a given object.
-   *	\param		tris	[in] pointer to triangles
-   *	\param		verts	[in] pointer to vertices
-   *	\return		true if success
+   *    Pointers control: setups object pointers. Must provide access to faces and vertices for a given object.
+   *    \param          tris    [in] pointer to triangles
+   *    \param          verts   [in] pointer to vertices
+   *    \return         true if success
    */
   //----------------------------------------------------------------------
-  bool			 SetPointers(const IndexedTriangle* tris, const Point* verts);
-  const	IndexedTriangle* GetTris()  const { return mTris;  }
-  const	Point*		 GetVerts() const { return mVerts; }
+  bool                   SetPointers(const IndexedTriangle* tris, const Point* verts);
+  const IndexedTriangle* GetTris()  const { return mTris;  }
+  const Point*           GetVerts() const { return mVerts; }
 
 #ifdef OPC_USE_STRIDE
   // Strides settings
 
   //----------------------------------------------------------------------
   /**
-   *	Strides control
-   *	\param		tri_stride		[in] size of a triangle in bytes. The first sizeof(IndexedTriangle) bytes are used to get vertex indices.
-   *	\param		vertex_stride	[in] size of a vertex in bytes. The first sizeof(Point) bytes are used to get vertex position.
-   *	\return		true if success
+   *    Strides control
+   *    \param          tri_stride              [in] size of a triangle in bytes. The first sizeof(IndexedTriangle) bytes are used to get vertex indices.
+   *    \param          vertex_stride   [in] size of a vertex in bytes. The first sizeof(Point) bytes are used to get vertex position.
+   *    \return         true if success
    */
   //----------------------------------------------------------------------
   bool   SetStrides(udword tri_stride=sizeof(IndexedTriangle), udword vertex_stride=sizeof(Point));
@@ -112,12 +112,12 @@ public:
 
   //----------------------------------------------------------------------
   /**
-   *	Fetches a triangle given a triangle index.
-   *	\param		vp		[out] required triangle's vertex pointers
-   *	\param		index	[in] triangle index
+   *    Fetches a triangle given a triangle index.
+   *    \param          vp              [out] required triangle's vertex pointers
+   *    \param          index   [in] triangle index
    */
   //----------------------------------------------------------------------
-  void	GetTriangle(VertexPointers& vp, udword index)	const
+  void  GetTriangle(VertexPointers& vp, udword index)   const
   {
 #ifdef OPC_USE_CALLBACKS
     (mObjCallback)(index, vp, mUserData);
@@ -138,45 +138,45 @@ public:
 
   //----------------------------------------------------------------------
   /**
-   *	Remaps client's mesh according to a permutation.
-   *	\param		nb_indices	[in] number of indices in the permutation (will be checked against number of triangles)
-   *	\param		permutation	[in] list of triangle indices
-   *	\return		true if success
+   *    Remaps client's mesh according to a permutation.
+   *    \param          nb_indices      [in] number of indices in the permutation (will be checked against number of triangles)
+   *    \param          permutation     [in] list of triangle indices
+   *    \return         true if success
    */
   //----------------------------------------------------------------------
   bool RemapClient(udword nb_indices, const udword* permutation) const;
 
   //----------------------------------------------------------------------
   /**
-   *	Checks the mesh interface is valid, i.e. things have been setup correctly.
-   *	\return		true if valid
+   *    Checks the mesh interface is valid, i.e. things have been setup correctly.
+   *    \return         true if valid
    */
   //----------------------------------------------------------------------
   bool IsValid() const;
 
   //----------------------------------------------------------------------
   /**
-   *	Checks the mesh itself is valid.
-   *	Currently we only look for degenerate faces.
-   *	\return		number of degenerate faces
+   *    Checks the mesh itself is valid.
+   *    Currently we only look for degenerate faces.
+   *    \return         number of degenerate faces
    */
   //----------------------------------------------------------------------
   udword CheckTopology() const;
 private:
 
-  udword		 mNbTris;	//!< Number of triangles in the input model
-  udword		 mNbVerts;	//!< Number of vertices in the input model
+  udword                 mNbTris;       //!< Number of triangles in the input model
+  udword                 mNbVerts;      //!< Number of vertices in the input model
 #ifdef OPC_USE_CALLBACKS
   // User callback
-  void*			 mUserData;	//!< User-defined data sent to callback
-  RequestCallback	 mObjCallback;	//!< Object callback
+  void*                  mUserData;     //!< User-defined data sent to callback
+  RequestCallback        mObjCallback;  //!< Object callback
 #else
   // User pointers
-  const	IndexedTriangle* mTris;		//!< Array of indexed triangles
-  const	Point*		 mVerts;	//!< Array of vertices
+  const IndexedTriangle* mTris;         //!< Array of indexed triangles
+  const Point*           mVerts;        //!< Array of vertices
 #ifdef OPC_USE_STRIDE
-  udword		 mTriStride;	//!< Possible triangle stride in bytes [Opcode 1.3]
-  udword		 mVertexStride;	//!< Possible vertex stride in bytes [Opcode 1.3]
+  udword                 mTriStride;    //!< Possible triangle stride in bytes [Opcode 1.3]
+  udword                 mVertexStride; //!< Possible vertex stride in bytes [Opcode 1.3]
 #endif
 #endif
 };

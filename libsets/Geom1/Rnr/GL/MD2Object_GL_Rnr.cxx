@@ -228,37 +228,37 @@ void MD2Object_GL_Rnr::Draw(RnrDriver* rd)
     iLookUp1 = akTriangle[iIndex].iVertexIndex[0]+iCurrFrame*rkHeader.iNumVertices;
     iLookUp2 = akTriangle[iIndex].iVertexIndex[0]+iNextFrame*rkHeader.iNumVertices;
     glTexCoord2f(SWF*akTexture[akTriangle[iIndex].iTextureIndex[0]].sU,
-		 SHF*akTexture[akTriangle[iIndex].iTextureIndex[0]].sV);
+                 SHF*akTexture[akTriangle[iIndex].iTextureIndex[0]].sV);
     glNormal3f(T0*QNorms[akNormals[iLookUp1]].x + T1*QNorms[akNormals[iLookUp2]].x,
-	       T0*QNorms[akNormals[iLookUp1]].y + T1*QNorms[akNormals[iLookUp2]].y,
-	       T0*QNorms[akNormals[iLookUp1]].z + T1*QNorms[akNormals[iLookUp2]].z);
+               T0*QNorms[akNormals[iLookUp1]].y + T1*QNorms[akNormals[iLookUp2]].y,
+               T0*QNorms[akNormals[iLookUp1]].z + T1*QNorms[akNormals[iLookUp2]].z);
     glVertex3f(W0*akVertices[iLookUp1].x + W1*akVertices[iLookUp2].x,
-	       W0*akVertices[iLookUp1].y + W1*akVertices[iLookUp2].y,
-	       W0*akVertices[iLookUp1].z + W1*akVertices[iLookUp2].z);
+               W0*akVertices[iLookUp1].y + W1*akVertices[iLookUp2].y,
+               W0*akVertices[iLookUp1].z + W1*akVertices[iLookUp2].z);
 
     // Vertex 2 -- inversion !!!
     iLookUp1 = akTriangle[iIndex].iVertexIndex[2]+iCurrFrame*rkHeader.iNumVertices;
     iLookUp2 = akTriangle[iIndex].iVertexIndex[2]+iNextFrame*rkHeader.iNumVertices;
     glTexCoord2f(SWF*akTexture[akTriangle[iIndex].iTextureIndex[2]].sU,
-		 SHF*akTexture[akTriangle[iIndex].iTextureIndex[2]].sV);
+                 SHF*akTexture[akTriangle[iIndex].iTextureIndex[2]].sV);
     glNormal3f(T0*QNorms[akNormals[iLookUp1]].x + T1*QNorms[akNormals[iLookUp2]].x,
-	       T0*QNorms[akNormals[iLookUp1]].y + T1*QNorms[akNormals[iLookUp2]].y,
-	       T0*QNorms[akNormals[iLookUp1]].z + T1*QNorms[akNormals[iLookUp2]].z);
+               T0*QNorms[akNormals[iLookUp1]].y + T1*QNorms[akNormals[iLookUp2]].y,
+               T0*QNorms[akNormals[iLookUp1]].z + T1*QNorms[akNormals[iLookUp2]].z);
     glVertex3f(W0*akVertices[iLookUp1].x + W1*akVertices[iLookUp2].x,
-	       W0*akVertices[iLookUp1].y + W1*akVertices[iLookUp2].y,
-	       W0*akVertices[iLookUp1].z + W1*akVertices[iLookUp2].z);
+               W0*akVertices[iLookUp1].y + W1*akVertices[iLookUp2].y,
+               W0*akVertices[iLookUp1].z + W1*akVertices[iLookUp2].z);
 
     // Vertex 1
     iLookUp1 = akTriangle[iIndex].iVertexIndex[1]+iCurrFrame*rkHeader.iNumVertices;
     iLookUp2 = akTriangle[iIndex].iVertexIndex[1]+iNextFrame*rkHeader.iNumVertices;
     glTexCoord2f(SWF*akTexture[akTriangle[iIndex].iTextureIndex[1]].sU,
-		 SHF*akTexture[akTriangle[iIndex].iTextureIndex[1]].sV);
+                 SHF*akTexture[akTriangle[iIndex].iTextureIndex[1]].sV);
     glNormal3f(T0*QNorms[akNormals[iLookUp1]].x + T1*QNorms[akNormals[iLookUp2]].x,
-	       T0*QNorms[akNormals[iLookUp1]].y + T1*QNorms[akNormals[iLookUp2]].y,
-	       T0*QNorms[akNormals[iLookUp1]].z + T1*QNorms[akNormals[iLookUp2]].z);
+               T0*QNorms[akNormals[iLookUp1]].y + T1*QNorms[akNormals[iLookUp2]].y,
+               T0*QNorms[akNormals[iLookUp1]].z + T1*QNorms[akNormals[iLookUp2]].z);
     glVertex3f(W0*akVertices[iLookUp1].x + W1*akVertices[iLookUp2].x,
-	       W0*akVertices[iLookUp1].y + W1*akVertices[iLookUp2].y,
-	       W0*akVertices[iLookUp1].z + W1*akVertices[iLookUp2].z);
+               W0*akVertices[iLookUp1].y + W1*akVertices[iLookUp2].y,
+               W0*akVertices[iLookUp1].z + W1*akVertices[iLookUp2].z);
   }
   glEnd();
 }

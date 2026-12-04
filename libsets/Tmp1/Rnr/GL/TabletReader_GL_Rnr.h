@@ -19,7 +19,7 @@ private:
   void _init();
 
 protected:
-  TabletReader*	mTabletReader;
+  TabletReader* mTabletReader;
 
   RnrModStoreT<TabletRnrMod> mTabletRMS;
 

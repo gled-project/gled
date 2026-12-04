@@ -16,8 +16,8 @@ class SaturnInfo; class EyeInfo; class Ray; class EyeInfoVector;
 class ZComet;
 
 class ZQueen : public ZNameMap,
-	       public An_ID_Demangler,
-	       public MIR_Priest
+               public An_ID_Demangler,
+               public MIR_Priest
 {
   MAC_RNR_FRIENDS(ZQueen);
 
@@ -28,13 +28,13 @@ public:
   //enum Contents_e { QC_Static = 0, QT_Dynamic = 1 };
 
   enum AuthMode_e { AM_None=0, AM_Queen, AM_Lens,
-		    AM_QueenThenLens, AM_LensThenQueen };
+                    AM_QueenThenLens, AM_LensThenQueen };
   enum Align_e    { A_Good=0, A_Evil };
 
   enum QueenState_e { QS_Sleeping, QS_Awakening,
-		      QS_Dreaming, QS_Nightmare,
-		      QS_AwaitingSceptre, QS_Ruling,
-		      QS_RelinquishingSceptre };
+                      QS_Dreaming, QS_Nightmare,
+                      QS_AwaitingSceptre, QS_Ruling,
+                      QS_RelinquishingSceptre };
 
   enum ZeroRCPolicy_e { ZRCP_Delete, ZRCP_ToOrphanage, ZRCP_Ignore };
 
@@ -42,10 +42,10 @@ public:
 
   struct LensDetails
   {
-    ZGlass*	mLens;
+    ZGlass*     mLens;
     LensState_e mState;
-    GTime	mCreationTime;
-    GTime	mDeletionTime;
+    GTime       mCreationTime;
+    GTime       mDeletionTime;
 
     LensDetails(ZGlass* l, LensState_e ls=LS_Alive) :
       mLens(l), mState(ls), mCreationTime(GTime::I_Now) {}
@@ -56,55 +56,55 @@ private:
 
 protected:
 
-  ZKing*	mKing;		  //! X{g}
+  ZKing*        mKing;            //! X{g}
 
-  Bool_t	bMandatory;	  //  X{gS} 7 Bool(-join=>1)
-  Bool_t	bFollowDeps;	  //  X{gS} 7 Bool() Used by fire-space queens
+  Bool_t        bMandatory;       //  X{gS} 7 Bool(-join=>1)
+  Bool_t        bFollowDeps;      //  X{gS} 7 Bool() Used by fire-space queens
 
-  Bool_t	bRuling;	  //! X{gS} 7 BoolOut(-join=>1)
-  Bool_t	bAwaitingSceptre; //! X{gS} 7 BoolOut()
-  QueenState_e	mState;	          //! X{gS} 7 PhonyEnum(-const=>1, -width=>12)
+  Bool_t        bRuling;          //! X{gS} 7 BoolOut(-join=>1)
+  Bool_t        bAwaitingSceptre; //! X{gS} 7 BoolOut()
+  QueenState_e  mState;           //! X{gS} 7 PhonyEnum(-const=>1, -width=>12)
 
-  ID_t		mMinID;		// X{g} 7 ValOut(-range=>[0,MAX_ID], -width=>8, -join=>1)
-  ID_t		mMaxID;		// X{g} 7 ValOut(-range=>[0,MAX_ID], -width=>8)
-  ID_t		mIDSpan;	// X{g} 7 ValOut(-join=>1)
-  ID_t		mIDsUsed;	// X{g} 7 ValOut()
-  ID_t		mIDsPurged;	// X{g} 7 ValOut(-join=>1)
-  ID_t		mIDsFree;	// X{g} 7 ValOut()
+  ID_t          mMinID;         // X{g} 7 ValOut(-range=>[0,MAX_ID], -width=>8, -join=>1)
+  ID_t          mMaxID;         // X{g} 7 ValOut(-range=>[0,MAX_ID], -width=>8)
+  ID_t          mIDSpan;        // X{g} 7 ValOut(-join=>1)
+  ID_t          mIDsUsed;       // X{g} 7 ValOut()
+  ID_t          mIDsPurged;     // X{g} 7 ValOut(-join=>1)
+  ID_t          mIDsFree;       // X{g} 7 ValOut()
 
-  typedef std::map<ID_t, LensDetails*>		QueenIDMap_t;
-  typedef std::map<ID_t, LensDetails*>::iterator	QueenIDMap_i;
+  typedef std::map<ID_t, LensDetails*>          QueenIDMap_t;
+  typedef std::map<ID_t, LensDetails*>::iterator        QueenIDMap_i;
 
-  QueenIDMap_t  mIDMap;		//!
+  QueenIDMap_t  mIDMap;         //!
 
-  ID_t		mCreationID;	//  Creation point ID
-  lID_t		mPurgatory;	//  List of released but still reserved ids
-  lpZGlass_t	mZombies;	//! Lenses that are dead but still need to be deleted.
+  ID_t          mCreationID;    //  Creation point ID
+  lID_t         mPurgatory;     //  List of released but still reserved ids
+  lpZGlass_t    mZombies;       //! Lenses that are dead but still need to be deleted.
 
-  UInt_t	mAvgPurgLen;	// X{gS} 7 Value(-range=>[1,65000,1], -width=>5, -join=>1)
-  Float_t	mSgmPurgLen;	// X{gS} 7 Value(-range=>[0,1,1,100], -width=>5)
-  UInt_t	mPurgedMS;	// X{gS} 7 Value(-range=>[100,1e6,10], -width=>7, -join=>1)
-  UInt_t	mDeletedMS;	// X{gS} 7 Value(-range=>[100,1e6,10], -width=>7)
+  UInt_t        mAvgPurgLen;    // X{gS} 7 Value(-range=>[1,65000,1], -width=>5, -join=>1)
+  Float_t       mSgmPurgLen;    // X{gS} 7 Value(-range=>[0,1,1,100], -width=>5)
+  UInt_t        mPurgedMS;      // X{gS} 7 Value(-range=>[100,1e6,10], -width=>7, -join=>1)
+  UInt_t        mDeletedMS;     // X{gS} 7 Value(-range=>[100,1e6,10], -width=>7)
 
   ZeroRCPolicy_e mZeroRCPolicy; // X{gS} 7 PhonyEnum()
 
-  Bool_t	bStamping;	// X{GS} 7 Bool(-join=>1)
-  Bool_t	bStampIdOps;	// X{GS} 7 Bool()
+  Bool_t        bStamping;      // X{GS} 7 Bool(-join=>1)
+  Bool_t        bStampIdOps;    // X{GS} 7 Bool()
 
-  UChar_t	mAuthMode;      // X{gS} 7 PhonyEnum(-type=>AuthMode_e, -width=>12)
-  UChar_t	mAlignment;     // X{gS} 7 PhonyEnum(-type=>Align_e)
-  UChar_t	mMapNoneTo;     // X{gS} 7 PhonyEnum(-type=>ZMirFilter::Result_e,
+  UChar_t       mAuthMode;      // X{gS} 7 PhonyEnum(-type=>AuthMode_e, -width=>12)
+  UChar_t       mAlignment;     // X{gS} 7 PhonyEnum(-type=>Align_e)
+  UChar_t       mMapNoneTo;     // X{gS} 7 PhonyEnum(-type=>ZMirFilter::Result_e,
                                 //                   -names=>[R_Allow,R_Deny])
 
-  ZLink<ZMirFilter>	mProtector;     // X{gS} L{}
+  ZLink<ZMirFilter>     mProtector;     // X{gS} L{}
 
-  ZLink<ZHashList>	mDeps;          // X{gS} L{}
-  ZLink<ZHashList>	mOrphans;       // X{gS} L{}
+  ZLink<ZHashList>      mDeps;          // X{gS} L{}
+  ZLink<ZHashList>      mOrphans;       // X{gS} L{}
 
   typedef std::list<SaturnInfo*>           lpSaturnInfo_t;
   typedef std::list<SaturnInfo*>::iterator lpSaturnInfo_i;
 
-  lpSaturnInfo_t  mReflectors;	//!
+  lpSaturnInfo_t  mReflectors;  //!
   EyeInfoVector  *mObservers;   //!
 
   // Mutexen
@@ -121,10 +121,10 @@ protected:
   virtual LensDetails* produce_lens_details(ID_t id, ZGlass* lens);
   void                 release_purgatory(ID_t n_needed);
   void                 release_moon_purgatory(ID_t n_to_release); // X{E}
-  int		       release_zombies();
+  int                  release_zombies();
 
   virtual ZGlass* instantiate(FID_t fid,
-		    const Text_t* name=0, const Text_t* title=0); // X{E}
+                    const Text_t* name=0, const Text_t* title=0); // X{E}
 
   // reflector handling; called by Saturn
   void add_reflector(SaturnInfo* moon);
@@ -155,8 +155,8 @@ public:
 
   // Instantiation methods
   ID_t InstantiateWAttach(LID_t new_lid, CID_t new_cid,
-			  const Text_t* name=0, const Text_t* title=0
-			  ); // X{E} T{ZQueen::Instantiate}
+                          const Text_t* name=0, const Text_t* title=0
+                          ); // X{E} T{ZQueen::Instantiate}
 
   ID_t IncarnateWAttach();   // X{E} T{ZQueen::Instantiate}
 

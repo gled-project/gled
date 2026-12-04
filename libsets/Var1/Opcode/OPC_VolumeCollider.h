@@ -1,18 +1,18 @@
 //----------------------------------------------------------------------
 
 /*
- *	OPCODE - Optimized Collision Detection
- *	Copyright (C) 2001 Pierre Terdiman
- *	Homepage: http://www.codercorner.com/Opcode.htm
+ *      OPCODE - Optimized Collision Detection
+ *      Copyright (C) 2001 Pierre Terdiman
+ *      Homepage: http://www.codercorner.com/Opcode.htm
  */
 //----------------------------------------------------------------------
 
 //----------------------------------------------------------------------
 /**
- *	Contains base volume collider class.
- *	\file		OPC_VolumeCollider.h
- *	\author		Pierre Terdiman
- *	\date		June, 2, 2001
+ *      Contains base volume collider class.
+ *      \file           OPC_VolumeCollider.h
+ *      \author         Pierre Terdiman
+ *      \date           June, 2, 2001
  */
 //----------------------------------------------------------------------
 
@@ -27,7 +27,7 @@ struct OPCODE_API VolumeCache
   ~VolumeCache() {}
 
   Container        TouchedPrimitives;  //!< Indices of touched primitives
-  const BaseModel* Model;	       //!< Owner
+  const BaseModel* Model;              //!< Owner
 };
 
 
@@ -42,40 +42,40 @@ public:
 
   //----------------------------------------------------------------------
   /**
-   *	Gets the number of touched primitives after a collision query.
-   *	\see		GetContactStatus()
-   *	\see		GetTouchedPrimitives()
-   *	\return		the number of touched primitives
+   *    Gets the number of touched primitives after a collision query.
+   *    \see            GetContactStatus()
+   *    \see            GetTouchedPrimitives()
+   *    \return         the number of touched primitives
    */
   //----------------------------------------------------------------------
-  udword GetNbTouchedPrimitives() const { return mTouchedPrimitives ? mTouchedPrimitives->GetNbEntries() : 0;	}
+  udword GetNbTouchedPrimitives() const { return mTouchedPrimitives ? mTouchedPrimitives->GetNbEntries() : 0;   }
 
   //----------------------------------------------------------------------
   /**
-   *	Gets the list of touched primitives after a collision query.
-   *	\see		GetContactStatus()
-   *	\see		GetNbTouchedPrimitives()
-   *	\return		the list of touched primitives (primitive indices)
+   *    Gets the list of touched primitives after a collision query.
+   *    \see            GetContactStatus()
+   *    \see            GetNbTouchedPrimitives()
+   *    \return         the list of touched primitives (primitive indices)
    */
   //----------------------------------------------------------------------
-  const	udword*	GetTouchedPrimitives() const { return mTouchedPrimitives ? mTouchedPrimitives->GetEntries() : 0; }
+  const udword* GetTouchedPrimitives() const { return mTouchedPrimitives ? mTouchedPrimitives->GetEntries() : 0; }
 
   // Stats
 
   //----------------------------------------------------------------------
   /**
-   *	Stats: gets the number of Volume-BV overlap tests after a collision query.
-   *	\see		GetNbVolumePrimTests()
-   *	\return		the number of Volume-BV tests performed during last query
+   *    Stats: gets the number of Volume-BV overlap tests after a collision query.
+   *    \see            GetNbVolumePrimTests()
+   *    \return         the number of Volume-BV tests performed during last query
    */
   //----------------------------------------------------------------------
   udword GetNbVolumeBVTests() const { return mNbVolumeBVTests; }
 
   //----------------------------------------------------------------------
   /**
-   *	Stats: gets the number of Volume-Triangle overlap tests after a collision query.
-   *	\see		GetNbVolumeBVTests()
-   *	\return		the number of Volume-Triangle tests performed during last query
+   *    Stats: gets the number of Volume-Triangle overlap tests after a collision query.
+   *    \see            GetNbVolumeBVTests()
+   *    \return         the number of Volume-Triangle tests performed during last query
    */
   //----------------------------------------------------------------------
   udword GetNbVolumePrimTests() const { return mNbVolumePrimTests; }
@@ -84,39 +84,39 @@ public:
 
   //----------------------------------------------------------------------
   /**
-   *	Validates current settings. You should call this method after all the settings / callbacks have been defined for a collider.
-   *	\return		0 if everything is ok, else a string describing the problem
+   *    Validates current settings. You should call this method after all the settings / callbacks have been defined for a collider.
+   *    \return         0 if everything is ok, else a string describing the problem
    */
   //----------------------------------------------------------------------
-  override(Collider)	const char*	ValidateSettings();
+  override(Collider)    const char*     ValidateSettings();
 
 protected:
   // Touched primitives
-  Container*	mTouchedPrimitives;	//!< List of touched primitives
+  Container*    mTouchedPrimitives;     //!< List of touched primitives
 
   // Dequantization coeffs
-  Point		mCenterCoeff;
-  Point		mExtentsCoeff;
+  Point         mCenterCoeff;
+  Point         mExtentsCoeff;
   // Stats
-  udword	mNbVolumeBVTests;	//!< Number of Volume-BV tests
-  udword	mNbVolumePrimTests;	//!< Number of Volume-Primitive tests
+  udword        mNbVolumeBVTests;       //!< Number of Volume-BV tests
+  udword        mNbVolumePrimTests;     //!< Number of Volume-Primitive tests
 
   // Internal methods
-  void	_Dump(const AABBCollisionNode* node);
-  void	_Dump(const AABBNoLeafNode* node);
-  void	_Dump(const AABBQuantizedNode* node);
-  void	_Dump(const AABBQuantizedNoLeafNode* node);
+  void  _Dump(const AABBCollisionNode* node);
+  void  _Dump(const AABBNoLeafNode* node);
+  void  _Dump(const AABBQuantizedNode* node);
+  void  _Dump(const AABBQuantizedNoLeafNode* node);
 
   //----------------------------------------------------------------------
   /**
-   *	Initializes a query
+   *    Initializes a query
    */
   //----------------------------------------------------------------------
-  override(Collider) inline_	void	InitQuery()
+  override(Collider) inline_    void    InitQuery()
   {
     // Reset stats & contact status
-    mNbVolumeBVTests	= 0;
-    mNbVolumePrimTests	= 0;
+    mNbVolumeBVTests    = 0;
+    mNbVolumePrimTests  = 0;
     Collider::InitQuery();
   }
 

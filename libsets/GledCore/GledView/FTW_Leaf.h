@@ -27,28 +27,28 @@ class FTW_Leaf : public Fl_Pack, public OptoStructs::A_View
   friend class FTW::Locator;
 
 private:
-  Int_t			mIter;
+  Int_t                 mIter;
 
 protected:
-  FTW_Nest*		mNest;	    // X{g}
-  FTW_Leaf*		mParent;    // X{g}
-  Int_t			mLevel;	    // X{gs}
-  bool			bIsListMember;
-  bool			bIsLinkDescendant;
-  Int_t			mListId;    // X{gs}
-  TString		mListLabel; // X{Gs}
+  FTW_Nest*             mNest;      // X{g}
+  FTW_Leaf*             mParent;    // X{g}
+  Int_t                 mLevel;     // X{gs}
+  bool                  bIsListMember;
+  bool                  bIsLinkDescendant;
+  Int_t                 mListId;    // X{gs}
+  TString               mListLabel; // X{Gs}
 
-  Fl_Pack*		wFrontPack;
-  Fl_Box*		wIndentBox;
-  Fl_Button*		wExpander;
-  Fl_Button*		wListExpander;
-  FTW::NameButton*	wName;
+  Fl_Pack*              wFrontPack;
+  Fl_Box*               wIndentBox;
+  Fl_Button*            wExpander;
+  Fl_Button*            wListExpander;
+  FTW::NameButton*      wName;
   FTW::ListDesignator*  wListDesignation;
-  Fl_Button*		wSepBox;
-  Fl_Pack*		wAntPack;
+  Fl_Button*            wSepBox;
+  Fl_Pack*              wAntPack;
 
-  MTW_ClassView*	wCustomView;
-  Fl_Box*		wTailBox;
+  MTW_ClassView*        wCustomView;
+  Fl_Box*               wTailBox;
   // Rnr Ctrl weedget
 
   void resize_weeds();
@@ -67,11 +67,11 @@ protected:
 
 public:
   static FTW_Leaf* Construct(FTW_Nest* nest, FTW_Leaf* parent,
-			     OptoStructs::ZGlassImg* img,
-			     bool is_list_member, bool is_link_desc);
+                             OptoStructs::ZGlassImg* img,
+                             bool is_list_member, bool is_link_desc);
   FTW_Leaf(FTW_Nest* nest, FTW_Leaf* parent,
-	   OptoStructs::ZGlassImg* img,
-	   bool is_list_member, bool is_link_desc);
+           OptoStructs::ZGlassImg* img,
+           bool is_list_member, bool is_link_desc);
   virtual ~FTW_Leaf();
 
   virtual void AbsorbRay(Ray& ray);
@@ -87,7 +87,7 @@ public:
   virtual void ExpandLinks();
   virtual void CollapseLinks();
   virtual void CollExp();
-  float	       FractionOfExpandedAnts();
+  float        FractionOfExpandedAnts();
 
   virtual void ShowRecursively();
   virtual void HideRecursively();
@@ -100,7 +100,7 @@ public:
   bool IsListMember()     { return bIsListMember; }
   bool IsLinkDescendant() { return bIsLinkDescendant; }
 
-  int  	   AntPos(FTW_Ant* a);
+  int      AntPos(FTW_Ant* a);
   FTW_Ant* AntAt(int i);
   FTW_Ant* LastAnt();
 

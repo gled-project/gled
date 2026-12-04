@@ -11,7 +11,7 @@ namespace gled {
 
 class Sleeper : public Operator {
 protected:
-  UInt_t	mMSec;	// X{GS} 7 Value(-range=>[0,1e9,1,1])
+  UInt_t        mMSec;  // X{GS} 7 Value(-range=>[0,1e9,1,1])
 
 public:
   Sleeper(const Text_t* n="Sleeper", const Text_t* t=0) : Operator(n,t) {}

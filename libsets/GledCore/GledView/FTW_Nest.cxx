@@ -69,7 +69,7 @@ FTW_Nest* FTW_Nest::Create_FTW_Nest(FTW_Shell* sh, OS::ZGlassImg* img)
     std::list<FTW_Leaf*> leaves; top_leaf->CopyListLeaves(leaves);
     if(leaves.size() <= ni->GetMaxChildExp()) {
       for(std::list<FTW_Leaf*>::iterator l=leaves.begin(); l!=leaves.end(); ++l)
-	(*l)->ExpandList();
+        (*l)->ExpandList();
     }
   }
 
@@ -102,18 +102,18 @@ namespace
     {
       switch(GNS::CastVoidPtr2ID(what))
       {
-	case 1: shell->X_SetLinkOrElement(tgt); break;
-	case 2: shell->X_ClearLinkOrElement(tgt); break;
+        case 1: shell->X_SetLinkOrElement(tgt); break;
+        case 2: shell->X_ClearLinkOrElement(tgt); break;
 
-	case 3: shell->X_Yank(tgt); break;
+        case 3: shell->X_Yank(tgt); break;
 
-	case 4: shell->X_Push(tgt); break;
-	case 5: shell->X_Unshift(tgt); break;
-	case 6: shell->X_Insert(tgt); break;
+        case 4: shell->X_Push(tgt); break;
+        case 5: shell->X_Unshift(tgt); break;
+        case 6: shell->X_Insert(tgt); break;
 
-	case 7: shell->X_Pop(tgt); break;
-	case 8: shell->X_Shift(tgt); break;
-	case 9: shell->X_Remove(tgt); break;
+        case 7: shell->X_Pop(tgt); break;
+        case 8: shell->X_Shift(tgt); break;
+        case 9: shell->X_Remove(tgt); break;
       }
     }
     catch (Exc_t& exc)
@@ -139,35 +139,35 @@ namespace
     {
       case 1: // Toggle Link / Custom view
       {
-	if(nest->GetLinksShown()) nest->CustomView();
-	else	      		nest->LinksView();
-	break;
+        if(nest->GetLinksShown()) nest->CustomView();
+        else                    nest->LinksView();
+        break;
       }
       case 2: // Open Edit Layout Window
       {
-	Fl_Window* w = nest->GetLayout();
-	w->hotspot(w);
-	w->show();
-	break;
+        Fl_Window* w = nest->GetLayout();
+        w->hotspot(w);
+        w->show();
+        break;
       }
 
       // case 3: not used
 
       case 4: // Reverse order of ants for all leafs.
       {
-	nest->ReverseAnts();
-	break;
+        nest->ReverseAnts();
+        break;
       }
       case 5: // Remove stand-alone MTV_Views.
       {
-	nest->GetShell()->RemoveMTW_Views();
-	break;
+        nest->GetShell()->RemoveMTW_Views();
+        break;
       }
       case 6: // Import all kings as top-levels.
       {
  std::unique_ptr<ZMIR> mir( nest->GetNestInfo()->S_ImportKings() );
-	nest->GetShell()->Send(*mir);
-	break;
+        nest->GetShell()->Send(*mir);
+        break;
       }
 
     } // end switch
@@ -212,15 +212,15 @@ namespace
 
   Fl_Menu_Item s_Action_Menu[] =
   {
-    { "Set Link",	's', (Fl_Callback*) action_menu_cb, (void*)1 },
-    { "Clear Link",	'c', (Fl_Callback*) action_menu_cb, (void*)2 },
-    { "Yank",		'y', (Fl_Callback*) action_menu_cb, (void*)3 },
-    { "Push",		'p', (Fl_Callback*) action_menu_cb, (void*)4 },
-    { "Unshift",	'u', (Fl_Callback*) action_menu_cb, (void*)5 },
-    { "Insert",		'i', (Fl_Callback*) action_menu_cb, (void*)6 },
-    { "Pop",		'o', (Fl_Callback*) action_menu_cb, (void*)7 },
-    { "Shift",		'h', (Fl_Callback*) action_menu_cb, (void*)8 },
-    { "Remove",		'e', (Fl_Callback*) action_menu_cb, (void*)9 },
+    { "Set Link",       's', (Fl_Callback*) action_menu_cb, (void*)1 },
+    { "Clear Link",     'c', (Fl_Callback*) action_menu_cb, (void*)2 },
+    { "Yank",           'y', (Fl_Callback*) action_menu_cb, (void*)3 },
+    { "Push",           'p', (Fl_Callback*) action_menu_cb, (void*)4 },
+    { "Unshift",        'u', (Fl_Callback*) action_menu_cb, (void*)5 },
+    { "Insert",         'i', (Fl_Callback*) action_menu_cb, (void*)6 },
+    { "Pop",            'o', (Fl_Callback*) action_menu_cb, (void*)7 },
+    { "Shift",          'h', (Fl_Callback*) action_menu_cb, (void*)8 },
+    { "Remove",         'e', (Fl_Callback*) action_menu_cb, (void*)9 },
     {0}
   };
 
@@ -256,13 +256,13 @@ void FTW_Nest::_build(int w, int h)
 
     {
       FGS::LensChoiceMenuBox* view_sel = new FGS::LensChoiceMenuBox
-	(fImg, 0, 0, 6, 2, "Layouts");
+        (fImg, 0, 0, 6, 2, "Layouts");
       view_sel->SetSrcImg(fImg);
       view_sel->SetSrcLinkName("LayoutList");
       view_sel->SetSrcFid(FID_t(0,0)); // anything goes
       view_sel->SetSrcConfigPath(NestInfo::sLayoutPath);
       view_sel->SetMethodInfo(fImg->GetCI()->
-			      FindMethodInfo("ImportLayout", true));
+                              FindMethodInfo("ImportLayout", true));
       view_sel->box((Fl_Boxtype)GVNS::menubar_box);
     }
 
@@ -381,20 +381,20 @@ void FTW_Nest::AbsorbRay(Ray& ray)
     switch (ray.fRQN)
       {
       case NestInfo::PRQN_layout_change: {
-	switch (mNestInfo->GetLeafLayout()) {
-	case NestInfo::LL_Ants:
-	  LinksView();
-	  break;
-	case NestInfo::LL_Custom:
-	  EnactLayout(mNestInfo->GetLayout());
-	  CustomView();
-	  break;
-	}
-	break;
+        switch (mNestInfo->GetLeafLayout()) {
+        case NestInfo::LL_Ants:
+          LinksView();
+          break;
+        case NestInfo::LL_Custom:
+          EnactLayout(mNestInfo->GetLayout());
+          CustomView();
+          break;
+        }
+        break;
       }
       case NestInfo::PRQN_rewidth:
-	Rewidth();
-	break;
+        Rewidth();
+        break;
       }
     return;
   }
@@ -460,7 +460,7 @@ void FTW_Nest::RemoveLeaf(FTW_Leaf* exleaf) {
       MigrateLocator(*i->first);
       /*
       for(std::list<FTW::LocatorConsumer*>::iterator j=i->second.begin(); j!=i->second.end(); ++j) {
-	MigrateLocator(*j);
+        MigrateLocator(*j);
       }
       */
     }
@@ -603,8 +603,8 @@ void FTW_Nest::MigrateLocator(FTW::Locator& loc)
     } else {
       l = LeafAt(PackPosBefore(loc.leaf));
       if(l && l->mParent == loc.leaf->mParent) {
-	loc.set(l);
-	done = true;
+        loc.set(l);
+        done = true;
       }
     }
   }
@@ -646,10 +646,10 @@ void FTW_Nest::TargetTypeChange(TargetType_e tt)
   FTW::Locator* ex_loc = mTargetLoc;
   bool err = false;
   switch(tt) {
-  case TT_Point:	mTargetLoc = &mPoint; break;
-  case TT_Mark:		mTargetLoc = &mMark; break;
-  case TT_BelowMouse:	mTargetLoc = &mBelowMouse; break;
-  default: 		err = true;
+  case TT_Point:        mTargetLoc = &mPoint; break;
+  case TT_Mark:         mTargetLoc = &mMark; break;
+  case TT_BelowMouse:   mTargetLoc = &mBelowMouse; break;
+  default:              err = true;
   }
   if(!err) {
     ex_loc->mod_box_color(FTW::target_modcol, false);
@@ -679,12 +679,12 @@ void FTW_Nest::UnregisterLocatorConsumer(FTW::LocatorConsumer* lcon)
     if(j != i->second.end()) {
       i->second.erase(j);
       if(i->second.empty()) {
-	if(!IsPoint(*loc) && !IsMark(*loc)) {
-	  // std::cout <<"FTW_Nest::UnregisterLocatorConsumer deleting locator\n";
-	  delete loc;
-	}
-	// std::cout <<"FTW_Nest::UnregisterLocatorConsumer wiping locator slot in consumers\n";
-	mConsumerMap.erase(i);
+        if(!IsPoint(*loc) && !IsMark(*loc)) {
+          // std::cout <<"FTW_Nest::UnregisterLocatorConsumer deleting locator\n";
+          delete loc;
+        }
+        // std::cout <<"FTW_Nest::UnregisterLocatorConsumer wiping locator slot in consumers\n";
+        mConsumerMap.erase(i);
       }
     } else {
       std::cout <<"FTW_Nest::UnregisterLocatorConsumer locator consumer not registered\n";
@@ -765,15 +765,15 @@ int FTW_Nest::handle(int ev)
 
         case FL_Enter:
           if(loc.leaf) {
-            if(loc.ant)	loc.leaf->ExpandLink(loc.ant);
-            else		loc.leaf->ExpandList();
+            if(loc.ant) loc.leaf->ExpandLink(loc.ant);
+            else                loc.leaf->ExpandList();
           }
           break;
         case FL_Insert: if(loc.leaf) loc.leaf->CollExp(); break;
         case FL_Delete:
           if(loc.leaf) {
-            if(loc.ant)	loc.leaf->CollapseLink(loc.ant);
-            else		loc.leaf->CollapseList();
+            if(loc.ant) loc.leaf->CollapseLink(loc.ant);
+            else                loc.leaf->CollapseList();
           }
           break;
 

@@ -1,28 +1,28 @@
 //----------------------------------------------------------------------
 /*
- *	OPCODE - Optimized Collision Detection
- *	Copyright (C) 2001 Pierre Terdiman
- *	Homepage: http://www.codercorner.com/Opcode.htm
+ *      OPCODE - Optimized Collision Detection
+ *      Copyright (C) 2001 Pierre Terdiman
+ *      Homepage: http://www.codercorner.com/Opcode.htm
  */
 //----------------------------------------------------------------------
 
 //----------------------------------------------------------------------
 /**
- *	Contains base model interface.
- *	\file		OPC_BaseModel.cpp
- *	\author		Pierre Terdiman
- *	\date		May, 18, 2003
+ *      Contains base model interface.
+ *      \file           OPC_BaseModel.cpp
+ *      \author         Pierre Terdiman
+ *      \date           May, 18, 2003
  */
 //----------------------------------------------------------------------
 
 //----------------------------------------------------------------------
 /**
- *	The base class for collision models.
+ *      The base class for collision models.
  *
- *	\class		BaseModel
- *	\author		Pierre Terdiman
- *	\version	1.3
- *	\date		May, 18, 2003
+ *      \class          BaseModel
+ *      \author         Pierre Terdiman
+ *      \version        1.3
+ *      \date           May, 18, 2003
 */
 //----------------------------------------------------------------------
 
@@ -34,26 +34,26 @@ using namespace Opcode;
 
 //----------------------------------------------------------------------
 /**
- *	Constructor.
+ *      Constructor.
  */
 //----------------------------------------------------------------------
 OPCODECREATE::OPCODECREATE()
 {
-  mIMesh		= 0;
-  mSettings.mRules	= SPLIT_SPLATTER_POINTS | SPLIT_GEOM_CENTER;
-  mSettings.mLimit	= 1;	// Mandatory for complete trees
-  mNoLeaf		= true;
-  mQuantized		= true;
+  mIMesh                = 0;
+  mSettings.mRules      = SPLIT_SPLATTER_POINTS | SPLIT_GEOM_CENTER;
+  mSettings.mLimit      = 1;    // Mandatory for complete trees
+  mNoLeaf               = true;
+  mQuantized            = true;
 #ifdef __MESHMERIZER_H__
-  mCollisionHull	= false;
+  mCollisionHull        = false;
 #endif // __MESHMERIZER_H__
-  mKeepOriginal		= false;
-  mCanRemap		= false;
+  mKeepOriginal         = false;
+  mCanRemap             = false;
 }
 
 //----------------------------------------------------------------------
 /**
- *	Constructor.
+ *      Constructor.
  */
 //----------------------------------------------------------------------
 BaseModel::BaseModel() : mIMesh(0), mModelCode(0), mSource(0), mTree(0)
@@ -61,7 +61,7 @@ BaseModel::BaseModel() : mIMesh(0), mModelCode(0), mSource(0), mTree(0)
 
 //----------------------------------------------------------------------
 /**
- *	Destructor.
+ *      Destructor.
  */
 //----------------------------------------------------------------------
 BaseModel::~BaseModel()
@@ -71,7 +71,7 @@ BaseModel::~BaseModel()
 
 //----------------------------------------------------------------------
 /**
- *	Releases everything.
+ *      Releases everything.
  */
 //----------------------------------------------------------------------
 void BaseModel::ReleaseBase()
@@ -82,10 +82,10 @@ void BaseModel::ReleaseBase()
 
 //----------------------------------------------------------------------
 /**
- *	Creates an optimized tree according to user-settings, and setups mModelCode.
- *	\param		no_leaf		[in] true for "no leaf" tree
- *	\param		quantized	[in] true for quantized tree
- *	\return		true if success
+ *      Creates an optimized tree according to user-settings, and setups mModelCode.
+ *      \param          no_leaf         [in] true for "no leaf" tree
+ *      \param          quantized       [in] true for quantized tree
+ *      \return         true if success
  */
 //----------------------------------------------------------------------
 bool BaseModel::CreateTree(bool no_leaf, bool quantized)
@@ -93,21 +93,21 @@ bool BaseModel::CreateTree(bool no_leaf, bool quantized)
   DELETESINGLE(mTree);
 
   // Setup model code
-  if(no_leaf)	mModelCode |=  OPC_NO_LEAF;
-  else		mModelCode &= ~OPC_NO_LEAF;
+  if(no_leaf)   mModelCode |=  OPC_NO_LEAF;
+  else          mModelCode &= ~OPC_NO_LEAF;
 
-  if(quantized)	mModelCode |=  OPC_QUANTIZED;
-  else		mModelCode &= ~OPC_QUANTIZED;
+  if(quantized) mModelCode |=  OPC_QUANTIZED;
+  else          mModelCode &= ~OPC_QUANTIZED;
   // Create the correct class
   if(mModelCode & OPC_NO_LEAF)
     {
-      if(mModelCode & OPC_QUANTIZED)	mTree = new AABBQuantizedNoLeafTree;
-      else				mTree = new AABBNoLeafTree;
+      if(mModelCode & OPC_QUANTIZED)    mTree = new AABBQuantizedNoLeafTree;
+      else                              mTree = new AABBNoLeafTree;
     }
   else
     {
-      if(mModelCode & OPC_QUANTIZED)	mTree = new AABBQuantizedTree;
-      else				mTree = new AABBCollisionTree;
+      if(mModelCode & OPC_QUANTIZED)    mTree = new AABBQuantizedTree;
+      else                              mTree = new AABBCollisionTree;
     }
   CHECKALLOC(mTree);
 
@@ -116,11 +116,11 @@ bool BaseModel::CreateTree(bool no_leaf, bool quantized)
 
 //----------------------------------------------------------------------
 /**
- *	Refits the collision model. This can be used to handle dynamic meshes.
+ *      Refits the collision model. This can be used to handle dynamic meshes.
  *      Usage is:
- *	1. modify your mesh vertices (keep the topology constant!)
- *	2. refit the tree (call this method)
- *	\return		true if success
+ *      1. modify your mesh vertices (keep the topology constant!)
+ *      2. refit the tree (call this method)
+ *      \return         true if success
  */
 //----------------------------------------------------------------------
 bool BaseModel::Refit()

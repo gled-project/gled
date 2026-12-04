@@ -14,7 +14,7 @@ class Plant_GL_Rnr : public Weed_GL_Rnr
 {
 private:
   void _init();
-  Plant*	mPlant;
+  Plant*        mPlant;
   GLUquadricObj* mQuadric; 
   
 protected:  

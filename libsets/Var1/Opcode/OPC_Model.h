@@ -1,18 +1,18 @@
 //----------------------------------------------------------------------
 
 /*
- *	OPCODE - Optimized Collision Detection
- *	Copyright (C) 2001 Pierre Terdiman
- *	Homepage: http://www.codercorner.com/Opcode.htm
+ *      OPCODE - Optimized Collision Detection
+ *      Copyright (C) 2001 Pierre Terdiman
+ *      Homepage: http://www.codercorner.com/Opcode.htm
  */
 //----------------------------------------------------------------------
 
 //----------------------------------------------------------------------
 /**
- *	Contains code for OPCODE models.
- *	\file		OPC_Model.h
- *	\author		Pierre Terdiman
- *	\date		March, 20, 2001
+ *      Contains code for OPCODE models.
+ *      \file           OPC_Model.h
+ *      \author         Pierre Terdiman
+ *      \date           March, 20, 2001
  */
 //----------------------------------------------------------------------
 
@@ -30,9 +30,9 @@ public:
 
   //----------------------------------------------------------------------
   /**
-   *	Builds a collision model.
-   *	\param		create		[in] model creation structure
-   *	\return		true if success
+   *    Builds a collision model.
+   *    \param          create          [in] model creation structure
+   *    \return         true if success
    */
   //----------------------------------------------------------------------
   override(BaseModel) bool Build(const OPCODECREATE& create);
@@ -40,27 +40,27 @@ public:
 #ifdef __MESHMERIZER_H__
   //----------------------------------------------------------------------
   /**
-   *	Gets the collision hull.
-   *	\return		the collision hull if it exists
+   *    Gets the collision hull.
+   *    \return         the collision hull if it exists
    */
   //----------------------------------------------------------------------
-  const	CollisionHull* GetHull() const { return mHull; }
+  const CollisionHull* GetHull() const { return mHull; }
 #endif // __MESHMERIZER_H__
 
   //----------------------------------------------------------------------
   /**
-   *	Gets the number of bytes used by the tree.
-   *	\return		amount of bytes used
+   *    Gets the number of bytes used by the tree.
+   *    \return         amount of bytes used
    */
   //----------------------------------------------------------------------
-  override(BaseModel)	udword	GetUsedBytes()	const;
+  override(BaseModel)   udword  GetUsedBytes()  const;
 
 private:
 #ifdef __MESHMERIZER_H__
-  CollisionHull*	mHull;	//!< Possible convex hull
+  CollisionHull*        mHull;  //!< Possible convex hull
 #endif // __MESHMERIZER_H__
   // Internal methods
-  void	Release();
+  void  Release();
 };
 
 

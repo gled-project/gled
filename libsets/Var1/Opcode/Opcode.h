@@ -1,17 +1,17 @@
 //----------------------------------------------------------------------
 /*
- *	OPCODE - Optimized Collision Detection
- *	Copyright (C) 2001 Pierre Terdiman
- *	Homepage: http://www.codercorner.com/Opcode.htm
+ *      OPCODE - Optimized Collision Detection
+ *      Copyright (C) 2001 Pierre Terdiman
+ *      Homepage: http://www.codercorner.com/Opcode.htm
  */
 //----------------------------------------------------------------------
 
 //----------------------------------------------------------------------
 /**
- *	Main file for Opcode.dll.
- *	\file		Opcode.h
- *	\author		Pierre Terdiman
- *	\date		March, 20, 2001
+ *      Main file for Opcode.dll.
+ *      \file           Opcode.h
+ *      \author         Pierre Terdiman
+ *      \date           March, 20, 2001
  */
 //----------------------------------------------------------------------
 
@@ -55,7 +55,7 @@
 #endif
 
 #ifndef ASSERT
-#define	ASSERT(exp)  assert(exp)
+#define ASSERT(exp)  assert(exp)
 #endif
 
 #define SetIceError(err, ptr) false

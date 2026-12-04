@@ -1,10 +1,10 @@
 //----------------------------------------------------------------------
 
 /**
- *	Contains code for planes.
- *	\file		IcePlane.h
- *	\author		Pierre Terdiman
- *	\date		April, 4, 2000
+ *      Contains code for planes.
+ *      \file           IcePlane.h
+ *      \author         Pierre Terdiman
+ *      \date           April, 4, 2000
  */
 //----------------------------------------------------------------------
 
@@ -13,7 +13,7 @@
 #ifndef __ICEPLANE_H__
 #define __ICEPLANE_H__
 
-#define PLANE_EPSILON		(1.0e-7f)
+#define PLANE_EPSILON           (1.0e-7f)
 
 class ICEMATHS_API Plane
 {
@@ -33,26 +33,26 @@ public:
   //! Destructor
   ~Plane() {}
 
-  Plane& Zero()	{ n.Zero(); d = 0.0f; return *this; }
+  Plane& Zero() { n.Zero(); d = 0.0f; return *this; }
   Plane& Set(float nx, float ny, float nz, float _d) { n.Set(nx, ny, nz); d = _d; return *this; }
   Plane& Set(const Point& p, const Point& _n)        { n = _n; d = - p | _n; return *this; }
   Plane& Set(const Point& p0, const Point& p1, const Point& p2);
 
-  float	Distance(const Point& p) const { return (p | n) + d; }
-  bool	Belongs (const Point& p) const { return fabsf(Distance(p)) < PLANE_EPSILON; }
+  float Distance(const Point& p) const { return (p | n) + d; }
+  bool  Belongs (const Point& p) const { return fabsf(Distance(p)) < PLANE_EPSILON; }
 
-  void	Normalize()
+  void  Normalize()
   {
     float Denom = 1.0f / n.Magnitude();
-    n.x	*= Denom;
-    n.y	*= Denom;
-    n.z	*= Denom;
-    d	*= Denom;
+    n.x *= Denom;
+    n.y *= Denom;
+    n.z *= Denom;
+    d   *= Denom;
   }
 public:
   // Members
-  Point	n;		//!< The normal to the plane
-  float	d;		//!< The distance from the origin
+  Point n;              //!< The normal to the plane
+  float d;              //!< The distance from the origin
 
   // Cast operators
   operator Point()  const { return n; }
@@ -78,15 +78,15 @@ public:
 
 //----------------------------------------------------------------------
 /**
- *	Transforms a plane by a 4x4 matrix. Same as Plane * Matrix4x4
- *	operator, but faster.
- *	\param		transformed	[out] transformed plane
- *	\param		plane		[in] source plane
- *	\param		transform	[in] transform matrix
- *	\warning	the plane normal must be unit-length
+ *      Transforms a plane by a 4x4 matrix. Same as Plane * Matrix4x4
+ *      operator, but faster.
+ *      \param          transformed     [out] transformed plane
+ *      \param          plane           [in] source plane
+ *      \param          transform       [in] transform matrix
+ *      \warning        the plane normal must be unit-length
  */
 //----------------------------------------------------------------------
-inline_	void TransformPlane(Plane& transformed, const Plane& plane, const Matrix4x4& transform)
+inline_ void TransformPlane(Plane& transformed, const Plane& plane, const Matrix4x4& transform)
 {
   // Rotate the normal using the rotation part of the 4x4 matrix
   transformed.n = plane.n * Matrix3x3(transform);
@@ -97,14 +97,14 @@ inline_	void TransformPlane(Plane& transformed, const Plane& plane, const Matrix
 
 //----------------------------------------------------------------------
 /**
- *	Transforms a plane by a 4x4 matrix. Same as Plane * Matrix4x4
- *	operator, but faster.
- *	\param	plane		[in/out] source plane (transformed on return)
- *	\param	transform	[in] transform matrix
- *	\warning  the plane normal must be unit-length
+ *      Transforms a plane by a 4x4 matrix. Same as Plane * Matrix4x4
+ *      operator, but faster.
+ *      \param  plane           [in/out] source plane (transformed on return)
+ *      \param  transform       [in] transform matrix
+ *      \warning  the plane normal must be unit-length
  */
 //----------------------------------------------------------------------
-inline_	void TransformPlane(Plane& plane, const Matrix4x4& transform)
+inline_ void TransformPlane(Plane& plane, const Matrix4x4& transform)
 {
   // Rotate the normal using the rotation part of the 4x4 matrix
   plane.n *= Matrix3x3(transform);

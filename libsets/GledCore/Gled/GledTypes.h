@@ -28,54 +28,54 @@
 namespace gled {
 
 // String type and collections of TStrings
-typedef std::list<TString>			lStr_t;
-typedef std::list<TString>::iterator		lStr_i;
-typedef std::list<TString>::const_iterator	lStr_ci;
-typedef std::set<TString>			sStr_t;
-typedef std::set<TString>::iterator		sStr_i;
-typedef std::map<TString,TString>		mStr2Str_t;
-typedef std::map<TString,TString>::iterator	mStr2Str_i;
+typedef std::list<TString>                      lStr_t;
+typedef std::list<TString>::iterator            lStr_i;
+typedef std::list<TString>::const_iterator      lStr_ci;
+typedef std::set<TString>                       sStr_t;
+typedef std::set<TString>::iterator             sStr_i;
+typedef std::map<TString,TString>               mStr2Str_t;
+typedef std::map<TString,TString>::iterator     mStr2Str_i;
 
-typedef ULong_t					TimeStamp_t;
+typedef ULong_t                                 TimeStamp_t;
 
 /**************************************************************************/
 // Glass typedefs
 /**************************************************************************/
 
 class ZGlass;
-typedef std::list<ZGlass*>				lpZGlass_t;
-typedef std::list<ZGlass*>::iterator			lpZGlass_i;
-typedef std::list<ZGlass*>::const_iterator		lpZGlass_ci;
-typedef std::list<ZGlass*>::reverse_iterator		lpZGlass_ri;
-typedef std::list<ZGlass*>::const_reverse_iterator	lpZGlass_cri;
-typedef std::list<ZGlass**>				lppZGlass_t;
-typedef std::list<ZGlass**>::iterator			lppZGlass_i;
+typedef std::list<ZGlass*>                              lpZGlass_t;
+typedef std::list<ZGlass*>::iterator                    lpZGlass_i;
+typedef std::list<ZGlass*>::const_iterator              lpZGlass_ci;
+typedef std::list<ZGlass*>::reverse_iterator            lpZGlass_ri;
+typedef std::list<ZGlass*>::const_reverse_iterator      lpZGlass_cri;
+typedef std::list<ZGlass**>                             lppZGlass_t;
+typedef std::list<ZGlass**>::iterator                   lppZGlass_i;
 
-typedef std::vector<ZGlass*>				vpZGlass_t;
-typedef std::vector<ZGlass*>::iterator			vpZGlass_i;
+typedef std::vector<ZGlass*>                            vpZGlass_t;
+typedef std::vector<ZGlass*>::iterator                  vpZGlass_i;
 
-typedef UInt_t					ID_t;
-typedef UShort_t				LID_t;
-typedef UShort_t				CID_t;
-typedef UShort_t				MID_t;
+typedef UInt_t                                  ID_t;
+typedef UShort_t                                LID_t;
+typedef UShort_t                                CID_t;
+typedef UShort_t                                MID_t;
 
-typedef	std::list<ID_t>				lID_t;
-typedef	std::list<ID_t>::iterator		lID_i;
-typedef std::set<ID_t>				sID_t;
-typedef std::set<ID_t>::iterator       		sID_i;
+typedef std::list<ID_t>                         lID_t;
+typedef std::list<ID_t>::iterator               lID_i;
+typedef std::set<ID_t>                          sID_t;
+typedef std::set<ID_t>::iterator                sID_i;
 
 
-typedef std::map<ID_t, ZGlass*>			mID2pZGlass_t;
-typedef std::map<ID_t, ZGlass*>::iterator	mID2pZGlass_i;
+typedef std::map<ID_t, ZGlass*>                 mID2pZGlass_t;
+typedef std::map<ID_t, ZGlass*>::iterator       mID2pZGlass_i;
 
-typedef std::unordered_map<ID_t, ZGlass*>			hID2pZGlass_t;
-typedef std::unordered_map<ID_t, ZGlass*>::iterator	hID2pZGlass_i;
-typedef std::unordered_map<ZGlass*, Int_t>		hpZGlass2Int_t;
-typedef std::unordered_map<ZGlass*, Int_t>::iterator	hpZGlass2Int_i;
-typedef std::unordered_map<ZGlass*, UInt_t>		hpZGlass2UInt_t;
-typedef std::unordered_map<ZGlass*, UInt_t>::iterator	hpZGlass2UInt_i;
-typedef std::unordered_map<ID_t, ID_t>			IdiOm_t;
-typedef std::unordered_map<ID_t, ID_t>::iterator		IdiOm_i;
+typedef std::unordered_map<ID_t, ZGlass*>                       hID2pZGlass_t;
+typedef std::unordered_map<ID_t, ZGlass*>::iterator     hID2pZGlass_i;
+typedef std::unordered_map<ZGlass*, Int_t>              hpZGlass2Int_t;
+typedef std::unordered_map<ZGlass*, Int_t>::iterator    hpZGlass2Int_i;
+typedef std::unordered_map<ZGlass*, UInt_t>             hpZGlass2UInt_t;
+typedef std::unordered_map<ZGlass*, UInt_t>::iterator   hpZGlass2UInt_i;
+typedef std::unordered_map<ID_t, ID_t>                  IdiOm_t;
+typedef std::unordered_map<ID_t, ID_t>::iterator                IdiOm_i;
 
 
 /**************************************************************************/
@@ -85,8 +85,8 @@ typedef std::unordered_map<ID_t, ID_t>::iterator		IdiOm_i;
 class FID_t
 {
 public:
-  LID_t	fLid;
-  CID_t	fCid;
+  LID_t fLid;
+  CID_t fCid;
 
   FID_t(LID_t l=0, CID_t c=0) : fLid(l), fCid(c) {}
   virtual ~FID_t() {}
@@ -121,7 +121,7 @@ inline TBuffer &operator<<(TBuffer& b, FID_t fid)
 class FMID_t : public FID_t
 {
 public:
-  MID_t	fMid;
+  MID_t fMid;
 
   FMID_t(LID_t l=0, CID_t c=0, MID_t m=0) : FID_t(l,c), fMid(m) {}
   virtual ~FMID_t() {}
@@ -141,8 +141,8 @@ inline TBuffer &operator<<(TBuffer& b, FMID_t fmid)
 // Defines
 /**************************************************************************/
 
-#define MAX_ID		((ID_t)(-1))
-#define GLED_DEF_PORT	9061
+#define MAX_ID          ((ID_t)(-1))
+#define GLED_DEF_PORT   9061
 
 /**************************************************************************/
 // Exceptions, debug, warn, message stuff
@@ -195,11 +195,11 @@ inline void InfoStream(InfoStream_e type, const std::string& s) { gled::InfoStre
 #define ISwarn(_str_) { InfoStream(ISwarning, _str_); }
 #define ISerr(_str_)  { InfoStream(ISerror, _str_); }
 
-#define D_STREAM	4
-#define D_THRMUT	2
+#define D_STREAM        4
+#define D_THRMUT        2
 
 #ifdef DEBUG
-#define ISdebug(A,B) 	{ if((A)<=G_DEBUG) ISinfo(B) }
+#define ISdebug(A,B)    { if((A)<=G_DEBUG) ISinfo(B) }
 #else
 #define ISdebug(A,B)
 #endif

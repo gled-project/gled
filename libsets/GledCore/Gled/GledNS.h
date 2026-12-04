@@ -47,8 +47,8 @@ namespace GledNS
   class InfoBase
   {
   public:
-    TString		fName;
-    ClassInfo*		fClassInfo;
+    TString             fName;
+    ClassInfo*          fClassInfo;
 
     InfoBase(const TString& s) : fName(s), fClassInfo(0) {}
     bool operator==(const TString& s) const { return (fName == s); }
@@ -57,13 +57,13 @@ namespace GledNS
   class MethodInfo : public InfoBase
   {
   public:
-    MID_t		fMid;
-    lStr_t		fContextArgs;
-    lStr_t		fArgs;
-    lStr_t		fTags;
-    bool		bLocal;
-    bool		bDetachedExe;
-    bool		bMultixDetachedExe;
+    MID_t               fMid;
+    lStr_t              fContextArgs;
+    lStr_t              fArgs;
+    lStr_t              fTags;
+    bool                bLocal;
+    bool                bDetachedExe;
+    bool                bMultixDetachedExe;
 
     MethodInfo(const TString& s, MID_t m) :
       InfoBase(s), fMid(m),
@@ -78,9 +78,9 @@ namespace GledNS
   {
   public:
     TString             fPrefix;
-    TString		fType;
-    MethodInfo*		fSetMethod;
-    MethodInfo*		fDeltaMethod;
+    TString             fType;
+    MethodInfo*         fSetMethod;
+    MethodInfo*         fDeltaMethod;
     TRealData*          fTRealData;
 
     DataMemberInfo(const TString& s) :
@@ -130,17 +130,17 @@ namespace GledNS
 
   // List typedefs
 
-  typedef std::list<MethodInfo*>			lpMethodInfo_t;
-  typedef std::list<MethodInfo*>::iterator		lpMethodInfo_i;
+  typedef std::list<MethodInfo*>                        lpMethodInfo_t;
+  typedef std::list<MethodInfo*>::iterator              lpMethodInfo_i;
 
-  typedef std::list<DataMemberInfo*>			lpDataMemberInfo_t;
-  typedef std::list<DataMemberInfo*>::iterator	lpDataMemberInfo_i;
+  typedef std::list<DataMemberInfo*>                    lpDataMemberInfo_t;
+  typedef std::list<DataMemberInfo*>::iterator  lpDataMemberInfo_i;
 
-  typedef std::list<LinkMemberInfo*>			lpLinkMemberInfo_t;
-  typedef std::list<LinkMemberInfo*>::iterator	lpLinkMemberInfo_i;
+  typedef std::list<LinkMemberInfo*>                    lpLinkMemberInfo_t;
+  typedef std::list<LinkMemberInfo*>::iterator  lpLinkMemberInfo_i;
 
-  typedef std::list<EnumInfo*>			lpEnumInfo_t;
-  typedef std::list<EnumInfo*>::iterator		lpEnumInfo_i;
+  typedef std::list<EnumInfo*>                  lpEnumInfo_t;
+  typedef std::list<EnumInfo*>::iterator                lpEnumInfo_i;
 
   typedef std::unordered_map<MID_t, MethodInfo*>           hMid2pMethodInfo_t;
   typedef std::unordered_map<MID_t, MethodInfo*>::iterator hMid2pMethodInfo_i;
@@ -152,22 +152,22 @@ namespace GledNS
   class ClassInfo : public InfoBase
   {
   public:
-    FID_t			fFid;
-    LibSetInfo*			fLibSetInfo;
+    FID_t                       fFid;
+    LibSetInfo*                 fLibSetInfo;
 
-    TString			fParentName;
-    ClassInfo*			fParentCI;
+    TString                     fParentName;
+    ClassInfo*                  fParentCI;
 
-    lpMethodInfo_t		fMethodList;
-    lpDataMemberInfo_t		fDataMemberList;
-    lpLinkMemberInfo_t		fLinkMemberList;
-    lpEnumInfo_t		fEnumList;
-    hMid2pMethodInfo_t		fMethodHash;
+    lpMethodInfo_t              fMethodList;
+    lpDataMemberInfo_t          fDataMemberList;
+    lpLinkMemberInfo_t          fLinkMemberList;
+    lpEnumInfo_t                fEnumList;
+    hMid2pMethodInfo_t          fMethodHash;
 
-    TString			fRendererGlass;
-    ClassInfo*	                fRendererCI;
+    TString                     fRendererGlass;
+    ClassInfo*                  fRendererCI;
 
-    GledViewNS::ClassInfo*	fViewPart;
+    GledViewNS::ClassInfo*      fViewPart;
 
     //----------------------------------------------------------------
 
@@ -179,17 +179,17 @@ namespace GledNS
       fTClass(0)
     {}
 
-    lpDataMemberInfo_t*	ProduceFullDataMemberInfoList();
-    lpLinkMemberInfo_t*	ProduceFullLinkMemberInfoList();
+    lpDataMemberInfo_t* ProduceFullDataMemberInfoList();
+    lpLinkMemberInfo_t* ProduceFullLinkMemberInfoList();
 
-    MethodInfo*		FindMethodInfo    (MID_t mid);
-    MethodInfo*		FindMethodInfo    (const TString& name, bool recurse, bool throwp=true);
-    DataMemberInfo*	FindDataMemberInfo(const TString& name, bool recurse, bool throwp=true);
-    LinkMemberInfo*	FindLinkMemberInfo(const TString& name, bool recurse, bool throwp=true);
+    MethodInfo*         FindMethodInfo    (MID_t mid);
+    MethodInfo*         FindMethodInfo    (const TString& name, bool recurse, bool throwp=true);
+    DataMemberInfo*     FindDataMemberInfo(const TString& name, bool recurse, bool throwp=true);
+    LinkMemberInfo*     FindLinkMemberInfo(const TString& name, bool recurse, bool throwp=true);
     EnumInfo*           FindEnumInfo      (const TString& name, bool recurse, bool throwp=true);
 
-    LibSetInfo*		GetLibSetInfo();
-    ClassInfo*		GetParentCI();
+    LibSetInfo*         GetLibSetInfo();
+    ClassInfo*          GetParentCI();
 
     ClassInfo*          GetRendererCI();
     A_Rnr*              SpawnRnr(const TString& rnr, ZGlass* g);
@@ -205,29 +205,29 @@ namespace GledNS
   // Demangler/Constructor functions
   typedef void    (*Libset_Mir_Exec_foo)  (ZGlass*, ZMIR&);
   typedef ZGlass* (*Lens_Constructor_foo) (CID_t);
-  typedef bool 	  (*Is_A_Glass_foo)	  (ZGlass*, CID_t);
+  typedef bool    (*Is_A_Glass_foo)       (ZGlass*, CID_t);
   typedef A_Rnr*  (*A_Rnr_Creator_foo)    (ZGlass*, CID_t);
 
-  typedef std::unordered_map<CID_t, ClassInfo*>			 hCid2pCI_t;
-  typedef std::unordered_map<CID_t, ClassInfo*>::iterator		 hCid2pCI_i;
+  typedef std::unordered_map<CID_t, ClassInfo*>                  hCid2pCI_t;
+  typedef std::unordered_map<CID_t, ClassInfo*>::iterator                hCid2pCI_i;
 
-  typedef std::unordered_map<TString, A_Rnr_Creator_foo>		 hRnr2RCFoo_t;
+  typedef std::unordered_map<TString, A_Rnr_Creator_foo>                 hRnr2RCFoo_t;
   typedef std::unordered_map<TString, A_Rnr_Creator_foo>::iterator hRnr2RCFoo_i;
 
   class LibSetInfo : public InfoBase
   {
   public:
-    LID_t		fLid;
-    const char**	fDeps;
+    LID_t               fLid;
+    const char**        fDeps;
 
-    hCid2pCI_t		Cid2CInfo;
-    hRnr2RCFoo_t	Rnr2RCFoo;
+    hCid2pCI_t          Cid2CInfo;
+    hRnr2RCFoo_t        Rnr2RCFoo;
 
-    Libset_Mir_Exec_foo		fLME_Foo;
-    Lens_Constructor_foo	fLC_Foo;
-    Is_A_Glass_foo		fISA_Foo;
+    Libset_Mir_Exec_foo         fLME_Foo;
+    Lens_Constructor_foo        fLC_Foo;
+    Is_A_Glass_foo              fISA_Foo;
 
-    GledViewNS::LibSetInfo*	fViewPart;
+    GledViewNS::LibSetInfo*     fViewPart;
 
     //--------------------------------------------------------------
 
@@ -239,28 +239,28 @@ namespace GledNS
     ClassInfo* FirstClassInfo();
   };
 
-  typedef std::list<LibSetInfo*>				lpLSI_t;
-  typedef std::list<LibSetInfo*>::iterator			lpLSI_i;
+  typedef std::list<LibSetInfo*>                                lpLSI_t;
+  typedef std::list<LibSetInfo*>::iterator                      lpLSI_i;
 
 
-  typedef std::unordered_map<LID_t, LibSetInfo*>			hLid2pLSI_t;
-  typedef std::unordered_map<LID_t, LibSetInfo*>::iterator	hLid2pLSI_i;
+  typedef std::unordered_map<LID_t, LibSetInfo*>                        hLid2pLSI_t;
+  typedef std::unordered_map<LID_t, LibSetInfo*>::iterator      hLid2pLSI_i;
 
   /**************************************************************************/
   // Hashes of Dependencies and various ID/Name demanglers
   /**************************************************************************/
 
-  typedef std::unordered_map<TString, LID_t>		hName2Lid_t;
-  typedef std::unordered_map<TString, LID_t>::iterator	hName2Lid_i;
-  typedef std::unordered_map<TString, FID_t>		hName2Fid_t;
-  typedef std::unordered_map<TString, FID_t>::iterator	hName2Fid_i;
+  typedef std::unordered_map<TString, LID_t>            hName2Lid_t;
+  typedef std::unordered_map<TString, LID_t>::iterator  hName2Lid_i;
+  typedef std::unordered_map<TString, FID_t>            hName2Fid_t;
+  typedef std::unordered_map<TString, FID_t>::iterator  hName2Fid_i;
 
 
   // Inquiries
 
   LibSetInfo* FindLibSetInfo(LID_t lid);
   LibSetInfo* FindLibSetInfo(const TString& lib_set);
-  void	      ProduceLibSetInfoList(lpLSI_t& li_list);
+  void        ProduceLibSetInfoList(lpLSI_t& li_list);
   ClassInfo*  FindClassInfo(FID_t fid);
   ClassInfo*  FindClassInfo(const TString& name);
   FID_t       FindClassID(const TString& name);
@@ -270,10 +270,10 @@ namespace GledNS
 
   // Renderers
 
-  extern std::set<TString>	RnrNames;
+  extern std::set<TString>      RnrNames;
 
   void BootstrapRnrSet(const TString& libset, LID_t id,
-		       const TString& rnr,  A_Rnr_Creator_foo rfoo);
+                       const TString& rnr,  A_Rnr_Creator_foo rfoo);
 
   TString FabricateRnrLibName(const TString& libset, const TString& rnr);
   TString FabricateRnrInitFoo(const TString& libset, const TString& rnr);
@@ -297,21 +297,21 @@ namespace GledNS
   {
     // MIR types
     MT_Beam            = 12000, // Directed MIR
-    MT_Flare,			// Broadcasted MIR
+    MT_Flare,                   // Broadcasted MIR
 
     // Saturn, Eye -> Saturn communication
     MT_GledProtocol    = 12010, //
-    MT_ProtocolMismatch,	//
-    MT_QueryFFID,		//
-    MT_MEE_Connect,		//
-    MT_MEE_Authenticate,	//
+    MT_ProtocolMismatch,        //
+    MT_QueryFFID,               //
+    MT_MEE_Connect,             //
+    MT_MEE_Authenticate,        //
 
-    MT_MEE_ConnectionGranted,	// Followed by MEE specific data
-    MT_MEE_AuthRequested,	// Followed by hostname, port, conn_id
-    MT_MEE_ConnectionDenied,	// Followed by TString
+    MT_MEE_ConnectionGranted,   // Followed by MEE specific data
+    MT_MEE_AuthRequested,       // Followed by hostname, port, conn_id
+    MT_MEE_ConnectionDenied,    // Followed by TString
 
-    MT_Auth_Challenge,		// challenge + pub key of SunAbsolute
-    MT_Auth_ChallengeResponse,	// challenge response
+    MT_Auth_Challenge,          // challenge + pub key of SunAbsolute
+    MT_Auth_ChallengeResponse,  // challenge response
 
     // Saturn -> Eye communication does not use TMessage (anymore).
   };
@@ -321,10 +321,10 @@ namespace GledNS
   Int_t LoadSo(const TString& full_lib_name);
   void* FindSymbol(const TString& sym);
 
-  void	BootstrapSoSet(LibSetInfo* lsi);
+  void  BootstrapSoSet(LibSetInfo* lsi);
 
-  bool	IsLoaded(const TString& lib_set);
-  bool	IsLoaded(LID_t lid);
+  bool  IsLoaded(const TString& lib_set);
+  bool  IsLoaded(LID_t lid);
 
   // The glue of a libset queues it when its library is loaded, by any path;
   // ZQueen::CheckIn() drains the queue through Gled::LoadLibSet().
@@ -344,7 +344,7 @@ namespace GledNS
   TString FabricateUserShutdownFoo(const TString& libset);
 
   ZGlass* ConstructLens(FID_t fid);
-  bool	  IsA(ZGlass* glass, FID_t fid);
+  bool    IsA(ZGlass* glass, FID_t fid);
 
   TVirtualMutex* GetCINTMutex();
   void    LockCINT();
@@ -378,11 +378,11 @@ namespace GledNS
 
 
   int  split_string(const TString& s, Ssiz_t start, Ssiz_t end,
-		    lStr_t& l, char c=0);
+                    lStr_t& l, char c=0);
   int  split_string(const TString& s, lStr_t& l, char c=0);
   int  split_string(const TString& s, lStr_t& l, const TString& ptr);
   void deparen_string(const TString& in, TString& n, TString& a,
-		      const TString& ops="([{", bool no_parens_ok=false);
+                      const TString& ops="([{", bool no_parens_ok=false);
 
   TString join_strings(const TString& sep, lStr_t& list);
 
@@ -394,7 +394,7 @@ namespace GledNS
   // Function argument parsing, type converters
 
   void split_argument(const TString& arg,
-		      TString& type, TString& name, TString& def);
+                      TString& type, TString& name, TString& def);
   void unrefptrconst_type(TString& type);
 
   // url_tokenizator

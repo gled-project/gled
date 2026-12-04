@@ -32,7 +32,7 @@ Float_t gled::GLTextNS::MeasureWidth(FTFont *ftf, const TString& txt)
 }
 
 Float_t gled::GLTextNS::MeasureWidth(FTFont *ftf, const TString& txt,
-			       Float_t& ascent, Float_t& descent)
+                               Float_t& ascent, Float_t& descent)
 {
   ascent  =   ftf->Ascender();
   descent = - ftf->Descender();
@@ -50,7 +50,7 @@ void GLTextNS::RnrTextBar(RnrDriver* rd, const TString& text)
 }
 
 void GLTextNS::RnrTextBar(RnrDriver* rd, const TString& text,
-			  BoxSpecs& bs, float zoffset)
+                          BoxSpecs& bs, float zoffset)
 {
   // RasterPos screws-up picking ... but so does gluProject.
   /*
@@ -108,8 +108,8 @@ void GLTextNS::RnrTextBar(RnrDriver* rd, const TString& text,
   // printf("%d = %d + %d; %f %f\n", descent+ascent, ascent, descent, tsize, scale);
 
   glPushAttrib(GL_TEXTURE_BIT   |
-	       GL_LINE_BIT      | GL_COLOR_BUFFER_BIT |
-	       GL_POLYGON_BIT);
+               GL_LINE_BIT      | GL_COLOR_BUFFER_BIT |
+               GL_POLYGON_BIT);
 
   GLfloat rp[4];
   glGetFloatv(GL_CURRENT_RASTER_POSITION, rp);
@@ -175,8 +175,8 @@ void GLTextNS::RnrTextBar(RnrDriver* rd, const TString& text,
     {
       switch (bs.align)
       {
-	case 'c': case 'C': glTranslatef((max_width - l->width)/2, 0, 0); break;
-	case 'r': case 'R': glTranslatef((max_width - l->width),   0, 0); break;
+        case 'c': case 'C': glTranslatef((max_width - l->width)/2, 0, 0); break;
+        case 'r': case 'R': glTranslatef((max_width - l->width),   0, 0); break;
       }
     }
     ftfont->Render(l->text);
@@ -253,8 +253,8 @@ void GLTextNS::RnrTextPoly(RnrDriver* rd, const TString& text)
 /**************************************************************************/
 
 void GLTextNS::RnrText(RnrDriver* rd, const TString& text,
-		       int x, int y, float z,
-		       const ZColor* front_col, const ZColor* back_col)
+                       int x, int y, float z,
+                       const ZColor* front_col, const ZColor* back_col)
 {
   // Renders string text on position specified by:
   // x - num pixels from the left border (right if x < 0)
@@ -267,9 +267,9 @@ void GLTextNS::RnrText(RnrDriver* rd, const TString& text,
   FTFont *ftfont = font_rnr->GetFont();
 
   glPushAttrib(GL_TEXTURE_BIT      |
-	       GL_LIGHTING_BIT     |
-	       GL_COLOR_BUFFER_BIT |
-	       GL_POLYGON_BIT);
+               GL_LIGHTING_BIT     |
+               GL_COLOR_BUFFER_BIT |
+               GL_POLYGON_BIT);
 
 
   glPolygonMode(GL_FRONT, GL_FILL);
@@ -328,7 +328,7 @@ void GLTextNS::RnrText(RnrDriver* rd, const TString& text,
 /**************************************************************************/
 
 void GLTextNS::RnrTextAt(RnrDriver* rd, const TString& text,
-			 int x, int yrow, float z,
+                         int x, int yrow, float z,
                          const ZColor* front_col, const ZColor* back_col)
 {
   // Renders TString text on position specified by:
@@ -343,9 +343,9 @@ void GLTextNS::RnrTextAt(RnrDriver* rd, const TString& text,
   FTFont *ftfont = font_rnr->GetFont();
 
   glPushAttrib(GL_TEXTURE_BIT      |
-	       GL_LIGHTING_BIT     |
-	       GL_COLOR_BUFFER_BIT |
-	       GL_POLYGON_BIT);
+               GL_LIGHTING_BIT     |
+               GL_COLOR_BUFFER_BIT |
+               GL_POLYGON_BIT);
 
   glPolygonMode(GL_FRONT, GL_FILL);
   glDisable(GL_LIGHTING);

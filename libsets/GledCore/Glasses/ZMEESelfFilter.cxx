@@ -37,7 +37,7 @@ ZMirFilter::Result_e ZMEESelfFilter::FilterMIR(ZMIR& mir)
     for (lStr_i i=mi->fTags.begin(); i!=mi->fTags.end(); ++i)
     {
       if (*i == mee_self_tag)
-	return ZMirFilter::R_Allow;
+        return ZMirFilter::R_Allow;
     }
   }
   return PARENT_GLASS::FilterMIR(mir);

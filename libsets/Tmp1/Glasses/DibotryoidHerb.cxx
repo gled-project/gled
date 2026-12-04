@@ -46,10 +46,10 @@ void DibotryoidHerb::DumpList(Segments_t& l)
   
   char commandDef[13];
   
-	/* Command is the control command to the terminal */
-	//sprintf(command, "%c[%d;%d;%dm", 0x1B, 5, 33, 36); //"\033[5,33;36mboo"
-	sprintf(commandCol, "%c[%d;%dm", 0x1B, 22, 33); //"\033[5,33;36mboo"
-	sprintf(commandDef, "%c[%d;%dm", 0x1B, 22, 0); //"\033[5,33;36mboo"
+        /* Command is the control command to the terminal */
+        //sprintf(command, "%c[%d;%d;%dm", 0x1B, 5, 33, 36); //"\033[5,33;36mboo"
+        sprintf(commandCol, "%c[%d;%dm", 0x1B, 22, 33); //"\033[5,33;36mboo"
+        sprintf(commandDef, "%c[%d;%dm", 0x1B, 22, 0); //"\033[5,33;36mboo"
   
   
   bool sideBranch = false;

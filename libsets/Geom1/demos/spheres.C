@@ -58,13 +58,13 @@ void spheres()
       g_queen->CheckIn(s); top_sphere->Add(s);
       float y = i + 1;
       for(int j=1; j<=3; ++j) {
-	Sphere* ss = new Sphere(Form("Sphere_%d_%d",i,j));
-	ss->MoveLF(2,y);
-	ss->SetRadius(j);
-	float c[3] = {0,0,0}; c[j-1] = 1;
-	ss->SetColor(c[0], c[1], c[2]);
-	g_queen->CheckIn(ss); s->Add(ss);
-	y += 2*j + 1;
+        Sphere* ss = new Sphere(Form("Sphere_%d_%d",i,j));
+        ss->MoveLF(2,y);
+        ss->SetRadius(j);
+        float c[3] = {0,0,0}; c[j-1] = 1;
+        ss->SetColor(c[0], c[1], c[2]);
+        g_queen->CheckIn(ss); s->Add(ss);
+        y += 2*j + 1;
       }
       x += 2*i + 1;
     }

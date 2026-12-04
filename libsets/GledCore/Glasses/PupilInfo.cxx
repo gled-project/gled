@@ -241,8 +241,8 @@ void PupilInfo::Home(Bool_t smooth)
     {
       if (mDefZFov && mDefZFov != mZFov)
       {
-	SetZFov (mDefZFov);
-	SetZSize(2*mXDist*TMath::Tan(0.5*TMath::DegToRad()*mZFov));
+        SetZFov (mDefZFov);
+        SetZSize(2*mXDist*TMath::Tan(0.5*TMath::DegToRad()*mZFov));
       }
       break;
     }
@@ -294,7 +294,7 @@ ZTrans* PupilInfo::ToPupilFrame(ZNode* node)
     while (s.step())
     {
       if (*s == node)
-	return ret;
+        return ret;
       top_levels.insert(*s);
     }
   }

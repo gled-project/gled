@@ -37,17 +37,17 @@ void ZRlFont_GL_Rnr::AbsorbRay(Ray& ray)
     switch (ray.fRQN)
     {
       case ZRlFont::PRQN_font_change:
-	if (LoadFont() == false)
-	  throw _eh + "loading of font '" + mZRlFont->mFontFile + "' failed.";
-	break;
+        if (LoadFont() == false)
+          throw _eh + "loading of font '" + mZRlFont->mFontFile + "' failed.";
+        break;
       case ZRlFont::PRQN_size_change:
-	if (mFont)
-	  mFont->FaceSize(mZRlFont->mSize);
-	break;
+        if (mFont)
+          mFont->FaceSize(mZRlFont->mSize);
+        break;
       case ZRlFont::PRQN_depth_change:
-	if (mFont)
-	  mFont->Depth(mZRlFont->mDepthFac * mZRlFont->mSize);
-	break;
+        if (mFont)
+          mFont->Depth(mZRlFont->mDepthFac * mZRlFont->mSize);
+        break;
     }
   }
 }

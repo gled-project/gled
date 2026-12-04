@@ -21,12 +21,12 @@ class MTW_SubView;
 class ZGlass;
 class Eye;
 
-typedef std::list<MTW_SubView*>		lpMTW_SubView_t;
-typedef std::list<MTW_SubView*>::iterator	lpMTW_SubView_i;
+typedef std::list<MTW_SubView*>         lpMTW_SubView_t;
+typedef std::list<MTW_SubView*>::iterator       lpMTW_SubView_i;
 
 class MTW_View : public OptoStructs::A_View,
-		 public Fl_SWM_Client,
-		 public FTW_ShellClient
+                 public Fl_SWM_Client,
+                 public FTW_ShellClient
 {
 private:
   void _init();
@@ -35,12 +35,12 @@ protected:
   TString  m_window_label;
   virtual void auto_label();
 
-  ZGlass*		mGlass;
-  lpMTW_SubView_t	mSubViews;
+  ZGlass*               mGlass;
+  lpMTW_SubView_t       mSubViews;
 
   Fl_Window*            mWindow;
-  Fl_Group*		mFltkRep;
-  bool			bShown;
+  Fl_Group*             mFltkRep;
+  bool                  bShown;
   bool                  bManaged;
 
   void set_window(Fl_Window* win);
@@ -56,7 +56,7 @@ protected:
     virtual int handle(int ev);
   };
 
-  SelfRep*		mSelfRep;
+  SelfRep*              mSelfRep;
 
 public:
   // View created from FTW_Shell:

@@ -204,7 +204,7 @@ public:
 
   void GenerateTriangleNormals();
   void GenerateTriangleNormalsAndColors(void (*foo)(Float_t*, UChar_t*, void*),
-					void* ud);
+                                        void* ud);
 
   void GenerateTriangleColorsFromVertexColors();
   void GenerateTriangleColorsFromVertexColors(UChar_t* VCA, UChar_t* TCA);

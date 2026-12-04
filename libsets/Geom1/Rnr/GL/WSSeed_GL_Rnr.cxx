@@ -66,8 +66,8 @@ void WSSeed_GL_Rnr::Render(RnrDriver* rd)
     while(s.step()) {
       a->Coff(*s);
       for(Float_t t=0; t<max; t+=delta) {
-	glTexCoord2f(utex + t*a->mStretch, vtex + t*a->mTwist);
-	vert(a, t);
+        glTexCoord2f(utex + t*a->mStretch, vtex + t*a->mTwist);
+        vert(a, t);
       }
       utex += a->mStretch; vtex += a->mTwist;
       glTexCoord2f(utex, vtex);

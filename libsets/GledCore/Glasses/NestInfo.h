@@ -20,8 +20,8 @@ public:
   };
 
   enum PrivRayQN_e  { PRQN_offset = RayNS::RQN_user_0,
-		      PRQN_layout_change,
-		      PRQN_rewidth
+                      PRQN_layout_change,
+                      PRQN_rewidth
   };
 
 private:
@@ -29,17 +29,17 @@ private:
 
 protected:
   // Creation parameters.
-  Bool_t	bShowSelf;      // X{GS} 7 Bool(-join=>1)
-  UInt_t	mMaxChildExp;	// X{GS} 7 Value(-range=>[0,1000,1])
+  Bool_t        bShowSelf;      // X{GS} 7 Bool(-join=>1)
+  UInt_t        mMaxChildExp;   // X{GS} 7 Value(-range=>[0,1000,1])
 
   // Widths of major elements.
-  Int_t		mWName;   // X{GS} Ray{Rewidth} 7 Value(-range=>[18,256,1], -join=>1)
-  Int_t		mWAnt;    // X{GS} Ray{Rewidth} 7 Value(-range=>[0,40,1])
-  Int_t		mWIndent; // X{GS} Ray{Rewidth} 7 Value(-range=>[0,10,1], -join=>1)
-  Int_t		mWSepBox; // X{GS} Ray{Rewidth} 7 Value(-range=>[0,5,1])
+  Int_t         mWName;   // X{GS} Ray{Rewidth} 7 Value(-range=>[18,256,1], -join=>1)
+  Int_t         mWAnt;    // X{GS} Ray{Rewidth} 7 Value(-range=>[0,40,1])
+  Int_t         mWIndent; // X{GS} Ray{Rewidth} 7 Value(-range=>[0,10,1], -join=>1)
+  Int_t         mWSepBox; // X{GS} Ray{Rewidth} 7 Value(-range=>[0,5,1])
 
   // Layout specification.
-  ZLink<ZList>	mLayoutList;	// X{GS} L{}
+  ZLink<ZList>  mLayoutList;    // X{GS} L{}
   LeafLayout_e  mLeafLayout;    // X{GS} Ray{Layout} 7 PhonyEnum()
   TString       mLayout;        // X{GS} Ray{Layout} 7 Textor()
 

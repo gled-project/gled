@@ -655,6 +655,6 @@ void RnrDriver::CleanUpRnrModDefaults()
     }
     if (cnt)
       printf("%sstack for '%s' not empty (%d entries remained).",
-	     _eh.Data(), GledNS::FindClassInfo(i->first)->fName.Data(), cnt);
+             _eh.Data(), GledNS::FindClassInfo(i->first)->fName.Data(), cnt);
   }
 }

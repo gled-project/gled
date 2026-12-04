@@ -52,8 +52,8 @@ namespace OptoStructs
     Eye                *fEye;
     ZGlass             *fLens;
 
-    lZLinkDatum_t	fLinkData;
-    lpA_View_t		fViews;
+    lZLinkDatum_t       fLinkData;
+    lpA_View_t          fViews;
     UInt_t              fRefCount;
 
     A_Rnr              *fDefRnr;
@@ -83,8 +83,8 @@ namespace OptoStructs
     void DumpLinkData();
   };
 
-  typedef std::list<ZGlassImg*>			  lpZGlassImg_t;
-  typedef std::list<ZGlassImg*>::iterator		  lpZGlassImg_i;
+  typedef std::list<ZGlassImg*>                   lpZGlassImg_t;
+  typedef std::list<ZGlassImg*>::iterator                 lpZGlassImg_i;
 
 
   //============================================================================
@@ -133,7 +133,7 @@ namespace OptoStructs
   class A_View
   {
   public:
-    ZGlassImg	*fImg;
+    ZGlassImg   *fImg;
 
     A_View(ZGlassImg* i) : fImg(i) { if(fImg) fImg->CheckInView(this);  }
     virtual ~A_View()              { if(fImg) fImg->CheckOutView(this); }
@@ -152,7 +152,7 @@ namespace OptoStructs
   class ZGlassImgHandle
   {
   public:
-    ZGlassImg	*fImg;
+    ZGlassImg   *fImg;
 
     ZGlassImgHandle(ZGlassImg* i=0) : fImg(i) { if (fImg) fImg->IncRefCount(); }
     ~ZGlassImgHandle()                        { if (fImg) fImg->DecRefCount(); }
@@ -167,10 +167,10 @@ namespace OptoStructs
     bool UpdateImg(ZGlassImg* newimg)
     {
       if (fImg != newimg) {
-	SetImg(newimg);
-	return true;
+        SetImg(newimg);
+        return true;
       } else {
-	return false;
+        return false;
       }
     }
 
@@ -193,7 +193,7 @@ namespace OptoStructs
   class ZLinkView
   {
   public:
-    ZLinkDatum	*fLinkDatum;
+    ZLinkDatum  *fLinkDatum;
     ZGlass      *fToGlass; // Glass pointing to last.
 
     ZLinkView(ZLinkDatum* ld);

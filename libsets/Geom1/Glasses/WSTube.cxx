@@ -56,7 +56,7 @@ WSTube::~WSTube()
 /**************************************************************************/
 
 void WSTube::define_direction(ZTrans& t, const ZPoint& dr,
-			      const TLorentzVector& vec, const TLorentzVector& sgm)
+                              const TLorentzVector& vec, const TLorentzVector& sgm)
 {
   ZPoint x;
   x += t.GetBaseVec(1) * (vec.X() + mRnd.Gaus(0, sgm.X()));
@@ -307,17 +307,17 @@ void WSTube::MakeTraveler(Float_t velocity, Float_t wait_time)
   if( ! m_traveler_list.empty()) {
     if(velocity > 0) {
       if(m_traveler_list.front().fPosition < wait_time &&
-	 m_traveler_list.front().fVelocity > 0)
-	{
-	  init_pos = m_traveler_list.front().fPosition - wait_time;
-	}
+         m_traveler_list.front().fVelocity > 0)
+        {
+          init_pos = m_traveler_list.front().fPosition - wait_time;
+        }
       list_pos = m_traveler_list.begin();
     } else {
       if(m_traveler_list.back().fPosition > len - wait_time &&
-	 m_traveler_list.back().fVelocity < 0)
-	{
-	  init_pos = m_traveler_list.back().fPosition + wait_time;
-	}
+         m_traveler_list.back().fVelocity < 0)
+        {
+          init_pos = m_traveler_list.back().fPosition + wait_time;
+        }
     }
   }
   m_traveler_list.insert(list_pos, Traveler(s, init_pos , velocity));
@@ -337,28 +337,28 @@ void WSTube::TimeTick(Double_t t, Double_t dt)
       Float_t step  = i->fVelocity*dt;
       i->fPosition += step;
       if(i->fShown == false && i->fPosition >= 0 && i->fPosition <= len) {
-	mTravelers->Add(i->fNode);
-	i->fShown = true;
+        mTravelers->Add(i->fNode);
+        i->fShown = true;
       }
       if((i->fVelocity < 0 && i->fPosition < 0) ||
-	 (i->fVelocity > 0 && i->fPosition > len))
-	{
-	  std::list<Traveler>::iterator j = i--;
-	  mTravelers->RemoveAll(j->fNode);
-	  m_traveler_list.erase(j);
-	  break;
-	}
+         (i->fVelocity > 0 && i->fPosition > len))
+        {
+          std::list<Traveler>::iterator j = i--;
+          mTravelers->RemoveAll(j->fNode);
+          m_traveler_list.erase(j);
+          break;
+        }
       {
-	GLensWriteHolder node_wrlck(i->fNode);
-	TransAtTime(i->fNode->ref_trans(), i->fPosition, false);
-	i->fNode->StampReqTrans();
+        GLensWriteHolder node_wrlck(i->fNode);
+        TransAtTime(i->fNode->ref_trans(), i->fPosition, false);
+        i->fNode->StampReqTrans();
       }
       ++i;
     }
 
   }
   else if(mConnectionStauts == CS_Connecting ||
-	  mConnectionStauts == CS_Disconnecting) {
+          mConnectionStauts == CS_Disconnecting) {
 
     GLensWriteHolder wrlck(this);
     Float_t len  = Length();
@@ -372,8 +372,8 @@ void WSTube::TimeTick(Double_t t, Double_t dt)
       done = true;
     } else {
       if(m_conn_vel > 0 && m_conn_time > len) {
-	m_conn_time       = len;
-	mConnectionStauts = CS_Connected;
+        m_conn_time       = len;
+        mConnectionStauts = CS_Connected;
       done = true;
       }
       conn_travel(m_last_point, m_conn_time/len);

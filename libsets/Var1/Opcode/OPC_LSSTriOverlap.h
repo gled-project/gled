@@ -11,16 +11,16 @@ static float OPC_PointTriangleSqrDist(const Point& point, const Point& p0, const
   Point TriEdge0 = p1 - p0;
   Point TriEdge1 = p2 - p0;
 
-  Point kDiff	= p0 - point;
-  float fA00	= TriEdge0.SquareMagnitude();
-  float fA01	= TriEdge0 | TriEdge1;
-  float fA11	= TriEdge1.SquareMagnitude();
-  float fB0	= kDiff | TriEdge0;
-  float fB1	= kDiff | TriEdge1;
-  float fC	= kDiff.SquareMagnitude();
-  float fDet	= fabsf(fA00*fA11 - fA01*fA01);
-  float fS	= fA01*fB1 - fA11*fB0;
-  float fT	= fA01*fB0 - fA00*fB1;
+  Point kDiff   = p0 - point;
+  float fA00    = TriEdge0.SquareMagnitude();
+  float fA01    = TriEdge0 | TriEdge1;
+  float fA11    = TriEdge1.SquareMagnitude();
+  float fB0     = kDiff | TriEdge0;
+  float fB1     = kDiff | TriEdge1;
+  float fC      = kDiff.SquareMagnitude();
+  float fDet    = fabsf(fA00*fA11 - fA01*fA01);
+  float fS      = fA01*fB1 - fA11*fB0;
+  float fT      = fA01*fB0 - fA00*fB1;
   float fSqrDist;
 
   if(fS + fT <= fDet)
@@ -31,28 +31,28 @@ static float OPC_PointTriangleSqrDist(const Point& point, const Point& p0, const
             {
               if(fB0 < 0.0f)
                 {
-                  if(-fB0 >= fA00)	fSqrDist = fA00+2.0f*fB0+fC;
-                  else			fSqrDist = fB0*(-fB0/fA00)+fC;
+                  if(-fB0 >= fA00)      fSqrDist = fA00+2.0f*fB0+fC;
+                  else                  fSqrDist = fB0*(-fB0/fA00)+fC;
                 }
               else
                 {
-                  if(fB1 >= 0.0f)	fSqrDist = fC;
-                  else if(-fB1 >= fA11)	fSqrDist = fA11+2.0f*fB1+fC;
-                  else			fSqrDist = fB1*(-fB1/fA11)+fC;
+                  if(fB1 >= 0.0f)       fSqrDist = fC;
+                  else if(-fB1 >= fA11) fSqrDist = fA11+2.0f*fB1+fC;
+                  else                  fSqrDist = fB1*(-fB1/fA11)+fC;
                 }
             }
           else  // region 3
             {
-              if(fB1 >= 0.0f)		fSqrDist = fC;
-              else if(-fB1 >= fA11)	fSqrDist = fA11+2.0f*fB1+fC;
-              else			fSqrDist = fB1*(-fB1/fA11)+fC;
+              if(fB1 >= 0.0f)           fSqrDist = fC;
+              else if(-fB1 >= fA11)     fSqrDist = fA11+2.0f*fB1+fC;
+              else                      fSqrDist = fB1*(-fB1/fA11)+fC;
             }
         }
       else if(fT < 0.0f)  // region 5
         {
-          if(fB0 >= 0.0f)		fSqrDist = fC;
-          else if(-fB0 >= fA00)		fSqrDist = fA00+2.0f*fB0+fC;
-          else				fSqrDist = fB0*(-fB0/fA00)+fC;
+          if(fB0 >= 0.0f)               fSqrDist = fC;
+          else if(-fB0 >= fA00)         fSqrDist = fA00+2.0f*fB0+fC;
+          else                          fSqrDist = fB0*(-fB0/fA00)+fC;
         }
       else  // region 0
         {
@@ -95,9 +95,9 @@ static float OPC_PointTriangleSqrDist(const Point& point, const Point& p0, const
             }
           else
             {
-              if(fTmp1 <= 0.0f)		fSqrDist = fA11+2.0f*fB1+fC;
-              else if(fB1 >= 0.0f)	fSqrDist = fC;
-              else			fSqrDist = fB1*(-fB1/fA11)+fC;
+              if(fTmp1 <= 0.0f)         fSqrDist = fA11+2.0f*fB1+fC;
+              else if(fB1 >= 0.0f)      fSqrDist = fC;
+              else                      fSqrDist = fB1*(-fB1/fA11)+fC;
             }
         }
       else if(fT < 0.0f)  // region 6
@@ -121,9 +121,9 @@ static float OPC_PointTriangleSqrDist(const Point& point, const Point& p0, const
             }
           else
             {
-              if(fTmp1 <= 0.0f)		fSqrDist = fA00+2.0f*fB0+fC;
-              else if(fB0 >= 0.0f)	fSqrDist = fC;
-              else			fSqrDist = fB0*(-fB0/fA00)+fC;
+              if(fTmp1 <= 0.0f)         fSqrDist = fA00+2.0f*fB0+fC;
+              else if(fB0 >= 0.0f)      fSqrDist = fC;
+              else                      fSqrDist = fB0*(-fB0/fA00)+fC;
             }
         }
       else  // region 1
@@ -155,16 +155,16 @@ static float OPC_PointTriangleSqrDist(const Point& point, const Point& p0, const
 static float OPC_SegmentSegmentSqrDist(const Segment& rkSeg0, const Segment& rkSeg1)
 {
   // Hook
-  Point rkSeg0Direction	= rkSeg0.ComputeDirection();
-  Point rkSeg1Direction	= rkSeg1.ComputeDirection();
+  Point rkSeg0Direction = rkSeg0.ComputeDirection();
+  Point rkSeg1Direction = rkSeg1.ComputeDirection();
 
-  Point kDiff	=  rkSeg0.mP0 - rkSeg1.mP0;
-  float fA00	=  rkSeg0Direction.SquareMagnitude();
-  float fA01	= -rkSeg0Direction.Dot(rkSeg1Direction);
-  float fA11	=  rkSeg1Direction.SquareMagnitude();
-  float fB0	=  kDiff.Dot(rkSeg0Direction);
-  float fC	=  kDiff.SquareMagnitude();
-  float fDet	=  fabsf(fA00*fA11 - fA01*fA01);
+  Point kDiff   =  rkSeg0.mP0 - rkSeg1.mP0;
+  float fA00    =  rkSeg0Direction.SquareMagnitude();
+  float fA01    = -rkSeg0Direction.Dot(rkSeg1Direction);
+  float fA11    =  rkSeg1Direction.SquareMagnitude();
+  float fB0     =  kDiff.Dot(rkSeg0Direction);
+  float fC      =  kDiff.SquareMagnitude();
+  float fDet    =  fabsf(fA00*fA11 - fA01*fA01);
 
   float fB1, fS, fT, fSqrDist, fTmp;
 
@@ -192,16 +192,16 @@ static float OPC_SegmentSegmentSqrDist(const Segment& rkSeg0, const Segment& rkS
                   else  // region 3 (side)
                     {
                       fTmp = fA01+fB0;
-                      if(fTmp>=0.0f)		fSqrDist = fA11+2.0f*fB1+fC;
-                      else if(-fTmp>=fA00)	fSqrDist = fA00+fA11+fC+2.0f*(fB1+fTmp);
-                      else			fSqrDist = fTmp*(-fTmp/fA00)+fA11+2.0f*fB1+fC;
+                      if(fTmp>=0.0f)            fSqrDist = fA11+2.0f*fB1+fC;
+                      else if(-fTmp>=fA00)      fSqrDist = fA00+fA11+fC+2.0f*(fB1+fTmp);
+                      else                      fSqrDist = fTmp*(-fTmp/fA00)+fA11+2.0f*fB1+fC;
                     }
                 }
               else  // region 7 (side)
                 {
-                  if(fB0>=0.0f)			fSqrDist = fC;
-                  else if(-fB0>=fA00)		fSqrDist = fA00+2.0f*fB0+fC;
-                  else				fSqrDist = fB0*(-fB0/fA00)+fC;
+                  if(fB0>=0.0f)                 fSqrDist = fC;
+                  else if(-fB0>=fA00)           fSqrDist = fA00+2.0f*fB0+fC;
+                  else                          fSqrDist = fB0*(-fB0/fA00)+fC;
                 }
             }
           else
@@ -211,24 +211,24 @@ static float OPC_SegmentSegmentSqrDist(const Segment& rkSeg0, const Segment& rkS
                   if ( fT <= fDet )  // region 1 (side)
                     {
                       fTmp = fA01+fB1;
-                      if(fTmp>=0.0f)		fSqrDist = fA00+2.0f*fB0+fC;
-                      else if(-fTmp>=fA11)	fSqrDist = fA00+fA11+fC+2.0f*(fB0+fTmp);
-                      else			fSqrDist = fTmp*(-fTmp/fA11)+fA00+2.0f*fB0+fC;
+                      if(fTmp>=0.0f)            fSqrDist = fA00+2.0f*fB0+fC;
+                      else if(-fTmp>=fA11)      fSqrDist = fA00+fA11+fC+2.0f*(fB0+fTmp);
+                      else                      fSqrDist = fTmp*(-fTmp/fA11)+fA00+2.0f*fB0+fC;
                     }
                   else  // region 2 (corner)
                     {
                       fTmp = fA01+fB0;
                       if ( -fTmp <= fA00 )
                         {
-                          if(fTmp>=0.0f)	fSqrDist = fA11+2.0f*fB1+fC;
-                          else			fSqrDist = fTmp*(-fTmp/fA00)+fA11+2.0f*fB1+fC;
+                          if(fTmp>=0.0f)        fSqrDist = fA11+2.0f*fB1+fC;
+                          else                  fSqrDist = fTmp*(-fTmp/fA00)+fA11+2.0f*fB1+fC;
                         }
                       else
                         {
                           fTmp = fA01+fB1;
-                          if(fTmp>=0.0f)	fSqrDist = fA00+2.0f*fB0+fC;
-                          else if(-fTmp>=fA11)	fSqrDist = fA00+fA11+fC+2.0f*(fB0+fTmp);
-                          else			fSqrDist = fTmp*(-fTmp/fA11)+fA00+2.0f*fB0+fC;
+                          if(fTmp>=0.0f)        fSqrDist = fA00+2.0f*fB0+fC;
+                          else if(-fTmp>=fA11)  fSqrDist = fA00+fA11+fC+2.0f*(fB0+fTmp);
+                          else                  fSqrDist = fTmp*(-fTmp/fA11)+fA00+2.0f*fB0+fC;
                         }
                     }
                 }
@@ -236,15 +236,15 @@ static float OPC_SegmentSegmentSqrDist(const Segment& rkSeg0, const Segment& rkS
                 {
                   if ( -fB0 < fA00 )
                     {
-                      if(fB0>=0.0f)	        fSqrDist = fC;
-                      else			fSqrDist = fB0*(-fB0/fA00)+fC;
+                      if(fB0>=0.0f)             fSqrDist = fC;
+                      else                      fSqrDist = fB0*(-fB0/fA00)+fC;
                     }
                   else
                     {
                       fTmp = fA01+fB1;
-                      if(fTmp>=0.0f)		fSqrDist = fA00+2.0f*fB0+fC;
-                      else if(-fTmp>=fA11)	fSqrDist = fA00+fA11+fC+2.0f*(fB0+fTmp);
-                      else			fSqrDist = fTmp*(-fTmp/fA11)+fA00+2.0f*fB0+fC;
+                      if(fTmp>=0.0f)            fSqrDist = fA00+2.0f*fB0+fC;
+                      else if(-fTmp>=fA11)      fSqrDist = fA00+fA11+fC+2.0f*(fB0+fTmp);
+                      else                      fSqrDist = fTmp*(-fTmp/fA11)+fA00+2.0f*fB0+fC;
                     }
                 }
             }
@@ -255,23 +255,23 @@ static float OPC_SegmentSegmentSqrDist(const Segment& rkSeg0, const Segment& rkS
             {
               if ( fT <= fDet )  // region 5 (side)
                 {
-                  if(fB1>=0.0f)	        	fSqrDist = fC;
-                  else if(-fB1>=fA11)   	fSqrDist = fA11+2.0f*fB1+fC;
-                  else				fSqrDist = fB1*(-fB1/fA11)+fC;
+                  if(fB1>=0.0f)                 fSqrDist = fC;
+                  else if(-fB1>=fA11)           fSqrDist = fA11+2.0f*fB1+fC;
+                  else                          fSqrDist = fB1*(-fB1/fA11)+fC;
                 }
               else  // region 4 (corner)
                 {
                   fTmp = fA01+fB0;
                   if ( fTmp < 0.0f )
                     {
-                      if(-fTmp>=fA00)	        fSqrDist = fA00+fA11+fC+2.0f*(fB1+fTmp);
-                      else			fSqrDist = fTmp*(-fTmp/fA00)+fA11+2.0f*fB1+fC;
+                      if(-fTmp>=fA00)           fSqrDist = fA00+fA11+fC+2.0f*(fB1+fTmp);
+                      else                      fSqrDist = fTmp*(-fTmp/fA00)+fA11+2.0f*fB1+fC;
                     }
                   else
                     {
-                      if(fB1>=0.0f)		fSqrDist = fC;
-                      else if(-fB1>=fA11)	fSqrDist = fA11+2.0f*fB1+fC;
-                      else			fSqrDist = fB1*(-fB1/fA11)+fC;
+                      if(fB1>=0.0f)             fSqrDist = fC;
+                      else if(-fB1>=fA11)       fSqrDist = fA11+2.0f*fB1+fC;
+                      else                      fSqrDist = fB1*(-fB1/fA11)+fC;
                     }
                 }
             }
@@ -279,14 +279,14 @@ static float OPC_SegmentSegmentSqrDist(const Segment& rkSeg0, const Segment& rkS
             {
               if ( fB0 < 0.0f )
                 {
-                  if(-fB0>=fA00)        	fSqrDist = fA00+2.0f*fB0+fC;
-                  else		        	fSqrDist = fB0*(-fB0/fA00)+fC;
+                  if(-fB0>=fA00)                fSqrDist = fA00+2.0f*fB0+fC;
+                  else                          fSqrDist = fB0*(-fB0/fA00)+fC;
                 }
               else
                 {
-                  if(fB1>=0.0f)	        	fSqrDist = fC;
-                  else if(-fB1>=fA11)   	fSqrDist = fA11+2.0f*fB1+fC;
-                  else				fSqrDist = fB1*(-fB1/fA11)+fC;
+                  if(fB1>=0.0f)                 fSqrDist = fC;
+                  else if(-fB1>=fA11)           fSqrDist = fA11+2.0f*fB1+fC;
+                  else                          fSqrDist = fB1*(-fB1/fA11)+fC;
                 }
             }
         }
@@ -351,7 +351,7 @@ static float OPC_SegmentSegmentSqrDist(const Segment& rkSeg0, const Segment& rkS
 
 inline_ float OPC_SegmentRaySqrDist(const Segment& rkSeg0, const Ray& rkSeg1)
 {
-	return OPC_SegmentSegmentSqrDist(rkSeg0, Segment(rkSeg1.mOrig, rkSeg1.mOrig + rkSeg1.mDir));
+        return OPC_SegmentSegmentSqrDist(rkSeg0, Segment(rkSeg1.mOrig, rkSeg1.mOrig + rkSeg1.mDir));
 }
 
 static float OPC_SegmentTriangleSqrDist(const Segment& segment, const Point& p0, const Point& p1, const Point& p2)
@@ -411,9 +411,9 @@ static float OPC_SegmentTriangleSqrDist(const Segment& segment, const Point& p0,
                       kTriSeg.mOrig = p0;
                       kTriSeg.mDir  = TriEdge0;
                       fSqrDist0     = OPC_SegmentRaySqrDist(segment, kTriSeg);
-                      if(fSqrDist0<fSqrDist)	fSqrDist = fSqrDist0;
+                      if(fSqrDist0<fSqrDist)    fSqrDist = fSqrDist0;
                       fSqrDist0 = OPC_PointTriangleSqrDist(rkSegOrigin, p0, p1, p2);
-                      if(fSqrDist0<fSqrDist)	fSqrDist = fSqrDist0;
+                      if(fSqrDist0<fSqrDist)    fSqrDist = fSqrDist0;
                     }
                   else  // region 3m
                     {
@@ -422,7 +422,7 @@ static float OPC_SegmentTriangleSqrDist(const Segment& segment, const Point& p0,
                       kTriSeg.mDir = TriEdge1;
                       fSqrDist  = OPC_SegmentRaySqrDist(segment, kTriSeg);
                       fSqrDist0 = OPC_PointTriangleSqrDist(rkSegOrigin, p0, p1, p2);
-                      if(fSqrDist0<fSqrDist)	fSqrDist = fSqrDist0;
+                      if(fSqrDist0<fSqrDist)    fSqrDist = fSqrDist0;
                     }
                 }
               else if ( fT < 0.0f )  // region 5m
@@ -432,7 +432,7 @@ static float OPC_SegmentTriangleSqrDist(const Segment& segment, const Point& p0,
                   kTriSeg.mDir = TriEdge0;
                   fSqrDist     = OPC_SegmentRaySqrDist(segment, kTriSeg);
                   fSqrDist0    = OPC_PointTriangleSqrDist(rkSegOrigin, p0, p1, p2);
-                  if(fSqrDist0<fSqrDist)	fSqrDist = fSqrDist0;
+                  if(fSqrDist0<fSqrDist)        fSqrDist = fSqrDist0;
                 }
               else  // region 0m
                 {
@@ -451,9 +451,9 @@ static float OPC_SegmentTriangleSqrDist(const Segment& segment, const Point& p0,
                   kTriSeg.mOrig = p1;
                   kTriSeg.mDir  = TriEdge1-TriEdge0;
                   fSqrDist0     = OPC_SegmentRaySqrDist(segment, kTriSeg);
-                  if(fSqrDist0<fSqrDist)	fSqrDist = fSqrDist0;
+                  if(fSqrDist0<fSqrDist)        fSqrDist = fSqrDist0;
                   fSqrDist0 = OPC_PointTriangleSqrDist(rkSegOrigin, p0, p1, p2);
-                  if(fSqrDist0<fSqrDist)	fSqrDist = fSqrDist0;
+                  if(fSqrDist0<fSqrDist)        fSqrDist = fSqrDist0;
                 }
               else if ( fT < 0.0f )  // region 6m
                 {
@@ -464,9 +464,9 @@ static float OPC_SegmentTriangleSqrDist(const Segment& segment, const Point& p0,
                   kTriSeg.mOrig = p1;
                   kTriSeg.mDir  = TriEdge1-TriEdge0;
                   fSqrDist0     = OPC_SegmentRaySqrDist(segment, kTriSeg);
-                  if(fSqrDist0<fSqrDist)	fSqrDist = fSqrDist0;
+                  if(fSqrDist0<fSqrDist)        fSqrDist = fSqrDist0;
                   fSqrDist0 = OPC_PointTriangleSqrDist(rkSegOrigin, p0, p1, p2);
-                  if(fSqrDist0<fSqrDist)	fSqrDist = fSqrDist0;
+                  if(fSqrDist0<fSqrDist)        fSqrDist = fSqrDist0;
                 }
               else  // region 1m
                 {
@@ -475,7 +475,7 @@ static float OPC_SegmentTriangleSqrDist(const Segment& segment, const Point& p0,
                   kTriSeg.mDir  = TriEdge1-TriEdge0;
                   fSqrDist      = OPC_SegmentRaySqrDist(segment, kTriSeg);
                   fSqrDist0     = OPC_PointTriangleSqrDist(rkSegOrigin, p0, p1, p2);
-                  if(fSqrDist0<fSqrDist)	fSqrDist = fSqrDist0;
+                  if(fSqrDist0<fSqrDist)        fSqrDist = fSqrDist0;
                 }
             }
         }
@@ -494,7 +494,7 @@ static float OPC_SegmentTriangleSqrDist(const Segment& segment, const Point& p0,
                       kTriSeg.mOrig = p0;
                       kTriSeg.mDir  = TriEdge0;
                       fSqrDist0 = OPC_SegmentRaySqrDist(segment, kTriSeg);
-                      if(fSqrDist0<fSqrDist)	fSqrDist = fSqrDist0;
+                      if(fSqrDist0<fSqrDist)    fSqrDist = fSqrDist0;
                     }
                   else  // region 3
                     {
@@ -531,7 +531,7 @@ static float OPC_SegmentTriangleSqrDist(const Segment& segment, const Point& p0,
                   kTriSeg.mOrig = p1;
                   kTriSeg.mDir  = TriEdge1-TriEdge0;
                   fSqrDist0 = OPC_SegmentRaySqrDist(segment, kTriSeg);
-                  if(fSqrDist0<fSqrDist)	fSqrDist = fSqrDist0;
+                  if(fSqrDist0<fSqrDist)        fSqrDist = fSqrDist0;
                 }
               else if ( fT < 0.0f )  // region 6
                 {
@@ -542,7 +542,7 @@ static float OPC_SegmentTriangleSqrDist(const Segment& segment, const Point& p0,
                   kTriSeg.mOrig = p1;
                   kTriSeg.mDir  = TriEdge1-TriEdge0;
                   fSqrDist0 = OPC_SegmentRaySqrDist(segment, kTriSeg);
-                  if(fSqrDist0<fSqrDist)	fSqrDist = fSqrDist0;
+                  if(fSqrDist0<fSqrDist)        fSqrDist = fSqrDist0;
                 }
               else  // region 1
                 {
@@ -568,10 +568,10 @@ static float OPC_SegmentTriangleSqrDist(const Segment& segment, const Point& p0,
                       kTriSeg.mOrig = p0;
                       kTriSeg.mDir  = TriEdge0;
                       fSqrDist0 = OPC_SegmentRaySqrDist(segment, kTriSeg);
-                      if(fSqrDist0<fSqrDist)	fSqrDist = fSqrDist0;
+                      if(fSqrDist0<fSqrDist)    fSqrDist = fSqrDist0;
                       kPt = rkSegOrigin+rkSegDirection;
                       fSqrDist0 = OPC_PointTriangleSqrDist(kPt, p0, p1, p2);
-                      if(fSqrDist0<fSqrDist)	fSqrDist = fSqrDist0;
+                      if(fSqrDist0<fSqrDist)    fSqrDist = fSqrDist0;
                     }
                   else  // region 3p
                     {
@@ -581,7 +581,7 @@ static float OPC_SegmentTriangleSqrDist(const Segment& segment, const Point& p0,
                       fSqrDist      = OPC_SegmentRaySqrDist(segment, kTriSeg);
                       kPt           = rkSegOrigin+rkSegDirection;
                       fSqrDist0     = OPC_PointTriangleSqrDist(kPt, p0, p1, p2);
-                      if(fSqrDist0<fSqrDist)	fSqrDist = fSqrDist0;
+                      if(fSqrDist0<fSqrDist)    fSqrDist = fSqrDist0;
                     }
                 }
               else if ( fT < 0.0f )  // region 5p
@@ -592,7 +592,7 @@ static float OPC_SegmentTriangleSqrDist(const Segment& segment, const Point& p0,
                   fSqrDist      = OPC_SegmentRaySqrDist(segment, kTriSeg);
                   kPt           = rkSegOrigin+rkSegDirection;
                   fSqrDist0     = OPC_PointTriangleSqrDist(kPt, p0, p1, p2);
-                  if(fSqrDist0<fSqrDist)	fSqrDist = fSqrDist0;
+                  if(fSqrDist0<fSqrDist)        fSqrDist = fSqrDist0;
                 }
               else  // region 0p
                 {
@@ -612,10 +612,10 @@ static float OPC_SegmentTriangleSqrDist(const Segment& segment, const Point& p0,
                   kTriSeg.mOrig = p1;
                   kTriSeg.mDir  = TriEdge1-TriEdge0;
                   fSqrDist0     = OPC_SegmentRaySqrDist(segment, kTriSeg);
-                  if(fSqrDist0<fSqrDist)	fSqrDist = fSqrDist0;
+                  if(fSqrDist0<fSqrDist)        fSqrDist = fSqrDist0;
                   kPt = rkSegOrigin+rkSegDirection;
                   fSqrDist0 = OPC_PointTriangleSqrDist(kPt, p0, p1, p2);
-                  if(fSqrDist0<fSqrDist)	fSqrDist = fSqrDist0;
+                  if(fSqrDist0<fSqrDist)        fSqrDist = fSqrDist0;
                 }
               else if ( fT < 0.0f )  // region 6p
                 {
@@ -626,10 +626,10 @@ static float OPC_SegmentTriangleSqrDist(const Segment& segment, const Point& p0,
                   kTriSeg.mOrig = p1;
                   kTriSeg.mDir  = TriEdge1-TriEdge0;
                   fSqrDist0 = OPC_SegmentRaySqrDist(segment, kTriSeg);
-                  if(fSqrDist0<fSqrDist)	fSqrDist = fSqrDist0;
+                  if(fSqrDist0<fSqrDist)        fSqrDist = fSqrDist0;
                   kPt = rkSegOrigin+rkSegDirection;
                   fSqrDist0 = OPC_PointTriangleSqrDist(kPt, p0, p1, p2);
-                  if(fSqrDist0<fSqrDist)	fSqrDist = fSqrDist0;
+                  if(fSqrDist0<fSqrDist)        fSqrDist = fSqrDist0;
                 }
               else  // region 1p
                 {
@@ -639,7 +639,7 @@ static float OPC_SegmentTriangleSqrDist(const Segment& segment, const Point& p0,
                   fSqrDist      = OPC_SegmentRaySqrDist(segment, kTriSeg);
                   kPt           = rkSegOrigin+rkSegDirection;
                   fSqrDist0     = OPC_PointTriangleSqrDist(kPt, p0, p1, p2);
-                  if(fSqrDist0<fSqrDist)	fSqrDist = fSqrDist0;
+                  if(fSqrDist0<fSqrDist)        fSqrDist = fSqrDist0;
                 }
             }
         }
@@ -653,19 +653,19 @@ static float OPC_SegmentTriangleSqrDist(const Segment& segment, const Point& p0,
 
       kTriSeg.mDir = TriEdge1;
       fSqrDist0    = OPC_SegmentRaySqrDist(segment, kTriSeg);
-      if(fSqrDist0<fSqrDist)	fSqrDist = fSqrDist0;
+      if(fSqrDist0<fSqrDist)    fSqrDist = fSqrDist0;
 
       kTriSeg.mOrig = p1;
       kTriSeg.mDir  = TriEdge1 - TriEdge0;
       fSqrDist0 = OPC_SegmentRaySqrDist(segment, kTriSeg);
-      if(fSqrDist0<fSqrDist)	fSqrDist = fSqrDist0;
+      if(fSqrDist0<fSqrDist)    fSqrDist = fSqrDist0;
 
       fSqrDist0 = OPC_PointTriangleSqrDist(rkSegOrigin, p0, p1, p2);
-      if(fSqrDist0<fSqrDist)	fSqrDist = fSqrDist0;
+      if(fSqrDist0<fSqrDist)    fSqrDist = fSqrDist0;
 
       kPt       = rkSegOrigin+rkSegDirection;
       fSqrDist0 = OPC_PointTriangleSqrDist(kPt, p0, p1, p2);
-      if(fSqrDist0<fSqrDist)	fSqrDist = fSqrDist0;
+      if(fSqrDist0<fSqrDist)    fSqrDist = fSqrDist0;
     }
   return fabsf(fSqrDist);
 }
@@ -676,6 +676,6 @@ inline_ bool LSSCollider::LSSTriOverlap(const Point& vert0, const Point& vert1, 
   mNbVolumePrimTests++;
 
   float s2 = OPC_SegmentTriangleSqrDist(mSeg, vert0, vert1, vert2);
-  if(s2<mRadius2)	return true;
+  if(s2<mRadius2)       return true;
   return false;
 }

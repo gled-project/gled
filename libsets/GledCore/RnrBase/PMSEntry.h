@@ -21,7 +21,7 @@ struct PMSEntry
   Bool_t      bTo, bFrom;
 
   PMSEntry() : fPrev(0), fNode(0),
-	       fToGCS(0), fFromGCS(0), bTo(0), bFrom(0)
+               fToGCS(0), fFromGCS(0), bTo(0), bFrom(0)
   {}
 
   ~PMSEntry()

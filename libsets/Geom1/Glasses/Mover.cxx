@@ -42,16 +42,16 @@ void Mover::Operate(Operator::Arg* op_arg)
   if(mNode != 0) {
     if(mMa != 0) {
       if(bMovParentFrame) {
-	OP_EXE_OR_SP_MIR(mNode.get(), MovePF, mMi, mMa);
+        OP_EXE_OR_SP_MIR(mNode.get(), MovePF, mMi, mMa);
       } else {
-	OP_EXE_OR_SP_MIR(mNode.get(), MoveLF, mMi, mMa);
+        OP_EXE_OR_SP_MIR(mNode.get(), MoveLF, mMi, mMa);
       }
     }
     if(mRa != 0) {
       if(bRotParentFrame) {
-	OP_EXE_OR_SP_MIR(mNode.get(), RotatePF, mRi, mRj, mRa);
+        OP_EXE_OR_SP_MIR(mNode.get(), RotatePF, mRi, mRj, mRa);
       } else {
-	OP_EXE_OR_SP_MIR(mNode.get(), RotateLF, mRi, mRj, mRa);
+        OP_EXE_OR_SP_MIR(mNode.get(), RotateLF, mRi, mRj, mRa);
       }
     }
   }

@@ -93,7 +93,7 @@ GuiPupil::GuiPupil(FTW_Shell* sh, Fl_Window* win, OptoStructs::ZGlassImg* img, i
     view_sel->SetSrcLinkName("Cameras");
     view_sel->SetSrcFid(CameraInfo::FID());
     view_sel->SetMethodInfo(pupil_img->GetCI()->
-			    FindMethodInfo("ImportCameraInfo", true));
+                            FindMethodInfo("ImportCameraInfo", true));
     view_sel->box((Fl_Boxtype)GVNS::menubar_box);
 
     FGS::LensRepNameBox* self = new FGS::LensRepNameBox(fImg, 0, 0, 220, 2);

@@ -66,7 +66,7 @@ namespace
       printf("      %d. a=%g, p=%g, q=%g", ++i, g.area(t), g.perimeter(t), g.quality(t));
 
       if (t == nt)
-	printf(" *** ");
+        printf(" *** ");
       printf("\n");
     }
   }
@@ -388,8 +388,8 @@ void BoolOpHelper::handle_zeta_triangles()
     {
       printf("a=%22.18g, p=%22.18g, q=%22.18g\n", g.area(t), g.perimeter(t), g.quality(t));
       printf("  longest=%.18g (%d), shortest=%.18g (%d)\n",
-	     edge_len(g, el), g.collapsible(el),
-	     edge_len(g, es), g.collapsible(es));
+             edge_len(g, el), g.collapsible(el),
+             edge_len(g, es), g.collapsible(es));
       print_triangles(g, el, t);
       print_triangles(g, es, t);
     }
@@ -400,7 +400,7 @@ void BoolOpHelper::handle_zeta_triangles()
     {
       if (debug > 1)
       {
-	printf(" Reconnecting vertices opposite to longest edge.\n");
+        printf(" Reconnecting vertices opposite to longest edge.\n");
       }
 
       to = other_face(el, t);
@@ -427,7 +427,7 @@ void BoolOpHelper::handle_zeta_triangles()
     {
       if (debug > 1)
       {
-	printf(" Collapsing shortest edge.\n");
+        printf(" Collapsing shortest edge.\n");
       }
 
       to = other_face(es, t);

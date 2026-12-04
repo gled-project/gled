@@ -440,7 +440,7 @@ void HTrans<TT>::SetRotByAngles(Float_t a1, Float_t a2, Float_t a3)
 
 template<class TT>
 void HTrans<TT>::SetRotByAnyAngles(Float_t a1, Float_t a2, Float_t a3,
-				   const Text_t* pat)
+                                   const Text_t* pat)
 {
   // Sets Rotation part as given by angles a1, a1, a3 and pattern pat.
   // Pattern consists of "XxYyZz" characters.
@@ -531,32 +531,32 @@ template<class TT>
 void HTrans<TT>::MultiplyIP(HPoint<TT>& v, TT w) const
 {
   v.Set(M[F00]*v.x + M[F01]*v.y + M[F02]*v.z + M[F03]*w,
-	M[F10]*v.x + M[F11]*v.y + M[F12]*v.z + M[F13]*w,
-	M[F20]*v.x + M[F21]*v.y + M[F22]*v.z + M[F23]*w);
+        M[F10]*v.x + M[F11]*v.y + M[F12]*v.z + M[F13]*w,
+        M[F20]*v.x + M[F21]*v.y + M[F22]*v.z + M[F23]*w);
 }
 
 template<class TT>
 void HTrans<TT>::RotateIP(HPoint<TT>& v) const
 {
   v.Set(M[F00]*v.x + M[F01]*v.y + M[F02]*v.z,
-	M[F10]*v.x + M[F11]*v.y + M[F12]*v.z,
-	M[F20]*v.x + M[F21]*v.y + M[F22]*v.z);
+        M[F10]*v.x + M[F11]*v.y + M[F12]*v.z,
+        M[F20]*v.x + M[F21]*v.y + M[F22]*v.z);
 }
 
 template<class TT>
 HPoint<TT> HTrans<TT>::Multiply(const HPoint<TT>& v, TT w) const
 {
   return HPoint<TT>(M[F00]*v.x + M[F01]*v.y + M[F02]*v.z + M[F03]*w,
-		    M[F10]*v.x + M[F11]*v.y + M[F12]*v.z + M[F13]*w,
-		    M[F20]*v.x + M[F21]*v.y + M[F22]*v.z + M[F23]*w);
+                    M[F10]*v.x + M[F11]*v.y + M[F12]*v.z + M[F13]*w,
+                    M[F20]*v.x + M[F21]*v.y + M[F22]*v.z + M[F23]*w);
 }
 
 template<class TT>
 HPoint<TT> HTrans<TT>::Rotate(const HPoint<TT>& v) const
 {
   return HPoint<TT>(M[F00]*v.x + M[F01]*v.y + M[F02]*v.z,
-		    M[F10]*v.x + M[F11]*v.y + M[F12]*v.z,
-		    M[F20]*v.x + M[F21]*v.y + M[F22]*v.z);
+                    M[F10]*v.x + M[F11]*v.y + M[F12]*v.z,
+                    M[F20]*v.x + M[F21]*v.y + M[F22]*v.z);
 }
 
 /**************************************************************************/

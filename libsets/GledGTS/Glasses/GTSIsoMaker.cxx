@@ -159,7 +159,7 @@ namespace
 }
 
 void GTSIsoMaker::MakeIsoDistanceHisto(const TString& canvas_name,
-				       const TString& canvas_title)
+                                       const TString& canvas_title)
 {
   // Calculate difference from iso-value for all points of target and
   // histogram it.

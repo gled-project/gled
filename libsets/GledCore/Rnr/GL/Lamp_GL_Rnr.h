@@ -14,8 +14,8 @@ class Lamp_GL_Rnr : public ZNode_GL_Rnr {
 private:
 
 protected:
-  Lamp*		mLamp;
-  Int_t		mLampID;	// X{G}
+  Lamp*         mLamp;
+  Int_t         mLampID;        // X{G}
 
 public:
   Lamp_GL_Rnr(Lamp* idol) : ZNode_GL_Rnr(idol), mLamp(idol), mLampID(-1) {}

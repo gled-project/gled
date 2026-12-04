@@ -133,7 +133,7 @@ inline ZColor operator/(const ZColor& x, const ZColor& y)
 {
   // Average color, also alpha.
   return ZColor(0.5f*(x.mC[0]+y.mC[0]), 0.5f*(x.mC[1]+y.mC[1]),
-		0.5f*(x.mC[2]+y.mC[2]), 0.5f*(x.mC[3]+y.mC[3]));
+                0.5f*(x.mC[2]+y.mC[2]), 0.5f*(x.mC[3]+y.mC[3]));
 }
 
 } // endnamespace gled

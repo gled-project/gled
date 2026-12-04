@@ -72,7 +72,7 @@ void SGlUniform_GL_Rnr::parse(const TString& vals)
   if (nm != mUni->fVarSize * mUni->fArrSize)
   {
     printf("Bloody hell, not right number of fields: nm = %d, required = %d.\n",
-	   nm, mUni->fVarSize * mUni->fArrSize);
+           nm, mUni->fVarSize * mUni->fArrSize);
     if (nm > mUni->fVarSize * mUni->fArrSize)
       nm = mUni->fVarSize * mUni->fArrSize;
   }

@@ -35,21 +35,21 @@ class MCW_View;
 /**************************************************************************/
 
 class FTW_Shell : public Eye,
-		  public OptoStructs::A_View,
-		  public Fl_Double_Window,
-		  public Fl_SWM_Manager, public Fl_SWM_Client
+                  public OptoStructs::A_View,
+                  public Fl_Double_Window,
+                  public Fl_SWM_Manager, public Fl_SWM_Client
 {
 public:
   struct mir_call_data_list;
 
-  typedef FTW_SubShell*	(*SubShellCreator_foo)(FTW_Shell*, OptoStructs::ZGlassImg*);
+  typedef FTW_SubShell* (*SubShellCreator_foo)(FTW_Shell*, OptoStructs::ZGlassImg*);
 
 private:
   void _bootstrap();
   void _bootstrap_subshells();
 
 protected:
-  ShellInfo*	mShellInfo;	 // X{g}
+  ShellInfo*    mShellInfo;      // X{g}
   TString       mWindowLabel;
 
   // Standalone full-class views (MTW_Views) ... transients.
@@ -70,8 +70,8 @@ protected:
   void set_canvased_subshell(OptoStructs::ZGlassImg* img);
 
   // Windows that get redrawn on every Ray ... pupils, in principle.
-  typedef std::list<Fl_Window*>		lpFl_Window_t;
-  typedef std::list<Fl_Window*>::iterator	lpFl_Window_i;
+  typedef std::list<Fl_Window*>         lpFl_Window_t;
+  typedef std::list<Fl_Window*>::iterator       lpFl_Window_i;
 
   lpFl_Window_t mRedrawOnAnyRay;
 
@@ -147,15 +147,15 @@ public:
 
   MCW_View* MakeMCW_View (OptoStructs::ZGlassImg* img, GledNS::MethodInfo* cmi);
   MCW_View* SpawnMCW_View(OptoStructs::ZGlassImg* img, GledNS::MethodInfo* cmi,
-			  bool show_p=true);
+                          bool show_p=true);
 
   void RegisterROARWindow(Fl_Window* w)   { mRedrawOnAnyRay.push_back(w); }
   void UnregisterROARWindow(Fl_Window* w) { mRedrawOnAnyRay.remove(w); }
 
   void FillShellVarsMenu(OptoStructs::ZGlassImg* img, Fl_Menu_Button& menu,
-		       mir_call_data_list& mcdl, const TString& prefix);
+                       mir_call_data_list& mcdl, const TString& prefix);
   void FillLensMenu(OptoStructs::ZGlassImg* img, Fl_Menu_Button& menu,
-		     mir_call_data_list& mcdl, const TString& prefix);
+                     mir_call_data_list& mcdl, const TString& prefix);
   void FullMenu(OptoStructs::ZGlassImg* img, int x, int y);
   void LensMenu(OptoStructs::ZGlassImg* img, int x, int y);
 
@@ -174,8 +174,8 @@ public:
 
   struct mir_call_data
   {
-    FTW_Shell* 		shell;
-    GledNS::MethodInfo*	mi;
+    FTW_Shell*          shell;
+    GledNS::MethodInfo* mi;
 
     mir_call_data(FTW_Shell* s, GledNS::MethodInfo* m) :
       shell(s), mi(m) {}
@@ -188,7 +188,7 @@ public:
 
   struct mir_call_data_img : public mir_call_data
   {
-    OptoStructs::ZGlassImg*	img;
+    OptoStructs::ZGlassImg*     img;
 
     mir_call_data_img(OptoStructs::ZGlassImg* i, FTW_Shell* s, GledNS::MethodInfo* m) :
       mir_call_data(s, m), img(i) {}

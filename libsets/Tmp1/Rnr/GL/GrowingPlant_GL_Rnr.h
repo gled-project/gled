@@ -20,7 +20,7 @@ protected:
     ZTrans mTrans;
   };
   
-  GrowingPlant*	    mModel;
+  GrowingPlant*     mModel;
   GLUquadricObj*    mQuadric;
   bool              mLighting;
   

@@ -13,14 +13,14 @@
     }
 
 //! Edge to edge test based on Franlin Antonio's gem: "Faster Line Segment Intersection", in Graphics Gems III, pp. 199-202
-#define EDGE_EDGE_TEST(V0, U0, U1)					\
+#define EDGE_EDGE_TEST(V0, U0, U1)                                      \
   Bx = U0[i0] - U1[i0];                                                 \
   By = U0[i1] - U1[i1];                                                 \
   Cx = V0[i0] - U0[i0];                                                 \
   Cy = V0[i1] - U0[i1];                                                 \
   f  = Ay*Bx - Ax*By;                                                   \
   d  = By*Cx - Bx*Cy;                                                   \
-  if((f>0.0f && d>=0.0f && d<=f) || (f<0.0f && d<=0.0f && d>=f))	\
+  if((f>0.0f && d>=0.0f && d<=f) || (f<0.0f && d<=0.0f && d>=f))        \
     {                                                                   \
       const float e=Ax*Cy - Ay*Cx;                                      \
       if(f>0.0f)                                                        \
@@ -37,14 +37,14 @@
 #define EDGE_AGAINST_TRI_EDGES(V0, V1, U0, U1, U2)      \
   {                                                     \
     float Bx,By,Cx,Cy,d,f;                              \
-    const float Ax = V1[i0] - V0[i0];			\
-    const float Ay = V1[i1] - V0[i1];			\
-    /* test edge U0,U1 against V0,V1 */			\
-    EDGE_EDGE_TEST(V0, U0, U1);				\
-    /* test edge U1,U2 against V0,V1 */			\
-    EDGE_EDGE_TEST(V0, U1, U2);				\
-    /* test edge U2,U1 against V0,V1 */			\
-    EDGE_EDGE_TEST(V0, U2, U0);				\
+    const float Ax = V1[i0] - V0[i0];                   \
+    const float Ay = V1[i1] - V0[i1];                   \
+    /* test edge U0,U1 against V0,V1 */                 \
+    EDGE_EDGE_TEST(V0, U0, U1);                         \
+    /* test edge U1,U2 against V0,V1 */                 \
+    EDGE_EDGE_TEST(V0, U1, U2);                         \
+    /* test edge U2,U1 against V0,V1 */                 \
+    EDGE_EDGE_TEST(V0, U2, U0);                         \
   }
 
 //! TO BE DOCUMENTED
@@ -157,24 +157,24 @@ bool CoplanarTriTri(const Point& n, const Point& v0, const Point& v1, const Poin
 
 //----------------------------------------------------------------------
 /**
- *	Triangle/triangle intersection test routine,
- *	by Tomas Moller, 1997.
- *	See article "A Fast Triangle-Triangle Intersection Test",
- *	Journal of Graphics Tools, 2(2), 1997
+ *      Triangle/triangle intersection test routine,
+ *      by Tomas Moller, 1997.
+ *      See article "A Fast Triangle-Triangle Intersection Test",
+ *      Journal of Graphics Tools, 2(2), 1997
  *
- *	Updated June 1999: removed the divisions -- a little faster now!
- *	Updated October 1999: added {} to CROSS and SUB macros
+ *      Updated June 1999: removed the divisions -- a little faster now!
+ *      Updated October 1999: added {} to CROSS and SUB macros
  *
- *	int NoDivTriTriIsect(float V0[3],float V1[3],float V2[3],
+ *      int NoDivTriTriIsect(float V0[3],float V1[3],float V2[3],
  *                           float U0[3],float U1[3],float U2[3])
  *
- *	\param		V0		[in] triangle 0, vertex 0
- *	\param		V1		[in] triangle 0, vertex 1
- *	\param		V2		[in] triangle 0, vertex 2
- *	\param		U0		[in] triangle 1, vertex 0
- *	\param		U1		[in] triangle 1, vertex 1
- *	\param		U2		[in] triangle 1, vertex 2
- *	\return		true if triangles overlap
+ *      \param          V0              [in] triangle 0, vertex 0
+ *      \param          V1              [in] triangle 0, vertex 1
+ *      \param          V2              [in] triangle 0, vertex 2
+ *      \param          U0              [in] triangle 1, vertex 0
+ *      \param          U1              [in] triangle 1, vertex 1
+ *      \param          U2              [in] triangle 1, vertex 2
+ *      \return         true if triangles overlap
  */
 //----------------------------------------------------------------------
 inline_ bool AABBTreeCollider::TriTriOverlap(const Point& V0, const Point& V1, const Point& V2,
@@ -204,8 +204,8 @@ inline_ bool AABBTreeCollider::TriTriOverlap(const Point& V0, const Point& V1, c
   const float du0du1 = du0 * du1;
   const float du0du2 = du0 * du2;
 
-  if(du0du1>0.0f && du0du2>0.0f)	// same sign on all of them + not equal 0 ?
-    return false;			// no intersection occurs
+  if(du0du1>0.0f && du0du2>0.0f)        // same sign on all of them + not equal 0 ?
+    return false;                       // no intersection occurs
 
   // Compute plane of triangle (U0,U1,U2)
   E1 = U1 - U0;
@@ -229,8 +229,8 @@ inline_ bool AABBTreeCollider::TriTriOverlap(const Point& V0, const Point& V1, c
   const float dv0dv1 = dv0 * dv1;
   const float dv0dv2 = dv0 * dv2;
 
-  if(dv0dv1 > 0.0f && dv0dv2 > 0.0f)	// same sign on all of them + not equal 0 ?
-    return false;			// no intersection occurs
+  if(dv0dv1 > 0.0f && dv0dv2 > 0.0f)    // same sign on all of them + not equal 0 ?
+    return false;                       // no intersection occurs
 
   // Compute direction of intersection line
   const Point D = N1^N2;

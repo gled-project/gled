@@ -23,9 +23,9 @@ private:
   void set_key(EVP_PKEY* key, bool priv);
 
 protected:
-  Bool_t	bIsPrivate;	// X{G}
+  Bool_t        bIsPrivate;     // X{G}
 
-  EVP_PKEY*	pKey;
+  EVP_PKEY*     pKey;
 
 public:
   GKeyRSA();

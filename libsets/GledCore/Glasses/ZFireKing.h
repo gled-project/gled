@@ -27,8 +27,8 @@ public:
   virtual void Enthrone(ZQueen* queen);
 
   // Mirroring of queens.
-  void RequestQueenMirroring(ZQueen* queen_to_mirror);	// X{E} C{1}
-  void RequestQueenShattering(ZQueen* queen_to_leave);	// X{E} C{1}
+  void RequestQueenMirroring(ZQueen* queen_to_mirror);  // X{E} C{1}
+  void RequestQueenShattering(ZQueen* queen_to_leave);  // X{E} C{1}
 
 #include "ZFireKing.h7"
   ClassDef(ZFireKing, 1); // Ruler of fire space and queen mirroring broker.

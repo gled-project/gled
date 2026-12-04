@@ -12,8 +12,8 @@ namespace gled {
 class SRange
 {
 protected:
-  Double_t	mMin;   // X{GS}
-  Double_t	mMax;   // X{GS}
+  Double_t      mMin;   // X{GS}
+  Double_t      mMax;   // X{GS}
   Double_t      mSumX;  // X{GS}
   Double_t      mSumX2; // X{GS}
   ULong64_t     mN;     // X{GS}

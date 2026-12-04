@@ -25,16 +25,16 @@ protected:
 
   //----------------------------------------------------------------------
 
-  Bool_t	bSmartZNodes;	// X{GS} 7 Bool()
-  Int_t		mDepth;		// X{GS} 7 Value(-range=>[-1,100,1,1])
-  Bool_t	bFollowLinks;	// X{GS} 7 Bool(-join=>1)
-  Bool_t	bFollowLists;	// X{GS} 7 Bool()
+  Bool_t        bSmartZNodes;   // X{GS} 7 Bool()
+  Int_t         mDepth;         // X{GS} 7 Value(-range=>[-1,100,1,1])
+  Bool_t        bFollowLinks;   // X{GS} 7 Bool(-join=>1)
+  Bool_t        bFollowLists;   // X{GS} 7 Bool()
 
   // I don't know ... need something better.
   // A really good stone supporting root TFile::Open(<anything>) stuff.
-  TString	mFile;		// X{GS} 7 Filor()
-  TString	mPath;		// X{GS} 7 Textor()
-  TString	mKeyName;	// X{GS} 7 Textor()
+  TString       mFile;          // X{GS} 7 Filor()
+  TString       mPath;          // X{GS} 7 Textor()
+  TString       mKeyName;       // X{GS} 7 Textor()
 
   ZSubTree* make_sub_tree_rep(ZGlass* g);
 

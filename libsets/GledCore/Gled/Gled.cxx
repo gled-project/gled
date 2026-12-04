@@ -183,17 +183,17 @@ void Gled::ParseArguments(Bool_t allow_daemon)
       const char* daemon_help = "";
       if (allow_daemon)
       {
-	daemon_help = 
-	     "  --daemon            run as daemon; implies --noprompt, std streams get closed\n";
+        daemon_help = 
+             "  --daemon            run as daemon; implies --noprompt, std streams get closed\n";
       }
 
       printf(
              "Arguments: [options] [dir] [file(s)]\n"
              "                     dir   ~ cd to dir prior to exec of files\n"
              "                     files ~ ROOT macro scripts to process\n"
-	     "\n"
-	     "  Short options use a single '-' and can not be aggregated.\n"
-	     "\n"
+             "\n"
+             "  Short options use a single '-' and can not be aggregated.\n"
+             "\n"
              "Gled options:\n"
              "-------------\n"
              "  --datadir   <dir>   directory containing Gled data\n"
@@ -201,13 +201,13 @@ void Gled::ParseArguments(Bool_t allow_daemon)
              "  --preexec <m1:m2..> pre-exec specified macros\n"
              "  --r[un]             spawn Saturn/Sun immediately (before processing files)\n"
              "                      Saturn if -master is specified, Sun otherwise\n"
-	     "  --opensrvsock       open server socket early on (needed for eyes over IP)\n"
+             "  --opensrvsock       open server socket early on (needed for eyes over IP)\n"
              "  --allowmoons        accept moon connections\n"
              "  --root-web  <type>  ROOT web display for TCanvas & co., as root --web=<type>:\n"
              "                      on, chrome, firefox, server:<port>, ... (def: off;\n"
              "                      a web display starts an http server thread)\n"
              "  --noprompt          no ROOT prompt (runs TApplication insted of TRint)\n"
-	     "%s"                   // daemon_help
+             "%s"                   // daemon_help
              "  --pidfile   <file>  write PID into given file\n"
              "  --s[ssize]  <num>   specify size of sun-space (can be eg. 2e20)\n"
              "  --p[ort]    <num>   specify server port (def: 9061)\n"
@@ -218,14 +218,14 @@ void Gled::ParseArguments(Bool_t allow_daemon)
              "\n"
              "Logging options:\n"
              "  --log    <file>     specify log file name (saturn:'<stdout>', gled:'<null>')\n"
-	     "                      shorthands: '-' => <null>, '+' => <stdout>\n"
+             "                      shorthands: '-' => <null>, '+' => <stdout>\n"
              "  --out    <file>     specify file name for stdout redirection\n"
              "  --err    <file>     specify file name for stderr redirection\n"
-	     "  --outerr <file>     specify file name for stdout and stderr redirection\n"
-	     "                      shorthands: '-' => <null>, '=' => same as log\n"
-	     "  --logflush          flush log and stdout after every line, stderr at once\n"
-	     "                      (follow the files live; nothing is lost on a hang)\n"
-	     "  --debug  <lvl>      set debug level (some messages require debug build)\n"
+             "  --outerr <file>     specify file name for stdout and stderr redirection\n"
+             "                      shorthands: '-' => <null>, '=' => same as log\n"
+             "  --logflush          flush log and stdout after every line, stderr at once\n"
+             "                      (follow the files live; nothing is lost on a hang)\n"
+             "  --debug  <lvl>      set debug level (some messages require debug build)\n"
              "  -l                  no splash info\n"
              "\n"
              "Authentication options:\n"
@@ -236,7 +236,7 @@ void Gled::ParseArguments(Bool_t allow_daemon)
              "\n"
              "Renderer loading options:\n"
              "  --rnr <r1>:<r2>:... specify which rendering libraries to load (for gled: GL)\n",
-	     daemon_help);
+             daemon_help);
       bQuit = true;
       return;
     }
@@ -293,8 +293,8 @@ void Gled::ParseArguments(Bool_t allow_daemon)
     else if (*i == "--daemon")
     {
       if ( ! allow_daemon) {
-	fprintf(stderr, "Error: %s does not support the --daemon option.\n", mCmdName.Data());
-	exit(1);
+        fprintf(stderr, "Error: %s does not support the --daemon option.\n", mCmdName.Data());
+        exit(1);
       }
       bIsDaemon = true;
       bHasPrompt = false;
@@ -305,8 +305,8 @@ void Gled::ParseArguments(Bool_t allow_daemon)
       next_arg_or_die(mArgs, i);
       mPidFile = fopen(*i, "w");
       if ( ! mPidFile) {
-	fprintf(stderr, "Error: Opening of pidfile '%s' failed: %s.\n", i->Data(), strerror(errno));
-	exit(1);
+        fprintf(stderr, "Error: Opening of pidfile '%s' failed: %s.\n", i->Data(), strerror(errno));
+        exit(1);
       }
       mArgs.erase(start, ++i);
     }
@@ -314,11 +314,11 @@ void Gled::ParseArguments(Bool_t allow_daemon)
     {
       next_arg_or_die(mArgs, i);
       if (index(*i, 'e')) {
-	int m, e, num = sscanf(*i, "%de%d", &m, &e);
-	if (num != 2) { std::cerr <<"-sssize poor exp format: "<< *i <<"\n"; exit(1); }
-	mSaturnInfo->SetSunSpaceSize( ID_t(TMath::Power(m, e)) );
+        int m, e, num = sscanf(*i, "%de%d", &m, &e);
+        if (num != 2) { std::cerr <<"-sssize poor exp format: "<< *i <<"\n"; exit(1); }
+        mSaturnInfo->SetSunSpaceSize( ID_t(TMath::Power(m, e)) );
       } else {
-	mSaturnInfo->SetSunSpaceSize( ID_t(atoll(*i)) );
+        mSaturnInfo->SetSunSpaceSize( ID_t(atoll(*i)) );
       }
       mArgs.erase(start, ++i);
     }
@@ -340,9 +340,9 @@ void Gled::ParseArguments(Bool_t allow_daemon)
       // !!! Cast required by gcc-4.4.1-1ubuntu3, Aug 2009. Seems strange.
       char* col = (char*) strchr(*i, ':');
       if (col) {
-	*(col++) = 0;
-	UShort_t p = UShort_t(atoi(col));
-	mSaturnInfo->SetMasterPort(p);
+        *(col++) = 0;
+        UShort_t p = UShort_t(atoi(col));
+        mSaturnInfo->SetMasterPort(p);
       }
       mSaturnInfo->SetMasterName(*i);
       mArgs.erase(start, ++i);
@@ -367,20 +367,20 @@ void Gled::ParseArguments(Bool_t allow_daemon)
       next_arg_or_die(mArgs, i, true);
       if (*i == "-")
       {
-	mLogFileName = "<null>";
+        mLogFileName = "<null>";
       }
       else if (*i == "+")
       {
-	mLogFileName = mOutFileName;
+        mLogFileName = mOutFileName;
       }
       else if (*i == "=")
       {
-	fprintf(stderr, "Error: Option '--log' does not accept the '=' shorthand.\n");
-	exit(1);
+        fprintf(stderr, "Error: Option '--log' does not accept the '=' shorthand.\n");
+        exit(1);
       }
       else
       {
-	mLogFileName = *i;
+        mLogFileName = *i;
       }
       mArgs.erase(start, ++i);
     }
@@ -389,20 +389,20 @@ void Gled::ParseArguments(Bool_t allow_daemon)
       next_arg_or_die(mArgs, i, true);
       if (*i == "-")
       {
-	mOutFileName = "<null>";
+        mOutFileName = "<null>";
       }
       else if (*i == "=")
       {
-	mOutFileName = mLogFileName;
+        mOutFileName = mLogFileName;
       }
       else if (*i == "+")
       {
-	fprintf(stderr, "Error: Option '--out' does not accept the '+' shorthand.\n");
-	exit(1);
+        fprintf(stderr, "Error: Option '--out' does not accept the '+' shorthand.\n");
+        exit(1);
       }
       else
       {
-	mOutFileName = *i;
+        mOutFileName = *i;
       }
       mArgs.erase(start, ++i);
     }
@@ -411,20 +411,20 @@ void Gled::ParseArguments(Bool_t allow_daemon)
       next_arg_or_die(mArgs, i, true);
       if (*i == "-")
       {
-	mErrFileName = "<null>";
+        mErrFileName = "<null>";
       }
       else if (*i == "=")
       {
-	mErrFileName = mLogFileName;
+        mErrFileName = mLogFileName;
       }
       else if (*i == "+")
       {
-	fprintf(stderr, "Error: Option '--out' does not accept the '+' shorthand.\n");
-	exit(1);
+        fprintf(stderr, "Error: Option '--out' does not accept the '+' shorthand.\n");
+        exit(1);
       }
       else
       {
-	mErrFileName = *i;
+        mErrFileName = *i;
       }
       mArgs.erase(start, ++i);
     }
@@ -433,15 +433,15 @@ void Gled::ParseArguments(Bool_t allow_daemon)
       next_arg_or_die(mArgs, i, true);
       if (*i == "-")
       {
-	mOutFileName = mErrFileName = "<null>";
+        mOutFileName = mErrFileName = "<null>";
       }
       else if (*i == "=")
       {
-	mOutFileName = mErrFileName = mLogFileName;
+        mOutFileName = mErrFileName = mLogFileName;
       }
       else
       {
-	mOutFileName = mErrFileName = *i;
+        mOutFileName = mErrFileName = *i;
       }
       mArgs.erase(start, ++i);
     }
@@ -596,8 +596,8 @@ void Gled::InitLogging()
     {
       stdout = fopen(mOutFileName, "a");
       if (stdout == 0) {
-	perror("Gled::InitLogging redirection of standard output to file failed.");
-	exit(1);
+        perror("Gled::InitLogging redirection of standard output to file failed.");
+        exit(1);
       }
     }
 
@@ -628,9 +628,9 @@ void Gled::InitLogging()
     {
       stderr = fopen(mErrFileName, "a");
       if (stderr == 0) {
-	stderr = stdout;
-	perror("Gled::InitLogging redirection of standard error to file failed.");
-	exit(1);
+        stderr = stdout;
+        perror("Gled::InitLogging redirection of standard error to file failed.");
+        exit(1);
       }
     }
 
@@ -823,9 +823,9 @@ void Gled::ProcessCmdLineMacros()
           // to RETRY ... and we have to avoid the Getlinem(kInit, GetPrompt());
           retval = mRootApp->ProcessLine(cmd, kFALSE, &error);
           gCling->EndOfLineAction();
-	  if (retval) {
-	    Printf("Command '%s' returned %ld.", cmd, retval);
-	  }
+          if (retval) {
+            Printf("Command '%s' returned %ld.", cmd, retval);
+          }
 
           if (error != 0) break;
         }

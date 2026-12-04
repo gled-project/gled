@@ -18,21 +18,21 @@ class Operator : public ZList
 public:
   struct Arg
   {
-    Eventor*	fEventor;
+    Eventor*    fEventor;
 
-    bool	fMultix;
-    bool	fSignalSafe;
-    bool	fContinuous;
-    bool	fUseDynCast;
+    bool        fMultix;
+    bool        fSignalSafe;
+    bool        fContinuous;
+    bool        fUseDynCast;
 
-    GCondition	fSuspendidor;	// Suspender for *not* signal-safe evtors
-    GMutex	fSignalodor;	// Lock for signal-safe evtors
+    GCondition  fSuspendidor;   // Suspender for *not* signal-safe evtors
+    GMutex      fSignalodor;    // Lock for signal-safe evtors
 
-    GTime	fStart,     fStop;
-    GTime	fBeatStart, fBeatStop;
-    GTime	fBeatSum;
+    GTime       fStart,     fStop;
+    GTime       fBeatStart, fBeatStop;
+    GTime       fBeatSum;
 
-    Int_t	fBeatID;
+    Int_t       fBeatID;
 
     // could have execution stack ??
 
@@ -43,8 +43,8 @@ public:
   enum Exc_e { OE_Done, OE_Continue, OE_Wait, OE_Stop, OE_Break };
 
   struct Exception : public Exc_t {
-    Operator*	fSource;
-    Exc_e	fExc;
+    Operator*   fSource;
+    Exc_e       fExc;
 
     Exception(Operator* o, Exc_e e, const TString& m) :
       Exc_t(m), fSource(o), fExc(e) {}
@@ -57,8 +57,8 @@ private:
   void _init();
 
 protected:
-  Bool_t	bOpActive;	//  X{GS} 7 Bool(-join=>1)
-  Bool_t	bOpRecurse;	//  X{GS} 7 Bool()
+  Bool_t        bOpActive;      //  X{GS} 7 Bool(-join=>1)
+  Bool_t        bOpRecurse;     //  X{GS} 7 Bool()
 
 public:
   Operator(const Text_t* n="Operator", const Text_t* t=0) :

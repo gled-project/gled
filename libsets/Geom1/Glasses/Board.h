@@ -18,16 +18,16 @@ class Board : public ZNode {
 protected:
   void _init();
 
-  ZColor	mColor;		// X{PGST} 7 ColorButt()
+  ZColor        mColor;         // X{PGST} 7 ColorButt()
 
-  ZLink<ZImage>	mTexture;	// X{gST} L{}
-  Float_t	mTexX0;         // X{gST} 7 Value(-range=>[-1e3,1e3,1,1000], -join=>1)
-  Float_t	mTexY0;         // X{gST} 7 Value(-range=>[-1e3,1e3,1,1000])
-  Float_t	mTexX1;         // X{gST} 7 Value(-range=>[-1e3,1e3,1,1000], -join=>1)
-  Float_t	mTexY1;         // X{gST} 7 Value(-range=>[-1e3,1e3,1,1000])
+  ZLink<ZImage> mTexture;       // X{gST} L{}
+  Float_t       mTexX0;         // X{gST} 7 Value(-range=>[-1e3,1e3,1,1000], -join=>1)
+  Float_t       mTexY0;         // X{gST} 7 Value(-range=>[-1e3,1e3,1,1000])
+  Float_t       mTexX1;         // X{gST} 7 Value(-range=>[-1e3,1e3,1,1000], -join=>1)
+  Float_t       mTexY1;         // X{gST} 7 Value(-range=>[-1e3,1e3,1,1000])
 
-  Float_t	mULen;		// X{gST}  7 Value(-range=>[0,1e6,1,1000],-join=>1)
-  Float_t	mVLen;		// X{gST}  7 Value(-range=>[0,1e6,1,1000])
+  Float_t       mULen;          // X{gST}  7 Value(-range=>[0,1e6,1,1000],-join=>1)
+  Float_t       mVLen;          // X{gST}  7 Value(-range=>[0,1e6,1,1000])
   Int_t         mUDivs;         // X{GST}  7 Value(-range=>[0,1024,1], -join=>1)
   Int_t         mVDivs;         // X{GST}  7 Value(-range=>[0,1024,1])
 

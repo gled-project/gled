@@ -96,7 +96,7 @@ namespace FltkGledStuff
     TString mToName;
 
   public:
-    FID_t	fFID;
+    FID_t       fFID;
 
     LensNameBox(OptoStructs::ZGlassImg* i, int x, int y, int w, int h, const char* t=0);
     virtual ~LensNameBox() {}

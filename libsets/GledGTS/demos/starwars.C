@@ -25,7 +25,7 @@ void starwars()
   // Geom elements
 
   CREATE_ADD_GLASS(cambase, Sphere, starw, "Camera Base",
-		   "Type <Home> to jump here.");
+                   "Type <Home> to jump here.");
   cambase->SetRadius(0.005);
   cambase->SetPos(0, -9, 5);
   cambase->SetRotByDegrees(90, -30, 0);

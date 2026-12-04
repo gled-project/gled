@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
 // saturn ... non-GUI gled (just spawns Gled and CINT)
-//	      usefull for pure servers / proxies or computing clients
+//            usefull for pure servers / proxies or computing clients
 
 #include <Gled/GledTypes.h>
 #include <Gled/GledNS.h>

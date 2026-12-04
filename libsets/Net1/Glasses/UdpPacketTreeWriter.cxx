@@ -86,12 +86,12 @@ void UdpPacketTreeWriter::open_file_create_tree()
         if (gSystem->AccessPathName(mFileNameTrue) == true)
         {
           // No file with this name yet ... check also if a hidden file
-	  // exists from a previous run (could happen if it crashed).
-	  TString hfn = GledNS::pathname_make_hidden_file(mFileNameTrue);
-	  if (gSystem->AccessPathName(hfn) == true)
-	  {
-	    break;
-	  }
+          // exists from a previous run (could happen if it crashed).
+          TString hfn = GledNS::pathname_make_hidden_file(mFileNameTrue);
+          if (gSystem->AccessPathName(hfn) == true)
+          {
+            break;
+          }
           else if (*mLog)
           {
             mLog->Form(ZLog::L_Warning, _eh, "Hidden file '%s' found during start-up - it will be kept as is.", hfn.Data());

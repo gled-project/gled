@@ -16,7 +16,7 @@ private:
   void _init();
 
 protected:
-  ZRnrModList*	mZRnrModList;
+  ZRnrModList*  mZRnrModList;
 
 public:
   ZRnrModList_GL_Rnr(ZRnrModList* idol) :

@@ -472,29 +472,29 @@ static float SqrDistance(const Ray& rkLine, const Point& center, const Point& ex
     {
       if(kDir.y>0.0f)
         {
-          if(kDir.z>0.0f)	CaseNoZeros(kPnt, kDir, extents, pfLParam, fSqrDistance);	// (+,+,+)
-          else			Case0(0, 1, 2, kPnt, kDir, extents, pfLParam, fSqrDistance);	// (+,+,0)
+          if(kDir.z>0.0f)       CaseNoZeros(kPnt, kDir, extents, pfLParam, fSqrDistance);       // (+,+,+)
+          else                  Case0(0, 1, 2, kPnt, kDir, extents, pfLParam, fSqrDistance);    // (+,+,0)
         }
       else
         {
-          if(kDir.z>0.0f)	Case0 (0, 2, 1, kPnt, kDir, extents, pfLParam, fSqrDistance);	// (+,0,+)
-          else			Case00(0, 1, 2, kPnt, kDir, extents, pfLParam, fSqrDistance);	// (+,0,0)
+          if(kDir.z>0.0f)       Case0 (0, 2, 1, kPnt, kDir, extents, pfLParam, fSqrDistance);   // (+,0,+)
+          else                  Case00(0, 1, 2, kPnt, kDir, extents, pfLParam, fSqrDistance);   // (+,0,0)
         }
     }
   else
     {
       if(kDir.y>0.0f)
         {
-          if(kDir.z>0.0f)	Case0 (1, 2, 0, kPnt, kDir, extents, pfLParam, fSqrDistance);	// (0,+,+)
-          else			Case00(1, 0, 2, kPnt, kDir, extents, pfLParam, fSqrDistance);	// (0,+,0)
+          if(kDir.z>0.0f)       Case0 (1, 2, 0, kPnt, kDir, extents, pfLParam, fSqrDistance);   // (0,+,+)
+          else                  Case00(1, 0, 2, kPnt, kDir, extents, pfLParam, fSqrDistance);   // (0,+,0)
         }
       else
         {
-          if(kDir.z>0.0f)	Case00(2, 0, 1, kPnt, kDir, extents, pfLParam, fSqrDistance);	// (0,0,+)
+          if(kDir.z>0.0f)       Case00(2, 0, 1, kPnt, kDir, extents, pfLParam, fSqrDistance);   // (0,0,+)
           else
             {
               Case000(kPnt, extents, fSqrDistance); // (0,0,0)
-              if(pfLParam)	*pfLParam = 0.0f;
+              if(pfLParam)      *pfLParam = 0.0f;
             }
         }
     }
@@ -507,10 +507,10 @@ inline_ float OPC_SegmentOBBSqrDist(const Segment& segment, const Point& c0, con
   float fSqrDistance = SqrDistance(Ray(segment.GetOrigin(), segment.ComputeDirection()), c0, e0, &fLP);
   if(fLP>=0.0f)
     {
-      if(fLP<=1.0f)	return fSqrDistance;
-      else		return OPC_PointAABBSqrDist(segment.mP1, c0, e0);
+      if(fLP<=1.0f)     return fSqrDistance;
+      else              return OPC_PointAABBSqrDist(segment.mP1, c0, e0);
     }
-  else			return OPC_PointAABBSqrDist(segment.mP0, c0, e0);
+  else                  return OPC_PointAABBSqrDist(segment.mP0, c0, e0);
 }
 
 inline_ bool LSSCollider::LSSAABBOverlap(const Point& center, const Point& extents)
@@ -519,7 +519,7 @@ inline_ bool LSSCollider::LSSAABBOverlap(const Point& center, const Point& exten
   mNbVolumeBVTests++;
 
   float s2 = OPC_SegmentOBBSqrDist(mSeg, center, extents);
-  if(s2<mRadius2)	return true;
+  if(s2<mRadius2)       return true;
 
   return false;
 }

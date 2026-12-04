@@ -1,18 +1,18 @@
 //----------------------------------------------------------------------
 /**
- *	Contains AABB-related code.
- *	\file		IceAABB.cpp
- *	\author		Pierre Terdiman
- *	\date		January, 29, 2000
+ *      Contains AABB-related code.
+ *      \file           IceAABB.cpp
+ *      \author         Pierre Terdiman
+ *      \date           January, 29, 2000
  */
 //----------------------------------------------------------------------
 
 //----------------------------------------------------------------------
 /**
- *	AABB class.
- *	\class		AABB
- *	\author		Pierre Terdiman
- *	\version	1.0
+ *      AABB class.
+ *      \class          AABB
+ *      \author         Pierre Terdiman
+ *      \version        1.0
  */
 //----------------------------------------------------------------------
 
@@ -24,19 +24,19 @@ using namespace Opcode;
 
 //----------------------------------------------------------------------
 /**
- *	Computes the sum of two AABBs.
- *	\param		aabb	[in] the other AABB
- *	\return		Self-Reference
+ *      Computes the sum of two AABBs.
+ *      \param          aabb    [in] the other AABB
+ *      \return         Self-Reference
  */
 //----------------------------------------------------------------------
 AABB& AABB::Add(const AABB& aabb)
 {
   // Compute new min & max values
-  Point Min;	GetMin(Min);
-  Point Tmp;	aabb.GetMin(Tmp);
+  Point Min;    GetMin(Min);
+  Point Tmp;    aabb.GetMin(Tmp);
   Min.Min(Tmp);
 
-  Point Max;	GetMax(Max);
+  Point Max;    GetMax(Max);
   aabb.GetMax(Tmp);
   Max.Max(Tmp);
 
@@ -47,63 +47,63 @@ AABB& AABB::Add(const AABB& aabb)
 
 //----------------------------------------------------------------------
 /**
- *	Makes a cube from the AABB.
- *	\param		cube	[out] the cube AABB
- *	\return		cube edge length
+ *      Makes a cube from the AABB.
+ *      \param          cube    [out] the cube AABB
+ *      \return         cube edge length
  */
 //----------------------------------------------------------------------
 float AABB::MakeCube(AABB& cube) const
 {
-	Point Ext;	GetExtents(Ext);
-	float Max = Ext.Max();
+        Point Ext;      GetExtents(Ext);
+        float Max = Ext.Max();
 
-	Point Cnt;	GetCenter(Cnt);
-	cube.SetCenterExtents(Cnt, Point(Max, Max, Max));
-	return Max;
+        Point Cnt;      GetCenter(Cnt);
+        cube.SetCenterExtents(Cnt, Point(Max, Max, Max));
+        return Max;
 }
 
 //----------------------------------------------------------------------
 /**
- *	Makes a sphere from the AABB.
- *	\param		sphere	[out] sphere containing the AABB
+ *      Makes a sphere from the AABB.
+ *      \param          sphere  [out] sphere containing the AABB
  */
 //----------------------------------------------------------------------
 void AABB::MakeSphere(Sphere& sphere) const
 {
   GetExtents(sphere.mCenter);
-  sphere.mRadius = sphere.mCenter.Magnitude() * 1.00001f;	// To make sure sphere::Contains(*this)	succeeds
+  sphere.mRadius = sphere.mCenter.Magnitude() * 1.00001f;       // To make sure sphere::Contains(*this) succeeds
   GetCenter(sphere.mCenter);
 }
 
 //----------------------------------------------------------------------
 /**
- *	Checks a box is inside another box.
- *	\param		box		[in] the other AABB
- *	\return		true if current box is inside input box
+ *      Checks a box is inside another box.
+ *      \param          box             [in] the other AABB
+ *      \return         true if current box is inside input box
  */
 //----------------------------------------------------------------------
 bool AABB::IsInside(const AABB& box) const
 {
-  if(box.GetMin(0)>GetMin(0))	return false;
-  if(box.GetMin(1)>GetMin(1))	return false;
-  if(box.GetMin(2)>GetMin(2))	return false;
-  if(box.GetMax(0)<GetMax(0))	return false;
-  if(box.GetMax(1)<GetMax(1))	return false;
-  if(box.GetMax(2)<GetMax(2))	return false;
+  if(box.GetMin(0)>GetMin(0))   return false;
+  if(box.GetMin(1)>GetMin(1))   return false;
+  if(box.GetMin(2)>GetMin(2))   return false;
+  if(box.GetMax(0)<GetMax(0))   return false;
+  if(box.GetMax(1)<GetMax(1))   return false;
+  if(box.GetMax(2)<GetMax(2))   return false;
   return true;
 }
 
 //----------------------------------------------------------------------
 /**
- *	Computes the AABB planes.
- *	\param		planes	[out] 6 planes surrounding the box
- *	\return		true if success
+ *      Computes the AABB planes.
+ *      \param          planes  [out] 6 planes surrounding the box
+ *      \return         true if success
  */
 //----------------------------------------------------------------------
-bool AABB::ComputePlanes(Plane* planes)	const
+bool AABB::ComputePlanes(Plane* planes) const
 {
   // Checkings
-  if(!planes)	return false;
+  if(!planes)   return false;
 
   Point Center, Extents;
   GetCenter(Center);
@@ -138,28 +138,28 @@ bool AABB::ComputePlanes(Plane* planes)	const
 
 //----------------------------------------------------------------------
 /**
- *	Computes the aabb points.
- *	\param		pts	[out] 8 box points
- *	\return		true if success
+ *      Computes the aabb points.
+ *      \param          pts     [out] 8 box points
+ *      \return         true if success
  */
 //----------------------------------------------------------------------
-bool AABB::ComputePoints(Point* pts)	const
+bool AABB::ComputePoints(Point* pts)    const
 {
   // Checkings
-  if(!pts)	return false;
+  if(!pts)      return false;
 
   // Get box corners
-  Point min;	GetMin(min);
-  Point max;	GetMax(max);
+  Point min;    GetMin(min);
+  Point max;    GetMax(max);
 
-  //     7+------+6			0 = ---
-  //     /|     /|			1 = +--
-  //    / |    / |			2 = ++-
-  //   / 4+---/--+5			3 = -+-
-  // 3+------+2 /    y   z	4 = --+
-  //  | /    | /     |  /		5 = +-+
-  //  |/     |/      |/		6 = +++
-  // 0+------+1      *---x	7 = -++
+  //     7+------+6                     0 = ---
+  //     /|     /|                      1 = +--
+  //    / |    / |                      2 = ++-
+  //   / 4+---/--+5                     3 = -+-
+  // 3+------+2 /    y   z      4 = --+
+  //  | /    | /     |  /               5 = +-+
+  //  |/     |/      |/         6 = +++
+  // 0+------+1      *---x      7 = -++
 
   // Generate 8 corners of the bbox
   pts[0] = Point(min.x, min.y, min.z);
@@ -176,68 +176,68 @@ bool AABB::ComputePoints(Point* pts)	const
 
 //----------------------------------------------------------------------
 /**
- *	Gets vertex normals.
- *	\param		pts	[out] 8 box points
- *	\return		true if success
+ *      Gets vertex normals.
+ *      \param          pts     [out] 8 box points
+ *      \return         true if success
  */
 //----------------------------------------------------------------------
-const Point* AABB::GetVertexNormals()	const
+const Point* AABB::GetVertexNormals()   const
 {
   static float VertexNormals[] = 
     {
-      -INVSQRT3,	-INVSQRT3,	-INVSQRT3,
-      INVSQRT3,	        -INVSQRT3,	-INVSQRT3,
-      INVSQRT3,	        INVSQRT3,	-INVSQRT3,
-      -INVSQRT3,	INVSQRT3,	-INVSQRT3,
-      -INVSQRT3,	-INVSQRT3,	INVSQRT3,
-      INVSQRT3,	        -INVSQRT3,	INVSQRT3,
-      INVSQRT3,	        INVSQRT3,	INVSQRT3,
-      -INVSQRT3,	INVSQRT3,	INVSQRT3
+      -INVSQRT3,        -INVSQRT3,      -INVSQRT3,
+      INVSQRT3,         -INVSQRT3,      -INVSQRT3,
+      INVSQRT3,         INVSQRT3,       -INVSQRT3,
+      -INVSQRT3,        INVSQRT3,       -INVSQRT3,
+      -INVSQRT3,        -INVSQRT3,      INVSQRT3,
+      INVSQRT3,         -INVSQRT3,      INVSQRT3,
+      INVSQRT3,         INVSQRT3,       INVSQRT3,
+      -INVSQRT3,        INVSQRT3,       INVSQRT3
     };
   return (const Point*)VertexNormals;
 }
 
 //----------------------------------------------------------------------
 /**
- *	Returns edges.
- *	\return		24 indices (12 edges) indexing the list returned by ComputePoints()
+ *      Returns edges.
+ *      \return         24 indices (12 edges) indexing the list returned by ComputePoints()
  */
 //----------------------------------------------------------------------
 const udword* AABB::GetEdges() const
 {
   static udword Indices[] = {
-    0, 1,	1, 2,	2, 3,	3, 0,
-    7, 6,	6, 5,	5, 4,	4, 7,
-    1, 5,	6, 2,
-    3, 7,	4, 0
+    0, 1,       1, 2,   2, 3,   3, 0,
+    7, 6,       6, 5,   5, 4,   4, 7,
+    1, 5,       6, 2,
+    3, 7,       4, 0
   };
   return Indices;
 }
 
 //----------------------------------------------------------------------
 /**
- *	Returns edge normals.
- *	\return		edge normals in local space
+ *      Returns edge normals.
+ *      \return         edge normals in local space
  */
 //----------------------------------------------------------------------
 const Point* AABB::GetEdgeNormals() const
 {
   static float EdgeNormals[] = 
     {
-      0,		-INVSQRT2,	-INVSQRT2,	// 0-1
-      INVSQRT2,	        0,		-INVSQRT2,	// 1-2
-      0,		INVSQRT2,	-INVSQRT2,	// 2-3
-      -INVSQRT2,	0,		-INVSQRT2,	// 3-0
+      0,                -INVSQRT2,      -INVSQRT2,      // 0-1
+      INVSQRT2,         0,              -INVSQRT2,      // 1-2
+      0,                INVSQRT2,       -INVSQRT2,      // 2-3
+      -INVSQRT2,        0,              -INVSQRT2,      // 3-0
 
-      0,		INVSQRT2,	INVSQRT2,	// 7-6
-      INVSQRT2,	        0,	        INVSQRT2,	// 6-5
-      0,		-INVSQRT2,	INVSQRT2,	// 5-4
-      -INVSQRT2,	0,		INVSQRT2,	// 4-7
+      0,                INVSQRT2,       INVSQRT2,       // 7-6
+      INVSQRT2,         0,              INVSQRT2,       // 6-5
+      0,                -INVSQRT2,      INVSQRT2,       // 5-4
+      -INVSQRT2,        0,              INVSQRT2,       // 4-7
 
-      INVSQRT2,	        -INVSQRT2,	0,		// 1-5
-      INVSQRT2,	        INVSQRT2,	0,		// 6-2
-      -INVSQRT2,	INVSQRT2,	0,		// 3-7
-      -INVSQRT2,	-INVSQRT2,	0		// 4-0
+      INVSQRT2,         -INVSQRT2,      0,              // 1-5
+      INVSQRT2,         INVSQRT2,       0,              // 6-2
+      -INVSQRT2,        INVSQRT2,       0,              // 3-7
+      -INVSQRT2,        -INVSQRT2,      0               // 4-0
     };
   return (const Point*)EdgeNormals;
 }
@@ -351,19 +351,19 @@ static const sbyte gIndexList[64][8] =
     {-1,-1,-1,-1,-1,-1,-1,   0}  //63 invalid
 };
 
-const sbyte* AABB::ComputeOutline(const Point& local_eye, sdword& num)	const
+const sbyte* AABB::ComputeOutline(const Point& local_eye, sdword& num)  const
 {
   // Get box corners
-  Point min;	GetMin(min);
-  Point max;	GetMax(max);
+  Point min;    GetMin(min);
+  Point max;    GetMax(max);
 
   // Compute 6-bit code to classify eye with respect to the 6 defining planes of the bbox
-  int pos = ((local_eye.x < min.x) ?  1 : 0)	// 1 = left
-    + ((local_eye.x > max.x) ?  2 : 0)	// 2 = right
-    + ((local_eye.y < min.y) ?  4 : 0)	// 4 = bottom
-    + ((local_eye.y > max.y) ?  8 : 0)	// 8 = top
-    + ((local_eye.z < min.z) ? 16 : 0)	// 16 = front
-    + ((local_eye.z > max.z) ? 32 : 0);	// 32 = back
+  int pos = ((local_eye.x < min.x) ?  1 : 0)    // 1 = left
+    + ((local_eye.x > max.x) ?  2 : 0)  // 2 = right
+    + ((local_eye.y < min.y) ?  4 : 0)  // 4 = bottom
+    + ((local_eye.y > max.y) ?  8 : 0)  // 8 = top
+    + ((local_eye.z < min.z) ? 16 : 0)  // 16 = front
+    + ((local_eye.z > max.z) ? 32 : 0); // 32 = back
 
   // Look up number of vertices in outline
   num = (sdword)gIndexList[pos][7];
@@ -375,14 +375,14 @@ const sbyte* AABB::ComputeOutline(const Point& local_eye, sdword& num)	const
 
 // calculateBoxArea: computes the screen-projected 2D area of an oriented 3D bounding box
 
-//const Point&		eye,		//eye point (in bbox object coordinates)
-//const AABB&			box,		//3d bbox
-//const Matrix4x4&	mat,		//free transformation for bbox
+//const Point&          eye,            //eye point (in bbox object coordinates)
+//const AABB&                   box,            //3d bbox
+//const Matrix4x4&      mat,            //free transformation for bbox
 //float width, float height, int& num)
-float AABB::ComputeBoxArea(const Point& eye, const Matrix4x4& mat, float width, float height, sdword& num)	const
+float AABB::ComputeBoxArea(const Point& eye, const Matrix4x4& mat, float width, float height, sdword& num)      const
 {
   const sbyte* Outline = ComputeOutline(eye, num);
-  if(!Outline)	return -1.0f;
+  if(!Outline)  return -1.0f;
 
   // Compute box vertices
   Point vertexBox[8], dst[8];
@@ -401,5 +401,5 @@ float AABB::ComputeBoxArea(const Point& eye, const Matrix4x4& mat, float width, 
   for(int i=0; i<num-1; i++)
     Sum += (dst[i][0] - dst[i+1][0]) * (dst[i][1] + dst[i+1][1]);
 
-  return Sum * 0.5f;	//return computed value corrected by 0.5
+  return Sum * 0.5f;    //return computed value corrected by 0.5
 }

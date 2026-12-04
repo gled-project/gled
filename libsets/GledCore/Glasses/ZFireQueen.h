@@ -18,7 +18,7 @@ private:
   void _init();
 
 protected:
-  ZLink<ZHashList>	mEunuchs;	// X{gS} L{}
+  ZLink<ZHashList>      mEunuchs;       // X{gS} L{}
 
   virtual void bootstrap();
 

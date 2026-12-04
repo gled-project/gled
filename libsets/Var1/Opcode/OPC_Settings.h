@@ -1,18 +1,18 @@
 //----------------------------------------------------------------------
 
 /*
- *	OPCODE - Optimized Collision Detection
- *	Copyright (C) 2001 Pierre Terdiman
- *	Homepage: http://www.codercorner.com/Opcode.htm
+ *      OPCODE - Optimized Collision Detection
+ *      Copyright (C) 2001 Pierre Terdiman
+ *      Homepage: http://www.codercorner.com/Opcode.htm
  */
 //----------------------------------------------------------------------
 
 //----------------------------------------------------------------------
 /**
- *	Contains compilation flags.
- *	\file		OPC_Settings.h
- *	\author		Pierre Terdiman
- *	\date		May, 12, 2001
+ *      Contains compilation flags.
+ *      \file           OPC_Settings.h
+ *      \author         Pierre Terdiman
+ *      \date           May, 12, 2001
  */
 //----------------------------------------------------------------------
 

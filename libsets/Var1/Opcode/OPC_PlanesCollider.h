@@ -1,18 +1,18 @@
 //----------------------------------------------------------------------
 
 /*
- *	OPCODE - Optimized Collision Detection
- *	Copyright (C) 2001 Pierre Terdiman
- *	Homepage: http://www.codercorner.com/Opcode.htm
+ *      OPCODE - Optimized Collision Detection
+ *      Copyright (C) 2001 Pierre Terdiman
+ *      Homepage: http://www.codercorner.com/Opcode.htm
  */
 //----------------------------------------------------------------------
 
 //----------------------------------------------------------------------
 /**
- *	Contains code for a planes collider.
- *	\file		OPC_PlanesCollider.h
- *	\author		Pierre Terdiman
- *	\date		January, 1st, 2002
+ *      Contains code for a planes collider.
+ *      \file           OPC_PlanesCollider.h
+ *      \author         Pierre Terdiman
+ *      \date           January, 1st, 2002
  */
 //----------------------------------------------------------------------
 
@@ -35,26 +35,26 @@ public:
 
   //----------------------------------------------------------------------
   /**
-   *	Generic collision query for generic OPCODE models. After the
-   *	call, access the results:
-   *	- with GetContactStatus()
-   *	- with GetNbTouchedPrimitives()
-   *	- with GetTouchedPrimitives()
+   *    Generic collision query for generic OPCODE models. After the
+   *    call, access the results:
+   *    - with GetContactStatus()
+   *    - with GetNbTouchedPrimitives()
+   *    - with GetTouchedPrimitives()
    *
-   *	\param		cache		[in/out] a planes cache
-   *	\param		planes		[in] list of planes in world space
-   *	\param		nb_planes	[in] number of planes
-   *	\param		model		[in] Opcode model to collide with
-   *	\param		worldm		[in] model's world matrix, or 0
-   *	\return		true if success
-   *	\warning	SCALE NOT SUPPORTED.
+   *    \param          cache           [in/out] a planes cache
+   *    \param          planes          [in] list of planes in world space
+   *    \param          nb_planes       [in] number of planes
+   *    \param          model           [in] Opcode model to collide with
+   *    \param          worldm          [in] model's world matrix, or 0
+   *    \return         true if success
+   *    \warning        SCALE NOT SUPPORTED.
    */
   //----------------------------------------------------------------------
-  bool	Collide(PlanesCache& cache, const Plane* planes, udword nb_planes,
+  bool  Collide(PlanesCache& cache, const Plane* planes, udword nb_planes,
                 const Model& model, const Matrix4x4* worldm=0);
 
   // Mutant box-with-planes collision queries
-  bool	Collide(PlanesCache& cache, const OBB& box, const Model& model,
+  bool  Collide(PlanesCache& cache, const OBB& box, const Model& model,
                 const Matrix4x4* worldb=0, const Matrix4x4* worldm=0)
   {
     Plane PL[6];
@@ -80,36 +80,36 @@ public:
 
   //----------------------------------------------------------------------
   /**
-   *	Validates current settings. You should call this method after
-   *	all the settings and callbacks have been defined for a collider.
-   *	\return	0 if everything is ok, else a string describing the problem
+   *    Validates current settings. You should call this method after
+   *    all the settings and callbacks have been defined for a collider.
+   *    \return 0 if everything is ok, else a string describing the problem
    */
   //----------------------------------------------------------------------
-  override(Collider)	const char*	ValidateSettings();
+  override(Collider)    const char*     ValidateSettings();
 
 protected:
   // Planes in model space
-  udword		mNbPlanes;
-  Plane*		mPlanes;
+  udword                mNbPlanes;
+  Plane*                mPlanes;
   // Leaf description
-  VertexPointers	mVP;
+  VertexPointers        mVP;
 
   // Internal methods
-  void	_Collide(const AABBCollisionNode* node, udword clip_mask);
-  void	_Collide(const AABBNoLeafNode* node, udword clip_mask);
-  void	_Collide(const AABBQuantizedNode* node, udword clip_mask);
-  void	_Collide(const AABBQuantizedNoLeafNode* node, udword clip_mask);
-  void	_CollideNoPrimitiveTest(const AABBCollisionNode* node, udword clip_mask);
-  void	_CollideNoPrimitiveTest(const AABBNoLeafNode* node, udword clip_mask);
-  void	_CollideNoPrimitiveTest(const AABBQuantizedNode* node, udword clip_mask);
-  void	_CollideNoPrimitiveTest(const AABBQuantizedNoLeafNode* node, udword clip_mask);
+  void  _Collide(const AABBCollisionNode* node, udword clip_mask);
+  void  _Collide(const AABBNoLeafNode* node, udword clip_mask);
+  void  _Collide(const AABBQuantizedNode* node, udword clip_mask);
+  void  _Collide(const AABBQuantizedNoLeafNode* node, udword clip_mask);
+  void  _CollideNoPrimitiveTest(const AABBCollisionNode* node, udword clip_mask);
+  void  _CollideNoPrimitiveTest(const AABBNoLeafNode* node, udword clip_mask);
+  void  _CollideNoPrimitiveTest(const AABBQuantizedNode* node, udword clip_mask);
+  void  _CollideNoPrimitiveTest(const AABBQuantizedNoLeafNode* node, udword clip_mask);
 
   // Overlap tests
-  inline_ bool	PlanesAABBOverlap(const Point& center, const Point& extents,
+  inline_ bool  PlanesAABBOverlap(const Point& center, const Point& extents,
                                   udword& out_clip_mask, udword in_clip_mask);
-  inline_ bool	PlanesTriOverlap(udword in_clip_mask);
+  inline_ bool  PlanesTriOverlap(udword in_clip_mask);
   // Init methods
-  bool	InitQuery(PlanesCache& cache, const Plane* planes, udword nb_planes,
+  bool  InitQuery(PlanesCache& cache, const Plane* planes, udword nb_planes,
                   const Matrix4x4* worldm=0);
 };
 
@@ -120,11 +120,11 @@ public:
   HybridPlanesCollider();
   virtual ~HybridPlanesCollider();
 
-  bool	Collide(PlanesCache& cache, const Plane* planes, udword nb_planes,
+  bool  Collide(PlanesCache& cache, const Plane* planes, udword nb_planes,
                 const HybridModel& model, const Matrix4x4* worldm=0);
 
 protected:
-  Container	mTouchedBoxes;
+  Container     mTouchedBoxes;
 };
 
 

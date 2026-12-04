@@ -27,25 +27,25 @@ public:
   enum PostBoolOp_e { PBM_Noop, PBM_AsValues, PBM_AsFractions };
 
 private:
-  void	_init();
+  void  _init();
 
 protected:
-  GTS::Mesh*	pMesh;        //! X{g}
+  GTS::Mesh*    pMesh;        //! X{g}
 
-  TString		mFile;        // X{GS}   7 Filor()
+  TString               mFile;        // X{GS}   7 Filor()
 
-  ZColor		mColor;	      // X{PGST} 7 ColorButt(-join=>1)
-  ZColor		mPointColor;  // X{PGST} 7 ColorButt(-join=>1)
-  bool			bRnrPoints;   // X{GST}  7 Bool()
+  ZColor                mColor;       // X{PGST} 7 ColorButt(-join=>1)
+  ZColor                mPointColor;  // X{PGST} 7 ColorButt(-join=>1)
+  bool                  bRnrPoints;   // X{GST}  7 Bool()
 
-  UInt_t		mVerts;       //! X{G}   7 ValOut(-width=>10, -join=>1)
-  UInt_t		mEdges;       //! X{G}   7 ValOut(-width=>10, -join=>1)
-  UInt_t		mFaces;       //! X{G}   7 ValOut(-width=>10)
+  UInt_t                mVerts;       //! X{G}   7 ValOut(-width=>10, -join=>1)
+  UInt_t                mEdges;       //! X{G}   7 ValOut(-width=>10, -join=>1)
+  UInt_t                mFaces;       //! X{G}   7 ValOut(-width=>10)
 
-  SRange		mFaceQuality; //! X{RGS} 7 StoneOutput(-width=>32, Fmt=>"%4.2le | %4.2le : %4.2le | %4.2le", Args=>[Min, Average, Sigma, Max])
-  SRange		mFaceArea;    //! X{RGS} 7 StoneOutput(-width=>32, Fmt=>"%4.2le | %4.2le : %4.2le | %4.2le", Args=>[Min, Average, Sigma, Max])
-  SRange		mEdgeLength;  //! X{RGS} 7 StoneOutput(-width=>32, Fmt=>"%4.2le | %4.2le : %4.2le | %4.2le", Args=>[Min, Average, Sigma, Max])
-  SRange		mEdgeAngle;   //! X{RGS} 7 StoneOutput(-width=>32, Fmt=>"%4.2le | %4.2le : %4.2le | %4.2le", Args=>[Min, Average, Sigma, Max])
+  SRange                mFaceQuality; //! X{RGS} 7 StoneOutput(-width=>32, Fmt=>"%4.2le | %4.2le : %4.2le | %4.2le", Args=>[Min, Average, Sigma, Max])
+  SRange                mFaceArea;    //! X{RGS} 7 StoneOutput(-width=>32, Fmt=>"%4.2le | %4.2le : %4.2le | %4.2le", Args=>[Min, Average, Sigma, Max])
+  SRange                mEdgeLength;  //! X{RGS} 7 StoneOutput(-width=>32, Fmt=>"%4.2le | %4.2le : %4.2le | %4.2le", Args=>[Min, Average, Sigma, Max])
+  SRange                mEdgeAngle;   //! X{RGS} 7 StoneOutput(-width=>32, Fmt=>"%4.2le | %4.2le : %4.2le | %4.2le", Args=>[Min, Average, Sigma, Max])
 
   PostBoolOp_e          mPostBoolOp;         // X{GS} 7 PhonyEnum(-join=>1)
   Double_t              mPostBoolArea;       // X{GS} 7 Value()
@@ -107,7 +107,7 @@ public:
   void ExportTring(const Text_t* fname=0);
 
   void MakeZSplitSurfaces(Double_t z_split=0, const TString& stem="split",
-			  Bool_t save_p=false); //! X{ED} 7 MCWButt()
+                          Bool_t save_p=false); //! X{ED} 7 MCWButt()
 
   TTree* MakeHPointDTree(const TString& name="T", const TString& title="");
 

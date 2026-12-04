@@ -25,7 +25,7 @@ SGlUniform::SGlUniform() :
 {}
 
 SGlUniform::SGlUniform(const Text_t* name, const Text_t* defs, Bool_t is_float,
-		       Int_t type, Int_t var_size, Int_t arr_size, Int_t loc) :
+                       Int_t type, Int_t var_size, Int_t arr_size, Int_t loc) :
   SRefCounted(),
 
   fName     (name),
@@ -43,7 +43,7 @@ SGlUniform::~SGlUniform()
 //==============================================================================
 
 void SGlUniform::Reset(const TString& name, const TString& defs, Bool_t is_float,
-		       Int_t type, Int_t var_size, Int_t arr_size, Int_t loc)
+                       Int_t type, Int_t var_size, Int_t arr_size, Int_t loc)
 {
   fName     = name;
   fDefaults = defs;

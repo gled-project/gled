@@ -15,8 +15,8 @@ using namespace gled;
 // An example for ODECrawler.
 // Integrates movement of a shell fired from Earth in Earth-Moon system.
 // Units: distance ~ earth radius; time ~ day
-//	  mass ~ earth mass
-//	  V0 = 1 means escape velocity from earth
+//        mass ~ earth mass
+//        V0 = 1 means escape velocity from earth
 //________________________________________________________________________
 
 void Moonraker::_init()
@@ -43,7 +43,7 @@ void Moonraker::_init()
   mEColor.rgba(0.2, 0.6, 0.8);
   mMColor.rgba(0.2, 1, 0.2);
   mSColor.rgba(1,0.5,0.5); mRShell = 0.1;
-  mTColor.rgba(1,1,1);	   mTWidth = 1;
+  mTColor.rgba(1,1,1);     mTWidth = 1;
 }
 
 void Moonraker::MoonPos(Double_t* r, Double_t t) const
@@ -56,8 +56,8 @@ void Moonraker::MoonPos(Double_t* r, Double_t t) const
 void Moonraker::MoonPos(HPointD& r, Double_t t) const
 {
   r.Set(mDMoon*TMath::Cos(2*TMath::Pi()/mT0Moon*t),
-	mDMoon*TMath::Sin(2*TMath::Pi()/mT0Moon*t),
-	0);
+        mDMoon*TMath::Sin(2*TMath::Pi()/mT0Moon*t),
+        0);
 }
 
 /**************************************************************************/

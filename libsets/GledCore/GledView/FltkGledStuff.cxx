@@ -184,8 +184,8 @@ void FGS::LensNameBox::ChangeImage(OS::ZGlassImg* new_img)
     FTW_Shell* shell = grep_shell_or_die(parent(), _eh);
     shell->Message
       (GForm("%sargument '%s::%s' is not of required type '%s'.", _eh.Data(),
-	     new_img->GetCI()->fName.Data(), new_img->fLens->GetName(),
-	     GNS::FindClassInfo(fFID)->fName.Data())
+             new_img->GetCI()->fName.Data(), new_img->fLens->GetName(),
+             GNS::FindClassInfo(fFID)->fName.Data())
       );
     return;
   }
@@ -203,7 +203,7 @@ void FGS::LensNameBox::auto_label()
     GNS::LibSetInfo* lsi = GNS::FindLibSetInfo(ci->fFid.fLid);
     mToName = fImg->fLens->GetName();
     set_tooltip(GForm("%s::%s* [%d]", lsi->fName.Data(), ci->fName.Data(),
-		      fImg->fLens->GetSaturnID()));
+                      fImg->fLens->GetSaturnID()));
   } else {
     FID_t fid(fFID); if(fid.is_null()) fid.fLid = fid.fCid = 1;
     GNS::ClassInfo*   ci = GNS::FindClassInfo(fid);
@@ -259,14 +259,14 @@ int FGS::LensNameBox::handle(int ev)
     case 2: Fl::paste(*this); return 1;
     case 3:
       if(fImg) {
-	Fl_Menu_Button menu(Fl::event_x(), Fl::event_y(), 0, 0, 0);
-	menu.textsize(shell->cell_fontsize());
-	FTW_Shell::mir_call_data_list mcdl;
-	menu.add("Clear", 0, (Fl_Callback*)clear_cb, this, FL_MENU_DIVIDER);
-	shell->FillLensMenu(fImg, menu, mcdl, "");
-	shell->FillShellVarsMenu(fImg, menu, mcdl, "");
+        Fl_Menu_Button menu(Fl::event_x(), Fl::event_y(), 0, 0, 0);
+        menu.textsize(shell->cell_fontsize());
+        FTW_Shell::mir_call_data_list mcdl;
+        menu.add("Clear", 0, (Fl_Callback*)clear_cb, this, FL_MENU_DIVIDER);
+        shell->FillLensMenu(fImg, menu, mcdl, "");
+        shell->FillShellVarsMenu(fImg, menu, mcdl, "");
 
-	menu.popup();
+        menu.popup();
       }
       return 1;
     }
@@ -276,12 +276,12 @@ int FGS::LensNameBox::handle(int ev)
   case FL_DRAG: {
     if(Fl::event_state(FL_BUTTON1)) {
       if( ! Fl::event_inside(this) && fImg != 0 ) {
-	FTW_Shell* shell = grep_shell_or_die(parent(), _eh);
-	ID_t id          = fImg->fLens->GetSaturnID();
-	const char* text = GForm("%u", id);
-	shell->X_SetSource(fImg);
-	Fl::copy(text, strlen(text), 0);
-	Fl::dnd();
+        FTW_Shell* shell = grep_shell_or_die(parent(), _eh);
+        ID_t id          = fImg->fLens->GetSaturnID();
+        const char* text = GForm("%u", id);
+        shell->X_SetSource(fImg);
+        Fl::copy(text, strlen(text), 0);
+        Fl::dnd();
       }
       return 1;
     }
@@ -292,9 +292,9 @@ int FGS::LensNameBox::handle(int ev)
     if(fImg && Fl::event_button() == 1 && Fl::event_inside(this) &&
        Fl::event_clicks() == 1)
       {
-	Fl::event_clicks(0);
-	FTW_Shell* shell = grep_shell_or_die(parent(), _eh);
-	shell->SpawnMTW_View(fImg, true, true);
+        Fl::event_clicks(0);
+        FTW_Shell* shell = grep_shell_or_die(parent(), _eh);
+        shell->SpawnMTW_View(fImg, true, true);
       }
     return 1;
 
@@ -463,7 +463,7 @@ int FGS::MenuBox::handle(int ev)
 /**************************************************************************/
 
 FGS::LensChoiceMenuBox::LensChoiceMenuBox(OS::ZGlassImg* i,
-				     int x, int y, int w, int h, const char* t) :
+                                     int x, int y, int w, int h, const char* t) :
   A_View(0), Fl_Box(x,y,w,h,t),
   mAlphaImg(i), mSrcLinkDatum(0), mMInfo(0)
 {
@@ -496,7 +496,7 @@ namespace {
 }
 
 void FGS::LensChoiceMenuBox::fill_menu(ZList* list, Fl_Menu_Button& menu,
-				       TString prefix)
+                                       TString prefix)
 {
   lpZGlass_t l;
   list->CopyList(l);
@@ -509,7 +509,7 @@ void FGS::LensChoiceMenuBox::fill_menu(ZList* list, Fl_Menu_Button& menu,
     if (GledNS::IsA(*i, mSrcFid))
     {
       menu.add(name.Data(), 0, (Fl_Callback*)lcmb_select_cb,
-	       GledNS::CastID2VoidPtr((*i)->GetSaturnID()),
+               GledNS::CastID2VoidPtr((*i)->GetSaturnID()),
                list_ok ? FL_SUBMENU : 0);
     }
     if (list_ok)
@@ -557,8 +557,8 @@ ZList* FGS::LensChoiceMenuBox::get_src_list(FTW_Shell* shell)
     if(mSrcLinkDatum == 0) {
       mSrcLinkDatum = fImg->GetLinkDatum(mSrcLinkName);
       if(mSrcLinkDatum == 0) {
-	mSrcLinkName = "";
-	return 0;
+        mSrcLinkName = "";
+        return 0;
       }
     }
     list_img = mSrcLinkDatum->GetToImg();

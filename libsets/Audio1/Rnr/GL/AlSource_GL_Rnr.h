@@ -13,7 +13,7 @@ namespace gled {
 class AlSource_GL_Rnr : public ZNode_GL_Rnr
 {
 protected:
-  AlSource*	mAlSource;
+  AlSource*     mAlSource;
 
 public:
   AlSource_GL_Rnr(AlSource* idol) :

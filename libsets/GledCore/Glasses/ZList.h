@@ -113,8 +113,8 @@ public:
   ZList* AssertPath(const Text_t* path,
                     const Text_t* new_el_type="ZList"); // X{Ed}
   void Swallow(ZGlass* entry, Bool_t replace_p=true,
-	       const Text_t* path="",
-	       const Text_t* new_el_type="ZList");
+               const Text_t* path="",
+               const Text_t* new_el_type="ZList");
   void Swallow(const Text_t* path, ZGlass* entry);
 
 #include "ZList.h7"

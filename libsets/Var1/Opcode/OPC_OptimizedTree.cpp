@@ -1,66 +1,66 @@
 //----------------------------------------------------------------------
 /*
- *	OPCODE - Optimized Collision Detection
- *	Copyright (C) 2001 Pierre Terdiman
- *	Homepage: http://www.codercorner.com/Opcode.htm
+ *      OPCODE - Optimized Collision Detection
+ *      Copyright (C) 2001 Pierre Terdiman
+ *      Homepage: http://www.codercorner.com/Opcode.htm
  */
 //----------------------------------------------------------------------
 
 //----------------------------------------------------------------------
 /**
- *	Contains code for optimized trees. Implements 4 trees:
- *	- normal
- *	- no leaf
- *	- quantized
- *	- no leaf / quantized
+ *      Contains code for optimized trees. Implements 4 trees:
+ *      - normal
+ *      - no leaf
+ *      - quantized
+ *      - no leaf / quantized
  *
- *	\file		OPC_OptimizedTree.cpp
- *	\author		Pierre Terdiman
- *	\date		March, 20, 2001
+ *      \file           OPC_OptimizedTree.cpp
+ *      \author         Pierre Terdiman
+ *      \date           March, 20, 2001
  */
 //----------------------------------------------------------------------
 
 //----------------------------------------------------------------------
 /**
- *	A standard AABB tree.
+ *      A standard AABB tree.
  *
- *	\class		AABBCollisionTree
- *	\author		Pierre Terdiman
- *	\version	1.3
- *	\date		March, 20, 2001
+ *      \class          AABBCollisionTree
+ *      \author         Pierre Terdiman
+ *      \version        1.3
+ *      \date           March, 20, 2001
  */
 //----------------------------------------------------------------------
 
 //----------------------------------------------------------------------
 /**
- *	A no-leaf AABB tree.
+ *      A no-leaf AABB tree.
  *
- *	\class		AABBNoLeafTree
- *	\author		Pierre Terdiman
- *	\version	1.3
- *	\date		March, 20, 2001
+ *      \class          AABBNoLeafTree
+ *      \author         Pierre Terdiman
+ *      \version        1.3
+ *      \date           March, 20, 2001
  */
 //----------------------------------------------------------------------
 
 //----------------------------------------------------------------------
 /**
- *	A quantized AABB tree.
+ *      A quantized AABB tree.
  *
- *	\class		AABBQuantizedTree
- *	\author		Pierre Terdiman
- *	\version	1.3
- *	\date		March, 20, 2001
+ *      \class          AABBQuantizedTree
+ *      \author         Pierre Terdiman
+ *      \version        1.3
+ *      \date           March, 20, 2001
  */
 //----------------------------------------------------------------------
 
 //----------------------------------------------------------------------
 /**
- *	A quantized no-leaf AABB tree.
+ *      A quantized no-leaf AABB tree.
  *
- *	\class		AABBQuantizedNoLeafTree
- *	\author		Pierre Terdiman
- *	\version	1.3
- *	\date		March, 20, 2001
+ *      \class          AABBQuantizedNoLeafTree
+ *      \author         Pierre Terdiman
+ *      \version        1.3
+ *      \date           March, 20, 2001
  */
 //----------------------------------------------------------------------
 
@@ -78,25 +78,25 @@ static bool gFixQuantized = true;
 
 //----------------------------------------------------------------------
 /**
- 	Builds an implicit tree from a standard one. An implicit tree
- 	is a complete tree (2*N-1 nodes) whose negative box pointers
- 	and primitive pointers have been made implicit, hence packing
- 	3 pointers in one.
+        Builds an implicit tree from a standard one. An implicit tree
+        is a complete tree (2*N-1 nodes) whose negative box pointers
+        and primitive pointers have been made implicit, hence packing
+        3 pointers in one.
  
- 	Layout for implicit trees:
- 	Node:
- 	- box
- 	- data (32-bits value)
+        Layout for implicit trees:
+        Node:
+        - box
+        - data (32-bits value)
  
- 	if data's LSB = 1 =>	remaining bits are a primitive pointer
- 	else			remaining bits are a P-node pointer, and N = P + 1
+        if data's LSB = 1 =>    remaining bits are a primitive pointer
+        else                    remaining bits are a P-node pointer, and N = P + 1
  
- *	\relates	AABBCollisionNode
- *	\fn		_BuildCollisionTree(AABBCollisionNode* linear, const udword box_id, udword& current_id, const AABBTreeNode* current_node)
- *	\param		linear			[in] base address of destination nodes
- *	\param		box_id			[in] index of destination node
- *	\param		current_id		[in] current running index
- *	\param		current_node	[in] current node from input tree
+ *      \relates        AABBCollisionNode
+ *      \fn             _BuildCollisionTree(AABBCollisionNode* linear, const udword box_id, udword& current_id, const AABBTreeNode* current_node)
+ *      \param          linear                  [in] base address of destination nodes
+ *      \param          box_id                  [in] index of destination node
+ *      \param          current_id              [in] current running index
+ *      \param          current_node    [in] current node from input tree
  */
 //----------------------------------------------------------------------
 static void _BuildCollisionTree(AABBCollisionNode* linear, const udword box_id, udword& current_id, const AABBTreeNode* current_node)
@@ -120,8 +120,8 @@ static void _BuildCollisionTree(AABBCollisionNode* linear, const udword box_id, 
   else
     {
       // To make the negative one implicit, we must store P and N in successive order
-      udword PosID = current_id++;	// Get a new id for positive child
-      udword NegID = current_id++;	// Get a new id for negative child
+      udword PosID = current_id++;      // Get a new id for positive child
+      udword NegID = current_id++;      // Get a new id for negative child
       // Setup box data as the forthcoming new P pointer
       linear[box_id].mData = (uxword) &linear[PosID];
       // Make sure it's not marked as leaf
@@ -134,22 +134,22 @@ static void _BuildCollisionTree(AABBCollisionNode* linear, const udword box_id, 
 
 //----------------------------------------------------------------------
 /**
- 	Builds a "no-leaf" tree from a standard one. This is a tree
- 	whose leaf nodes have been removed.
+        Builds a "no-leaf" tree from a standard one. This is a tree
+        whose leaf nodes have been removed.
  
- 	Layout for no-leaf trees:
+        Layout for no-leaf trees:
  
- 	Node:
- 	- box
- 	- P pointer => a node (LSB=0) or a primitive (LSB=1)
- 	- N pointer => a node (LSB=0) or a primitive (LSB=1)
+        Node:
+        - box
+        - P pointer => a node (LSB=0) or a primitive (LSB=1)
+        - N pointer => a node (LSB=0) or a primitive (LSB=1)
  
- *	\relates	AABBNoLeafNode
- *	\fn			_BuildNoLeafTree(AABBNoLeafNode* linear, const udword box_id, udword& current_id, const AABBTreeNode* current_node)
- *	\param		linear			[in] base address of destination nodes
- *	\param		box_id			[in] index of destination node
- *	\param		current_id		[in] current running index
- *	\param		current_node	[in] current node from input tree
+ *      \relates        AABBNoLeafNode
+ *      \fn                     _BuildNoLeafTree(AABBNoLeafNode* linear, const udword box_id, udword& current_id, const AABBTreeNode* current_node)
+ *      \param          linear                  [in] base address of destination nodes
+ *      \param          box_id                  [in] index of destination node
+ *      \param          current_id              [in] current running index
+ *      \param          current_node    [in] current node from input tree
  */
 //----------------------------------------------------------------------
 static void _BuildNoLeafTree(AABBNoLeafNode* linear, const udword box_id, udword& current_id, const AABBTreeNode* current_node)
@@ -208,7 +208,7 @@ static void _BuildNoLeafTree(AABBNoLeafNode* linear, const udword box_id, udword
 
 //----------------------------------------------------------------------
 /**
- *	Constructor.
+ *      Constructor.
  */
 //----------------------------------------------------------------------
 AABBCollisionTree::AABBCollisionTree() : mNodes(0)
@@ -217,7 +217,7 @@ AABBCollisionTree::AABBCollisionTree() : mNodes(0)
 
 //----------------------------------------------------------------------
 /**
- *	Destructor.
+ *      Destructor.
  */
 //----------------------------------------------------------------------
 AABBCollisionTree::~AABBCollisionTree()
@@ -227,22 +227,22 @@ AABBCollisionTree::~AABBCollisionTree()
 
 //----------------------------------------------------------------------
 /**
- *	Builds the collision tree from a generic AABB tree.
- *	\param		tree			[in] generic AABB tree
- *	\return		true if success
+ *      Builds the collision tree from a generic AABB tree.
+ *      \param          tree                    [in] generic AABB tree
+ *      \return         true if success
  */
 //----------------------------------------------------------------------
 bool AABBCollisionTree::Build(AABBTree* tree)
 {
   // Checkings
-  if(!tree)	return false;
+  if(!tree)     return false;
   // Check the input tree is complete
-  udword NbTriangles	= tree->GetNbPrimitives();
-  udword NbNodes		= tree->GetNbNodes();
-  if(NbNodes!=NbTriangles*2-1)	return false;
+  udword NbTriangles    = tree->GetNbPrimitives();
+  udword NbNodes                = tree->GetNbNodes();
+  if(NbNodes!=NbTriangles*2-1)  return false;
 
   // Get nodes
-  if(mNbNodes!=NbNodes)	// Same number of nodes => keep moving
+  if(mNbNodes!=NbNodes) // Same number of nodes => keep moving
     {
       mNbNodes = NbNodes;
       DELETEARRAY(mNodes);
@@ -260,9 +260,9 @@ bool AABBCollisionTree::Build(AABBTree* tree)
 
 //----------------------------------------------------------------------
 /**
- *	Refits the collision tree after vertices have been modified.
- *	\param		mesh_interface	[in] mesh interface for current model
- *	\return		true if success
+ *      Refits the collision tree after vertices have been modified.
+ *      \param          mesh_interface  [in] mesh interface for current model
+ *      \return         true if success
  */
 //----------------------------------------------------------------------
 bool AABBCollisionTree::Refit(const MeshInterface* mesh_interface)
@@ -273,21 +273,21 @@ bool AABBCollisionTree::Refit(const MeshInterface* mesh_interface)
 
 //----------------------------------------------------------------------
 /**
- *	Walks the tree and call the user back for each node.
- *	\param		callback	[in] walking callback
- *	\param		user_data	[in] callback's user data
- *	\return		true if success
+ *      Walks the tree and call the user back for each node.
+ *      \param          callback        [in] walking callback
+ *      \param          user_data       [in] callback's user data
+ *      \return         true if success
  */
 //----------------------------------------------------------------------
 bool AABBCollisionTree::Walk(GenericWalkingCallback callback, void* user_data) const
 {
-  if(!callback)	return false;
+  if(!callback) return false;
 
   struct Local
   {
     static void _Walk(const AABBCollisionNode* current_node, GenericWalkingCallback callback, void* user_data)
     {
-      if(!current_node || !(callback)(current_node, user_data))	return;
+      if(!current_node || !(callback)(current_node, user_data)) return;
 
       if(!current_node->IsLeaf())
         {
@@ -303,7 +303,7 @@ bool AABBCollisionTree::Walk(GenericWalkingCallback callback, void* user_data) c
 
 //----------------------------------------------------------------------
 /**
- *	Constructor.
+ *      Constructor.
  */
 //----------------------------------------------------------------------
 AABBNoLeafTree::AABBNoLeafTree() : mNodes(0)
@@ -312,7 +312,7 @@ AABBNoLeafTree::AABBNoLeafTree() : mNodes(0)
 
 //----------------------------------------------------------------------
 /**
- *	Destructor.
+ *      Destructor.
  */
 //----------------------------------------------------------------------
 AABBNoLeafTree::~AABBNoLeafTree()
@@ -322,22 +322,22 @@ AABBNoLeafTree::~AABBNoLeafTree()
 
 //----------------------------------------------------------------------
 /**
- *	Builds the collision tree from a generic AABB tree.
- *	\param		tree			[in] generic AABB tree
- *	\return		true if success
+ *      Builds the collision tree from a generic AABB tree.
+ *      \param          tree                    [in] generic AABB tree
+ *      \return         true if success
  */
 //----------------------------------------------------------------------
 bool AABBNoLeafTree::Build(AABBTree* tree)
 {
   // Checkings
-  if(!tree)	return false;
+  if(!tree)     return false;
   // Check the input tree is complete
-  udword NbTriangles	= tree->GetNbPrimitives();
-  udword NbNodes		= tree->GetNbNodes();
-  if(NbNodes!=NbTriangles*2-1)	return false;
+  udword NbTriangles    = tree->GetNbPrimitives();
+  udword NbNodes                = tree->GetNbNodes();
+  if(NbNodes!=NbTriangles*2-1)  return false;
 
   // Get nodes
-  if(mNbNodes!=NbTriangles-1)	// Same number of nodes => keep moving
+  if(mNbNodes!=NbTriangles-1)   // Same number of nodes => keep moving
     {
       mNbNodes = NbTriangles-1;
       DELETEARRAY(mNodes);
@@ -356,7 +356,7 @@ bool AABBNoLeafTree::Build(AABBTree* tree)
 inline_ void ComputeMinMaxVP(Point& min, Point& max, const VertexPointers& vp)
 {
   // Compute triangle's AABB = a leaf box
-#ifdef OPC_USE_FCOMI	// a 15% speedup on my machine, not much
+#ifdef OPC_USE_FCOMI    // a 15% speedup on my machine, not much
   min.x = FCMin3(vp.Vertex[0]->x, vp.Vertex[1]->x, vp.Vertex[2]->x);
   max.x = FCMax3(vp.Vertex[0]->x, vp.Vertex[1]->x, vp.Vertex[2]->x);
 
@@ -377,15 +377,15 @@ inline_ void ComputeMinMaxVP(Point& min, Point& max, const VertexPointers& vp)
 
 //----------------------------------------------------------------------
 /**
- *	Refits the collision tree after vertices have been modified.
- *	\param		mesh_interface	[in] mesh interface for current model
- *	\return		true if success
+ *      Refits the collision tree after vertices have been modified.
+ *      \param          mesh_interface  [in] mesh interface for current model
+ *      \return         true if success
  */
 //----------------------------------------------------------------------
 bool AABBNoLeafTree::Refit(const MeshInterface* mesh_interface)
 {
   // Checkings
-  if(!mesh_interface)	return false;
+  if(!mesh_interface)   return false;
 
   // Bottom-up update
   VertexPointers VP;
@@ -437,24 +437,24 @@ bool AABBNoLeafTree::Refit(const MeshInterface* mesh_interface)
 
 //----------------------------------------------------------------------
 /**
- *	Walks the tree and call the user back for each node.
- *	\param		callback	[in] walking callback
- *	\param		user_data	[in] callback's user data
- *	\return		true if success
+ *      Walks the tree and call the user back for each node.
+ *      \param          callback        [in] walking callback
+ *      \param          user_data       [in] callback's user data
+ *      \return         true if success
  */
 //----------------------------------------------------------------------
 bool AABBNoLeafTree::Walk(GenericWalkingCallback callback, void* user_data) const
 {
-  if(!callback)	return false;
+  if(!callback) return false;
 
   struct Local
   {
     static void _Walk(const AABBNoLeafNode* current_node, GenericWalkingCallback callback, void* user_data)
     {
-      if(!current_node || !(callback)(current_node, user_data))	return;
+      if(!current_node || !(callback)(current_node, user_data)) return;
 
-      if(!current_node->HasPosLeaf())	_Walk(current_node->GetPos(), callback, user_data);
-      if(!current_node->HasNegLeaf())	_Walk(current_node->GetNeg(), callback, user_data);
+      if(!current_node->HasPosLeaf())   _Walk(current_node->GetPos(), callback, user_data);
+      if(!current_node->HasNegLeaf())   _Walk(current_node->GetNeg(), callback, user_data);
     }
   };
   Local::_Walk(mNodes, callback, user_data);
@@ -494,34 +494,34 @@ bool AABBNoLeafTree::Walk(GenericWalkingCallback callback, void* user_data) cons
   Point EMax(MIN_FLOAT, MIN_FLOAT, MIN_FLOAT);                          \
   for(udword i=0;i<mNbNodes;i++)                                        \
     {                                                                   \
-      if(fabsf(Nodes[i].mAABB.mCenter.x)>CMax.x)	CMax.x = fabsf(Nodes[i].mAABB.mCenter.x); \
-      if(fabsf(Nodes[i].mAABB.mCenter.y)>CMax.y)	CMax.y = fabsf(Nodes[i].mAABB.mCenter.y); \
-      if(fabsf(Nodes[i].mAABB.mCenter.z)>CMax.z)	CMax.z = fabsf(Nodes[i].mAABB.mCenter.z); \
-      if(fabsf(Nodes[i].mAABB.mExtents.x)>EMax.x)	EMax.x = fabsf(Nodes[i].mAABB.mExtents.x); \
-      if(fabsf(Nodes[i].mAABB.mExtents.y)>EMax.y)	EMax.y = fabsf(Nodes[i].mAABB.mExtents.y); \
-      if(fabsf(Nodes[i].mAABB.mExtents.z)>EMax.z)	EMax.z = fabsf(Nodes[i].mAABB.mExtents.z); \
+      if(fabsf(Nodes[i].mAABB.mCenter.x)>CMax.x)        CMax.x = fabsf(Nodes[i].mAABB.mCenter.x); \
+      if(fabsf(Nodes[i].mAABB.mCenter.y)>CMax.y)        CMax.y = fabsf(Nodes[i].mAABB.mCenter.y); \
+      if(fabsf(Nodes[i].mAABB.mCenter.z)>CMax.z)        CMax.z = fabsf(Nodes[i].mAABB.mCenter.z); \
+      if(fabsf(Nodes[i].mAABB.mExtents.x)>EMax.x)       EMax.x = fabsf(Nodes[i].mAABB.mExtents.x); \
+      if(fabsf(Nodes[i].mAABB.mExtents.y)>EMax.y)       EMax.y = fabsf(Nodes[i].mAABB.mExtents.y); \
+      if(fabsf(Nodes[i].mAABB.mExtents.z)>EMax.z)       EMax.z = fabsf(Nodes[i].mAABB.mExtents.z); \
     }
 
-#define INIT_QUANTIZATION						\
-  udword nbc=15;	/* Keep one bit for sign */			\
-  udword nbe=15;	/* Keep one bit for fix */			\
-  if(!gFixQuantized) nbe++;						\
-									\
-  /* Compute quantization coeffs */					\
-  Point CQuantCoeff, EQuantCoeff;					\
-  CQuantCoeff.x = CMax.x!=0.0f ? float((1<<nbc)-1)/CMax.x : 0.0f;	\
-  CQuantCoeff.y = CMax.y!=0.0f ? float((1<<nbc)-1)/CMax.y : 0.0f;	\
-  CQuantCoeff.z = CMax.z!=0.0f ? float((1<<nbc)-1)/CMax.z : 0.0f;	\
-  EQuantCoeff.x = EMax.x!=0.0f ? float((1<<nbe)-1)/EMax.x : 0.0f;	\
-  EQuantCoeff.y = EMax.y!=0.0f ? float((1<<nbe)-1)/EMax.y : 0.0f;	\
-  EQuantCoeff.z = EMax.z!=0.0f ? float((1<<nbe)-1)/EMax.z : 0.0f;	\
-  /* Compute and save dequantization coeffs */				\
-  mCenterCoeff.x  = CQuantCoeff.x!=0.0f ? 1.0f / CQuantCoeff.x : 0.0f;	\
-  mCenterCoeff.y  = CQuantCoeff.y!=0.0f ? 1.0f / CQuantCoeff.y : 0.0f;	\
-  mCenterCoeff.z  = CQuantCoeff.z!=0.0f ? 1.0f / CQuantCoeff.z : 0.0f;	\
-  mExtentsCoeff.x = EQuantCoeff.x!=0.0f ? 1.0f / EQuantCoeff.x : 0.0f;	\
-  mExtentsCoeff.y = EQuantCoeff.y!=0.0f ? 1.0f / EQuantCoeff.y : 0.0f;	\
-  mExtentsCoeff.z = EQuantCoeff.z!=0.0f ? 1.0f / EQuantCoeff.z : 0.0f;	\
+#define INIT_QUANTIZATION                                               \
+  udword nbc=15;        /* Keep one bit for sign */                     \
+  udword nbe=15;        /* Keep one bit for fix */                      \
+  if(!gFixQuantized) nbe++;                                             \
+                                                                        \
+  /* Compute quantization coeffs */                                     \
+  Point CQuantCoeff, EQuantCoeff;                                       \
+  CQuantCoeff.x = CMax.x!=0.0f ? float((1<<nbc)-1)/CMax.x : 0.0f;       \
+  CQuantCoeff.y = CMax.y!=0.0f ? float((1<<nbc)-1)/CMax.y : 0.0f;       \
+  CQuantCoeff.z = CMax.z!=0.0f ? float((1<<nbc)-1)/CMax.z : 0.0f;       \
+  EQuantCoeff.x = EMax.x!=0.0f ? float((1<<nbe)-1)/EMax.x : 0.0f;       \
+  EQuantCoeff.y = EMax.y!=0.0f ? float((1<<nbe)-1)/EMax.y : 0.0f;       \
+  EQuantCoeff.z = EMax.z!=0.0f ? float((1<<nbe)-1)/EMax.z : 0.0f;       \
+  /* Compute and save dequantization coeffs */                          \
+  mCenterCoeff.x  = CQuantCoeff.x!=0.0f ? 1.0f / CQuantCoeff.x : 0.0f;  \
+  mCenterCoeff.y  = CQuantCoeff.y!=0.0f ? 1.0f / CQuantCoeff.y : 0.0f;  \
+  mCenterCoeff.z  = CQuantCoeff.z!=0.0f ? 1.0f / CQuantCoeff.z : 0.0f;  \
+  mExtentsCoeff.x = EQuantCoeff.x!=0.0f ? 1.0f / EQuantCoeff.x : 0.0f;  \
+  mExtentsCoeff.y = EQuantCoeff.y!=0.0f ? 1.0f / EQuantCoeff.y : 0.0f;  \
+  mExtentsCoeff.z = EQuantCoeff.z!=0.0f ? 1.0f / EQuantCoeff.z : 0.0f;  \
 
 #define PERFORM_QUANTIZATION                                            \
   /* Quantize */                                                        \
@@ -539,15 +539,15 @@ bool AABBNoLeafTree::Walk(GenericWalkingCallback callback, void* user_data) cons
       Point Min = Nodes[i].mAABB.mCenter - Nodes[i].mAABB.mExtents;     \
       /* For each axis */                                               \
       for(udword j=0;j<3;j++)                                           \
-        {	/* Dequantize the box center */                         \
+        {       /* Dequantize the box center */                         \
           float qc = float(mNodes[i].mAABB.mCenter[j]) * mCenterCoeff[j]; \
           bool FixMe=true;                                              \
           do                                                            \
-            {	/* Dequantize the box extent */                         \
+            {   /* Dequantize the box extent */                         \
               float qe = float(mNodes[i].mAABB.mExtents[j]) * mExtentsCoeff[j]; \
               /* Compare real & dequantized values */                   \
-              if(qc+qe<Max[j] || qc-qe>Min[j])	mNodes[i].mAABB.mExtents[j]++; \
-              else				FixMe=false; 		\
+              if(qc+qe<Max[j] || qc-qe>Min[j])  mNodes[i].mAABB.mExtents[j]++; \
+              else                              FixMe=false;            \
               /* Prevent wrapping */                                    \
               if(!mNodes[i].mAABB.mExtents[j])                          \
                 {                                                       \
@@ -564,7 +564,7 @@ bool AABBNoLeafTree::Walk(GenericWalkingCallback callback, void* user_data) cons
   if(!(Data & 1ul))                                                     \
     {                                                                   \
       /* Compute box number */                                          \
-      udword Nb = (Data - uxword(Nodes))/Nodes[i].GetNodeSize();	\
+      udword Nb = (Data - uxword(Nodes))/Nodes[i].GetNodeSize();        \
       Data = uxword(&mNodes[Nb]);                                       \
     }                                                                   \
   /* ...remapped */                                                     \
@@ -572,7 +572,7 @@ bool AABBNoLeafTree::Walk(GenericWalkingCallback callback, void* user_data) cons
 
 //----------------------------------------------------------------------
 /**
- *	Constructor.
+ *      Constructor.
  */
 //----------------------------------------------------------------------
 AABBQuantizedTree::AABBQuantizedTree() : mNodes(0)
@@ -580,7 +580,7 @@ AABBQuantizedTree::AABBQuantizedTree() : mNodes(0)
 
 //----------------------------------------------------------------------
 /**
- *	Destructor.
+ *      Destructor.
  */
 //----------------------------------------------------------------------
 AABBQuantizedTree::~AABBQuantizedTree()
@@ -590,19 +590,19 @@ AABBQuantizedTree::~AABBQuantizedTree()
 
 //----------------------------------------------------------------------
 /**
- *	Builds the collision tree from a generic AABB tree.
- *	\param		tree			[in] generic AABB tree
- *	\return		true if success
+ *      Builds the collision tree from a generic AABB tree.
+ *      \param          tree                    [in] generic AABB tree
+ *      \return         true if success
  */
 //----------------------------------------------------------------------
 bool AABBQuantizedTree::Build(AABBTree* tree)
 {
   // Checkings
-  if(!tree)	return false;
+  if(!tree)     return false;
   // Check the input tree is complete
-  udword NbTriangles	= tree->GetNbPrimitives();
-  udword NbNodes		= tree->GetNbNodes();
-  if(NbNodes!=NbTriangles*2-1)	return false;
+  udword NbTriangles    = tree->GetNbPrimitives();
+  udword NbNodes                = tree->GetNbNodes();
+  if(NbNodes!=NbTriangles*2-1)  return false;
 
   // Get nodes
   mNbNodes = NbNodes;
@@ -641,9 +641,9 @@ bool AABBQuantizedTree::Build(AABBTree* tree)
 
 //----------------------------------------------------------------------
 /**
- *	Refits the collision tree after vertices have been modified.
- *	\param		mesh_interface	[in] mesh interface for current model
- *	\return		true if success
+ *      Refits the collision tree after vertices have been modified.
+ *      \param          mesh_interface  [in] mesh interface for current model
+ *      \return         true if success
  */
 //----------------------------------------------------------------------
 bool AABBQuantizedTree::Refit(const MeshInterface* mesh_interface)
@@ -654,21 +654,21 @@ bool AABBQuantizedTree::Refit(const MeshInterface* mesh_interface)
 
 //----------------------------------------------------------------------
 /**
- *	Walks the tree and call the user back for each node.
- *	\param		callback	[in] walking callback
- *	\param		user_data	[in] callback's user data
- *	\return		true if success
+ *      Walks the tree and call the user back for each node.
+ *      \param          callback        [in] walking callback
+ *      \param          user_data       [in] callback's user data
+ *      \return         true if success
  */
 //----------------------------------------------------------------------
 bool AABBQuantizedTree::Walk(GenericWalkingCallback callback, void* user_data) const
 {
-  if(!callback)	return false;
+  if(!callback) return false;
 
   struct Local
   {
     static void _Walk(const AABBQuantizedNode* current_node, GenericWalkingCallback callback, void* user_data)
     {
-      if(!current_node || !(callback)(current_node, user_data))	return;
+      if(!current_node || !(callback)(current_node, user_data)) return;
 
       if(!current_node->IsLeaf())
         {
@@ -685,7 +685,7 @@ bool AABBQuantizedTree::Walk(GenericWalkingCallback callback, void* user_data) c
 
 //----------------------------------------------------------------------
 /**
- *	Constructor.
+ *      Constructor.
  */
 //----------------------------------------------------------------------
 AABBQuantizedNoLeafTree::AABBQuantizedNoLeafTree() : mNodes(0)
@@ -693,7 +693,7 @@ AABBQuantizedNoLeafTree::AABBQuantizedNoLeafTree() : mNodes(0)
 
 //----------------------------------------------------------------------
 /**
- *	Destructor.
+ *      Destructor.
  */
 //----------------------------------------------------------------------
 AABBQuantizedNoLeafTree::~AABBQuantizedNoLeafTree()
@@ -703,19 +703,19 @@ AABBQuantizedNoLeafTree::~AABBQuantizedNoLeafTree()
 
 //----------------------------------------------------------------------
 /**
- *	Builds the collision tree from a generic AABB tree.
- *	\param		tree			[in] generic AABB tree
- *	\return		true if success
+ *      Builds the collision tree from a generic AABB tree.
+ *      \param          tree                    [in] generic AABB tree
+ *      \return         true if success
  */
 //----------------------------------------------------------------------
 bool AABBQuantizedNoLeafTree::Build(AABBTree* tree)
 {
   // Checkings
-  if(!tree)	return false;
+  if(!tree)     return false;
   // Check the input tree is complete
-  udword NbTriangles	= tree->GetNbPrimitives();
-  udword NbNodes	= tree->GetNbNodes();
-  if(NbNodes!=NbTriangles*2-1)	return false;
+  udword NbTriangles    = tree->GetNbPrimitives();
+  udword NbNodes        = tree->GetNbNodes();
+  if(NbNodes!=NbTriangles*2-1)  return false;
 
   // Get nodes
   mNbNodes = NbTriangles-1;
@@ -756,9 +756,9 @@ bool AABBQuantizedNoLeafTree::Build(AABBTree* tree)
 
 //----------------------------------------------------------------------
 /**
- *	Refits the collision tree after vertices have been modified.
- *	\param		mesh_interface	[in] mesh interface for current model
- *	\return		true if success
+ *      Refits the collision tree after vertices have been modified.
+ *      \param          mesh_interface  [in] mesh interface for current model
+ *      \return         true if success
  */
 //----------------------------------------------------------------------
 bool AABBQuantizedNoLeafTree::Refit(const MeshInterface* mesh_interface)
@@ -769,24 +769,24 @@ bool AABBQuantizedNoLeafTree::Refit(const MeshInterface* mesh_interface)
 
 //----------------------------------------------------------------------
 /**
- *	Walks the tree and call the user back for each node.
- *	\param		callback	[in] walking callback
- *	\param		user_data	[in] callback's user data
- *	\return		true if success
+ *      Walks the tree and call the user back for each node.
+ *      \param          callback        [in] walking callback
+ *      \param          user_data       [in] callback's user data
+ *      \return         true if success
  */
 //----------------------------------------------------------------------
 bool AABBQuantizedNoLeafTree::Walk(GenericWalkingCallback callback, void* user_data) const
 {
-  if(!callback)	return false;
+  if(!callback) return false;
 
   struct Local
   {
     static void _Walk(const AABBQuantizedNoLeafNode* current_node, GenericWalkingCallback callback, void* user_data)
     {
-      if(!current_node || !(callback)(current_node, user_data))	return;
+      if(!current_node || !(callback)(current_node, user_data)) return;
 
-      if(!current_node->HasPosLeaf())	_Walk(current_node->GetPos(), callback, user_data);
-      if(!current_node->HasNegLeaf())	_Walk(current_node->GetNeg(), callback, user_data);
+      if(!current_node->HasPosLeaf())   _Walk(current_node->GetPos(), callback, user_data);
+      if(!current_node->HasNegLeaf())   _Walk(current_node->GetNeg(), callback, user_data);
     }
   };
   Local::_Walk(mNodes, callback, user_data);

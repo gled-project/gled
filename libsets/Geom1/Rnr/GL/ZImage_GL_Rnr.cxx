@@ -99,7 +99,7 @@ void ZImage_GL_Rnr::Triangulate(RnrDriver* rd)
     mImage->bind();
     check_rescale();
     glTexImage2D(GL_TEXTURE_2D, 0, mImage->mIntFmt, mImage->mW, mImage->mH, 0,
-		 mImage->gl_format(), mImage->gl_type(), mImage->data());
+                 mImage->gl_format(), mImage->gl_type(), mImage->data());
     mImage->unbind();
     ZImage::sILMutex.Unlock();
 

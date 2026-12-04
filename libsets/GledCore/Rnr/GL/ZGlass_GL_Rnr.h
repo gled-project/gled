@@ -77,7 +77,7 @@ public:
   {
     fState = glIsEnabled(fWhat);
     fFlip  = (fState != state);
-    if(fFlip)	set_state(state);
+    if(fFlip)   set_state(state);
   }
   ~GL_Capability_Switch()
   { if(fFlip) set_state(fState); }

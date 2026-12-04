@@ -22,14 +22,14 @@ class FTW_Ant : public Fl_Group, public OptoStructs::ZLinkView {
   friend class FTW_Shell;
   friend class FTW::Locator;
 protected:
-  FTW_Leaf*		mParent; // X{g} needed for method request propagation, decollapses
-  FTW_Leaf*		mLeaf;	 // X{g} sub-leaf (if expanded)
-  bool			bExpanded;
-  bool			bExpandIfCan;
+  FTW_Leaf*             mParent; // X{g} needed for method request propagation, decollapses
+  FTW_Leaf*             mLeaf;   // X{g} sub-leaf (if expanded)
+  bool                  bExpanded;
+  bool                  bExpandIfCan;
   // Sub weeds
-  Fl_Button*		wExpander;
-  Fl_Button*		wListExpander;
-  FTW::NameButton*	wName;
+  Fl_Button*            wExpander;
+  Fl_Button*            wListExpander;
+  FTW::NameButton*      wName;
 
   void resize_weeds(int name_w, int butt_w, int h);
   void label_weeds();
@@ -51,8 +51,8 @@ public:
 #include "FTW_Ant.h7"
 }; // endclass FTW_Ant
 
-typedef std::list<FTW_Ant*>			lpFTW_Ant_t;
-typedef std::list<FTW_Ant*>::iterator	lpFTW_Ant_i;
+typedef std::list<FTW_Ant*>                     lpFTW_Ant_t;
+typedef std::list<FTW_Ant*>::iterator   lpFTW_Ant_i;
 
 } // endnamespace gled
 

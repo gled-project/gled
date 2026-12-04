@@ -25,13 +25,13 @@ void AlSource_GL_Rnr::Draw(RnrDriver* rd)
     switch (mAlSource->mLocationType)
     {
       case AlSource::LT_FollowParents:
-	tp = &rd->ToGCS();
-	break;
+        tp = &rd->ToGCS();
+        break;
       case AlSource::LT_CamDelta:
-	tp = new ZTrans(*rd->GetCamAbsTrans());
-	tp->MultRight(mAlSource->RefTrans());
-	deletep = true;
-	break;
+        tp = new ZTrans(*rd->GetCamAbsTrans());
+        tp->MultRight(mAlSource->RefTrans());
+        deletep = true;
+        break;
     }
     ZTrans& t = *tp;
     alSource3f(mAlSource->mAlSrc, AL_POSITION, t(1,4), t(2,4), t(3,4));

@@ -14,7 +14,7 @@ namespace gled {
 class ZQueen;
 
 class ZKing : public ZHashList,
-	      public MIR_Priest
+              public MIR_Priest
 {
   MAC_RNR_FRIENDS(ZKing);
 
@@ -27,14 +27,14 @@ private:
   void _init();
 
 protected:
-  ZLink<SaturnInfo>	mSaturnInfo;	// X{gS} L{} Saturn that shines for this King
-  ID_t		mMinID;		// X{g} ValOut(-range=>[0,MAX_ID,1,0], -width=>10, -join=>1)
-  ID_t		mMaxID;		// X{g} ValOut(-range=>[0,MAX_ID,1,0], -width=>10)
-  ID_t		mMaxUsedID;	//
+  ZLink<SaturnInfo>     mSaturnInfo;    // X{gS} L{} Saturn that shines for this King
+  ID_t          mMinID;         // X{g} ValOut(-range=>[0,MAX_ID,1,0], -width=>10, -join=>1)
+  ID_t          mMaxID;         // X{g} ValOut(-range=>[0,MAX_ID,1,0], -width=>10)
+  ID_t          mMaxUsedID;     //
 
-  LightType_e	mLightType;	// X{g}
+  LightType_e   mLightType;     // X{g}
 
-  UChar_t	mMapNoneTo;     // X{gS} 7 PhonyEnum(-type=>ZMirFilter::Result_e, -names=>[R_Allow,R_Deny], -width=>8)
+  UChar_t       mMapNoneTo;     // X{gS} 7 PhonyEnum(-type=>ZMirFilter::Result_e, -names=>[R_Allow,R_Deny], -width=>8)
 
   virtual void BlessMIR(ZMIR& mir);
 
@@ -61,7 +61,7 @@ public:
   // The following ones are internal.
   // Should upgrade p7: Ctx{#q}; q ~ do not export to ContextMethodList
   void reflect_queen(ZQueen* queen_to_mirror, SaturnInfo* moon);  // X{E} C{2q}
-  void activate_queen(ZQueen* queen);				  // X{E} C{1q}
+  void activate_queen(ZQueen* queen);                             // X{E} C{1q}
   void unreflect_queen(ZQueen* queen_to_leave, SaturnInfo* moon); // X{E} C{2q}
 
   void receive_eunuch(); // X{E}

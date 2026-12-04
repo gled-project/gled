@@ -1,28 +1,28 @@
 //----------------------------------------------------------------------
 /*
- *	OPCODE - Optimized Collision Detection
- *	Copyright (C) 2001 Pierre Terdiman
- *	Homepage: http://www.codercorner.com/Opcode.htm
+ *      OPCODE - Optimized Collision Detection
+ *      Copyright (C) 2001 Pierre Terdiman
+ *      Homepage: http://www.codercorner.com/Opcode.htm
  */
 //----------------------------------------------------------------------
 
 //----------------------------------------------------------------------
 /**
- *	Contains code for a planes collider.
- *	\file		OPC_PlanesCollider.cpp
- *	\author		Pierre Terdiman
- *	\date		January, 1st, 2002
+ *      Contains code for a planes collider.
+ *      \file           OPC_PlanesCollider.cpp
+ *      \author         Pierre Terdiman
+ *      \date           January, 1st, 2002
  */
 //----------------------------------------------------------------------
 
 //----------------------------------------------------------------------
 /**
- *	Contains a Planes-vs-tree collider.
+ *      Contains a Planes-vs-tree collider.
  *
- *	\class		PlanesCollider
- *	\author		Pierre Terdiman
- *	\version	1.3
- *	\date		January, 1st, 2002
+ *      \class          PlanesCollider
+ *      \author         Pierre Terdiman
+ *      \version        1.3
+ *      \date           January, 1st, 2002
  */
 //----------------------------------------------------------------------
 
@@ -35,34 +35,34 @@ using namespace Opcode;
 #include "OPC_PlanesAABBOverlap.h"
 #include "OPC_PlanesTriOverlap.h"
 
-#define SET_CONTACT(prim_index, flag)	\
+#define SET_CONTACT(prim_index, flag)   \
   /* Set contact status */              \
   mFlags |= flag;                       \
   mTouchedPrimitives->Add((udword) prim_index);
 
 //! Planes-triangle test
-#define PLANES_PRIM(prim_index, flag)	\
-  /* Request vertices from the app */	\
+#define PLANES_PRIM(prim_index, flag)   \
+  /* Request vertices from the app */   \
   mIMesh->GetTriangle(mVP, prim_index); \
   /* Perform triangle-box overlap test */\
   if(PlanesTriOverlap(clip_mask))       \
     {                                   \
-      SET_CONTACT(prim_index, flag)	\
+      SET_CONTACT(prim_index, flag)     \
     }
 
 //----------------------------------------------------------------------
 /**
- *	Constructor.
+ *      Constructor.
  */
 //----------------------------------------------------------------------
 PlanesCollider::PlanesCollider() :
-  mPlanes	(0),
-  mNbPlanes	(0)
+  mPlanes       (0),
+  mNbPlanes     (0)
 {}
 
 //----------------------------------------------------------------------
 /**
- *	Destructor.
+ *      Destructor.
  */
 //----------------------------------------------------------------------
 PlanesCollider::~PlanesCollider()
@@ -72,8 +72,8 @@ PlanesCollider::~PlanesCollider()
 
 //----------------------------------------------------------------------
 /**
- *	Validates current settings. You should call this method after all the settings and callbacks have been defined.
- *	\return		0 if everything is ok, else a string describing the problem
+ *      Validates current settings. You should call this method after all the settings and callbacks have been defined.
+ *      \return         0 if everything is ok, else a string describing the problem
  */
 //----------------------------------------------------------------------
 const char* PlanesCollider::ValidateSettings()
@@ -85,24 +85,24 @@ const char* PlanesCollider::ValidateSettings()
 
 //----------------------------------------------------------------------
 /**
- *	Generic collision query for generic OPCODE models. After the call, access the results:
- *	- with GetContactStatus()
- *	- with GetNbTouchedPrimitives()
- *	- with GetTouchedPrimitives()
+ *      Generic collision query for generic OPCODE models. After the call, access the results:
+ *      - with GetContactStatus()
+ *      - with GetNbTouchedPrimitives()
+ *      - with GetTouchedPrimitives()
  *
- *	\param		cache		[in/out] a planes cache
- *	\param		planes		[in] list of planes in world space
- *	\param		nb_planes	[in] number of planes
- *	\param		model		[in] Opcode model to collide with
- *	\param		worldm		[in] model's world matrix, or 0
- *	\return		true if success
- *	\warning	SCALE NOT SUPPORTED. The matrices must contain rotation & translation parts only.
+ *      \param          cache           [in/out] a planes cache
+ *      \param          planes          [in] list of planes in world space
+ *      \param          nb_planes       [in] number of planes
+ *      \param          model           [in] Opcode model to collide with
+ *      \param          worldm          [in] model's world matrix, or 0
+ *      \return         true if success
+ *      \warning        SCALE NOT SUPPORTED. The matrices must contain rotation & translation parts only.
  */
 //----------------------------------------------------------------------
 bool PlanesCollider::Collide(PlanesCache& cache, const Plane* planes, udword nb_planes, const Model& model, const Matrix4x4* worldm)
 {
   // Checkings
-  if(!Setup(&model))	return false;
+  if(!Setup(&model))    return false;
 
   // Init collision query
   if(InitQuery(cache, planes, nb_planes, worldm)) return true;
@@ -116,20 +116,20 @@ bool PlanesCollider::Collide(PlanesCache& cache, const Plane* planes, udword nb_
           const AABBQuantizedNoLeafTree* Tree = (const AABBQuantizedNoLeafTree*)model.GetTree();
 
           // Setup dequantization coeffs
-          mCenterCoeff	= Tree->mCenterCoeff;
-          mExtentsCoeff	= Tree->mExtentsCoeff;
+          mCenterCoeff  = Tree->mCenterCoeff;
+          mExtentsCoeff = Tree->mExtentsCoeff;
 
           // Perform collision query
-          if(SkipPrimitiveTests())	_CollideNoPrimitiveTest(Tree->GetNodes(), PlaneMask);
-          else				_Collide(Tree->GetNodes(), PlaneMask);
+          if(SkipPrimitiveTests())      _CollideNoPrimitiveTest(Tree->GetNodes(), PlaneMask);
+          else                          _Collide(Tree->GetNodes(), PlaneMask);
         }
       else
         {
           const AABBNoLeafTree* Tree = (const AABBNoLeafTree*)model.GetTree();
 
           // Perform collision query
-          if(SkipPrimitiveTests())	_CollideNoPrimitiveTest(Tree->GetNodes(), PlaneMask);
-          else				_Collide(Tree->GetNodes(), PlaneMask);
+          if(SkipPrimitiveTests())      _CollideNoPrimitiveTest(Tree->GetNodes(), PlaneMask);
+          else                          _Collide(Tree->GetNodes(), PlaneMask);
         }
     }
   else
@@ -139,20 +139,20 @@ bool PlanesCollider::Collide(PlanesCache& cache, const Plane* planes, udword nb_
           const AABBQuantizedTree* Tree = (const AABBQuantizedTree*)model.GetTree();
 
           // Setup dequantization coeffs
-          mCenterCoeff	= Tree->mCenterCoeff;
-          mExtentsCoeff	= Tree->mExtentsCoeff;
+          mCenterCoeff  = Tree->mCenterCoeff;
+          mExtentsCoeff = Tree->mExtentsCoeff;
 
           // Perform collision query
-          if(SkipPrimitiveTests())	_CollideNoPrimitiveTest(Tree->GetNodes(), PlaneMask);
-          else				_Collide(Tree->GetNodes(), PlaneMask);
+          if(SkipPrimitiveTests())      _CollideNoPrimitiveTest(Tree->GetNodes(), PlaneMask);
+          else                          _Collide(Tree->GetNodes(), PlaneMask);
         }
       else
         {
           const AABBCollisionTree* Tree = (const AABBCollisionTree*)model.GetTree();
 
           // Perform collision query
-          if(SkipPrimitiveTests())	_CollideNoPrimitiveTest(Tree->GetNodes(), PlaneMask);
-          else				_Collide(Tree->GetNodes(), PlaneMask);
+          if(SkipPrimitiveTests())      _CollideNoPrimitiveTest(Tree->GetNodes(), PlaneMask);
+          else                          _Collide(Tree->GetNodes(), PlaneMask);
         }
     }
   return true;
@@ -160,17 +160,17 @@ bool PlanesCollider::Collide(PlanesCache& cache, const Plane* planes, udword nb_
 
 //----------------------------------------------------------------------
 /**
- *	Initializes a collision query :
- *	- reset stats & contact status
- *	- compute planes in model space
- *	- check temporal coherence
+ *      Initializes a collision query :
+ *      - reset stats & contact status
+ *      - compute planes in model space
+ *      - check temporal coherence
  *
- *	\param		cache		[in/out] a planes cache
- *	\param		planes		[in] list of planes
- *	\param		nb_planes	[in] number of planes
- *	\param		worldm		[in] model's world matrix, or 0
- *	\return		true if we can return immediately
- *	\warning	SCALE NOT SUPPORTED. The matrix must contain rotation & translation parts only.
+ *      \param          cache           [in/out] a planes cache
+ *      \param          planes          [in] list of planes
+ *      \param          nb_planes       [in] number of planes
+ *      \param          worldm          [in] model's world matrix, or 0
+ *      \return         true if we can return immediately
+ *      \warning        SCALE NOT SUPPORTED. The matrix must contain rotation & translation parts only.
  */
 //----------------------------------------------------------------------
 bool PlanesCollider::InitQuery(PlanesCache& cache, const Plane* planes, udword nb_planes, const Matrix4x4* worldm)
@@ -191,8 +191,8 @@ bool PlanesCollider::InitQuery(PlanesCache& cache, const Plane* planes, udword n
       Matrix4x4 InvWorldM;
       InvertPRMatrix(InvWorldM, *worldm);
 
-      //		for(udword i=0;i<nb_planes;i++)	mPlanes[i] = planes[i] * InvWorldM;
-      for(udword i=0;i<nb_planes;i++)	TransformPlane(mPlanes[i], planes[i], InvWorldM);
+      //                for(udword i=0;i<nb_planes;i++) mPlanes[i] = planes[i] * InvWorldM;
+      for(udword i=0;i<nb_planes;i++)   TransformPlane(mPlanes[i], planes[i], InvWorldM);
     }
   else CopyMemory(mPlanes, planes, nb_planes*sizeof(Plane));
 
@@ -239,7 +239,7 @@ bool PlanesCollider::InitQuery(PlanesCache& cache, const Plane* planes, udword n
               PLANES_PRIM(PreviouslyTouchedFace, OPC_TEMPORAL_CONTACT)
 
               // Return immediately if possible
-              if(GetContactStatus())	return true;
+              if(GetContactStatus())    return true;
             }
           // else no face has been touched during previous query
           // => we'll have to perform a normal query
@@ -269,15 +269,15 @@ bool PlanesCollider::InitQuery(PlanesCache& cache, const Plane* planes, udword n
 
 //----------------------------------------------------------------------
 /**
- *	Recursive collision query for normal AABB trees.
- *	\param		node	[in] current collision node
+ *      Recursive collision query for normal AABB trees.
+ *      \param          node    [in] current collision node
  */
 //----------------------------------------------------------------------
 void PlanesCollider::_Collide(const AABBCollisionNode* node, udword clip_mask)
 {
   // Test the box against the planes. If the box is completely culled, so are its children, hence we exit.
   udword OutClipMask;
-  if(!PlanesAABBOverlap(node->mAABB.mCenter, node->mAABB.mExtents, OutClipMask, clip_mask))	return;
+  if(!PlanesAABBOverlap(node->mAABB.mCenter, node->mAABB.mExtents, OutClipMask, clip_mask))     return;
 
   TEST_CLIP_MASK
 
@@ -298,12 +298,12 @@ void PlanesCollider::_Collide(const AABBCollisionNode* node, udword clip_mask)
 
 //----------------------------------------------------------------------
 /**
- *	Recursive collision query for normal AABB trees.
- *	\param		node	[in] current collision node
+ *      Recursive collision query for normal AABB trees.
+ *      \param          node    [in] current collision node
  */
 //----------------------------------------------------------------------
 void PlanesCollider::_CollideNoPrimitiveTest(const AABBCollisionNode* node,
-					     udword clip_mask)
+                                             udword clip_mask)
 {
   // Test the box against the planes. If the box is completely culled,
   // so are its children, hence we exit.
@@ -331,8 +331,8 @@ void PlanesCollider::_CollideNoPrimitiveTest(const AABBCollisionNode* node,
 
 //----------------------------------------------------------------------
 /**
- *	Recursive collision query for quantized AABB trees.
- *	\param		node	[in] current collision node
+ *      Recursive collision query for quantized AABB trees.
+ *      \param          node    [in] current collision node
  */
 //----------------------------------------------------------------------
 void PlanesCollider::_Collide(const AABBQuantizedNode* node, udword clip_mask)
@@ -365,8 +365,8 @@ void PlanesCollider::_Collide(const AABBQuantizedNode* node, udword clip_mask)
 
 //----------------------------------------------------------------------
 /**
- *	Recursive collision query for quantized AABB trees.
- *	\param		node	[in] current collision node
+ *      Recursive collision query for quantized AABB trees.
+ *      \param          node    [in] current collision node
  */
 //----------------------------------------------------------------------
 void PlanesCollider::_CollideNoPrimitiveTest(const AABBQuantizedNode* node, udword clip_mask)
@@ -399,56 +399,56 @@ void PlanesCollider::_CollideNoPrimitiveTest(const AABBQuantizedNode* node, udwo
 
 //----------------------------------------------------------------------
 /**
- *	Recursive collision query for no-leaf AABB trees.
- *	\param		node	[in] current collision node
+ *      Recursive collision query for no-leaf AABB trees.
+ *      \param          node    [in] current collision node
  */
 //----------------------------------------------------------------------
 void PlanesCollider::_Collide(const AABBNoLeafNode* node, udword clip_mask)
 {
   // Test the box against the planes. If the box is completely culled, so are its children, hence we exit.
   udword OutClipMask;
-  if(!PlanesAABBOverlap(node->mAABB.mCenter, node->mAABB.mExtents, OutClipMask, clip_mask))	return;
+  if(!PlanesAABBOverlap(node->mAABB.mCenter, node->mAABB.mExtents, OutClipMask, clip_mask))     return;
 
   TEST_CLIP_MASK
 
   // Else the box straddles one or several planes, so we need to recurse down the tree.
   if(node->HasPosLeaf()) { PLANES_PRIM(node->GetPosPrimitive(), OPC_CONTACT) }
-  else			 _Collide(node->GetPos(), OutClipMask);
+  else                   _Collide(node->GetPos(), OutClipMask);
 
   if(ContactFound()) return;
 
   if(node->HasNegLeaf()) { PLANES_PRIM(node->GetNegPrimitive(), OPC_CONTACT) }
-  else			 _Collide(node->GetNeg(), OutClipMask);
+  else                   _Collide(node->GetNeg(), OutClipMask);
 }
 
 //----------------------------------------------------------------------
 /**
- *	Recursive collision query for no-leaf AABB trees.
- *	\param		node	[in] current collision node
+ *      Recursive collision query for no-leaf AABB trees.
+ *      \param          node    [in] current collision node
  */
 //----------------------------------------------------------------------
 void PlanesCollider::_CollideNoPrimitiveTest(const AABBNoLeafNode* node, udword clip_mask)
 {
   // Test the box against the planes. If the box is completely culled, so are its children, hence we exit.
   udword OutClipMask;
-  if(!PlanesAABBOverlap(node->mAABB.mCenter, node->mAABB.mExtents, OutClipMask, clip_mask))	return;
+  if(!PlanesAABBOverlap(node->mAABB.mCenter, node->mAABB.mExtents, OutClipMask, clip_mask))     return;
 
   TEST_CLIP_MASK
 
   // Else the box straddles one or several planes, so we need to recurse down the tree.
   if(node->HasPosLeaf()) { SET_CONTACT(node->GetPosPrimitive(), OPC_CONTACT) }
-  else			 _CollideNoPrimitiveTest(node->GetPos(), OutClipMask);
+  else                   _CollideNoPrimitiveTest(node->GetPos(), OutClipMask);
 
   if(ContactFound()) return;
 
   if(node->HasNegLeaf()) { SET_CONTACT(node->GetNegPrimitive(), OPC_CONTACT) }
-  else			 _CollideNoPrimitiveTest(node->GetNeg(), OutClipMask);
+  else                   _CollideNoPrimitiveTest(node->GetNeg(), OutClipMask);
 }
 
 //----------------------------------------------------------------------
 /**
- *	Recursive collision query for quantized no-leaf AABB trees.
- *	\param		node	[in] current collision node
+ *      Recursive collision query for quantized no-leaf AABB trees.
+ *      \param          node    [in] current collision node
  */
 //----------------------------------------------------------------------
 void PlanesCollider::_Collide(const AABBQuantizedNoLeafNode* node, udword clip_mask)
@@ -466,18 +466,18 @@ void PlanesCollider::_Collide(const AABBQuantizedNoLeafNode* node, udword clip_m
 
   // Else the box straddles one or several planes, so we need to recurse down the tree.
   if(node->HasPosLeaf()) { PLANES_PRIM(node->GetPosPrimitive(), OPC_CONTACT) }
-  else			 _Collide(node->GetPos(), OutClipMask);
+  else                   _Collide(node->GetPos(), OutClipMask);
 
   if(ContactFound()) return;
 
   if(node->HasNegLeaf()) { PLANES_PRIM(node->GetNegPrimitive(), OPC_CONTACT) }
-  else			 _Collide(node->GetNeg(), OutClipMask);
+  else                   _Collide(node->GetNeg(), OutClipMask);
 }
 
 //----------------------------------------------------------------------
 /**
- *	Recursive collision query for quantized no-leaf AABB trees.
- *	\param		node	[in] current collision node
+ *      Recursive collision query for quantized no-leaf AABB trees.
+ *      \param          node    [in] current collision node
  */
 //----------------------------------------------------------------------
 void PlanesCollider::_CollideNoPrimitiveTest(const AABBQuantizedNoLeafNode* node, udword clip_mask)
@@ -495,19 +495,19 @@ void PlanesCollider::_CollideNoPrimitiveTest(const AABBQuantizedNoLeafNode* node
 
   // Else the box straddles one or several planes, so we need to recurse down the tree.
   if(node->HasPosLeaf()) { SET_CONTACT(node->GetPosPrimitive(), OPC_CONTACT) }
-  else			 _CollideNoPrimitiveTest(node->GetPos(), OutClipMask);
+  else                   _CollideNoPrimitiveTest(node->GetPos(), OutClipMask);
 
   if(ContactFound()) return;
 
   if(node->HasNegLeaf()) { SET_CONTACT(node->GetNegPrimitive(), OPC_CONTACT) }
-  else			 _CollideNoPrimitiveTest(node->GetNeg(), OutClipMask);
+  else                   _CollideNoPrimitiveTest(node->GetNeg(), OutClipMask);
 }
 
 
 
 //----------------------------------------------------------------------
 /**
- *	Constructor.
+ *      Constructor.
  */
 //----------------------------------------------------------------------
 HybridPlanesCollider::HybridPlanesCollider()
@@ -515,7 +515,7 @@ HybridPlanesCollider::HybridPlanesCollider()
 
 //----------------------------------------------------------------------
 /**
- *	Destructor.
+ *      Destructor.
  */
 //----------------------------------------------------------------------
 HybridPlanesCollider::~HybridPlanesCollider()
@@ -527,10 +527,10 @@ bool HybridPlanesCollider::Collide(PlanesCache& cache, const Plane* planes, udwo
   mFlags |= OPC_NO_PRIMITIVE_TESTS;
 
   // Checkings
-  if(!Setup(&model))	return false;
+  if(!Setup(&model))    return false;
 
   // Init collision query
-  if(InitQuery(cache, planes, nb_planes, worldm))	return true;
+  if(InitQuery(cache, planes, nb_planes, worldm))       return true;
 
   // Special case for 1-leaf trees
   if(mCurrentModel && mCurrentModel->HasSingleNode())
@@ -561,8 +561,8 @@ bool HybridPlanesCollider::Collide(PlanesCache& cache, const Plane* planes, udwo
           const AABBQuantizedNoLeafTree* Tree = (const AABBQuantizedNoLeafTree*)model.GetTree();
 
           // Setup dequantization coeffs
-          mCenterCoeff	= Tree->mCenterCoeff;
-          mExtentsCoeff	= Tree->mExtentsCoeff;
+          mCenterCoeff  = Tree->mCenterCoeff;
+          mExtentsCoeff = Tree->mExtentsCoeff;
 
           // Perform collision query - we don't want primitive tests here!
           _CollideNoPrimitiveTest(Tree->GetNodes(), PlaneMask);
@@ -582,8 +582,8 @@ bool HybridPlanesCollider::Collide(PlanesCache& cache, const Plane* planes, udwo
           const AABBQuantizedTree* Tree = (const AABBQuantizedTree*)model.GetTree();
 
           // Setup dequantization coeffs
-          mCenterCoeff	= Tree->mCenterCoeff;
-          mExtentsCoeff	= Tree->mExtentsCoeff;
+          mCenterCoeff  = Tree->mCenterCoeff;
+          mExtentsCoeff = Tree->mExtentsCoeff;
 
           // Perform collision query - we don't want primitive tests here!
           _CollideNoPrimitiveTest(Tree->GetNodes(), PlaneMask);

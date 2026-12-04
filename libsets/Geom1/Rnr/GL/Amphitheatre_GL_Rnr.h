@@ -15,7 +15,7 @@ private:
   void _init();
 
 protected:
-  Amphitheatre*	 mAmphitheatre;
+  Amphitheatre*  mAmphitheatre;
   GLUquadricObj* mQuadric;
 
 public:

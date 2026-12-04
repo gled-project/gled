@@ -12,7 +12,7 @@ namespace gled {
 class ZColorMark : public ZColor
 {
 protected:
-  Float_t	mMark;
+  Float_t       mMark;
 
 public:
   ZColorMark() : ZColor(), mMark(0) {}

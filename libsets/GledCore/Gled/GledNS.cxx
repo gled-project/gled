@@ -36,7 +36,7 @@
 
 using namespace gled;
 
-		   // work until the first library is actually loaded.
+                   // work until the first library is actually loaded.
 
 /**************************************************************************/
 
@@ -54,15 +54,15 @@ namespace gled::GledNS
 {
   TDirectory* GledRoot = 0;
 
-  std::stack<FD_pair>	FDstack;
+  std::stack<FD_pair>   FDstack;
   GMutex              FDmutex(GMutex::recursive);
 
   lStr_t      LibSetList;     // List of libsets in reverse init order.
-  hLid2pLSI_t	Lid2LSInfo;	// Catalog of libsets by LibSet ID.
-  hName2Lid_t	Name2Lid;	// Catalog of libsets by name.
-  hName2Fid_t	Name2Fid;	// Catalog of glasses by name.
+  hLid2pLSI_t   Lid2LSInfo;     // Catalog of libsets by LibSet ID.
+  hName2Lid_t   Name2Lid;       // Catalog of libsets by name.
+  hName2Fid_t   Name2Fid;       // Catalog of glasses by name.
 
-  std::set<TString>	RnrNames;
+  std::set<TString>     RnrNames;
 } // namespace GledNS
 
 // FDmutex will disappear once threads are ok in root
@@ -99,7 +99,7 @@ Int_t GledNS::LoadSoSet(const TString& lib_set)
   if (ret)
   {
     ISmess(GForm("GledNS::LoadSoSet loading %s as %s returned %d",
-		  lib_set.Data(), libname.Data(), ret));
+                  lib_set.Data(), libname.Data(), ret));
   }
   if (ret < 0) return ret;
 
@@ -152,7 +152,7 @@ Int_t GledNS::LoadSo(const TString& full_lib_name)
   if (ret)
   {
     ISmess(GForm("GledNS::LoadSo loading %s returned %d",
-		 full_lib_name.Data(), ret));
+                 full_lib_name.Data(), ret));
   }
   return ret;
 }
@@ -319,7 +319,7 @@ TString GledNS::FabricateUserShutdownFoo(const TString& libset)
 /**************************************************************************/
 
 void GledNS::BootstrapRnrSet(const TString& libset, LID_t lid,
-			     const TString& rnr, A_Rnr_Creator_foo rfoo)
+                             const TString& rnr, A_Rnr_Creator_foo rfoo)
 {
   static const Exc_t _eh("GledNS::BootstrapRnrSet ");
 
@@ -331,7 +331,7 @@ void GledNS::BootstrapRnrSet(const TString& libset, LID_t lid,
   hRnr2RCFoo_i j = lsi->Rnr2RCFoo.find(rnr);
   if(j != lsi->Rnr2RCFoo.end()) {
     ISwarn(_eh + GForm("RnrCreator for rnr=%s, LibSet=%s (lid=%u) already present.",
-		       rnr.Data(), libset.Data(), lid));
+                       rnr.Data(), libset.Data(), lid));
     return;
   }
   lsi->Rnr2RCFoo[rnr] = rfoo;
@@ -361,23 +361,23 @@ void GledNS::AssertRenderers()
     TString libset = (*lsi)->fName;
     for (std::set<TString>::iterator rnr=RnrNames.begin(); rnr!=RnrNames.end(); ++rnr) {
       if ((*lsi)->Rnr2RCFoo.find(*rnr) == (*lsi)->Rnr2RCFoo.end()) {
-	TString cmd = FabricateRnrInitFoo(libset, *rnr);
-	long* p2foo = (long*) FindSymbol(cmd);
-	if (!p2foo) {
-	  TString libname = FabricateRnrLibName(libset, *rnr);
-	  int ret = LoadSo(libname);
-	  if (ret < 0) {
-	    ISerr(_eh + libname + " not existing.");
-	    return;
-	  }
-	  p2foo = (long*) FindSymbol(cmd);
-	  if (!p2foo) {
-	    ISerr(_eh + cmd + " not existing in " + libname + ".");
-	    return;
-	  }
-	}
-	void (*foo)() = (void(*)())(*p2foo);
-	foo();
+        TString cmd = FabricateRnrInitFoo(libset, *rnr);
+        long* p2foo = (long*) FindSymbol(cmd);
+        if (!p2foo) {
+          TString libname = FabricateRnrLibName(libset, *rnr);
+          int ret = LoadSo(libname);
+          if (ret < 0) {
+            ISerr(_eh + libname + " not existing.");
+            return;
+          }
+          p2foo = (long*) FindSymbol(cmd);
+          if (!p2foo) {
+            ISerr(_eh + cmd + " not existing in " + libname + ".");
+            return;
+          }
+        }
+        void (*foo)() = (void(*)())(*p2foo);
+        foo();
       }
     }
   }
@@ -688,7 +688,7 @@ GledNS::ClassInfo::ProduceFullDataMemberInfoList()
   lpDataMemberInfo_t* ret;
   ClassInfo* p = GetParentCI();
   if(p) ret = p->ProduceFullDataMemberInfoList();
-  else	ret = new lpDataMemberInfo_t;
+  else  ret = new lpDataMemberInfo_t;
   copy(fDataMemberList.begin(), fDataMemberList.end(), back_inserter(*ret));
   return ret;
 }
@@ -700,7 +700,7 @@ GledNS::ClassInfo::ProduceFullLinkMemberInfoList()
   lpLinkMemberInfo_t* ret;
   ClassInfo* p = GetParentCI();
   if(p) ret = p->ProduceFullLinkMemberInfoList();
-  else	ret = new lpLinkMemberInfo_t;
+  else  ret = new lpLinkMemberInfo_t;
   copy(fLinkMemberList.begin(), fLinkMemberList.end(), back_inserter(*ret));
   return ret;
 }
@@ -719,12 +719,12 @@ GledNS::ClassInfo* GledNS::ClassInfo::GetRendererCI()
     {
       ClassInfo *ci;
       if (fRendererGlass.IsNull())
-	ci = GetParentCI();
+        ci = GetParentCI();
       else
-	ci = GledNS::FindClassInfo(fRendererGlass);
+        ci = GledNS::FindClassInfo(fRendererGlass);
       while (ci != ci->GetRendererCI())
       {
-	ci = ci->GetRendererCI();
+        ci = ci->GetRendererCI();
       }
 
       fRendererGlass = ci->fName;
@@ -768,7 +768,7 @@ GledNS::ClassInfo::FindMethodInfo(const TString& name, bool recurse, bool throwp
   static const Exc_t _eh("GledNS::ClassInfo::FindMethodInfo ");
 
   lpMethodInfo_i i = std::find_if(fMethodList.begin(), fMethodList.end(),
-			     infobase_name_eq(name));
+                             infobase_name_eq(name));
   if(i != fMethodList.end()) return *i;
   if(recurse) {
     ClassInfo* p = GetParentCI();
@@ -776,7 +776,7 @@ GledNS::ClassInfo::FindMethodInfo(const TString& name, bool recurse, bool throwp
   }
   if(throwp)
     throw(_eh + GForm("'%s' not found in glass %s (recurse=%d).",
-		      name.Data(), fName.Data(), recurse));
+                      name.Data(), fName.Data(), recurse));
   return 0;
 }
 
@@ -786,7 +786,7 @@ GledNS::ClassInfo::FindDataMemberInfo(const TString& name, bool recurse, bool th
   static const Exc_t _eh("GledNS::ClassInfo::FindDataMemberInfo ");
 
   lpDataMemberInfo_i i = std::find_if(fDataMemberList.begin(), fDataMemberList.end(),
-				infobase_name_eq(name));
+                                infobase_name_eq(name));
 
   if(i != fDataMemberList.end()) return *i;
   if(recurse) {
@@ -795,7 +795,7 @@ GledNS::ClassInfo::FindDataMemberInfo(const TString& name, bool recurse, bool th
   }
   if(throwp)
     throw(_eh + GForm("'%s' not found in glass %s (recurse=%d).",
-		      name.Data(), fName.Data(), recurse));
+                      name.Data(), fName.Data(), recurse));
   return 0;
 }
 
@@ -805,7 +805,7 @@ GledNS::ClassInfo::FindLinkMemberInfo(const TString& name, bool recurse, bool th
   static const Exc_t _eh("GledNS::ClassInfo::FindLinkMemberInfo ");
 
   lpLinkMemberInfo_i i = std::find_if(fLinkMemberList.begin(), fLinkMemberList.end(),
-				infobase_name_eq(name));
+                                infobase_name_eq(name));
 
   if(i != fLinkMemberList.end()) return *i;
   if(recurse) {
@@ -814,7 +814,7 @@ GledNS::ClassInfo::FindLinkMemberInfo(const TString& name, bool recurse, bool th
   }
   if(throwp)
     throw(_eh + GForm("'%s' not found in glass %s (recurse=%d).",
-		      name.Data(), fName.Data(), recurse));
+                      name.Data(), fName.Data(), recurse));
   return 0;
 }
 
@@ -824,7 +824,7 @@ GledNS::ClassInfo::FindEnumInfo(const TString& name, bool recurse, bool throwp)
   static const Exc_t _eh("GledNS::ClassInfo::FindEnumInfo ");
 
   lpEnumInfo_i i = std::find_if(fEnumList.begin(), fEnumList.end(),
-			   infobase_name_eq(name));
+                           infobase_name_eq(name));
 
   if(i != fEnumList.end()) return *i;
   if(recurse) {
@@ -833,7 +833,7 @@ GledNS::ClassInfo::FindEnumInfo(const TString& name, bool recurse, bool throwp)
   }
   if(throwp)
     throw(_eh + GForm("'%s' not found in glass %s (recurse=%d).",
-		      name.Data(), fName.Data(), recurse));
+                      name.Data(), fName.Data(), recurse));
   return 0;
 }
 
@@ -947,14 +947,14 @@ void GledNS::stream_value(TBuffer& b, Int_t type, Double_t value)
 /**************************************************************************/
 
 int GledNS::split_string(const TString& s, Ssiz_t start, Ssiz_t end,
-			 lStr_t& l, char c)
+                         lStr_t& l, char c)
 {
   int cnt=0;
   TString g;
   for(Ssiz_t i=start; i!=end; ++i) {
     if(c==0) {
       if(isspace(s(i)) && g.Length()>0) {
-	++cnt; l.push_back(g); g = (char)0; continue;
+        ++cnt; l.push_back(g); g = (char)0; continue;
       }
       if(isspace(s(i))) continue;
     }
@@ -995,7 +995,7 @@ int GledNS::split_string(const TString& s, lStr_t& l, const TString& ptr)
 }
 
 void GledNS::deparen_string(const TString& in, TString& n, TString& a,
-			    const TString& ops, bool no_parens_ok)
+                            const TString& ops, bool no_parens_ok)
 {
   // expects back parens to be the last char ... could as well grep it
   static const Exc_t _eh("GledNS::deparen_string ");
@@ -1071,7 +1071,7 @@ TString GledNS::pathname_make_hidden_file(const TString& path)
 /**************************************************************************/
 
 void GledNS::split_argument(const TString& arg,
-			    TString& type, TString& name, TString& def)
+                            TString& type, TString& name, TString& def)
 {
   Ssiz_t ei = arg.First('=');
   if(ei != kNPOS) {
@@ -1134,32 +1134,32 @@ int GledNS::tokenize_url(const TString& url, std::list<url_token>& l)
       // is a terminal?
       switch (c) {
       case 0:
-	terminal = true;
-	next_type = url_token::null;
-	break;
+        terminal = true;
+        next_type = url_token::null;
+        break;
       case '/':
-	terminal = true;
-	next_type = url_token::list_sel;
-	++i;
-	break;
+        terminal = true;
+        next_type = url_token::list_sel;
+        ++i;
+        break;
       case '-':
-	if(i+1 < end && url[i+1] == '>') {
-	  terminal = true;
-	  next_type = url_token::link_sel;
-	  i += 2;
-	} else {
-	  part += "-";
-	  if(++i == end) terminal = true;
-	}
-	break;
+        if(i+1 < end && url[i+1] == '>') {
+          terminal = true;
+          next_type = url_token::link_sel;
+          i += 2;
+        } else {
+          part += "-";
+          if(++i == end) terminal = true;
+        }
+        break;
       } // switch
     }
     if(terminal) {
       if(part.Length() > 0) {
-	// std::cout <<"tokenize_url making token " << part <<","<< (int)type <<"\n";
-	l.push_back(url_token(part, type));
-	++count;
-	part = "";
+        // std::cout <<"tokenize_url making token " << part <<","<< (int)type <<"\n";
+        l.push_back(url_token(part, type));
+        ++count;
+        part = "";
       }
       type = next_type;
     }
@@ -1211,12 +1211,12 @@ Exc_t gled::operator+(const Exc_t &s1, char c)
 /**************************************************************************/
 
 namespace {
-  GMutex	form_mutex;
-  const int	form_len = 1024 * 16;
-  char		form_buffer[form_len];
-  char*		form_pos = form_buffer;
-  char*		form_end = form_buffer + form_len;
-  const int	max_length = 1024;
+  GMutex        form_mutex;
+  const int     form_len = 1024 * 16;
+  char          form_buffer[form_len];
+  char*         form_pos = form_buffer;
+  char*         form_end = form_buffer + form_len;
+  const int     max_length = 1024;
 }
 
 const char* gled::GForm(const char* fmt, ...)

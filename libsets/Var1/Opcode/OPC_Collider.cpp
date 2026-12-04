@@ -1,28 +1,28 @@
 //----------------------------------------------------------------------
 /*
- *	OPCODE - Optimized Collision Detection
- *	Copyright (C) 2001 Pierre Terdiman
- *	Homepage: http://www.codercorner.com/Opcode.htm
+ *      OPCODE - Optimized Collision Detection
+ *      Copyright (C) 2001 Pierre Terdiman
+ *      Homepage: http://www.codercorner.com/Opcode.htm
  */
 //----------------------------------------------------------------------
 
 //----------------------------------------------------------------------
 /**
- *	Contains base collider class.
- *	\file		OPC_Collider.cpp
- *	\author		Pierre Terdiman
- *	\date		June, 2, 2001
+ *      Contains base collider class.
+ *      \file           OPC_Collider.cpp
+ *      \author         Pierre Terdiman
+ *      \date           June, 2, 2001
  */
 //----------------------------------------------------------------------
 
 //----------------------------------------------------------------------
 /**
- *	Contains the abstract class for colliders.
+ *      Contains the abstract class for colliders.
  *
- *	\class		Collider
- *	\author		Pierre Terdiman
- *	\version	1.3
- *	\date		June, 2, 2001
+ *      \class          Collider
+ *      \author         Pierre Terdiman
+ *      \version        1.3
+ *      \date           June, 2, 2001
  */
 //----------------------------------------------------------------------
 
@@ -34,18 +34,18 @@ using namespace Opcode;
 
 //----------------------------------------------------------------------
 /**
- *	Constructor.
+ *      Constructor.
  */
 //----------------------------------------------------------------------
 Collider::Collider() :
-  mFlags	(0),
-  mCurrentModel	(0),
-  mIMesh	(0)
+  mFlags        (0),
+  mCurrentModel (0),
+  mIMesh        (0)
 {}
 
 //----------------------------------------------------------------------
 /**
- *	Destructor.
+ *      Destructor.
  */
 //----------------------------------------------------------------------
 Collider::~Collider()

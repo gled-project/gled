@@ -15,18 +15,18 @@ private:
   void _init();
 
 protected:
-  ZLink<ZGlass>	mRoot;		// X{gS} L{}
+  ZLink<ZGlass> mRoot;          // X{gS} L{}
 
-  Int_t		mDepth;		// X{gS} 7 Value(-range=>[-1,100,1,1])
-  Bool_t	bFollowLinks;	// X{gS} 7 Bool()
-  Bool_t	bFollowLists;	// X{gS} 7 Bool()
+  Int_t         mDepth;         // X{gS} 7 Value(-range=>[-1,100,1,1])
+  Bool_t        bFollowLinks;   // X{gS} 7 Bool()
+  Bool_t        bFollowLists;   // X{gS} 7 Bool()
 
 public:
   ZSubTree(const Text_t* n="ZSubTree", const Text_t* t=0) : ZGlass(n,t)
   { _init(); }
 
   ZSubTree(Int_t d, Bool_t flnk, Bool_t flst,
-	   const Text_t* n="ZSubTree", const Text_t* t=0) :
+           const Text_t* n="ZSubTree", const Text_t* t=0) :
     ZGlass(n,t),
     mDepth(d), bFollowLinks(flnk), bFollowLists(flst)
   {}

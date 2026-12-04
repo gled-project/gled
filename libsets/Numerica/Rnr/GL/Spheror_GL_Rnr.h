@@ -14,7 +14,7 @@ class Spheror_GL_Rnr : public ZNode_GL_Rnr {
 private:
 
 protected:
-  Spheror*	mSpheror;
+  Spheror*      mSpheror;
 
 public:
   Spheror_GL_Rnr(Spheror* idol) : ZNode_GL_Rnr(idol), mSpheror(idol) {}

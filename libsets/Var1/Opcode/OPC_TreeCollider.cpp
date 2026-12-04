@@ -1,29 +1,29 @@
 //----------------------------------------------------------------------
 /*
- *	OPCODE - Optimized Collision Detection
- *	Copyright (C) 2001 Pierre Terdiman
- *	Homepage: http://www.codercorner.com/Opcode.htm
+ *      OPCODE - Optimized Collision Detection
+ *      Copyright (C) 2001 Pierre Terdiman
+ *      Homepage: http://www.codercorner.com/Opcode.htm
  */
 //----------------------------------------------------------------------
 
 //----------------------------------------------------------------------
 /**
- *	Contains code for a tree collider.
- *	\file		OPC_TreeCollider.cpp
- *	\author		Pierre Terdiman
- *	\date		March, 20, 2001
+ *      Contains code for a tree collider.
+ *      \file           OPC_TreeCollider.cpp
+ *      \author         Pierre Terdiman
+ *      \date           March, 20, 2001
  */
 //----------------------------------------------------------------------
 
 //----------------------------------------------------------------------
 /**
- *	Contains an AABB tree collider.
- *	This class performs a collision test between two AABB trees.
+ *      Contains an AABB tree collider.
+ *      This class performs a collision test between two AABB trees.
  *
- *	\class		AABBTreeCollider
- *	\author		Pierre Terdiman
- *	\version	1.3
- *	\date		March, 20, 2001
+ *      \class          AABBTreeCollider
+ *      \author         Pierre Terdiman
+ *      \version        1.3
+ *      \date           March, 20, 2001
  */
 //----------------------------------------------------------------------
 
@@ -39,23 +39,23 @@ using namespace Opcode;
 
 //----------------------------------------------------------------------
 /**
- *	Constructor.
+ *      Constructor.
  */
 //----------------------------------------------------------------------
 AABBTreeCollider::AABBTreeCollider() :
-  mNbBVBVTests		(0),
-  mNbPrimPrimTests	(0),
-  mNbBVPrimTests	(0),
-  mFullBoxBoxTest	(true),
-  mFullPrimBoxTest	(true),
-  mIMesh0		(0),
-  mIMesh1		(0)
+  mNbBVBVTests          (0),
+  mNbPrimPrimTests      (0),
+  mNbBVPrimTests        (0),
+  mFullBoxBoxTest       (true),
+  mFullPrimBoxTest      (true),
+  mIMesh0               (0),
+  mIMesh1               (0)
 {
 }
 
 //----------------------------------------------------------------------
 /**
- *	Destructor.
+ *      Destructor.
  */
 //----------------------------------------------------------------------
 AABBTreeCollider::~AABBTreeCollider()
@@ -63,8 +63,8 @@ AABBTreeCollider::~AABBTreeCollider()
 
 //----------------------------------------------------------------------
 /**
- *	Validates current settings. You should call this method after all the settings and callbacks have been defined.
- *	\return		0 if everything is ok, else a string describing the problem
+ *      Validates current settings. You should call this method after all the settings and callbacks have been defined.
+ *      \return         0 if everything is ok, else a string describing the problem
  */
 //----------------------------------------------------------------------
 const char* AABBTreeCollider::ValidateSettings()
@@ -82,9 +82,9 @@ const char* AABBTreeCollider::ValidateSettings()
  * - GetNbPairs()
  * - GetPairs()
  *
- * \param  cache	[in] collision cache for model pointers and a colliding pair of primitives
- * \param  world0	[in] world matrix for first object
- * \param  world1	[in] world matrix for second object
+ * \param  cache        [in] collision cache for model pointers and a colliding pair of primitives
+ * \param  world0       [in] world matrix for first object
+ * \param  world1       [in] world matrix for second object
  * \return true if success
  * \warning SCALE NOT SUPPORTED. The matrices must contain rotation & translation parts only.
  */
@@ -97,7 +97,7 @@ bool AABBTreeCollider::Collide(BVTCache& cache, const Matrix4x4* world0, const M
   if(cache.Model0->IsQuantized()!=cache.Model1->IsQuantized())   return false;
 
   /*
-	
+        
   Rules:
   - perform hull test
   - when hulls collide, disable hull test
@@ -155,9 +155,9 @@ bool AABBTreeCollider::Collide(BVTCache& cache, const Matrix4x4* world0, const M
             {
               // Reset stats & contact status
               mFlags &= ~OPC_CONTACT;
-              mNbBVBVTests	= 0;
-              mNbPrimPrimTests	= 0;
-              mNbBVPrimTests	= 0;
+              mNbBVBVTests      = 0;
+              mNbPrimPrimTests  = 0;
+              mNbBVPrimTests    = 0;
               mPairs.Reset();
               return true;
             }
@@ -169,7 +169,7 @@ bool AABBTreeCollider::Collide(BVTCache& cache, const Matrix4x4* world0, const M
 #endif // __MESHMERIZER_H__
 
   // Checkings
-  if(!Setup(cache.Model0->GetMeshInterface(), cache.Model1->GetMeshInterface()))	return false;
+  if(!Setup(cache.Model0->GetMeshInterface(), cache.Model1->GetMeshInterface()))        return false;
 
   // Simple double-dispatch
   bool Status;
@@ -208,7 +208,7 @@ bool AABBTreeCollider::Collide(BVTCache& cache, const Matrix4x4* world0, const M
   if(Status)
     {
       // Reset counter as long as overlap occurs
-      if(GetContactStatus())	cache.ResetCountDown();
+      if(GetContactStatus())    cache.ResetCountDown();
 
       // Enable hull test again when counter reaches zero
       cache.CountDown--;
@@ -224,37 +224,37 @@ bool AABBTreeCollider::Collide(BVTCache& cache, const Matrix4x4* world0, const M
 
 //----------------------------------------------------------------------
 /**
- *	Initializes a collision query :
- *	- reset stats & contact status
- *	- setup matrices
+ *      Initializes a collision query :
+ *      - reset stats & contact status
+ *      - setup matrices
  *
- *	\param	 world0		[in] world matrix for first object
- *	\param	 world1		[in] world matrix for second object
- *	\warning SCALE NOT SUPPORTED. The matrices must contain rotation & translation parts only.
+ *      \param   world0         [in] world matrix for first object
+ *      \param   world1         [in] world matrix for second object
+ *      \warning SCALE NOT SUPPORTED. The matrices must contain rotation & translation parts only.
  */
 //----------------------------------------------------------------------
 void AABBTreeCollider::InitQuery(const Matrix4x4* world0, const Matrix4x4* world1)
 {
   // Reset stats & contact status
   Collider::InitQuery();
-  mNbBVBVTests		= 0;
-  mNbPrimPrimTests	= 0;
-  mNbBVPrimTests	= 0;
+  mNbBVBVTests          = 0;
+  mNbPrimPrimTests      = 0;
+  mNbBVPrimTests        = 0;
   mPairs.Reset();
 
   // Setup matrices
   Matrix4x4 InvWorld0, InvWorld1;
-  if(world0)	InvertPRMatrix(InvWorld0, *world0);
-  else		InvWorld0.Identity();
+  if(world0)    InvertPRMatrix(InvWorld0, *world0);
+  else          InvWorld0.Identity();
 
-  if(world1)	InvertPRMatrix(InvWorld1, *world1);
-  else		InvWorld1.Identity();
+  if(world1)    InvertPRMatrix(InvWorld1, *world1);
+  else          InvWorld1.Identity();
 
   Matrix4x4 World0to1 = world0 ? (*world0 * InvWorld1) : InvWorld1;
   Matrix4x4 World1to0 = world1 ? (*world1 * InvWorld0) : InvWorld0;
 
-  mR0to1 = World0to1;	World0to1.GetTrans(mT0to1);
-  mR1to0 = World1to0;	World1to0.GetTrans(mT1to0);
+  mR0to1 = World0to1;   World0to1.GetTrans(mT0to1);
+  mR1to0 = World1to0;   World1to0.GetTrans(mT1to0);
 
   // Precompute absolute 1-to-0 rotation matrix
   for(udword i=0;i<3;i++)
@@ -271,21 +271,21 @@ void AABBTreeCollider::InitQuery(const Matrix4x4* world0, const Matrix4x4* world
 //----------------------------------------------------------------------
 /**
  * Takes advantage of temporal coherence.
- * \param	cache	[in] cache for a pair of previously colliding primitives
- * \return	true if we can return immediately
+ * \param       cache   [in] cache for a pair of previously colliding primitives
+ * \return      true if we can return immediately
  * \warning only works for "First Contact" mode
  */
 //----------------------------------------------------------------------
 bool AABBTreeCollider::CheckTemporalCoherence(Pair* cache)
 {
   // Checkings
-  if(!cache)	return false;
+  if(!cache)    return false;
 
   // Test previously colliding primitives first
   if(TemporalCoherenceEnabled() && FirstContactEnabled())
     {
       PrimTest(cache->id0, cache->id1);
-      if(GetContactStatus())	return true;
+      if(GetContactStatus())    return true;
     }
   return false;
 }
@@ -300,12 +300,12 @@ bool AABBTreeCollider::CheckTemporalCoherence(Pair* cache)
 //----------------------------------------------------------------------
 /**
  * Collision query for normal AABB trees.
- * \param	tree0	[in] AABB tree from first object
- * \param	tree1	[in] AABB tree from second object
- * \param	world0	[in] world matrix for first object
- * \param	world1	[in] world matrix for second object
- * \param	cache	[in/out] cache for a pair of previously colliding primitives
- * \return	true if success
+ * \param       tree0   [in] AABB tree from first object
+ * \param       tree1   [in] AABB tree from second object
+ * \param       world0  [in] world matrix for first object
+ * \param       world1  [in] world matrix for second object
+ * \param       cache   [in/out] cache for a pair of previously colliding primitives
+ * \return      true if success
  * \warning SCALE NOT SUPPORTED. The matrices must contain rotation & translation parts only.
  */
 //----------------------------------------------------------------------
@@ -328,14 +328,14 @@ bool AABBTreeCollider::Collide(const AABBCollisionTree* tree0, const AABBCollisi
 
 //----------------------------------------------------------------------
 /**
- *	Collision query for no-leaf AABB trees.
- *	\param	tree0		[in] AABB tree from first object
- *	\param	tree1		[in] AABB tree from second object
- *	\param	world0		[in] world matrix for first object
- *	\param	world1		[in] world matrix for second object
- *	\param	cache		[in/out] cache for a pair of previously colliding primitives
- *	\return	true if success
- *	\warning SCALE NOT SUPPORTED. The matrices must contain rotation & translation parts only.
+ *      Collision query for no-leaf AABB trees.
+ *      \param  tree0           [in] AABB tree from first object
+ *      \param  tree1           [in] AABB tree from second object
+ *      \param  world0          [in] world matrix for first object
+ *      \param  world1          [in] world matrix for second object
+ *      \param  cache           [in/out] cache for a pair of previously colliding primitives
+ *      \return true if success
+ *      \warning SCALE NOT SUPPORTED. The matrices must contain rotation & translation parts only.
  */
 //----------------------------------------------------------------------
 bool AABBTreeCollider::Collide(const AABBNoLeafTree* tree0, const AABBNoLeafTree* tree1,
@@ -357,14 +357,14 @@ bool AABBTreeCollider::Collide(const AABBNoLeafTree* tree0, const AABBNoLeafTree
 
 //----------------------------------------------------------------------
 /**
- *	Collision query for quantized AABB trees.
- *	\param	tree0	[in] AABB tree from first object
- *	\param	tree1	[in] AABB tree from second object
- *	\param	world0	[in] world matrix for first object
- *	\param	world1	[in] world matrix for second object
- *	\param	cache	[in/out] cache for a pair of previously colliding primitives
- *	\return	true if success
- *	\warning SCALE NOT SUPPORTED. The matrices must contain rotation & translation parts only.
+ *      Collision query for quantized AABB trees.
+ *      \param  tree0   [in] AABB tree from first object
+ *      \param  tree1   [in] AABB tree from second object
+ *      \param  world0  [in] world matrix for first object
+ *      \param  world1  [in] world matrix for second object
+ *      \param  cache   [in/out] cache for a pair of previously colliding primitives
+ *      \return true if success
+ *      \warning SCALE NOT SUPPORTED. The matrices must contain rotation & translation parts only.
  */
 //----------------------------------------------------------------------
 bool AABBTreeCollider::Collide(const AABBQuantizedTree* tree0, const AABBQuantizedTree* tree1,
@@ -379,7 +379,7 @@ bool AABBTreeCollider::Collide(const AABBQuantizedTree* tree0, const AABBQuantiz
   // Setup dequantization coeffs
   mCenterCoeff0  = tree0->mCenterCoeff;
   mExtentsCoeff0 = tree0->mExtentsCoeff;
-  mCenterCoeff1	 = tree1->mCenterCoeff;
+  mCenterCoeff1  = tree1->mCenterCoeff;
   mExtentsCoeff1 = tree1->mExtentsCoeff;
 
   // Dequantize box A
@@ -409,14 +409,14 @@ bool AABBTreeCollider::Collide(const AABBQuantizedTree* tree0, const AABBQuantiz
 
 //----------------------------------------------------------------------
 /**
- *	Collision query for quantized no-leaf AABB trees.
- *	\param	tree0	[in] AABB tree from first object
- *	\param	tree1	[in] AABB tree from second object
- *	\param	world0	[in] world matrix for first object
- *	\param	world1	[in] world matrix for second object
- *	\param	cache	[in/out] cache for a pair of previously colliding primitives
- *	\return	true if success
- *	\warning SCALE NOT SUPPORTED. The matrices must contain rotation & translation parts only.
+ *      Collision query for quantized no-leaf AABB trees.
+ *      \param  tree0   [in] AABB tree from first object
+ *      \param  tree1   [in] AABB tree from second object
+ *      \param  world0  [in] world matrix for first object
+ *      \param  world1  [in] world matrix for second object
+ *      \param  cache   [in/out] cache for a pair of previously colliding primitives
+ *      \return true if success
+ *      \warning SCALE NOT SUPPORTED. The matrices must contain rotation & translation parts only.
  */
 //----------------------------------------------------------------------
 bool AABBTreeCollider::Collide(const AABBQuantizedNoLeafTree* tree0, const AABBQuantizedNoLeafTree* tree1,
@@ -429,9 +429,9 @@ bool AABBTreeCollider::Collide(const AABBQuantizedNoLeafTree* tree0, const AABBQ
   if(CheckTemporalCoherence(cache)) return true;
 
   // Setup dequantization coeffs
-  mCenterCoeff0	 = tree0->mCenterCoeff;
+  mCenterCoeff0  = tree0->mCenterCoeff;
   mExtentsCoeff0 = tree0->mExtentsCoeff;
-  mCenterCoeff1	 = tree1->mCenterCoeff;
+  mCenterCoeff1  = tree1->mCenterCoeff;
   mExtentsCoeff1 = tree1->mExtentsCoeff;
 
   // Perform collision query
@@ -447,21 +447,21 @@ bool AABBTreeCollider::Collide(const AABBQuantizedNoLeafTree* tree0, const AABBQ
 //----------------------------------------------------------------------
 
 // The normal AABB tree can use 2 different descent rules (with different performances)
-//#define ORIGINAL_CODE			//!< UNC-like descent rules
-#define ALTERNATIVE_CODE		//!< Alternative descent rules
+//#define ORIGINAL_CODE                 //!< UNC-like descent rules
+#define ALTERNATIVE_CODE                //!< Alternative descent rules
 
 #ifdef ORIGINAL_CODE
 //----------------------------------------------------------------------
 /**
- *	Recursive collision query for normal AABB trees.
- *	\param		b0		[in] collision node from first tree
- *	\param		b1		[in] collision node from second tree
+ *      Recursive collision query for normal AABB trees.
+ *      \param          b0              [in] collision node from first tree
+ *      \param          b1              [in] collision node from second tree
  */
 //----------------------------------------------------------------------
 void AABBTreeCollider::_Collide(const AABBCollisionNode* b0, const AABBCollisionNode* b1)
 {
   // Perform BV-BV overlap test
-  if(!BoxBoxOverlap(b0->mAABB.mExtents, b0->mAABB.mCenter, b1->mAABB.mExtents, b1->mAABB.mCenter))	return;
+  if(!BoxBoxOverlap(b0->mAABB.mExtents, b0->mAABB.mCenter, b1->mAABB.mExtents, b1->mAABB.mCenter))      return;
 
   if(b0->IsLeaf() && b1->IsLeaf()) { PrimTest(b0->GetPrimitive(), b1->GetPrimitive()); return; }
 
@@ -483,9 +483,9 @@ void AABBTreeCollider::_Collide(const AABBCollisionNode* b0, const AABBCollision
 #ifdef ALTERNATIVE_CODE
 //----------------------------------------------------------------------
 /**
- *	Recursive collision query for normal AABB trees.
- *	\param		b0		[in] collision node from first tree
- *	\param		b1		[in] collision node from second tree
+ *      Recursive collision query for normal AABB trees.
+ *      \param          b0              [in] collision node from first tree
+ *      \param          b1              [in] collision node from second tree
  */
 //----------------------------------------------------------------------
 void AABBTreeCollider::_Collide(const AABBCollisionNode* b0, const AABBCollisionNode* b1)
@@ -534,9 +534,9 @@ void AABBTreeCollider::_Collide(const AABBCollisionNode* b0, const AABBCollision
 
 //----------------------------------------------------------------------
 /**
- *	Leaf-leaf test for two primitive indices.
- *	\param		id0		[in] index from first leaf-triangle
- *	\param		id1		[in] index from second leaf-triangle
+ *      Leaf-leaf test for two primitive indices.
+ *      \param          id0             [in] index from first leaf-triangle
+ *      \param          id1             [in] index from second leaf-triangle
  */
 //----------------------------------------------------------------------
 void AABBTreeCollider::PrimTest(udword id0, udword id1)
@@ -567,7 +567,7 @@ void AABBTreeCollider::PrimTest(udword id0, udword id1)
 /**
  * Leaf-leaf test for a previously fetched triangle from tree A (in
  * B's space) and a new leaf from B.
- * \param	id1	[in] leaf-triangle index from tree B
+ * \param       id1     [in] leaf-triangle index from tree B
  */
 //----------------------------------------------------------------------
 inline_ void AABBTreeCollider::PrimTestTriIndex(udword id1)
@@ -588,8 +588,8 @@ inline_ void AABBTreeCollider::PrimTestTriIndex(udword id1)
 
 //----------------------------------------------------------------------
 /**
- *	Leaf-leaf test for a previously fetched triangle from tree B (in A's space) and a new leaf from A.
- *	\param		id0		[in] leaf-triangle index from tree A
+ *      Leaf-leaf test for a previously fetched triangle from tree B (in A's space) and a new leaf from A.
+ *      \param          id0             [in] leaf-triangle index from tree A
  */
 //----------------------------------------------------------------------
 inline_ void AABBTreeCollider::PrimTestIndexTri(udword id0)
@@ -610,8 +610,8 @@ inline_ void AABBTreeCollider::PrimTestIndexTri(udword id0)
 
 //----------------------------------------------------------------------
 /**
- *	Recursive collision of a leaf node from A and a branch from B.
- *	\param		b		[in] collision node from second tree
+ *      Recursive collision of a leaf node from A and a branch from B.
+ *      \param          b               [in] collision node from second tree
  */
 //----------------------------------------------------------------------
 void AABBTreeCollider::_CollideTriBox(const AABBNoLeafNode* b)
@@ -620,20 +620,20 @@ void AABBTreeCollider::_CollideTriBox(const AABBNoLeafNode* b)
   if(!TriBoxOverlap(b->mAABB.mCenter, b->mAABB.mExtents)) return;
 
   // Keep same triangle, deal with first child
-  if(b->HasPosLeaf())	PrimTestTriIndex(b->GetPosPrimitive());
-  else			_CollideTriBox(b->GetPos());
+  if(b->HasPosLeaf())   PrimTestTriIndex(b->GetPosPrimitive());
+  else                  _CollideTriBox(b->GetPos());
 
   if(ContactFound()) return;
 
   // Keep same triangle, deal with second child
-  if(b->HasNegLeaf())	PrimTestTriIndex(b->GetNegPrimitive());
-  else			_CollideTriBox(b->GetNeg());
+  if(b->HasNegLeaf())   PrimTestTriIndex(b->GetNegPrimitive());
+  else                  _CollideTriBox(b->GetNeg());
 }
 
 //----------------------------------------------------------------------
 /**
- *	Recursive collision of a leaf node from B and a branch from A.
- *	\param		b		[in] collision node from first tree
+ *      Recursive collision of a leaf node from B and a branch from A.
+ *      \param          b               [in] collision node from first tree
  */
 //----------------------------------------------------------------------
 void AABBTreeCollider::_CollideBoxTri(const AABBNoLeafNode* b)
@@ -642,37 +642,37 @@ void AABBTreeCollider::_CollideBoxTri(const AABBNoLeafNode* b)
   if(!TriBoxOverlap(b->mAABB.mCenter, b->mAABB.mExtents)) return;
 
   // Keep same triangle, deal with first child
-  if(b->HasPosLeaf())	PrimTestIndexTri(b->GetPosPrimitive());
-  else			_CollideBoxTri(b->GetPos());
+  if(b->HasPosLeaf())   PrimTestIndexTri(b->GetPosPrimitive());
+  else                  _CollideBoxTri(b->GetPos());
 
   if(ContactFound()) return;
 
   // Keep same triangle, deal with second child
-  if(b->HasNegLeaf())	PrimTestIndexTri(b->GetNegPrimitive());
-  else			_CollideBoxTri(b->GetNeg());
+  if(b->HasNegLeaf())   PrimTestIndexTri(b->GetNegPrimitive());
+  else                  _CollideBoxTri(b->GetNeg());
 }
 
 //! Request triangle vertices from the app and transform them
 #define FETCH_LEAF(prim_index, imesh, rot, trans)               \
   mLeafIndex = prim_index;                                      \
   /* Request vertices from the app */                           \
-  VertexPointers VP;	imesh->GetTriangle(VP, prim_index);     \
+  VertexPointers VP;    imesh->GetTriangle(VP, prim_index);     \
   /* Transform them in a common space */                        \
-  TransformPoint(mLeafVerts[0], *VP.Vertex[0], rot, trans);	\
-  TransformPoint(mLeafVerts[1], *VP.Vertex[1], rot, trans);	\
+  TransformPoint(mLeafVerts[0], *VP.Vertex[0], rot, trans);     \
+  TransformPoint(mLeafVerts[1], *VP.Vertex[1], rot, trans);     \
   TransformPoint(mLeafVerts[2], *VP.Vertex[2], rot, trans);
 
 //----------------------------------------------------------------------
 /**
- *	Recursive collision query for no-leaf AABB trees.
- *	\param		a	[in] collision node from first tree
- *	\param		b	[in] collision node from second tree
+ *      Recursive collision query for no-leaf AABB trees.
+ *      \param          a       [in] collision node from first tree
+ *      \param          b       [in] collision node from second tree
  */
 //----------------------------------------------------------------------
 void AABBTreeCollider::_Collide(const AABBNoLeafNode* a, const AABBNoLeafNode* b)
 {
   // Perform BV-BV overlap test
-  if(!BoxBoxOverlap(a->mAABB.mExtents, a->mAABB.mCenter, b->mAABB.mExtents, b->mAABB.mCenter))	return;
+  if(!BoxBoxOverlap(a->mAABB.mExtents, a->mAABB.mCenter, b->mAABB.mExtents, b->mAABB.mCenter))  return;
 
   // Catch leaf status
   bool BHasPosLeaf = b->HasPosLeaf();
@@ -682,13 +682,13 @@ void AABBTreeCollider::_Collide(const AABBNoLeafNode* a, const AABBNoLeafNode* b
     {
       FETCH_LEAF(a->GetPosPrimitive(), mIMesh0, mR0to1, mT0to1)
 
-      if(BHasPosLeaf)	PrimTestTriIndex(b->GetPosPrimitive());
-      else		_CollideTriBox(b->GetPos());
+      if(BHasPosLeaf)   PrimTestTriIndex(b->GetPosPrimitive());
+      else              _CollideTriBox(b->GetPos());
 
       if(ContactFound()) return;
 
-      if(BHasNegLeaf)	PrimTestTriIndex(b->GetNegPrimitive());
-      else		_CollideTriBox(b->GetNeg());
+      if(BHasNegLeaf)   PrimTestTriIndex(b->GetNegPrimitive());
+      else              _CollideTriBox(b->GetNeg());
     }
   else
     {
@@ -717,13 +717,13 @@ void AABBTreeCollider::_Collide(const AABBNoLeafNode* a, const AABBNoLeafNode* b
     {
       FETCH_LEAF(a->GetNegPrimitive(), mIMesh0, mR0to1, mT0to1)
 
-      if(BHasPosLeaf)	PrimTestTriIndex(b->GetPosPrimitive());
-      else		_CollideTriBox(b->GetPos());
+      if(BHasPosLeaf)   PrimTestTriIndex(b->GetPosPrimitive());
+      else              _CollideTriBox(b->GetPos());
 
       if(ContactFound()) return;
 
-      if(BHasNegLeaf)	PrimTestTriIndex(b->GetNegPrimitive());
-      else		_CollideTriBox(b->GetNeg());
+      if(BHasNegLeaf)   PrimTestTriIndex(b->GetNegPrimitive());
+      else              _CollideTriBox(b->GetNeg());
     }
   else
     {
@@ -755,19 +755,19 @@ void AABBTreeCollider::_Collide(const AABBNoLeafNode* a, const AABBNoLeafNode* b
 
 //----------------------------------------------------------------------
 /**
- *	Recursive collision query for quantized AABB trees.
- *	\param		b0		[in] collision node from first tree
- *	\param		b1		[in] collision node from second tree
- *	\param		a		[in] extent from box A
- *	\param		Pa		[in] center from box A
- *	\param		b		[in] extent from box B
- *	\param		Pb		[in] center from box B
+ *      Recursive collision query for quantized AABB trees.
+ *      \param          b0              [in] collision node from first tree
+ *      \param          b1              [in] collision node from second tree
+ *      \param          a               [in] extent from box A
+ *      \param          Pa              [in] center from box A
+ *      \param          b               [in] extent from box B
+ *      \param          Pb              [in] center from box B
  */
 //----------------------------------------------------------------------
 void AABBTreeCollider::_Collide(const AABBQuantizedNode* b0, const AABBQuantizedNode* b1, const Point& a, const Point& Pa, const Point& b, const Point& Pb)
 {
   // Perform BV-BV overlap test
-  if(!BoxBoxOverlap(a, Pa, b, Pb))	return;
+  if(!BoxBoxOverlap(a, Pa, b, Pb))      return;
 
   if(b0->IsLeaf() && b1->IsLeaf()) { PrimTest(b0->GetPrimitive(), b1->GetPrimitive()); return; }
 
@@ -811,9 +811,9 @@ void AABBTreeCollider::_Collide(const AABBQuantizedNode* b0, const AABBQuantized
 
 //----------------------------------------------------------------------
 /**
- *	Recursive collision of a leaf node from A and a quantized branch from B.
- *	\param		leaf	[in] leaf triangle from first tree
- *	\param		b		[in] collision node from second tree
+ *      Recursive collision of a leaf node from A and a quantized branch from B.
+ *      \param          leaf    [in] leaf triangle from first tree
+ *      \param          b               [in] collision node from second tree
  */
 //----------------------------------------------------------------------
 void AABBTreeCollider::_CollideTriBox(const AABBQuantizedNoLeafNode* b)
@@ -826,20 +826,20 @@ void AABBTreeCollider::_CollideTriBox(const AABBQuantizedNoLeafNode* b)
   // Perform triangle-box overlap test
   if(!TriBoxOverlap(Pb, eb)) return;
 
-  if(b->HasPosLeaf())	PrimTestTriIndex(b->GetPosPrimitive());
-  else			_CollideTriBox(b->GetPos());
+  if(b->HasPosLeaf())   PrimTestTriIndex(b->GetPosPrimitive());
+  else                  _CollideTriBox(b->GetPos());
 
   if(ContactFound()) return;
 
-  if(b->HasNegLeaf())	PrimTestTriIndex(b->GetNegPrimitive());
-  else			_CollideTriBox(b->GetNeg());
+  if(b->HasNegLeaf())   PrimTestTriIndex(b->GetNegPrimitive());
+  else                  _CollideTriBox(b->GetNeg());
 }
 
 //----------------------------------------------------------------------
 /**
- *	Recursive collision of a leaf node from B and a quantized branch from A.
- *	\param		b		[in] collision node from first tree
- *	\param		leaf	[in] leaf triangle from second tree
+ *      Recursive collision of a leaf node from B and a quantized branch from A.
+ *      \param          b               [in] collision node from first tree
+ *      \param          leaf    [in] leaf triangle from second tree
  */
 //----------------------------------------------------------------------
 void AABBTreeCollider::_CollideBoxTri(const AABBQuantizedNoLeafNode* b)
@@ -852,20 +852,20 @@ void AABBTreeCollider::_CollideBoxTri(const AABBQuantizedNoLeafNode* b)
   // Perform triangle-box overlap test
   if(!TriBoxOverlap(Pa, ea)) return;
 
-  if(b->HasPosLeaf())	PrimTestIndexTri(b->GetPosPrimitive());
-  else			_CollideBoxTri(b->GetPos());
+  if(b->HasPosLeaf())   PrimTestIndexTri(b->GetPosPrimitive());
+  else                  _CollideBoxTri(b->GetPos());
 
   if(ContactFound()) return;
 
-  if(b->HasNegLeaf())	PrimTestIndexTri(b->GetNegPrimitive());
-  else			_CollideBoxTri(b->GetNeg());
+  if(b->HasNegLeaf())   PrimTestIndexTri(b->GetNegPrimitive());
+  else                  _CollideBoxTri(b->GetNeg());
 }
 
 //----------------------------------------------------------------------
 /**
- *	Recursive collision query for quantized no-leaf AABB trees.
- *	\param		a	[in] collision node from first tree
- *	\param		b	[in] collision node from second tree
+ *      Recursive collision query for quantized no-leaf AABB trees.
+ *      \param          a       [in] collision node from first tree
+ *      \param          b       [in] collision node from second tree
  */
 //----------------------------------------------------------------------
 void AABBTreeCollider::_Collide(const AABBQuantizedNoLeafNode* a, const AABBQuantizedNoLeafNode* b)
@@ -890,13 +890,13 @@ void AABBTreeCollider::_Collide(const AABBQuantizedNoLeafNode* a, const AABBQuan
     {
       FETCH_LEAF(a->GetPosPrimitive(), mIMesh0, mR0to1, mT0to1)
 
-      if(BHasPosLeaf)	PrimTestTriIndex(b->GetPosPrimitive());
-      else		_CollideTriBox(b->GetPos());
+      if(BHasPosLeaf)   PrimTestTriIndex(b->GetPosPrimitive());
+      else              _CollideTriBox(b->GetPos());
 
       if(ContactFound()) return;
 
-      if(BHasNegLeaf)	PrimTestTriIndex(b->GetNegPrimitive());
-      else		_CollideTriBox(b->GetNeg());
+      if(BHasNegLeaf)   PrimTestTriIndex(b->GetNegPrimitive());
+      else              _CollideTriBox(b->GetNeg());
     }
   else
     {
@@ -925,13 +925,13 @@ void AABBTreeCollider::_Collide(const AABBQuantizedNoLeafNode* a, const AABBQuan
     {
       FETCH_LEAF(a->GetNegPrimitive(), mIMesh0, mR0to1, mT0to1)
 
-      if(BHasPosLeaf)	PrimTestTriIndex(b->GetPosPrimitive());
-      else		_CollideTriBox(b->GetPos());
+      if(BHasPosLeaf)   PrimTestTriIndex(b->GetPosPrimitive());
+      else              _CollideTriBox(b->GetPos());
 
       if(ContactFound()) return;
 
-      if(BHasNegLeaf)	PrimTestTriIndex(b->GetNegPrimitive());
-      else		_CollideTriBox(b->GetNeg());
+      if(BHasNegLeaf)   PrimTestTriIndex(b->GetNegPrimitive());
+      else              _CollideTriBox(b->GetNeg());
     }
   else
     {

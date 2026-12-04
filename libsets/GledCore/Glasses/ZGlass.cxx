@@ -97,10 +97,10 @@ void ZGlass::reference_links()
   for(lppZGlass_i i=link_refs.begin(); i!=link_refs.end(); ++i) {
     if(**i) {
       try {
-	(**i)->IncRefCount(this);
+        (**i)->IncRefCount(this);
       }
       catch(Exc_t& exc) {
-	**i = 0;
+        **i = 0;
       }
     }
   }
@@ -250,9 +250,9 @@ void ZGlass::SetName(const Text_t* n)
   if (pspNameChangeCB != 0)
   {
     for (std::set<NameChangeCB*>::iterator i = pspNameChangeCB->begin();
-	i != pspNameChangeCB->end(); ++i)
+        i != pspNameChangeCB->end(); ++i)
     {
-	(*i)->name_change_cb(this, name);
+        (*i)->name_change_cb(this, name);
     }
   }
   mName = name.Data();
@@ -401,7 +401,7 @@ Short_t ZGlass::DecRefCount(ZGlass* from, UInt_t n)
     if (n > i->second)
     {
       ISwarn(_eh + GForm("%s, called by %s: mismatch %d > %d.", Identify().Data(),
-			 from->Identify().Data(), n, i->second));
+                         from->Identify().Data(), n, i->second));
       n = i->second;
     }
 
@@ -475,7 +475,7 @@ ZGlass* ZGlass::GetLinkByName(const TString& link_name)
       return i->fLinkRef;
   }
   throw(_eh + GForm("link '%s' does not exist in '%s' (id=%u)",
-		    link_name.Data(), GetName(), GetSaturnID()));
+                    link_name.Data(), GetName(), GetSaturnID()));
 }
 
 ZGlass* ZGlass::FindLensByPath(const TString& url, bool throwp)
@@ -491,26 +491,26 @@ ZGlass* ZGlass::FindLensByPath(const TString& url, bool throwp)
       assert(g != 0);
       switch (i->type()) {
       case url_token::link_sel: {
-	ZGlass* lnk = g->GetLinkByName(*i);
-	if(lnk == 0)
-	  throw(_eh + "link '" + *i + "' of lens '" + g->Identify() + "' not set.");
-	g = lnk;
-	break;
+        ZGlass* lnk = g->GetLinkByName(*i);
+        if(lnk == 0)
+          throw(_eh + "link '" + *i + "' of lens '" + g->Identify() + "' not set.");
+        g = lnk;
+        break;
       }
       case url_token::list_sel: {
-	AList* l = g->AsAList();
-	if(l == 0) {
-	  throw(_eh + "url element '" + g->Identify() + "' is not a list.");
-	}
-	ZGlass* elm = l->GetElementByName(*i);
-	if(elm == 0)
-	  throw(_eh + "list " + g->Identify() + " does not have element '" + *i + "'.");
-	g = elm;
-	break;
+        AList* l = g->AsAList();
+        if(l == 0) {
+          throw(_eh + "url element '" + g->Identify() + "' is not a list.");
+        }
+        ZGlass* elm = l->GetElementByName(*i);
+        if(elm == 0)
+          throw(_eh + "list " + g->Identify() + " does not have element '" + *i + "'.");
+        g = elm;
+        break;
       }
       default:
-	throw(_eh + "unknown token type.");
-	break;
+        throw(_eh + "unknown token type.");
+        break;
       }
     }
   }
@@ -582,7 +582,7 @@ TimeStamp_t ZGlass::StampLink(FID_t fid)
 {
   TimeStamp_t stamp = ++mTimeStamp;
   IF_ZGLASS_RAY(this, RayNS::RQN_link_change, stamp, fid,
-		Ray::EB_StructuralChange) {
+                Ray::EB_StructuralChange) {
     ZGLASS_SEND_RAY;
   }
   return stamp;
@@ -602,7 +602,7 @@ void ZGlass::SetUseDLRec(Bool_t state)
     lpZGlass_t c; l->CopyList(c);
     for(lpZGlass_i i=c.begin(); i!=c.end(); ++i) {
       if((*i)->mQueen == mQueen)
-	(*i)->SetUseDLRec(state);
+        (*i)->SetUseDLRec(state);
     }
   }
 }

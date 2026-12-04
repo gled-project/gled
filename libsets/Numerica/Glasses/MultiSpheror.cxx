@@ -89,7 +89,7 @@ void MultiSpheror::ClaimCPUs()
     Stepper<Spheror> s(this);
     while(s.step()) {
       if(s->GetAmoeba()->GetHost() == 0)
-	todo.push_back(*s);
+        todo.push_back(*s);
     }
   }
   if(todo.empty())

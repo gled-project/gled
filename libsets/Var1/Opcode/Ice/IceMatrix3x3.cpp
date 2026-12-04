@@ -1,33 +1,33 @@
 //----------------------------------------------------------------------
 /**
- *	Contains code for 3x3 matrices.
- *	\file		IceMatrix3x3.cpp
- *	\author		Pierre Terdiman
- *	\date		April, 4, 2000
+ *      Contains code for 3x3 matrices.
+ *      \file           IceMatrix3x3.cpp
+ *      \author         Pierre Terdiman
+ *      \date           April, 4, 2000
  */
 //----------------------------------------------------------------------
 
 //----------------------------------------------------------------------
 /**
- *	3x3 matrix.
- *	DirectX-compliant, ie row-column order, ie m[Row][Col].
- *	Same as:
- *	m11  m12  m13  first row.
- *	m21  m22  m23  second row.
- *	m31  m32  m33  third row.
- *	Stored in memory as m11 m12 m13 m21...
+ *      3x3 matrix.
+ *      DirectX-compliant, ie row-column order, ie m[Row][Col].
+ *      Same as:
+ *      m11  m12  m13  first row.
+ *      m21  m22  m23  second row.
+ *      m31  m32  m33  third row.
+ *      Stored in memory as m11 m12 m13 m21...
  *
- *	Multiplication rules:
+ *      Multiplication rules:
  *
- *	[x'y'z'] = [xyz][M]
+ *      [x'y'z'] = [xyz][M]
  *
- *	x' = x*m11 + y*m21 + z*m31
- *	y' = x*m12 + y*m22 + z*m32
- *	z' = x*m13 + y*m23 + z*m33
+ *      x' = x*m11 + y*m21 + z*m31
+ *      y' = x*m12 + y*m22 + z*m32
+ *      z' = x*m13 + y*m23 + z*m33
  *
- *	\class		Matrix3x3
- *	\author		Pierre Terdiman
- *	\version	1.0
+ *      \class          Matrix3x3
+ *      \author         Pierre Terdiman
+ *      \version        1.0
  *
  *      MT comment: This is what I'd call column major. The
  *      multiplication rules are strange, but that's what one gets

@@ -219,13 +219,13 @@ void TRootXTReq::ProcessQueue()
 
       if ( ! sQueue.empty())
       {
-	req = sQueue.front();
-	sQueue.pop_front();
+        req = sQueue.front();
+        sQueue.pop_front();
       }
       else
       {
-	sSheduled = false;
-	break;
+        sSheduled = false;
+        break;
       }
     }
 

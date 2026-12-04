@@ -120,12 +120,12 @@ private:
   RState         mRunningState; // X{g}
   int            mIndex;        // X{g}
   lpGThread_i    mThreadListIt;
-  pthread_t	 mId;           // X{g} This will become GThreadInternalRep*
+  pthread_t      mId;           // X{g} This will become GThreadInternalRep*
 
   // Parameters of thread to be spawned.
   TString        mName;         // X{Gs}
-  GThread_foo    mStartFoo;	// X{gs}
-  void*          mStartArg;	// X{gs}
+  GThread_foo    mStartFoo;     // X{gs}
+  void*          mStartArg;     // X{gs}
   lCleanup_t     mCleanups;
   bool           bDetached;
   bool           bDetachOnExit; // X{gs}
@@ -160,7 +160,7 @@ private:
 
 public:
   GThread(const Text_t* name, GThread_foo foo, void* arg=0,
-	  bool detached=false, bool detach_on_exit=false);
+          bool detached=false, bool detach_on_exit=false);
   virtual ~GThread();
 
   void  CleanupPush(GThread_cu_foo foo, void* arg);

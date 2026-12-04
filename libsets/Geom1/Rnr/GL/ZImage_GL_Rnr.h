@@ -18,9 +18,9 @@ private:
   void _init();
 
 protected:
-  ZImage*	mImage;
-  TimeStamp_t	mStampTexture;
-  GLuint	mTexture;
+  ZImage*       mImage;
+  TimeStamp_t   mStampTexture;
+  GLuint        mTexture;
 
   void  check_rescale();
   Int_t nearest_pow2(Int_t d);

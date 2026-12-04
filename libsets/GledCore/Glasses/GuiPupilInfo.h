@@ -17,8 +17,8 @@ private:
   void _init();
 
 protected:
-  ZLink<PupilInfo>	mPupil;   // X{gS} L{}
-  ZLink<ZList>	mCameras; // X{gS} L{}
+  ZLink<PupilInfo>      mPupil;   // X{gS} L{}
+  ZLink<ZList>  mCameras; // X{gS} L{}
 
 public:
   GuiPupilInfo(const Text_t* n="GuiPupilInfo", const Text_t* t=0) :

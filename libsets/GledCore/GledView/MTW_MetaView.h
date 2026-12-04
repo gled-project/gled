@@ -20,10 +20,10 @@ private:
 protected:
   // virtual void auto_label(); use default labeling
 
-  ID_t	mGuiTemplate; // X{GS}
+  ID_t  mGuiTemplate; // X{GS}
 
   void build_subview(MTW_SubView* sv, MetaSubViewInfo* msvi,
-		     Int_t cX, Int_t cY);
+                     Int_t cX, Int_t cY);
 
 public:
   MTW_MetaView(OptoStructs::ZGlassImg* img, FTW_Shell* shell);

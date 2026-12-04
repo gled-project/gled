@@ -95,7 +95,7 @@ void Fl_OutputPack::_remove_lines()
     Fl_Widget* const* a = pack->array();
     if(a) {
       for(int i=pack->children(); i--; ++a)
-	if((*a)->w() > maxw) maxw = (*a)->w();
+        if((*a)->w() > maxw) maxw = (*a)->w();
     }
     if(maxw != _max_w) {
       _max_w = maxw;

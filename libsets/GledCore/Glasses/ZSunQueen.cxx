@@ -171,10 +171,10 @@ void ZSunQueen::CremateMoon(SaturnInfo* moon)
     if(moon->hSocket != 0) {
       ISmess(_eh + "socket still present ... closing it");
       if(mir->What() == GledNS::MT_Beam) {
-	mSaturn->wipe_moon(moon, true);
-	return;
+        mSaturn->wipe_moon(moon, true);
+        return;
       } else {
-	mSaturn->wipe_moon(moon, false);
+        mSaturn->wipe_moon(moon, false);
       }
     }
   }
@@ -204,10 +204,10 @@ void ZSunQueen::CremateEye(EyeInfo* eye)
       ISmess(_eh + "socket still present ... closing it.");
       if (mir->What() == GledNS::MT_Beam)
       {
-	mSaturn->wipe_eye(eye, true);
-	return;
+        mSaturn->wipe_eye(eye, true);
+        return;
       } else {
-	mSaturn->wipe_eye(eye, false);
+        mSaturn->wipe_eye(eye, false);
       }
     }
   }
@@ -376,17 +376,17 @@ void ZSunQueen::initiate_mee_connection()
     if (GledNS::IsA(mee, SaturnInfo::FID()))
     {
       if (mSaturnGuestId != 0) {
-	mee->mLogin = mSaturnGuestId->mName;
+        mee->mLogin = mSaturnGuestId->mName;
       } else {
-	deny = "not accepting guest Saturns";
+        deny = "not accepting guest Saturns";
       }
     }
     else if (GledNS::IsA(mee, EyeInfo::FID()))
     {
       if (mEyeGuestId != 0) {
-	mee->mLogin = mEyeGuestId->mName;
+        mee->mLogin = mEyeGuestId->mName;
       } else {
-	deny = "not accepting guest Eyes";
+        deny = "not accepting guest Eyes";
       }
     }
     else
@@ -599,14 +599,14 @@ ZIdentity* ZSunQueen::GetOrImportIdentity(const char* ident)
 
   identity = (ZIdentity*)
     CALL_AND_BROADCAST(this, instantiate, fid,
-		       ident,
-		       GForm("Base identity for %s", ident));
+                       ident,
+                       GForm("Base identity for %s", ident));
   CALL_AND_BROADCAST(id_dir, Add, identity);
 
   ZIdentityFilter* id_filter = (ZIdentityFilter*)
     CALL_AND_BROADCAST(this, instantiate, ZIdentityFilter::FID(),
-		       GForm("Allow %s", ident),
-		       GForm("Identity filter for %s", ident));
+                       GForm("Allow %s", ident),
+                       GForm("Identity filter for %s", ident));
 
   // Cross-link the two.
   CALL_AND_BROADCAST(identity, SetAllowThis, id_filter);
@@ -683,7 +683,7 @@ void ZSunQueen::attach_primary_identity(ZMirEmittingEntity* mee)
   CALL_AND_BROADCAST(identity->GetActiveMEEs(), Add, mee);
 
   ZMirFilter* def_filter = dynamic_cast<ZMirFilter*>(
-			     FindLensByPath("Auth/Filters/MEESelfFilter"));
+                             FindLensByPath("Auth/Filters/MEESelfFilter"));
   CALL_AND_BROADCAST(mee, SetGuard, def_filter);
 }
 
@@ -722,7 +722,7 @@ void ZSunQueen::detach_all_identities(ZMirEmittingEntity* mee)
 /**************************************************************************/
 
 void ZSunQueen::HandleClientSideAuthentication(TSocket* socket, UInt_t conn_id,
-					       TString& identity)
+                                               TString& identity)
 {
   static const Exc_t _eh("ZSunQueen::HandleClientSideAuthentication ");
 

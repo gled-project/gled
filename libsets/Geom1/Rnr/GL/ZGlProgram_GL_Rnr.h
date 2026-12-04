@@ -18,7 +18,7 @@ private:
   void _init();
 
 protected:
-  ZGlProgram*	mZGlProgram;
+  ZGlProgram*   mZGlProgram;
 
   Bool_t        bRelink;
   Bool_t        bRecompile;

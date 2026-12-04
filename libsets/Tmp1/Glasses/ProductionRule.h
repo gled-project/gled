@@ -19,7 +19,7 @@ private:
 
 protected:
   ZNode*  mConsumer; 
-  TString	mRule;		//  X{RGE} 7 Textor()
+  TString       mRule;          //  X{RGE} 7 Textor()
 
 public:
   ProductionRule(const Text_t* n="ProductionRule", const Text_t* t=0);

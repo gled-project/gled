@@ -68,7 +68,7 @@ void Moonraker_GL_Rnr::Draw(RnrDriver* rd)
         Float_t f = (T - X[l]) / (X[h] - X[l]); // assume linear
         glColor4fv(M.mSColor());
         glPushMatrix();
-	HPointD yl(S->GetY(l)), p(S->GetY(h));
+        HPointD yl(S->GetY(l)), p(S->GetY(h));
         p -= yl; p *= f; p += yl;
         glTranslated(p.x, p.y, p.z);
         gluSphere(mQuadric, M.mRShell, M.mLOD, M.mLOD);

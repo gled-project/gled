@@ -537,9 +537,9 @@ namespace {
     bool operator==(const xx_tring& x) const
     // { return v1==x.v1 && v2==x.v2 && v3==x.v3;}
     { return
-	(v1==x.v1 || v1==x.v2 || v1==x.v3) &&
-	(v2==x.v1 || v2==x.v2 || v2==x.v3) &&
-	(v3==x.v1 || v3==x.v2 || v3==x.v3);}
+        (v1==x.v1 || v1==x.v2 || v1==x.v3) &&
+        (v2==x.v1 || v2==x.v2 || v2==x.v3) &&
+        (v3==x.v1 || v3==x.v2 || v3==x.v3);}
   };
 }
 namespace std {
@@ -642,14 +642,14 @@ void TringTvor::GenerateTriangleStrips(Int_t max_verts)
       mStripEls[idx] = (*vecp)[i];
 
       if (i > 1) {
-	xx_tring xx(mStripEls[idx-2], mStripEls[idx-1], mStripEls[idx]);
-	std::unordered_map<xx_tring, Int_t>::iterator xi;
-	xi = tring_map.find(xx);
-	if (xi != tring_map.end()) {
-	  mStripTrings[idx] = xi->second;
-	} else {
-	  printf("%sSafr: %zu %d.\n", _eh.Data(), strip_list.size(), i);
-	}
+        xx_tring xx(mStripEls[idx-2], mStripEls[idx-1], mStripEls[idx]);
+        std::unordered_map<xx_tring, Int_t>::iterator xi;
+        xi = tring_map.find(xx);
+        if (xi != tring_map.end()) {
+          mStripTrings[idx] = xi->second;
+        } else {
+          printf("%sSafr: %zu %d.\n", _eh.Data(), strip_list.size(), i);
+        }
       }
 
     }

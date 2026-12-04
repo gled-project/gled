@@ -89,27 +89,27 @@ int tableInsert(int a, TableRoot *table, void *ref)
     int i3 = a % LEVEL3COUNT;
 
     if(table->Table[i1] == NULL) {
-	chartedSetLabel("table level 2");
+        chartedSetLabel("table level 2");
         table->Table[i1] = (TableLevel2 *)calloc(1, sizeof(TableLevel2));
-	table->TotalAllocatedBytes += sizeof(TableLevel2);
+        table->TotalAllocatedBytes += sizeof(TableLevel2);
         if(table->Table[i1] == NULL)
             return 0;
     }
     if(table->Table[i1]->Table[i2] == NULL) {
-	chartedSetLabel("table level 3");
+        chartedSetLabel("table level 3");
         table->Table[i1]->Table[i2] =
-	    (TableLevel3 *)calloc(1, sizeof(TableLevel3));
-	table->TotalAllocatedBytes += sizeof(TableLevel3);
+            (TableLevel3 *)calloc(1, sizeof(TableLevel3));
+        table->TotalAllocatedBytes += sizeof(TableLevel3);
         if(table->Table[i1]->Table[i2] == NULL)
             return 0;
-	table->Table[i1]->EntryCount++;
-	table->TotalEntryCount += LEVEL3COUNT;
-	table->EmptyEntryCount += LEVEL3COUNT;
+        table->Table[i1]->EntryCount++;
+        table->TotalEntryCount += LEVEL3COUNT;
+        table->EmptyEntryCount += LEVEL3COUNT;
     }
     if(!table->Table[i1]->Table[i2]->IsSet[i3]) {
-	table->Table[i1]->Table[i2]->EntryCount++;
-	table->EmptyEntryCount --;
-	table->Table[i1]->Table[i2]->IsSet[i3] = 1;
+        table->Table[i1]->Table[i2]->EntryCount++;
+        table->EmptyEntryCount --;
+        table->Table[i1]->Table[i2]->IsSet[i3] = 1;
     }
     table->Table[i1]->Table[i2]->Table[i3] = ref;
     return 1;
@@ -122,9 +122,9 @@ int tableRemove(int a, TableRoot *table, void **wasref)
     int i3 = a % LEVEL3COUNT;
 
     if(table->Table[i1] == NULL)
-	return 0;
+        return 0;
     if(table->Table[i1]->Table[i2] == NULL)
-	return 0;
+        return 0;
     if(!table->Table[i1]->Table[i2]->IsSet[i3])
         return 0;
     if(wasref != NULL)
@@ -132,16 +132,16 @@ int tableRemove(int a, TableRoot *table, void **wasref)
     table->Table[i1]->Table[i2]->IsSet[i3] = 0;
     table->EmptyEntryCount ++;
     if(--table->Table[i1]->Table[i2]->EntryCount == 0) {
-	table->EmptyEntryCount -= LEVEL3COUNT;
-	table->TotalEntryCount -= LEVEL3COUNT;
-	free(table->Table[i1]->Table[i2]);
-	table->TotalAllocatedBytes -= sizeof(TableLevel3);
-	table->Table[i1]->Table[i2] = NULL;
-	if(--table->Table[i1]->EntryCount == 0) {
-	    table->TotalAllocatedBytes -= sizeof(TableLevel2);
-	    free(table->Table[i1]);
-	    table->Table[i1] = NULL;
-	}
+        table->EmptyEntryCount -= LEVEL3COUNT;
+        table->TotalEntryCount -= LEVEL3COUNT;
+        free(table->Table[i1]->Table[i2]);
+        table->TotalAllocatedBytes -= sizeof(TableLevel3);
+        table->Table[i1]->Table[i2] = NULL;
+        if(--table->Table[i1]->EntryCount == 0) {
+            table->TotalAllocatedBytes -= sizeof(TableLevel2);
+            free(table->Table[i1]);
+            table->Table[i1] = NULL;
+        }
     }
     return 1;
 }
@@ -163,42 +163,42 @@ int tableIterate(TableRoot *table, TableIterator *ti, int *i, void **ref)
     done = 0;
     while(ti->i1 < LEVEL1COUNT) {
         if(ti->CheckLevel1 && table->Table[ti->i1] == NULL) {
-	    ti->i += LEVEL2COUNT * LEVEL3COUNT;
-	    ti->i1++;
-	    continue;
-	} else
-	    ti->CheckLevel1 = 0;
+            ti->i += LEVEL2COUNT * LEVEL3COUNT;
+            ti->i1++;
+            continue;
+        } else
+            ti->CheckLevel1 = 0;
         if(ti->CheckLevel2 && table->Table[ti->i1]->Table[ti->i2] == NULL) {
-	    ti->i += LEVEL3COUNT;
-	    if(++ti->i2 >= LEVEL2COUNT) {
-		ti->i2 = 0;
-		ti->i1++;
-		ti->CheckLevel1 = 1;
-	    }
-	    continue;
-	} else
-	    ti->CheckLevel2 = 0;
-	if(ti->i3 == 0)
-	    ti->CurLevel3 = table->Table[ti->i1]->Table[ti->i2];
-	if(ti->CurLevel3->IsSet[ti->i3]) {
-	    if(ref != NULL)
-		*ref = ti->CurLevel3->Table[ti->i3];
-	    if(i != NULL)
-		*i = ti->i;
-	    done = 1;
-	}
-	ti->i++;
-	if(++ti->i3 >= LEVEL3COUNT) {
-	    ti->i3 = 0;
-	    ti->CheckLevel2 = 1;
-	    if(++ti->i2 >= LEVEL2COUNT) {
-		ti->i2 = 0;
-		ti->i1++;
-		ti->CheckLevel1 = 1;
-	    }
-	}
-	if(done)
-	    return 1;
+            ti->i += LEVEL3COUNT;
+            if(++ti->i2 >= LEVEL2COUNT) {
+                ti->i2 = 0;
+                ti->i1++;
+                ti->CheckLevel1 = 1;
+            }
+            continue;
+        } else
+            ti->CheckLevel2 = 0;
+        if(ti->i3 == 0)
+            ti->CurLevel3 = table->Table[ti->i1]->Table[ti->i2];
+        if(ti->CurLevel3->IsSet[ti->i3]) {
+            if(ref != NULL)
+                *ref = ti->CurLevel3->Table[ti->i3];
+            if(i != NULL)
+                *i = ti->i;
+            done = 1;
+        }
+        ti->i++;
+        if(++ti->i3 >= LEVEL3COUNT) {
+            ti->i3 = 0;
+            ti->CheckLevel2 = 1;
+            if(++ti->i2 >= LEVEL2COUNT) {
+                ti->i2 = 0;
+                ti->i1++;
+                ti->CheckLevel1 = 1;
+            }
+        }
+        if(done)
+            return 1;
     }
     return 0;
 }
@@ -209,18 +209,18 @@ void tableDelete(TableRoot *table, void (*datumDelete)(void *datum))
 
     for(i1 = 0; i1 < LEVEL1COUNT; i1++) {
         if(table->Table[i1] != NULL) {
-	    for(i2 = 0; i2 < LEVEL2COUNT; i2++) {
-		if(table->Table[i1]->Table[i2] != NULL) {
-		    for(i3 = 0; i3 < LEVEL3COUNT; i3++) {
-			if(table->Table[i1]->Table[i2]->IsSet[i3])
-			    datumDelete(table->Table[i1]->Table[i2]->Table[i3]);
-		    }
-		    free(table->Table[i1]->Table[i2]);
-		}
-	    }
-	    free(table->Table[i1]);
-	    table->Table[i1] = NULL;
-	}
+            for(i2 = 0; i2 < LEVEL2COUNT; i2++) {
+                if(table->Table[i1]->Table[i2] != NULL) {
+                    for(i3 = 0; i3 < LEVEL3COUNT; i3++) {
+                        if(table->Table[i1]->Table[i2]->IsSet[i3])
+                            datumDelete(table->Table[i1]->Table[i2]->Table[i3]);
+                    }
+                    free(table->Table[i1]->Table[i2]);
+                }
+            }
+            free(table->Table[i1]);
+            table->Table[i1] = NULL;
+        }
     }
     table->TotalEntryCount = 0;
     table->EmptyEntryCount = 0;
@@ -265,9 +265,9 @@ size_t tableGetIteratorSize(void)
 #define ACTC_CHECK(a) \
     { \
         int theErrorNow; \
-	theErrorNow = (a); \
-	if(theErrorNow < 0) \
-	    return theErrorNow; \
+        theErrorNow = (a); \
+        if(theErrorNow < 0) \
+            return theErrorNow; \
     }
 
 typedef struct {
@@ -291,11 +291,11 @@ typedef struct ACTCVertex {
 } ACTCVertex;
 
 /* private tokens */
-#define ACTC_NO_MATCHING_VERT		-0x3000
-#define ACTC_FWD_ORDER			0
-#define ACTC_REV_ORDER			1
+#define ACTC_NO_MATCHING_VERT           -0x3000
+#define ACTC_FWD_ORDER                  0
+#define ACTC_REV_ORDER                  1
 
-#define MAX_STATIC_VERTS		10000000 /* buh? */
+#define MAX_STATIC_VERTS                10000000 /* buh? */
 
 struct _ACTCData {
 
@@ -344,11 +344,11 @@ static void dumpTriangles(ACTCEdge *e, FILE *fp)
 
     c = fprintf(fp, "      %d triangles: ", e->TriangleCount);
     for(i = 0; i < e->TriangleCount; i++) {
-	if(c + 1 + sprintf(v, "%p", e->Triangles[i].FinalVert) > 78) {
-	    fputs("\n", fp);
-	    c = fprintf(fp, "        ");
-	}
-	c += fprintf(fp, " %s", v);
+        if(c + 1 + sprintf(v, "%p", e->Triangles[i].FinalVert) > 78) {
+            fputs("\n", fp);
+            c = fprintf(fp, "        ");
+        }
+        c += fprintf(fp, " %s", v);
     }
     fputs("\n", fp);
 }
@@ -358,9 +358,9 @@ static void dumpEdges(ACTCVertex *vert, FILE *fp)
     int i;
 
     for(i = 0; i < vert->EdgeCount; i++) {
-	fprintf(fp, "    %u->%u (%d times)\n",
+        fprintf(fp, "    %u->%u (%d times)\n",
                 vert->V, vert->Edges[i].V2->V, vert->Edges[i].Count);
-	dumpTriangles(&vert->Edges[i], fp);
+        dumpTriangles(&vert->Edges[i], fp);
     }
     fputs("\n", fp);
 }
@@ -376,32 +376,32 @@ static void dumpVertices(ACTCData *tc, FILE *fp)
     fprintf(fp, "%d vertices in valences list\n", tc->VertexCount);
     if(tc->UsingStaticVerts) {
         for(i = 0; i < tc->VertRange; i++) {
-	    v = &tc->StaticVerts[i];
-	    if(v->Count > 0) {
-		fprintf(fp, "  vertex %u, valence %d, %d edges\n",
+            v = &tc->StaticVerts[i];
+            if(v->Count > 0) {
+                fprintf(fp, "  vertex %u, valence %d, %d edges\n",
                         v->V, v->Count, v->EdgeCount);
-		dumpEdges(v, fp);
-	    }
-	}
+                dumpEdges(v, fp);
+            }
+        }
     } else {
-	for(i = 0; i < tc->VertexCount; i++) {
-	    if(tableIterate(tc->Vertices, tc->VertexIterator, NULL,
-		(void **)&v) == 0) {
-		fprintf(fp, "ACTC::dumpVertices : fewer vertices in the table "
-		    "than we expected!\n");
-		fprintf(stderr, "ACTC::dumpVertices : fewer vertices in the table "
-		    "than we expected!\n");
-	    }
-	    if(v == NULL) {
-		fprintf(fp, "ACTC::dumpVertices : did not expect to get a NULL"
-		    "Vertex from the table iterator!\n");
-		fprintf(stderr, "ACTC::dumpVertices : did not expect to get a NULL"
-		    "Vertex from the table iterator!\n");
-	    }
-	    fprintf(fp, "  vertex %u, valence %d, %d edges\n", v->V, v->Count,
-		v->EdgeCount);
-	    dumpEdges(v, fp);
-	}
+        for(i = 0; i < tc->VertexCount; i++) {
+            if(tableIterate(tc->Vertices, tc->VertexIterator, NULL,
+                (void **)&v) == 0) {
+                fprintf(fp, "ACTC::dumpVertices : fewer vertices in the table "
+                    "than we expected!\n");
+                fprintf(stderr, "ACTC::dumpVertices : fewer vertices in the table "
+                    "than we expected!\n");
+            }
+            if(v == NULL) {
+                fprintf(fp, "ACTC::dumpVertices : did not expect to get a NULL"
+                    "Vertex from the table iterator!\n");
+                fprintf(stderr, "ACTC::dumpVertices : did not expect to get a NULL"
+                    "Vertex from the table iterator!\n");
+            }
+            fprintf(fp, "  vertex %u, valence %d, %d edges\n", v->V, v->Count,
+                v->EdgeCount);
+            dumpEdges(v, fp);
+        }
     }
 }
 
@@ -415,20 +415,20 @@ static void dumpVertexBins(ACTCData *tc, FILE *fp)
     fprintf(fp, "vertex bins:\n");
     if(tc->VertexBins == NULL) {
         fprintf(fp, "        empty.\n");
-	return;
+        return;
     }
     for(i = 1; i <= tc->CurMaxVertValence; i++) {
         cur = tc->VertexBins[i];
-	c = fprintf(fp, "        bin %d -> ", i);
-	while(cur != NULL) {
-	    if(c + 1 + sprintf(v, "%ux%d", cur->V, cur->Count) > 78) {
-		fputs("\n", fp);
-		c = fprintf(fp, "          ");
-	    }
-	    c += fprintf(fp, " %s", v);
-	    cur = cur->Next;
-	}
-	fputs("\n", fp);
+        c = fprintf(fp, "        bin %d -> ", i);
+        while(cur != NULL) {
+            if(c + 1 + sprintf(v, "%ux%d", cur->V, cur->Count) > 78) {
+                fputs("\n", fp);
+                c = fprintf(fp, "          ");
+            }
+            c += fprintf(fp, " %s", v);
+            cur = cur->Next;
+        }
+        fputs("\n", fp);
     }
 }
 
@@ -464,7 +464,7 @@ static void *reallocAndAppend(void **ptr, int *itemCount, size_t itemBytes,
 
     t = realloc(*ptr, itemBytes * (*itemCount + 1));
     if(t == NULL)
-	return NULL;
+        return NULL;
     *ptr = t;
 
     memcpy((unsigned char *)*ptr + *itemCount * itemBytes, append, itemBytes);
@@ -486,36 +486,36 @@ static int incVertexValence(ACTCData *tc, int v, ACTCVertex **found)
 
     if(tc->UsingStaticVerts) {
         vertex = &tc->StaticVerts[v];
-	vertex->Count++;
-	if(vertex->Count == 1) {
-	    vertex->V = v;
-	    tc->VertexCount++;
-	}
+        vertex->Count++;
+        if(vertex->Count == 1) {
+            vertex->V = v;
+            tc->VertexCount++;
+        }
     } else {
-	if(tableRetrieve(v, tc->Vertices, (void **)&vertex) == 1) {
-	    if(vertex->V != v) {
-		ACTC_DEBUG(fprintf(stderr, "ACTC::incVertexValence: Got vertex %d when looking for vertex %d?!?\n", vertex->V, v);
-		    abortWithOptionalDump(tc);
-		)
-		return tc->Error = ACTC_DATABASE_CORRUPT;
-	    }
-	    vertex->Count++;
-	} else {
-	    chartedSetLabel("new Vertex");
-	    vertex = (ACTCVertex *)malloc(sizeof(ACTCVertex));
-	    vertex->V = v;
-	    vertex->Count = 1;
-	    vertex->Edges = NULL;
-	    vertex->EdgeCount = 0;
-	    if(tableInsert(v, tc->Vertices, vertex) == 0) {
-		ACTC_DEBUG(fprintf(stderr, "ACTC::incVertexValence: Failed to insert vertex into table\n");)
-		return tc->Error = ACTC_ALLOC_FAILED;
-	    }
-	    tc->VertexCount++;
-	}
+        if(tableRetrieve(v, tc->Vertices, (void **)&vertex) == 1) {
+            if(vertex->V != v) {
+                ACTC_DEBUG(fprintf(stderr, "ACTC::incVertexValence: Got vertex %d when looking for vertex %d?!?\n", vertex->V, v);
+                    abortWithOptionalDump(tc);
+                )
+                return tc->Error = ACTC_DATABASE_CORRUPT;
+            }
+            vertex->Count++;
+        } else {
+            chartedSetLabel("new Vertex");
+            vertex = (ACTCVertex *)malloc(sizeof(ACTCVertex));
+            vertex->V = v;
+            vertex->Count = 1;
+            vertex->Edges = NULL;
+            vertex->EdgeCount = 0;
+            if(tableInsert(v, tc->Vertices, vertex) == 0) {
+                ACTC_DEBUG(fprintf(stderr, "ACTC::incVertexValence: Failed to insert vertex into table\n");)
+                return tc->Error = ACTC_ALLOC_FAILED;
+            }
+            tc->VertexCount++;
+        }
     }
     if(vertex->Count > tc->CurMaxVertValence)
-	tc->CurMaxVertValence = vertex->Count;
+        tc->CurMaxVertValence = vertex->Count;
 
     *found = vertex;
 
@@ -528,38 +528,38 @@ static int decVertexValence(ACTCData *tc, ACTCVertex **vptr)
 
     v->Count--;
     if(v->Count < 0) {
-	ACTC_DEBUG(fprintf(stderr, "ACTC::decVertexValence: Valence went negative?!?\n");
-	    abortWithOptionalDump(tc);
-	)
-	return tc->Error = ACTC_DATABASE_CORRUPT;
+        ACTC_DEBUG(fprintf(stderr, "ACTC::decVertexValence: Valence went negative?!?\n");
+            abortWithOptionalDump(tc);
+        )
+        return tc->Error = ACTC_DATABASE_CORRUPT;
     }
 
     if(v->PointsToMe != NULL) {
-	*v->PointsToMe = v->Next;
-	if(v->Next != NULL)
-	    v->Next->PointsToMe = v->PointsToMe;
-	v->Next = NULL;
+        *v->PointsToMe = v->Next;
+        if(v->Next != NULL)
+            v->Next->PointsToMe = v->PointsToMe;
+        v->Next = NULL;
     }
 
     if(v->Count == 0) {
-	tc->VertexCount--;
-	if(v->Edges != NULL)
-	    free(v->Edges);
+        tc->VertexCount--;
+        if(v->Edges != NULL)
+            free(v->Edges);
         if(!tc->UsingStaticVerts) {
-	    tableRemove(v->V, tc->Vertices, NULL);
-	    free(v);
-	}
-	*vptr = NULL;
+            tableRemove(v->V, tc->Vertices, NULL);
+            free(v);
+        }
+        *vptr = NULL;
     } else {
-	if(tc->VertexBins != NULL) {
-	    v->Next = tc->VertexBins[v->Count];
-	    v->PointsToMe = &tc->VertexBins[v->Count];
-	    if(v->Next != NULL)
-		v->Next->PointsToMe = &v->Next;
-	    tc->VertexBins[v->Count] = v;
-	    if(v->Count < tc->CurMinVertValence)
-		tc->CurMinVertValence = v->Count;
-	}
+        if(tc->VertexBins != NULL) {
+            v->Next = tc->VertexBins[v->Count];
+            v->PointsToMe = &tc->VertexBins[v->Count];
+            if(v->Next != NULL)
+                v->Next->PointsToMe = &v->Next;
+            tc->VertexBins[v->Count] = v;
+            if(v->Count < tc->CurMinVertValence)
+                tc->CurMinVertValence = v->Count;
+        }
     }
 
     return ACTC_NO_ERROR;
@@ -568,17 +568,17 @@ static int decVertexValence(ACTCData *tc, ACTCVertex **vptr)
 static int findNextFanVertex(ACTCData *tc, ACTCVertex **vert)
 {
     if(tc->CurMaxVertValence < tc->MinFanVerts) {
-	return ACTC_NO_MATCHING_VERT;
+        return ACTC_NO_MATCHING_VERT;
     }
     while(tc->VertexBins[tc->CurMaxVertValence] == NULL) {
-	tc->CurMaxVertValence--;
-	if(tc->CurMaxVertValence < tc->CurMinVertValence) {
-	    if(tc->VertexCount > 0) {
-		ACTC_DEBUG(fprintf(stderr, "tc::findNextFanVertex: no more vertices in bins but VertexCount > 0\n");)
-		return tc->Error = ACTC_DATABASE_CORRUPT;
-	    }
-	    return ACTC_NO_MATCHING_VERT;
-	}
+        tc->CurMaxVertValence--;
+        if(tc->CurMaxVertValence < tc->CurMinVertValence) {
+            if(tc->VertexCount > 0) {
+                ACTC_DEBUG(fprintf(stderr, "tc::findNextFanVertex: no more vertices in bins but VertexCount > 0\n");)
+                return tc->Error = ACTC_DATABASE_CORRUPT;
+            }
+            return ACTC_NO_MATCHING_VERT;
+        }
     }
     *vert = tc->VertexBins[tc->CurMaxVertValence];
     return ACTC_NO_ERROR;
@@ -587,14 +587,14 @@ static int findNextFanVertex(ACTCData *tc, ACTCVertex **vert)
 static int findNextStripVertex(ACTCData *tc, ACTCVertex **vert)
 {
     while(tc->VertexBins[tc->CurMinVertValence] == NULL) {
-	tc->CurMinVertValence++;
-	if(tc->CurMinVertValence > tc->CurMaxVertValence) {
-	    if(tc->VertexCount > 0) {
-		ACTC_DEBUG(fprintf(stderr, "tc::findNextStripVertex: no more vertices in bins but VertexCount > 0\n");)
-		return tc->Error = ACTC_DATABASE_CORRUPT;
-	    }
-	    return ACTC_NO_MATCHING_VERT;
-	}
+        tc->CurMinVertValence++;
+        if(tc->CurMinVertValence > tc->CurMaxVertValence) {
+            if(tc->VertexCount > 0) {
+                ACTC_DEBUG(fprintf(stderr, "tc::findNextStripVertex: no more vertices in bins but VertexCount > 0\n");)
+                return tc->Error = ACTC_DATABASE_CORRUPT;
+            }
+            return ACTC_NO_MATCHING_VERT;
+        }
     }
     *vert = tc->VertexBins[tc->CurMinVertValence];
     return ACTC_NO_ERROR;
@@ -607,29 +607,29 @@ int actcGetIsDuringInput(ACTCData *tc) {
 int actcBeginInput(ACTCData *tc)
 {
     if(tc->IsOutputting) {
-	ACTC_DEBUG(fprintf(stderr, "actcBeginInput: called within BeginOutput/EndOutput\n");)
-	return tc->Error = ACTC_DURING_INPUT;
+        ACTC_DEBUG(fprintf(stderr, "actcBeginInput: called within BeginOutput/EndOutput\n");)
+        return tc->Error = ACTC_DURING_INPUT;
     }
 
     if(tc->IsInputting) {
-	ACTC_DEBUG(fprintf(stderr, "actcBeginInput: called within BeginInput/EndInput\n");)
-	return tc->Error = ACTC_DURING_INPUT;
+        ACTC_DEBUG(fprintf(stderr, "actcBeginInput: called within BeginInput/EndInput\n");)
+        return tc->Error = ACTC_DURING_INPUT;
     }
 
     tc->IsInputting = 1;
     tc->CurMaxVertValence = 0;
 
     if(tc->MaxInputVert < MAX_STATIC_VERTS - 1) {
-	tc->UsingStaticVerts = 1;
-	tc->VertRange = tc->MaxInputVert + 1;
-	chartedSetLabel("static verts");
-	tc->StaticVerts = (ACTCVertex *)calloc(sizeof(ACTCVertex), tc->VertRange);
-	if(tc->StaticVerts == NULL) {
-	    ACTC_INFO(printf("Couldn't allocate static %d vert block of %lu bytes\n", tc->VertRange, sizeof(ACTCVertex)*tc->VertRange);)
-	    tc->UsingStaticVerts = 0;
-	}
+        tc->UsingStaticVerts = 1;
+        tc->VertRange = tc->MaxInputVert + 1;
+        chartedSetLabel("static verts");
+        tc->StaticVerts = (ACTCVertex *)calloc(sizeof(ACTCVertex), tc->VertRange);
+        if(tc->StaticVerts == NULL) {
+            ACTC_INFO(printf("Couldn't allocate static %d vert block of %lu bytes\n", tc->VertRange, sizeof(ACTCVertex)*tc->VertRange);)
+            tc->UsingStaticVerts = 0;
+        }
     } else
-	tc->UsingStaticVerts = 0;
+        tc->UsingStaticVerts = 0;
 
     return ACTC_NO_ERROR;
 }
@@ -637,13 +637,13 @@ int actcBeginInput(ACTCData *tc)
 int actcEndInput(ACTCData *tc)
 {
     if(tc->IsOutputting) {
-	ACTC_DEBUG(fprintf(stderr, "actcEndInput: called within BeginOutput/EndOutput\n");)
-	return tc->Error = ACTC_DURING_OUTPUT;
+        ACTC_DEBUG(fprintf(stderr, "actcEndInput: called within BeginOutput/EndOutput\n");)
+        return tc->Error = ACTC_DURING_OUTPUT;
     }
 
     if(!tc->IsInputting) {
-	ACTC_DEBUG(fprintf(stderr, "actcEndInput: called outside BeginInput/EndInput\n");)
-	return tc->Error = ACTC_IDLE;
+        ACTC_DEBUG(fprintf(stderr, "actcEndInput: called outside BeginInput/EndInput\n");)
+        return tc->Error = ACTC_IDLE;
     }
 
     tc->IsInputting = 0;
@@ -661,13 +661,13 @@ int actcBeginOutput(ACTCData *tc)
     int i;
 
     if(tc->IsInputting) {
-	ACTC_DEBUG(fprintf(stderr, "actcBeginOutput: called within BeginInput/EndInput\n");)
-	return tc->Error = ACTC_DURING_INPUT;
+        ACTC_DEBUG(fprintf(stderr, "actcBeginOutput: called within BeginInput/EndInput\n");)
+        return tc->Error = ACTC_DURING_INPUT;
     }
 
     if(tc->IsOutputting) {
-	ACTC_DEBUG(fprintf(stderr, "actcBeginOutput: called within BeginOutput/EndOutput\n");)
-	return tc->Error = ACTC_DURING_OUTPUT;
+        ACTC_DEBUG(fprintf(stderr, "actcBeginOutput: called within BeginOutput/EndOutput\n");)
+        return tc->Error = ACTC_DURING_OUTPUT;
     }
 
     tc->IsOutputting = 1;
@@ -676,42 +676,42 @@ int actcBeginOutput(ACTCData *tc)
     chartedSetLabel("vertex bins");
     tc->VertexBins = (ACTCVertex **)calloc(sizeof(ACTCVertex *), tc->CurMaxVertValence + 1);
     if(tc->VertexBins == NULL) {
-	ACTC_DEBUG(fprintf(stderr, "actcBeginOutput: couldn't allocate %lu bytes for Vertex Bins\n",
+        ACTC_DEBUG(fprintf(stderr, "actcBeginOutput: couldn't allocate %lu bytes for Vertex Bins\n",
                            sizeof(ACTCVertex *) * tc->CurMaxVertValence);)
-	return tc->Error = ACTC_ALLOC_FAILED;
+        return tc->Error = ACTC_ALLOC_FAILED;
     }
 
     if(tc->UsingStaticVerts) {
         double edgeTotal;
-	for(i = 0; i < tc->VertRange; i++) {
-	    v = &tc->StaticVerts[i];
-	    if(v->Count > 0) {
-		v->Next = tc->VertexBins[v->Count];
-		v->PointsToMe = &tc->VertexBins[v->Count];
-		tc->VertexBins[v->Count] = v;
-		if(v->Next != NULL)
-		    v->Next->PointsToMe = &v->Next;
-		if(v->Count < tc->CurMinVertValence)
-		    tc->CurMinVertValence = v->Count;
-		edgeTotal += v->EdgeCount;
-	    }
-	}
+        for(i = 0; i < tc->VertRange; i++) {
+            v = &tc->StaticVerts[i];
+            if(v->Count > 0) {
+                v->Next = tc->VertexBins[v->Count];
+                v->PointsToMe = &tc->VertexBins[v->Count];
+                tc->VertexBins[v->Count] = v;
+                if(v->Next != NULL)
+                    v->Next->PointsToMe = &v->Next;
+                if(v->Count < tc->CurMinVertValence)
+                    tc->CurMinVertValence = v->Count;
+                edgeTotal += v->EdgeCount;
+            }
+        }
     } else {
-	tableResetIterator(tc->VertexIterator);
-	for(i = 0; i < tc->VertexCount; i++) {
-	    if(tableIterate(tc->Vertices, tc->VertexIterator, NULL, (void **)&v)
-		== 0) {
-		ACTC_DEBUG(fprintf(stderr, "actcBeginOutput: fewer vertices in the table than we expected!\n");)
-		return tc->Error = ACTC_DATABASE_CORRUPT;
-	    }
-	    v->Next = tc->VertexBins[v->Count];
-	    v->PointsToMe = &tc->VertexBins[v->Count];
-	    tc->VertexBins[v->Count] = v;
-	    if(v->Next != NULL)
-		v->Next->PointsToMe = &v->Next;
-	    if(v->Count < tc->CurMinVertValence)
-		tc->CurMinVertValence = v->Count;
-	}
+        tableResetIterator(tc->VertexIterator);
+        for(i = 0; i < tc->VertexCount; i++) {
+            if(tableIterate(tc->Vertices, tc->VertexIterator, NULL, (void **)&v)
+                == 0) {
+                ACTC_DEBUG(fprintf(stderr, "actcBeginOutput: fewer vertices in the table than we expected!\n");)
+                return tc->Error = ACTC_DATABASE_CORRUPT;
+            }
+            v->Next = tc->VertexBins[v->Count];
+            v->PointsToMe = &tc->VertexBins[v->Count];
+            tc->VertexBins[v->Count] = v;
+            if(v->Next != NULL)
+                v->Next->PointsToMe = &v->Next;
+            if(v->Count < tc->CurMinVertValence)
+                tc->CurMinVertValence = v->Count;
+        }
     }
 
     return ACTC_NO_ERROR;
@@ -720,21 +720,21 @@ int actcBeginOutput(ACTCData *tc)
 int actcEndOutput(ACTCData *tc)
 {
     if(tc->IsInputting) {
-	ACTC_DEBUG(fprintf(stderr, "actcEndOutput: called within BeginInput/EndInput\n");)
-	return tc->Error = ACTC_DURING_INPUT;
+        ACTC_DEBUG(fprintf(stderr, "actcEndOutput: called within BeginInput/EndInput\n");)
+        return tc->Error = ACTC_DURING_INPUT;
     }
 
     if(!tc->IsOutputting) {
-	ACTC_DEBUG(fprintf(stderr, "actcEndOutput: called outside BeginOutput/EndOutput\n");)
-	return tc->Error = ACTC_IDLE;
+        ACTC_DEBUG(fprintf(stderr, "actcEndOutput: called outside BeginOutput/EndOutput\n");)
+        return tc->Error = ACTC_IDLE;
     }
 
     tc->IsOutputting = 0;
 
     if(tc->UsingStaticVerts) {
-	free(tc->StaticVerts);
-	tc->StaticVerts = NULL;
-	tc->UsingStaticVerts = 0;
+        free(tc->StaticVerts);
+        tc->StaticVerts = NULL;
+        tc->UsingStaticVerts = 0;
     }
 
     free(tc->VertexBins);
@@ -751,8 +751,8 @@ ACTCData *actcNew(void)
     tc = (ACTCData *)calloc(sizeof(*tc), 1);
 
     if(tc == NULL) {
-	ACTC_DEBUG(fprintf(stderr, "actcNew: couldn't allocate %lu bytes for new ACTCData\n", sizeof(*tc));)
-	return NULL;
+        ACTC_DEBUG(fprintf(stderr, "actcNew: couldn't allocate %lu bytes for new ACTCData\n", sizeof(*tc));)
+        return NULL;
     }
 
     tc->Vertices = tableNew();
@@ -782,7 +782,7 @@ static size_t allocatedForEdges(ACTCVertex *vert)
 
     size = sizeof(ACTCEdge) * vert->EdgeCount;
     for(i = 0; i < vert->EdgeCount; i++) {
-	size += allocatedForTriangles(&vert->Edges[i]);
+        size += allocatedForTriangles(&vert->Edges[i]);
     }
     return size;
 }
@@ -799,16 +799,16 @@ static size_t allocatedForVertices(ACTCData *tc)
     if(tc->UsingStaticVerts) {
         size = tc->VertRange * sizeof(ACTCVertex);
         for(i = 0; i < tc->VertRange; i++) {
-	    v = &tc->StaticVerts[i];
-	    if(v->Count > 0)
-	        size += allocatedForEdges(v);
-	}
+            v = &tc->StaticVerts[i];
+            if(v->Count > 0)
+                size += allocatedForEdges(v);
+        }
     } else {
         size = 0;
-	for(i = 0; i < tc->VertexCount; i++) {
-	    tableIterate(tc->Vertices, tc->VertexIterator, NULL, (void **)&v);
-	    size += allocatedForEdges(v);
-	}
+        for(i = 0; i < tc->VertexCount; i++) {
+            tableIterate(tc->Vertices, tc->VertexIterator, NULL, (void **)&v);
+            size += allocatedForEdges(v);
+        }
     }
     return size;
 }
@@ -843,7 +843,7 @@ int actcMakeEmpty(ACTCData *tc)
         tableDelete(tc->Vertices, freeVertex);
     if(tc->VertexBins != NULL) {
         free(tc->VertexBins);
-	tc->VertexBins = NULL;
+        tc->VertexBins = NULL;
     }
     tc->IsOutputting = 0;
     tc->IsInputting = 0;
@@ -861,60 +861,60 @@ void actcDelete(ACTCData *tc)
 int actcParami(ACTCData *tc, int param, int value)
 {
     if(tc->IsInputting) {
-	ACTC_DEBUG(fprintf(stderr, "actcParami: within BeginInput/"
-	    "EndInput\n");)
-	return tc->Error = ACTC_DURING_INPUT;
+        ACTC_DEBUG(fprintf(stderr, "actcParami: within BeginInput/"
+            "EndInput\n");)
+        return tc->Error = ACTC_DURING_INPUT;
     }
     if(tc->IsOutputting) {
-	ACTC_DEBUG(fprintf(stderr, "actcParami: within BeginOutput/"
-	    "EndOutput\n");)
-	return tc->Error = ACTC_DURING_OUTPUT;
+        ACTC_DEBUG(fprintf(stderr, "actcParami: within BeginOutput/"
+            "EndOutput\n");)
+        return tc->Error = ACTC_DURING_OUTPUT;
     }
     switch(param) {
-	case ACTC_OUT_MIN_FAN_VERTS:
-	    tc->MinFanVerts = value;
-	    break;
+        case ACTC_OUT_MIN_FAN_VERTS:
+            tc->MinFanVerts = value;
+            break;
 
-	case ACTC_IN_MAX_VERT:
-	    if(value < tc->MinInputVert) {
-		ACTC_DEBUG(fprintf(stderr, "actcParami: tried to set "
-		    "MAX_INPUT_VERT to %d, less than MIN_INPUT_VERT (%d)\n",
-		    value, tc->MinInputVert);)
-		return tc->Error = ACTC_INVALID_VALUE;
-	    }
-	    tc->MaxInputVert = value;
-	    break;
+        case ACTC_IN_MAX_VERT:
+            if(value < tc->MinInputVert) {
+                ACTC_DEBUG(fprintf(stderr, "actcParami: tried to set "
+                    "MAX_INPUT_VERT to %d, less than MIN_INPUT_VERT (%d)\n",
+                    value, tc->MinInputVert);)
+                return tc->Error = ACTC_INVALID_VALUE;
+            }
+            tc->MaxInputVert = value;
+            break;
 
-	case ACTC_IN_MIN_VERT:
-	    if(value > tc->MaxInputVert) {
-		ACTC_DEBUG(fprintf(stderr, "actcParami: tried to set "
-		    "MIN_INPUT_VERT to %d, greater than MAX_INPUT_VERT (%d)\n",
-		    value, tc->MaxInputVert);)
-		return tc->Error = ACTC_INVALID_VALUE;
-	    }
-	    tc->MinInputVert = value;
-	    break;
+        case ACTC_IN_MIN_VERT:
+            if(value > tc->MaxInputVert) {
+                ACTC_DEBUG(fprintf(stderr, "actcParami: tried to set "
+                    "MIN_INPUT_VERT to %d, greater than MAX_INPUT_VERT (%d)\n",
+                    value, tc->MaxInputVert);)
+                return tc->Error = ACTC_INVALID_VALUE;
+            }
+            tc->MinInputVert = value;
+            break;
 
-	case ACTC_IN_MAX_EDGE_SHARING:
-	    tc->MaxEdgeShare = value;
-	    break;
+        case ACTC_IN_MAX_EDGE_SHARING:
+            tc->MaxEdgeShare = value;
+            break;
 
-	case ACTC_IN_MAX_VERT_SHARING:
-	    tc->MaxVertShare = value;
-	    break;
+        case ACTC_IN_MAX_VERT_SHARING:
+            tc->MaxVertShare = value;
+            break;
 
-	case ACTC_OUT_HONOR_WINDING:
-	    tc->HonorWinding = value;
-	    break;
+        case ACTC_OUT_HONOR_WINDING:
+            tc->HonorWinding = value;
+            break;
 
-	case ACTC_OUT_MAX_PRIM_VERTS:
-	    if(value < 3) {
-		ACTC_DEBUG(fprintf(stderr, "actcParami: tried to set "
-		    "MAX_PRIM_VERTS to %d (needed to be 3 or more)\n", value);)
-		return tc->Error = ACTC_INVALID_VALUE;
-	    }
-	    tc->MaxPrimVerts = value;
-	    break;
+        case ACTC_OUT_MAX_PRIM_VERTS:
+            if(value < 3) {
+                ACTC_DEBUG(fprintf(stderr, "actcParami: tried to set "
+                    "MAX_PRIM_VERTS to %d (needed to be 3 or more)\n", value);)
+                return tc->Error = ACTC_INVALID_VALUE;
+            }
+            tc->MaxPrimVerts = value;
+            break;
 
     }
     return ACTC_NO_ERROR;
@@ -933,46 +933,46 @@ int actcParamu(ACTCData *tc, int param, int value)
 int actcGetParami(ACTCData *tc, int param, int *value)
 {
     switch(param) {
-	case ACTC_MAJOR_VERSION:
-	    *value = 1;
-	    break;
+        case ACTC_MAJOR_VERSION:
+            *value = 1;
+            break;
 
-	case ACTC_MINOR_VERSION:
-	    *value = 1;
-	    break;
+        case ACTC_MINOR_VERSION:
+            *value = 1;
+            break;
 
-	case ACTC_IN_MAX_VERT:
-	    *value = tc->MaxInputVert;
-	    break;
+        case ACTC_IN_MAX_VERT:
+            *value = tc->MaxInputVert;
+            break;
 
-	case ACTC_IN_MIN_VERT:
-	    *value = tc->MinInputVert;
-	    break;
+        case ACTC_IN_MIN_VERT:
+            *value = tc->MinInputVert;
+            break;
 
-	case ACTC_IN_MAX_EDGE_SHARING:
-	    *value = tc->MaxEdgeShare;
-	    break;
+        case ACTC_IN_MAX_EDGE_SHARING:
+            *value = tc->MaxEdgeShare;
+            break;
 
-	case ACTC_IN_MAX_VERT_SHARING:
-	    *value = tc->MaxVertShare;
-	    break;
+        case ACTC_IN_MAX_VERT_SHARING:
+            *value = tc->MaxVertShare;
+            break;
 
-	case ACTC_OUT_MIN_FAN_VERTS:
-	    *value = tc->MinFanVerts;
-	    break;
+        case ACTC_OUT_MIN_FAN_VERTS:
+            *value = tc->MinFanVerts;
+            break;
 
-	case ACTC_OUT_HONOR_WINDING:
-	    *value = tc->HonorWinding;
-	    break;
+        case ACTC_OUT_HONOR_WINDING:
+            *value = tc->HonorWinding;
+            break;
 
-	case ACTC_OUT_MAX_PRIM_VERTS:
-	    *value = tc->MaxPrimVerts;
-	    break;
+        case ACTC_OUT_MAX_PRIM_VERTS:
+            *value = tc->MaxPrimVerts;
+            break;
 
-	default:
-	    *value = 0;
-	    return tc->Error = ACTC_INVALID_VALUE;
-	    /* break; */
+        default:
+            *value = 0;
+            return tc->Error = ACTC_INVALID_VALUE;
+            /* break; */
     }
     return ACTC_NO_ERROR;
 }
@@ -992,9 +992,9 @@ static int mapEdgeTriangle(ACTCData *tc, ACTCEdge *edge, ACTCVertex *v3)
     r = reallocAndAppend((void **)&edge->Triangles, &edge->TriangleCount,
         sizeof(tmp), &tmp);
     if(r == NULL) {
-	ACTC_DEBUG(fprintf(stderr, "ACTC::mapEdgeTriangle: Couldn't allocate %lu bytes for triangles\n",
+        ACTC_DEBUG(fprintf(stderr, "ACTC::mapEdgeTriangle: Couldn't allocate %lu bytes for triangles\n",
                            sizeof(tmp) * (edge->TriangleCount + 1));)
-	return tc->Error = ACTC_ALLOC_FAILED;
+        return tc->Error = ACTC_ALLOC_FAILED;
     }
 
     return ACTC_NO_ERROR;
@@ -1005,15 +1005,15 @@ static int unmapEdgeTriangle(ACTCData *tc, ACTCEdge *edge, ACTCVertex *v3)
     int i;
 
     for(i = 0; i < edge->TriangleCount; i++)
-	if(edge->Triangles[i].FinalVert == v3)
-	    break;
+        if(edge->Triangles[i].FinalVert == v3)
+            break;
 
     if(i == edge->TriangleCount) {
-	ACTC_DEBUG(
-	    fprintf(stderr, "ACTC::unmapEdgeTriangle: Couldn't find third vertex from edge in order to delete it?!?\n");
-	    abortWithOptionalDump(tc);
-	)
-	return tc->Error = ACTC_DATABASE_CORRUPT;
+        ACTC_DEBUG(
+            fprintf(stderr, "ACTC::unmapEdgeTriangle: Couldn't find third vertex from edge in order to delete it?!?\n");
+            abortWithOptionalDump(tc);
+        )
+        return tc->Error = ACTC_DATABASE_CORRUPT;
     }
 
     edge->Triangles[i] = edge->Triangles[edge->TriangleCount - 1];
@@ -1030,25 +1030,25 @@ static int mapVertexEdge(ACTCData *tc, ACTCVertex *v1, ACTCVertex *v2, ACTCEdge 
 
     for(i = 0; i < v1->EdgeCount; i++)
         if(v1->Edges[i].V2 == v2) {
-	    v1->Edges[i].Count++;
-	    break;
-	}
+            v1->Edges[i].Count++;
+            break;
+        }
 
     if(i == v1->EdgeCount) {
 
-	tmp.V2 = v2;
-	tmp.Count = 1;
-	tmp.Triangles = NULL;
-	tmp.TriangleCount = 0;
+        tmp.V2 = v2;
+        tmp.Count = 1;
+        tmp.Triangles = NULL;
+        tmp.TriangleCount = 0;
 
-	chartedSetLabel("vert-to-edge mapping");
-	r = reallocAndAppend((void **)&v1->Edges, &v1->EdgeCount,
-	    sizeof(tmp), &tmp);
-	if(r == NULL) {
-	    ACTC_DEBUG(fprintf(stderr, "ACTC::mapVertexEdge: Couldn't reallocate to %lu bytes for vertex's edge list\n",
+        chartedSetLabel("vert-to-edge mapping");
+        r = reallocAndAppend((void **)&v1->Edges, &v1->EdgeCount,
+            sizeof(tmp), &tmp);
+        if(r == NULL) {
+            ACTC_DEBUG(fprintf(stderr, "ACTC::mapVertexEdge: Couldn't reallocate to %lu bytes for vertex's edge list\n",
                                sizeof(tmp) * v1->EdgeCount);)
-	    return tc->Error = ACTC_ALLOC_FAILED;
-	}
+            return tc->Error = ACTC_ALLOC_FAILED;
+        }
     }
     *edge = &v1->Edges[i];
 
@@ -1060,24 +1060,24 @@ static int unmapVertexEdge(ACTCData *tc, ACTCVertex *v1, ACTCVertex *v2)
     int i;
 
     for(i = 0; i < v1->EdgeCount; i++)
-	if(v1->Edges[i].V2 == v2)
-	    break;
+        if(v1->Edges[i].V2 == v2)
+            break;
 
     if(i == v1->EdgeCount) {
-	ACTC_DEBUG(
-	    fprintf(stderr, "ACTC::unmapVertexEdge: Couldn't find edge %d,%d from vertex in order to unmap it?!?\n",
+        ACTC_DEBUG(
+            fprintf(stderr, "ACTC::unmapVertexEdge: Couldn't find edge %d,%d from vertex in order to unmap it?!?\n",
                     v1->V, v2->V);
-	    abortWithOptionalDump(tc);
-	)
-	return tc->Error = ACTC_DATABASE_CORRUPT;
+            abortWithOptionalDump(tc);
+        )
+        return tc->Error = ACTC_DATABASE_CORRUPT;
     }
 
     v1->Edges[i].Count --;
     if(v1->Edges[i].Count == 0) {
         if(v1->Edges[i].Triangles != NULL)
-	    free(v1->Edges[i].Triangles);
-	v1->Edges[i] = v1->Edges[v1->EdgeCount - 1];
-	v1->EdgeCount --;
+            free(v1->Edges[i].Triangles);
+        v1->Edges[i] = v1->Edges[v1->EdgeCount - 1];
+        v1->EdgeCount --;
     }
 
     return ACTC_NO_ERROR;
@@ -1094,12 +1094,12 @@ int actcAddTriangle(ACTCData *tc, int v1, int v2, int v3)
     ACTCEdge *edge31;
 
     if(tc->IsOutputting) {
-	ACTC_DEBUG(fprintf(stderr, "actcAddTriangle: inside BeginOutput/EndOutput\n");)
-	return tc->Error = ACTC_IDLE;
+        ACTC_DEBUG(fprintf(stderr, "actcAddTriangle: inside BeginOutput/EndOutput\n");)
+        return tc->Error = ACTC_IDLE;
     }
     if(!tc->IsInputting) {
-	ACTC_DEBUG(fprintf(stderr, "actcAddTriangle: outside BeginInput/EndInput\n");)
-	return tc->Error = ACTC_DURING_INPUT;
+        ACTC_DEBUG(fprintf(stderr, "actcAddTriangle: outside BeginInput/EndInput\n");)
+        return tc->Error = ACTC_DURING_INPUT;
     }
 
     if(incVertexValence(tc, v1, &vertexRec1) != ACTC_NO_ERROR) goto returnError1;
@@ -1154,33 +1154,33 @@ int actcStartNextPrim(ACTCData *tc, int *v1Return, int *v2Return)
     int findResult;
 
     if(tc->IsInputting) {
-	ACTC_DEBUG(fprintf(stderr, "actcStartNextPrim: within BeginInput/EndInput\n");)
-	return tc->Error = ACTC_DURING_INPUT;
+        ACTC_DEBUG(fprintf(stderr, "actcStartNextPrim: within BeginInput/EndInput\n");)
+        return tc->Error = ACTC_DURING_INPUT;
     }
     if(!tc->IsOutputting) {
-	ACTC_DEBUG(fprintf(stderr, "actcStartNextPrim: outside BeginOutput/EndOutput\n");)
-	return tc->Error = ACTC_IDLE;
+        ACTC_DEBUG(fprintf(stderr, "actcStartNextPrim: outside BeginOutput/EndOutput\n");)
+        return tc->Error = ACTC_IDLE;
     }
 
     findResult = findNextFanVertex(tc, &v1);
     if(findResult == ACTC_NO_ERROR)
-	tc->PrimType = ACTC_PRIM_FAN;
+        tc->PrimType = ACTC_PRIM_FAN;
     else if(findResult != ACTC_NO_MATCHING_VERT) {
-	ACTC_DEBUG(fprintf(stderr, "actcStartNextPrim  internal error finding next appropriate vertex\n");)
-	return tc->Error = findResult;
+        ACTC_DEBUG(fprintf(stderr, "actcStartNextPrim  internal error finding next appropriate vertex\n");)
+        return tc->Error = findResult;
     } else {
-	findResult = findNextStripVertex(tc, &v1);
-	if(findResult != ACTC_NO_ERROR && findResult != ACTC_NO_MATCHING_VERT) {
-	    ACTC_DEBUG(fprintf(stderr, "actcStartNextPrim  internal error finding next appropriate vertex\n");)
-	    return tc->Error = findResult;
-	}
-	tc->PrimType = ACTC_PRIM_STRIP;
+        findResult = findNextStripVertex(tc, &v1);
+        if(findResult != ACTC_NO_ERROR && findResult != ACTC_NO_MATCHING_VERT) {
+            ACTC_DEBUG(fprintf(stderr, "actcStartNextPrim  internal error finding next appropriate vertex\n");)
+            return tc->Error = findResult;
+        }
+        tc->PrimType = ACTC_PRIM_STRIP;
     }
 
     if(findResult == ACTC_NO_MATCHING_VERT) {
-	*v1Return = -1;
-	*v2Return = -1;
-	return tc->Error = ACTC_DATABASE_EMPTY;
+        *v1Return = -1;
+        *v2Return = -1;
+        return tc->Error = ACTC_DATABASE_EMPTY;
     }
 
     v2 = v1->Edges[0].V2;
@@ -1205,9 +1205,9 @@ static int findEdge(ACTCVertex *v1, ACTCVertex *v2, ACTCEdge **edge)
 
     for(i = 0; i < v1->EdgeCount; i++)
         if(v1->Edges[i].V2 == v2) {
-	    *edge = &v1->Edges[i];
-	    return 1;
-	}
+            *edge = &v1->Edges[i];
+            return 1;
+        }
     return 0;
 }
 
@@ -1229,26 +1229,26 @@ int actcGetNextVert(ACTCData *tc, int *vertReturn)
     int wasFoundReversed;
 
     if(tc->IsInputting) {
-	ACTC_DEBUG(fprintf(stderr, "actcGetNextVert: within BeginInput/EndInput\n");)
-	return tc->Error = ACTC_DURING_INPUT;
+        ACTC_DEBUG(fprintf(stderr, "actcGetNextVert: within BeginInput/EndInput\n");)
+        return tc->Error = ACTC_DURING_INPUT;
     }
     if(!tc->IsOutputting) {
-	ACTC_DEBUG(fprintf(stderr, "actcGetNextVert: outside BeginOutput/EndOutput\n");)
-	return tc->Error = ACTC_IDLE;
+        ACTC_DEBUG(fprintf(stderr, "actcGetNextVert: outside BeginOutput/EndOutput\n");)
+        return tc->Error = ACTC_IDLE;
     }
     if(tc->PrimType == -1) {
-	ACTC_DEBUG(fprintf(stderr, "actcGetNextVert: Asked for next vertex without a primitive (got last\n    vertex already?)\n");)
-	return tc->Error = ACTC_INVALID_VALUE;
+        ACTC_DEBUG(fprintf(stderr, "actcGetNextVert: Asked for next vertex without a primitive (got last\n    vertex already?)\n");)
+        return tc->Error = ACTC_INVALID_VALUE;
     }
 
     if(tc->VerticesSoFar >= tc->MaxPrimVerts) {
-	tc->PrimType = -1;
-	return tc->Error = ACTC_PRIM_COMPLETE;
+        tc->PrimType = -1;
+        return tc->Error = ACTC_PRIM_COMPLETE;
     }
 
     if(tc->V1 == NULL || tc->V2 == NULL) {
-	tc->PrimType = -1;
-	return tc->Error = ACTC_PRIM_COMPLETE;
+        tc->PrimType = -1;
+        return tc->Error = ACTC_PRIM_COMPLETE;
     }
 
     ACTC_INFO(printf("looking for edge %u, %u\n", tc->V1->V, tc->V2->V);)
@@ -1256,17 +1256,17 @@ int actcGetNextVert(ACTCData *tc, int *vertReturn)
     wasFoundReversed = 0;
 
     if(findEdge(tc->V1, tc->V2, &edge) != 0) {
-	wasEdgeFound = 1;
+        wasEdgeFound = 1;
     } else if(!tc->HonorWinding) {
-	wasFoundReversed = 1;
-	if(findEdge(tc->V2, tc->V1, &edge) != 0) {
-	    wasEdgeFound = 1;
-	}
+        wasFoundReversed = 1;
+        if(findEdge(tc->V2, tc->V1, &edge) != 0) {
+            wasEdgeFound = 1;
+        }
     }
 
     if(!wasEdgeFound) {
-	tc->PrimType = -1;
-	return tc->Error = ACTC_PRIM_COMPLETE;
+        tc->PrimType = -1;
+        return tc->Error = ACTC_PRIM_COMPLETE;
     }
 
     thirdVertex = edge->Triangles[edge->TriangleCount - 1].FinalVert;
@@ -1275,19 +1275,19 @@ int actcGetNextVert(ACTCData *tc, int *vertReturn)
     *vertReturn = thirdVertex->V;
 
     if(wasFoundReversed) {
-	ACTC_CHECK(unmapEdgeTriangle(tc, edge, thirdVertex));
-	ACTC_CHECK(unmapEdgeTriangleByVerts(tc, tc->V1, thirdVertex, tc->V2));
-	ACTC_CHECK(unmapEdgeTriangleByVerts(tc, thirdVertex, tc->V2, tc->V1));
-	ACTC_CHECK(unmapVertexEdge(tc, tc->V2, tc->V1));
-	ACTC_CHECK(unmapVertexEdge(tc, tc->V1, thirdVertex));
-	ACTC_CHECK(unmapVertexEdge(tc, thirdVertex, tc->V2));
+        ACTC_CHECK(unmapEdgeTriangle(tc, edge, thirdVertex));
+        ACTC_CHECK(unmapEdgeTriangleByVerts(tc, tc->V1, thirdVertex, tc->V2));
+        ACTC_CHECK(unmapEdgeTriangleByVerts(tc, thirdVertex, tc->V2, tc->V1));
+        ACTC_CHECK(unmapVertexEdge(tc, tc->V2, tc->V1));
+        ACTC_CHECK(unmapVertexEdge(tc, tc->V1, thirdVertex));
+        ACTC_CHECK(unmapVertexEdge(tc, thirdVertex, tc->V2));
     } else {
-	ACTC_CHECK(unmapEdgeTriangle(tc, edge, thirdVertex));
-	ACTC_CHECK(unmapEdgeTriangleByVerts(tc, tc->V2, thirdVertex, tc->V1));
-	ACTC_CHECK(unmapEdgeTriangleByVerts(tc, thirdVertex, tc->V1, tc->V2));
-	ACTC_CHECK(unmapVertexEdge(tc, tc->V1, tc->V2));
-	ACTC_CHECK(unmapVertexEdge(tc, tc->V2, thirdVertex));
-	ACTC_CHECK(unmapVertexEdge(tc, thirdVertex, tc->V1));
+        ACTC_CHECK(unmapEdgeTriangle(tc, edge, thirdVertex));
+        ACTC_CHECK(unmapEdgeTriangleByVerts(tc, tc->V2, thirdVertex, tc->V1));
+        ACTC_CHECK(unmapEdgeTriangleByVerts(tc, thirdVertex, tc->V1, tc->V2));
+        ACTC_CHECK(unmapVertexEdge(tc, tc->V1, tc->V2));
+        ACTC_CHECK(unmapVertexEdge(tc, tc->V2, thirdVertex));
+        ACTC_CHECK(unmapVertexEdge(tc, thirdVertex, tc->V1));
     }
     ACTC_CHECK(decVertexValence(tc, &tc->V1));
     ACTC_CHECK(decVertexValence(tc, &tc->V2));
@@ -1296,11 +1296,11 @@ int actcGetNextVert(ACTCData *tc, int *vertReturn)
     if(tc->PrimType == ACTC_PRIM_FAN) {
         tc->V2 = thirdVertex;
     } else /* PRIM_STRIP */ {
-	if(tc->CurWindOrder == ACTC_FWD_ORDER)
-	    tc->V1 = thirdVertex;
-	else
-	    tc->V2 = thirdVertex;
-	tc->CurWindOrder = !tc->CurWindOrder;
+        if(tc->CurWindOrder == ACTC_FWD_ORDER)
+            tc->V1 = thirdVertex;
+        else
+            tc->V2 = thirdVertex;
+        tc->CurWindOrder = !tc->CurWindOrder;
     }
 
     tc->VerticesSoFar++;
@@ -1322,12 +1322,12 @@ int actcTrianglesToPrimitives(ACTCData *tc, int triangleCount,
     int trisSoFar;
 
     if(tc->IsInputting) {
-	ACTC_DEBUG(fprintf(stderr, "actcTrianglesToPrimitives: within BeginInput/EndInput\n");)
-	return tc->Error = ACTC_DURING_INPUT;
+        ACTC_DEBUG(fprintf(stderr, "actcTrianglesToPrimitives: within BeginInput/EndInput\n");)
+        return tc->Error = ACTC_DURING_INPUT;
     }
     if(tc->IsOutputting) {
-	ACTC_DEBUG(fprintf(stderr, "actcTrianglesToPrimitives: within BeginOutput/EndOutput\n");)
-	return tc->Error = ACTC_DURING_OUTPUT;
+        ACTC_DEBUG(fprintf(stderr, "actcTrianglesToPrimitives: within BeginOutput/EndOutput\n");)
+        return tc->Error = ACTC_DURING_OUTPUT;
     }
     curTriangle = 0;
     curPrimitive = 0;
@@ -1339,51 +1339,51 @@ int actcTrianglesToPrimitives(ACTCData *tc, int triangleCount,
     ACTC_CHECK(actcBeginInput(tc));
     trisSoFar = 0;
     while(curTriangle < triangleCount) {
-	r = actcAddTriangle(tc, triangles[curTriangle][0],
-	    triangles[curTriangle][1], triangles[curTriangle][2]);
-	trisSoFar++;
-	curTriangle++;
-	if((trisSoFar >= maxBatchSize) ||
-	    (r == ACTC_ALLOC_FAILED && curTriangle != triangleCount) ||
-	    (r == ACTC_NO_ERROR && curTriangle == triangleCount)) {
+        r = actcAddTriangle(tc, triangles[curTriangle][0],
+            triangles[curTriangle][1], triangles[curTriangle][2]);
+        trisSoFar++;
+        curTriangle++;
+        if((trisSoFar >= maxBatchSize) ||
+            (r == ACTC_ALLOC_FAILED && curTriangle != triangleCount) ||
+            (r == ACTC_NO_ERROR && curTriangle == triangleCount)) {
 
-	    /* drain what we got */
-	    trisSoFar = 0;
-	    ACTC_CHECK(actcEndInput(tc));
-	    ACTC_CHECK(actcBeginOutput(tc));
-	    lastPrim = curPrimitive;
-	    while((prim = actcStartNextPrim(tc, &v1, &v2)) != ACTC_DATABASE_EMPTY) {
-		ACTC_CHECK(prim);
-		primTypes[curPrimitive] = prim;
-		primLengths[curPrimitive] = 2;
-		vertices[curVertex++] = v1;
-		vertices[curVertex++] = v2;
-		while((r = actcGetNextVert(tc, &v3)) != ACTC_PRIM_COMPLETE) {
-		    ACTC_CHECK(r);
-		    vertices[curVertex++] = v3;
-		    primLengths[curPrimitive]++;
-		}
-		curPrimitive++;
-	    }
-	    ACTC_CHECK(actcEndOutput(tc));
-	    if(r == ACTC_ALLOC_FAILED && curPrimitive == lastPrim) {
-	        if(passesWithoutPrims == 0) {
-		    /* not enough memory to add a triangle and */
-		    /* nothing in the database, better free everything */
-		    /* and try again */
-		    actcMakeEmpty(tc);
-		} else {
-		    /* cleaned up and STILL couldn't get a triangle in; */
-		    /* give up */
-		    return tc->Error = ACTC_ALLOC_FAILED;
-		}
-		passesWithoutPrims++;
-	    }
-	    ACTC_CHECK(actcBeginInput(tc));
-	} else
-	    ACTC_CHECK(r);
-	if(r == ACTC_ALLOC_FAILED)
-	    curTriangle--;
+            /* drain what we got */
+            trisSoFar = 0;
+            ACTC_CHECK(actcEndInput(tc));
+            ACTC_CHECK(actcBeginOutput(tc));
+            lastPrim = curPrimitive;
+            while((prim = actcStartNextPrim(tc, &v1, &v2)) != ACTC_DATABASE_EMPTY) {
+                ACTC_CHECK(prim);
+                primTypes[curPrimitive] = prim;
+                primLengths[curPrimitive] = 2;
+                vertices[curVertex++] = v1;
+                vertices[curVertex++] = v2;
+                while((r = actcGetNextVert(tc, &v3)) != ACTC_PRIM_COMPLETE) {
+                    ACTC_CHECK(r);
+                    vertices[curVertex++] = v3;
+                    primLengths[curPrimitive]++;
+                }
+                curPrimitive++;
+            }
+            ACTC_CHECK(actcEndOutput(tc));
+            if(r == ACTC_ALLOC_FAILED && curPrimitive == lastPrim) {
+                if(passesWithoutPrims == 0) {
+                    /* not enough memory to add a triangle and */
+                    /* nothing in the database, better free everything */
+                    /* and try again */
+                    actcMakeEmpty(tc);
+                } else {
+                    /* cleaned up and STILL couldn't get a triangle in; */
+                    /* give up */
+                    return tc->Error = ACTC_ALLOC_FAILED;
+                }
+                passesWithoutPrims++;
+            }
+            ACTC_CHECK(actcBeginInput(tc));
+        } else
+            ACTC_CHECK(r);
+        if(r == ACTC_ALLOC_FAILED)
+            curTriangle--;
     }
     ACTC_CHECK(actcEndInput(tc));
 

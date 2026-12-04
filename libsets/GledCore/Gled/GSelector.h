@@ -26,18 +26,18 @@ class GSelector : public GMutex
 {
 public:
   enum Error_e { SE_Null=0, SE_BadFD, SE_Interrupt,
-		 SE_BadArg, SE_NoMem, SE_Unknown };
+                 SE_BadArg, SE_NoMem, SE_Unknown };
 
-  Error_e	fError;
+  Error_e       fError;
   TString       fErrorStr;
 
-  GFdSet	fRead;
-  GFdSet	fWrite;
-  GFdSet	fExcept;
-  GFdSet	fReadOut;
-  GFdSet	fWriteOut;
-  GFdSet	fExceptOut;
-  Float_t	fTimeOut;
+  GFdSet        fRead;
+  GFdSet        fWrite;
+  GFdSet        fExcept;
+  GFdSet        fReadOut;
+  GFdSet        fWriteOut;
+  GFdSet        fExceptOut;
+  Float_t       fTimeOut;
 
 public:
   GSelector(Init_e e=fast);

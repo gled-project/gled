@@ -36,7 +36,7 @@ void LampLink_GL_Rnr::Draw(RnrDriver* rd)
   if(lamp_rnr == 0) {
     if(bWarn) {
       printf("%s'%s' got 0 lamp-rnr for '%s'.\n", _eh.Data(),
-	     mLampLink->Identify().Data(), lamp->Identify().Data());;
+             mLampLink->Identify().Data(), lamp->Identify().Data());;
       bWarn = false;
     }
     return;
@@ -49,14 +49,14 @@ void LampLink_GL_Rnr::Draw(RnrDriver* rd)
     if(top) {
       ZTrans* tr = lamp->ToNode(top);
       if(tr) {
-	lamp_rnr->LampOn(rd, tr);
-	delete tr;
-	return;
+        lamp_rnr->LampOn(rd, tr);
+        delete tr;
+        return;
       }
     }
     if(bWarn) {
       printf("%s'%s' no route to '%s'.\n", _eh.Data(),
-	     mLampLink->Identify().Data(), lamp->Identify().Data());;
+             mLampLink->Identify().Data(), lamp->Identify().Data());;
       bWarn = false;
     }
   }

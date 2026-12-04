@@ -508,7 +508,7 @@ void tringula(Int_t mode=2, Int_t faces_per_patch=512)
   tringu_tester->SetTringula(tringobj);
 
   CREATE_ATT_GLASS(tricam_spiritio, TringuObserverSpiritio, tspupil, SetDefaultSpiritio,
-		   "TringuObserverSpiritio", "Default Spiritio");
+                   "TringuObserverSpiritio", "Default Spiritio");
   tricam_spiritio->GetCamera()->RotateLF(3, 1, TMath::Pi()/8);
   tricam_spiritio->SetTringuCam(tricam);
 

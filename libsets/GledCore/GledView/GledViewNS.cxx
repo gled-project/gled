@@ -30,7 +30,7 @@ Int_t GledViewNS::LoadSoSet(const TString& lib_set)
   Int_t ret = GledNS::LoadSo(libname.Data());
   if(ret) {
     ISmess(GForm("GledViewNS::LoadSoSet loading %s as %s returned %d",
-		 lib_set.Data(), libname.Data(), ret));
+                 lib_set.Data(), libname.Data(), ret));
   }
   if(ret < 0) return ret;
   return InitSoSet(lib_set);
@@ -43,7 +43,7 @@ Int_t GledViewNS::InitSoSet(const TString& lib_set)
     long* p2foo = (long*) GledNS::FindSymbol(cmd);
     if(!p2foo) {
       ISerr(GForm("GledViewNS::InitSoSet can't find %s. Safr!",
-		  cmd.Data()));
+                  cmd.Data()));
       return 2;
     }
     void (*foo)() = (void(*)())(*p2foo);
@@ -54,10 +54,10 @@ Int_t GledViewNS::InitSoSet(const TString& lib_set)
     long* p2foo = (long*) GledNS::FindSymbol(cmd);
     if(!p2foo) {
       ISmess(GForm("GledViewNS::InitSoSet no user initialization for %s.",
-		   lib_set.Data()));
+                   lib_set.Data()));
     } else {
       ISmess(GForm("GledViewNS::InitSoSet execing user initialization for %s.",
-		   lib_set.Data()));
+                   lib_set.Data()));
       void (*foo)() = (void(*)())(*p2foo);
       foo();
     }
@@ -72,16 +72,16 @@ void GledViewNS::BootstrapViewSet(LID_t lid, const TString& libset)
   GledNS::LibSetInfo* gns_lsi = GledNS::FindLibSetInfo(lid);
   if(gns_lsi == 0) {
     ISerr(GForm("GledViewNS::BootstrapViewSet %s(id=%u) not loaded ...",
-		libset.Data(), lid));
+                libset.Data(), lid));
     return;
   }
   if(gns_lsi->fViewPart != 0) {
     ISwarn(GForm("GledViewNS::BootstrapViewSet %s(id=%u) already loaded ...",
-		 libset.Data(), lid));
+                 libset.Data(), lid));
     return;
   }
   ISmess(GForm("GledViewNS::BootstrapViewSet installing %s(id=%u) ...",
-	       libset.Data(), lid));
+               libset.Data(), lid));
 
   gns_lsi->fViewPart = new LibSetInfo();
   // Init deps as well ... loaded by link-time dependence
@@ -95,8 +95,8 @@ void GledViewNS::BootstrapViewSet(LID_t lid, const TString& libset)
     if(dlsi->fViewPart == 0) {
       Int_t ini = InitSoSet(*dep);
       if(ini) {
-	ISerr("GledViewNS::BootstrapViewSet initialisation of dependency failed. Aborting.");
-	return;
+        ISerr("GledViewNS::BootstrapViewSet initialisation of dependency failed. Aborting.");
+        return;
       }
     }
     ++dep;
@@ -146,10 +146,10 @@ namespace
 
 GledViewNS::WeedInfo*
 GledViewNS::ClassInfo::FindWeedInfo(const TString& name, bool recurse,
-				    GledNS::ClassInfo* true_class)
+                                    GledNS::ClassInfo* true_class)
 {
   lpWeedInfo_i i = std::find_if(fWeedList.begin(), fWeedList.end(),
-			   infobase_name_eq(name));
+                           infobase_name_eq(name));
   if(i != fWeedList.end()) return *i;
   if(recurse && true_class != 0) {
     GledNS::ClassInfo* p = true_class->GetParentCI();

@@ -158,20 +158,20 @@ void LegendreCoefs::ReadEgmFile(const TString& egm, Int_t l_max)
       Double_t cos_in, sin_in;
 
       if (fscanf(fp, "%d %d %lf %lf", &l_in, &m_in, &cos_in, &sin_in) != 4 ||
-	  l_in != l || m_in != m)
+          l_in != l || m_in != m)
       {
-	fclose(fp);
-	throw _eh + GForm("Failed at reading l=%d, m=%d.", l, m);
+        fclose(fp);
+        throw _eh + GForm("Failed at reading l=%d, m=%d.", l, m);
       }
 
       if (m == 0)
       {
-	mC[idx] = cos_in;
+        mC[idx] = cos_in;
       }
       else
       {
-	mC[idx - m] = sin_in;
-	mC[idx + m] = cos_in;
+        mC[idx - m] = sin_in;
+        mC[idx + m] = cos_in;
       }
     }
   }
@@ -246,29 +246,29 @@ void LegendreCoefs::EvalMulti(MultiEval& me, Int_t l_max) const
 
       for (Int_t i = n1; i < n2; ++i)
       {
-	const Int_t    ii       = me.fIdcs[i];
-	const Double_t phi      = me.fPhis[ii];
-	const Double_t cos_mphi = TMath::Cos(m * phi);
-	const Double_t sin_mphi = TMath::Sin(m * phi);
+        const Int_t    ii       = me.fIdcs[i];
+        const Double_t phi      = me.fPhis[ii];
+        const Double_t cos_mphi = TMath::Cos(m * phi);
+        const Double_t sin_mphi = TMath::Sin(m * phi);
 
-	if (phi > 0)
-	{
-	  for (Int_t l = m; l <= l_max; ++l)
-	  {
-	    me.fMVec[ii] += sum_m(l, m, cos_mphi, sin_mphi) * mvals[l];
-	  }
-	}
-	else
-	{
-	  for (Int_t l = m; l <= l_max; ++l)
-	  {
-	    const Double_t val = sum_m(l, m, cos_mphi, sin_mphi) * mvals[l];
-	    if (l % 2 == 0)
-	      me.fMVec[ii] += val;
-	    else
-	      me.fMVec[ii] -= val;
-	  }
-	}
+        if (phi > 0)
+        {
+          for (Int_t l = m; l <= l_max; ++l)
+          {
+            me.fMVec[ii] += sum_m(l, m, cos_mphi, sin_mphi) * mvals[l];
+          }
+        }
+        else
+        {
+          for (Int_t l = m; l <= l_max; ++l)
+          {
+            const Double_t val = sum_m(l, m, cos_mphi, sin_mphi) * mvals[l];
+            if (l % 2 == 0)
+              me.fMVec[ii] += val;
+            else
+              me.fMVec[ii] -= val;
+          }
+        }
       }
     }
   }
@@ -277,8 +277,8 @@ void LegendreCoefs::EvalMulti(MultiEval& me, Int_t l_max) const
 //==============================================================================
 
 void LegendreCoefs::MakeRandomSamplingHisto(Int_t max_l, Int_t n_samples,
-					    const TString& canvas_name,
-					    const TString& canvas_title)
+                                            const TString& canvas_name,
+                                            const TString& canvas_title)
 {
   TRandom3 rnd(0);
 
@@ -300,8 +300,8 @@ void LegendreCoefs::MakeRandomSamplingHisto(Int_t max_l, Int_t n_samples,
 }
 
 void LegendreCoefs::MakeThetaGraph(Int_t max_l, Double_t phi, Int_t n_div,
-				   const TString& canvas_name,
-				   const TString& canvas_title)
+                                   const TString& canvas_name,
+                                   const TString& canvas_title)
 {
   TGraph *g = new TGraph(n_div + 1);
 

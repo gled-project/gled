@@ -13,7 +13,7 @@ namespace gled {
 
 class Fl_Vector3 : public Fl_Group {
 protected:
-  Fl_Value_Input*	mP[3];
+  Fl_Value_Input*       mP[3];
 
 public:
   Fl_Vector3(int x, int y, int w,int h, const char* l=0);

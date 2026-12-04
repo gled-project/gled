@@ -12,18 +12,18 @@
 
 namespace gled {
 
-typedef std::map<ZHisto*, ZHistoDir*>		mHisto2ZHistoDir_t;
-typedef std::map<ZHisto*, ZHistoDir*>::iterator	mHisto2ZHistoDir_i;
+typedef std::map<ZHisto*, ZHistoDir*>           mHisto2ZHistoDir_t;
+typedef std::map<ZHisto*, ZHistoDir*>::iterator mHisto2ZHistoDir_i;
 
 // ?? Should subclass SaturnService
 
 class ZHistoManager : public TFile {
 private:
-  mHisto2ZHistoDir_t	mHisto2HistoDir;
+  mHisto2ZHistoDir_t    mHisto2HistoDir;
 
 public:
   ZHistoManager(const char* fname, Option_t* option="",
-		const char* ftitle="", Int_t compress = 1);
+                const char* ftitle="", Int_t compress = 1);
   virtual ~ZHistoManager();
 
   void RegisterGroup(ZHisto *n, const Text_t* group);

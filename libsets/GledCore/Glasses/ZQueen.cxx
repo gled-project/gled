@@ -387,7 +387,7 @@ ID_t ZQueen::CheckIn(ZGlass* lens)
     ISerr(_eh + "enlightenment failed: " + exc);
     // THIS INDICATES A SERIOUS BUG: fail miseribly.
     fprintf(stderr, "%s detected inconsistency in Saturn ID management (%s). "
-	    "Stopping server.\n", _eh.Data(), exc.Data());
+            "Stopping server.\n", _eh.Data(), exc.Data());
     mSaturn->Shutdown();
     throw;
   }
@@ -406,23 +406,23 @@ void ZQueen::DepCheckMIR(ZMIR& mir)
   if(mir.fBeta) {
     if(! DependsOn(mir.fBeta->mQueen) && (mir.fAlpha!=this || mir.fBeta!=mir.fBeta->mQueen))
       {
-	if(bFollowDeps) {
-	  // !!!! missing code to add the dependency etc.
-	} else {
-	  throw _eh + GForm("beta '%s', id=%d: dependency check failed.",
-			    mir.fBeta->GetName(), mir.fBetaID);
-	}
+        if(bFollowDeps) {
+          // !!!! missing code to add the dependency etc.
+        } else {
+          throw _eh + GForm("beta '%s', id=%d: dependency check failed.",
+                            mir.fBeta->GetName(), mir.fBetaID);
+        }
       }
   }
   if(mir.fGamma) {
     if(! DependsOn(mir.fGamma->mQueen) && (mir.fAlpha!=this || mir.fGamma!=mir.fGamma->mQueen))
       {
-	if(bFollowDeps) {
-	  // !!!! missing code to add the dependency etc.
-	} else {
-	  throw _eh + GForm("gamma '%s', id=%d: dependency check failed.",
-			    mir.fGamma->GetName(), mir.fGammaID);
-	}
+        if(bFollowDeps) {
+          // !!!! missing code to add the dependency etc.
+        } else {
+          throw _eh + GForm("gamma '%s', id=%d: dependency check failed.",
+                            mir.fGamma->GetName(), mir.fGammaID);
+        }
       }
   }
 }
@@ -486,9 +486,9 @@ void ZQueen::BlessMIR(ZMIR& mir)
     }
     for(int i=0; i<2; ++i) {
       if(fs[i] != 0) {
-	result |= fs[i]->FilterMIR(mir);
-	if(mAlignment == A_Good && result & ZMirFilter::R_Allow) return;
-	if(mAlignment == A_Evil && result & ZMirFilter::R_Deny)  break;
+        result |= fs[i]->FilterMIR(mir);
+        if(mAlignment == A_Good && result & ZMirFilter::R_Allow) return;
+        if(mAlignment == A_Evil && result & ZMirFilter::R_Deny)  break;
       }
     }
   }
@@ -536,7 +536,7 @@ ZGlass* ZQueen::instantiate(FID_t fid, const Text_t* name, const Text_t* title)
 }
 
 ID_t ZQueen::InstantiateWAttach(LID_t new_lid, CID_t new_cid,
-				const Text_t* name, const Text_t* title)
+                                const Text_t* name, const Text_t* title)
 {
   // PostMIR version.
   // Instantiates a glass of FID(lid, cid) and attaches it to attach_to
@@ -748,23 +748,23 @@ void ZQueen::put_lens_to_purgatory(ZGlass* lens)
       ZGlass* ref = i->first;
       Int_t n, nold = i->second;
       {
-	GLensWriteHolder reflens_wrlck(ref);
-	n = ref->RemoveReferencesTo(lens); // calls DecRefCount()
+        GLensWriteHolder reflens_wrlck(ref);
+        n = ref->RemoveReferencesTo(lens); // calls DecRefCount()
       }
       if(n != nold) {
-	ISwarn(_eh + "remaining reference from " + ref->Identify() +
-	       " to " + lens->Identify() + ".");
-	lens->mReverseRefs.erase(i);
-	continue;
+        ISwarn(_eh + "remaining reference from " + ref->Identify() +
+               " to " + lens->Identify() + ".");
+        lens->mReverseRefs.erase(i);
+        continue;
       }
       // printf("Removing refs to %s from %s.\n", lens->Identify().Data(), ref->Identify().Data());
     }
     if(lens->mRefCount != 0) {
       ISerr(_eh + "ref-count not zero after enforced reverse refs removal.");
       ISerr(GForm("%s %s  RC=%d, MRC=%d, SRC=%d, FRC=%d\n",
-		  _eh.Data(), lens->Identify().Data(),
-		  lens->mRefCount, lens->mMoonRefCount,
-		  lens->mSunRefCount, lens->mFireRefCount));
+                  _eh.Data(), lens->Identify().Data(),
+                  lens->mRefCount, lens->mMoonRefCount,
+                  lens->mSunRefCount, lens->mFireRefCount));
     }
   }
 
@@ -842,14 +842,14 @@ void ZQueen::PutListElementsToPurgatory(AList* list)
     ZGlass* lens = *i;
     if(lens->mQueen == this  &&  lens != this) {
       {
-	GMutexHolder lensreadlock(lens->mReadMutex);
-	hpZGlass2UInt_i i = lens->mReverseRefs.find(list);
-	// Elements can appear in a list several times.
-	if(i != lens->mReverseRefs.end()) {
-	  list->ZGlass::remove_references_to(lens);
-	  lens->dec_ref_count(i, i->second);
-	  lens->mReverseRefs.erase(i);
-	}
+        GMutexHolder lensreadlock(lens->mReadMutex);
+        hpZGlass2UInt_i i = lens->mReverseRefs.find(list);
+        // Elements can appear in a list several times.
+        if(i != lens->mReverseRefs.end()) {
+          list->ZGlass::remove_references_to(lens);
+          lens->dec_ref_count(i, i->second);
+          lens->mReverseRefs.erase(i);
+        }
       }
       put_lens_to_purgatory(lens);
     } else {
@@ -880,8 +880,8 @@ void ZQueen::PutLensToVoid(ID_t lens_id)
       GMutexHolder refcnt_lck(mSubjectRefCntMutex);
       QueenIDMap_i i = mIDMap.find(lens_id);
       if(i == mIDMap.end()) {
-	ISerr(_eh + GForm("LensDetails for id=%d (expected as purged) not found in queen's ID map.", lens_id));
-	return;
+        ISerr(_eh + GForm("LensDetails for id=%d (expected as purged) not found in queen's ID map.", lens_id));
+        return;
       }
       assert(i->second->mLens == 0);
       assert(i->second->mState == LS_Purged);
@@ -897,7 +897,7 @@ void ZQueen::PutLensToVoid(ID_t lens_id)
     throw _eh + "lens " + lens->Identify() + " is not my subject.";
 
   // printf("%s %s RC=%d, MRC=%d, SRC=%d, FRC=%d\n", _eh.Data(), lens->Identify().Data(),
-  //	    lens->mRefCount, lens->mMoonRefCount, lens->mSunRefCount, lens->mFireRefCount);
+  //        lens->mRefCount, lens->mMoonRefCount, lens->mSunRefCount, lens->mFireRefCount);
 
   GMutexHolder refcnt_lck(mSubjectRefCntMutex);
 
@@ -916,7 +916,7 @@ void ZQueen::PutLensToVoid(ID_t lens_id)
     GMutex::Lock_e lockp = lens->mReadMutex.TryLock();
     if(lockp != GMutex::ok) {
       ISwarn(_eh + GForm("failed acquiring ReadLock on '%s'. Proceeding anyway.",
-			 lens->GetName()));
+                         lens->GetName()));
     }
     try {
       mSaturn->Endark(lens);
@@ -941,7 +941,7 @@ void ZQueen::PutLensToVoid(ID_t lens_id)
     }
   } else {
     ISdebug(0, _eh + GForm("EyeRefCount=%d for %s. Making a zombie.",
-			   lens->mEyeRefCount, lens->Identify().Data()));
+                           lens->mEyeRefCount, lens->Identify().Data()));
     mZombies.push_back(lens);
   }
 
@@ -1037,9 +1037,9 @@ void ZQueen::remove_lenses(AList* list, Bool_t recurse, Bool_t syncmode)
       (*i)->mGlassBits |= kDyingBit;
 
       if(recurse) {
-	AList* seclist = dynamic_cast<AList*>(*i);
-	if(seclist && ! seclist->IsEmpty())
-	  remove_lenses(seclist, true, false);
+        AList* seclist = dynamic_cast<AList*>(*i);
+        if(seclist && ! seclist->IsEmpty())
+          remove_lenses(seclist, true, false);
       }
     }
   }
@@ -1267,9 +1267,9 @@ void ZQueen::UnfoldFrom(ZComet& comet)
       i->second->SetStamps(1);
       mSaturn->Reflect(i->second);
       ins_pos = mIDMap.insert
-	( ins_pos, std::pair<ID_t, LensDetails*>
-	  (i->first, produce_lens_details(i->first, i->second))
-	  );
+        ( ins_pos, std::pair<ID_t, LensDetails*>
+          (i->first, produce_lens_details(i->first, i->second))
+          );
       ++i;
     }
   }
@@ -1431,7 +1431,7 @@ void ZQueen::ListAll()
     ZGlass* l = i->second->mLens;
     if(l != 0) {
       std::cout <<"ID="<< i->first <<": "<< l->GetName() <<
-	"["<< l->VGlassInfo()->fName <<"]\n";
+        "["<< l->VGlassInfo()->fName <<"]\n";
     } else {
       std::cout <<"ID="<< i->first <<": <reserved>\n";
     }

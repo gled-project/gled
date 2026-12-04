@@ -15,7 +15,7 @@ private:
   void _init();
 
 protected:
-  Scene*	mScene;
+  Scene*        mScene;
 
 public:
   Scene_GL_Rnr(Scene* idol) : ZNode_GL_Rnr(idol), mScene(idol) { _init(); }

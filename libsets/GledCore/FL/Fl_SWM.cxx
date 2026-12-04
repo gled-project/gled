@@ -72,7 +72,7 @@ namespace{
 
 void
 Fl_SWM_Manager::resize_group(Fl_Group* g, int ow, int oh,
-				       int nw, int nh, int nfs)
+                                       int nw, int nh, int nfs)
 {
   // Resizes group from old->new settings.
   // Takes care of certain peculiarities of most (?) Fltk widgets.
@@ -100,20 +100,20 @@ Fl_SWM_Manager::resize_group(Fl_Group* g, int ow, int oh,
       Fl_Widget* w = g->child(i);
       Fl_Group* wg = dynamic_cast<Fl_Group*>(w);
       if(wg) {
-	resize_group(wg, ow, oh, nw, nh, nfs);
+        resize_group(wg, ow, oh, nw, nh, nfs);
       } else {
-	w->resize(w->x()/ow*nw, w->y()/oh*nh, w->w()/ow*nw, w->h()/oh*nh);
-	w->labelsize( foosoo(nfs, ofs, w->labelsize()) );
-	if(Fl_Browser_* cw = dynamic_cast<Fl_Browser_*>(w))
-	  cw->textsize( foosoo(nfs, ofs, cw->textsize()) );
-	else if(Fl_Input_* cw = dynamic_cast<Fl_Input_*>(w))
-	  cw->textsize( foosoo(nfs, ofs, cw->textsize()) );
-	else if(Fl_Menu_* cw = dynamic_cast<Fl_Menu_*>(w))
-	  cw->textsize( foosoo(nfs, ofs, cw->textsize()) );
-	else if(Fl_Value_Input* cw = dynamic_cast<Fl_Value_Input*>(w))
-	  cw->textsize( foosoo(nfs, ofs, cw->textsize()) );
-	else if(Fl_Value_Output* cw = dynamic_cast<Fl_Value_Output*>(w))
-	  cw->textsize( foosoo(nfs, ofs, cw->textsize()) );
+        w->resize(w->x()/ow*nw, w->y()/oh*nh, w->w()/ow*nw, w->h()/oh*nh);
+        w->labelsize( foosoo(nfs, ofs, w->labelsize()) );
+        if(Fl_Browser_* cw = dynamic_cast<Fl_Browser_*>(w))
+          cw->textsize( foosoo(nfs, ofs, cw->textsize()) );
+        else if(Fl_Input_* cw = dynamic_cast<Fl_Input_*>(w))
+          cw->textsize( foosoo(nfs, ofs, cw->textsize()) );
+        else if(Fl_Menu_* cw = dynamic_cast<Fl_Menu_*>(w))
+          cw->textsize( foosoo(nfs, ofs, cw->textsize()) );
+        else if(Fl_Value_Input* cw = dynamic_cast<Fl_Value_Input*>(w))
+          cw->textsize( foosoo(nfs, ofs, cw->textsize()) );
+        else if(Fl_Value_Output* cw = dynamic_cast<Fl_Value_Output*>(w))
+          cw->textsize( foosoo(nfs, ofs, cw->textsize()) );
       }
     }
     g->init_sizes();
@@ -216,7 +216,7 @@ void Fl_SWM_Manager::prepare_group(Fl_Group* g)
 }
 
 void Fl_SWM_Manager::resize_window(Fl_Window* w, int ow, int oh,
-					      int nw, int nh, int nfs)
+                                              int nw, int nh, int nfs)
 {
   // Resizes window from old character width/height to the new one
   //w->size_range(0,0,4096,4096);
@@ -263,7 +263,7 @@ void Fl_SWM_Manager::try_sizes()
   bu_width = ctr_width; bu_height = ctr_height; bu_fs = ctr_fs;
   bu_w = ctr_w; bu_h = ctr_h;
   ctr_w     = (int) wWSkip->value();
-  ctr_h	    = (int) wHSkip->value();
+  ctr_h     = (int) wHSkip->value();
   ctr_fs    = (int) wFontSize->value();
   ctr_width = calc_width(wCtrl, ctr_w, ctr_fs);
   ctr_height = ctr_fs + ctr_h;

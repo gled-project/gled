@@ -32,20 +32,20 @@ private:
   void _init();
 
 protected:
-  Eye*		mEye;		// X{g}
+  Eye*          mEye;           // X{g}
 
-  TString	mRnrName;	// X{RGs}
-  Bool_t	bUseOwnRnrs;	// X{gs} True for all but GL
+  TString       mRnrName;       // X{RGs}
+  Bool_t        bUseOwnRnrs;    // X{gs} True for all but GL
 
-  UInt_t	mRnrCount;	// X{g}
-  Bool_t	bDryRun;	// X{gs} Don't render, create Rnrs
+  UInt_t        mRnrCount;      // X{g}
+  Bool_t        bDryRun;        // X{gs} Don't render, create Rnrs
 
-  Int_t		mMaxDepth;	// X{gs} Max render level
+  Int_t         mMaxDepth;      // X{gs} Max render level
 
   //----------------------------------------------------------------
   // PositionMatrix stack & viewing transforms
 
-  std::list<PMSEntry*> mPMStack;	// X{r}
+  std::list<PMSEntry*> mPMStack;        // X{r}
   PMSEntry        mBotPMSE;
 
   ZTrans*         mCamFixTrans;  // X{gs} Transformation from camera to camera-base.
@@ -54,8 +54,8 @@ protected:
   ZTrans*         mProjBase;     // X{gs} Projection matrix before cam applied.
   ZTrans*         mProjMatrix;   // X{gs} Projection matrix after cam.
 
-  Int_t	          mWidth;        // X{g}
-  Int_t	          mHeight;       // X{g}
+  Int_t           mWidth;        // X{g}
+  Int_t           mHeight;       // X{g}
   Float_t         mAspect;       // X{g}
   Float_t         mZFov;         // X{g}
   Float_t         mNearClip;     // X{gs}
@@ -238,7 +238,7 @@ public:
   void PushPM(PMSEntry& pmse) { pmse.fPrev = mPMStack.back(); mPMStack.push_back(&pmse); }
   void PopPM()                { mPMStack.pop_back(); }
 
-  PMSEntry& TopPM() 	{ return *mPMStack.back(); }
+  PMSEntry& TopPM()     { return *mPMStack.back(); }
   ZNode*    TopPMNode() { return  mPMStack.back()->fNode; }
 
   int  SizePM()  { return mPMStack.size(); }

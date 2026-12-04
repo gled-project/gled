@@ -1,18 +1,18 @@
 //----------------------------------------------------------------------
 
 /*
- *	OPCODE - Optimized Collision Detection
- *	Copyright (C) 2001 Pierre Terdiman
- *	Homepage: http://www.codercorner.com/Opcode.htm
+ *      OPCODE - Optimized Collision Detection
+ *      Copyright (C) 2001 Pierre Terdiman
+ *      Homepage: http://www.codercorner.com/Opcode.htm
  */
 //----------------------------------------------------------------------
 
 //----------------------------------------------------------------------
 /**
- *	Contains code for box pruning.
- *	\file		IceBoxPruning.h
- *	\author		Pierre Terdiman
- *	\date		January, 29, 2000
+ *      Contains code for box pruning.
+ *      \file           IceBoxPruning.h
+ *      \author         Pierre Terdiman
+ *      \date           January, 29, 2000
  */
 //----------------------------------------------------------------------
 

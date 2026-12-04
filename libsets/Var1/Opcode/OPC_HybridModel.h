@@ -1,18 +1,18 @@
 //----------------------------------------------------------------------
 
 /*
- *	OPCODE - Optimized Collision Detection
- *	Copyright (C) 2001 Pierre Terdiman
- *	Homepage: http://www.codercorner.com/Opcode.htm
+ *      OPCODE - Optimized Collision Detection
+ *      Copyright (C) 2001 Pierre Terdiman
+ *      Homepage: http://www.codercorner.com/Opcode.htm
  */
 //----------------------------------------------------------------------
 
 //----------------------------------------------------------------------
 /**
- *	Contains code for hybrid models.
- *	\file		OPC_HybridModel.h
- *	\author		Pierre Terdiman
- *	\date		May, 18, 2003
+ *      Contains code for hybrid models.
+ *      \file           OPC_HybridModel.h
+ *      \author         Pierre Terdiman
+ *      \date           May, 18, 2003
  */
 //----------------------------------------------------------------------
 
@@ -24,21 +24,21 @@
 //! Leaf descriptor
 struct LeafTriangles
 {
-  udword	Data;		//!< Packed data
+  udword        Data;           //!< Packed data
 
   //----------------------------------------------------------------------
   /**
-   *	Gets number of triangles in the leaf.
-   *	\return		number of triangles N, with 0 < N <= 16
+   *    Gets number of triangles in the leaf.
+   *    \return         number of triangles N, with 0 < N <= 16
    */
   //----------------------------------------------------------------------
   udword  GetNbTriangles() const { return (Data & 15)+1; }
 
   //----------------------------------------------------------------------
   /**
-   *	Gets triangle index for this leaf. Indexed model's array of indices
+   *    Gets triangle index for this leaf. Indexed model's array of indices
    *    retrieved with HybridModel::GetIndices()
-   *	\return		triangle index
+   *    \return         triangle index
    */
   //----------------------------------------------------------------------
   udword GetTriangleIndex() const         { return Data>>4; }
@@ -56,56 +56,56 @@ public:
 
   //----------------------------------------------------------------------
   /**
-   *	Builds a collision model.
-   *	\param		create		[in] model creation structure
-   *	\return		true if success
+   *    Builds a collision model.
+   *    \param          create          [in] model creation structure
+   *    \return         true if success
    */
   //----------------------------------------------------------------------
-  override(BaseModel)	bool	Build(const OPCODECREATE& create);
+  override(BaseModel)   bool    Build(const OPCODECREATE& create);
 
   //----------------------------------------------------------------------
   /**
-   *	Gets the number of bytes used by the tree.
-   *	\return		amount of bytes used
+   *    Gets the number of bytes used by the tree.
+   *    \return         amount of bytes used
    */
   //----------------------------------------------------------------------
-  override(BaseModel)	udword	GetUsedBytes() const;
+  override(BaseModel)   udword  GetUsedBytes() const;
 
   //----------------------------------------------------------------------
   /**
-   *	Refits the collision model. This can be used to handle dynamic meshes.
+   *    Refits the collision model. This can be used to handle dynamic meshes.
    *    Usage is:
-   *	1. modify your mesh vertices (keep the topology constant!)
-   *	2. refit the tree (call this method)
-   *	\return		true if success
+   *    1. modify your mesh vertices (keep the topology constant!)
+   *    2. refit the tree (call this method)
+   *    \return         true if success
    */
   //----------------------------------------------------------------------
   override(BaseModel) bool Refit();
 
   //----------------------------------------------------------------------
   /**
-   *	Gets array of triangles.
-   *	\return		array of triangles
+   *    Gets array of triangles.
+   *    \return         array of triangles
    */
   //----------------------------------------------------------------------
   const LeafTriangles* GetLeafTriangles() const { return mTriangles; }
 
   //----------------------------------------------------------------------
   /**
-   *	Gets array of indices.
-   *	\return		array of indices
+   *    Gets array of indices.
+   *    \return         array of indices
    */
   //----------------------------------------------------------------------
   const udword* GetIndices() const { return mIndices; }
 
 private:
-  udword		mNbLeaves;	//!< Number of leaf nodes in the model
-  LeafTriangles*	mTriangles;	//!< Array of mNbLeaves leaf descriptors
-  udword		mNbPrimitives;	//!< Number of primitives in the model
-  udword*		mIndices;	//!< Array of primitive indices
+  udword                mNbLeaves;      //!< Number of leaf nodes in the model
+  LeafTriangles*        mTriangles;     //!< Array of mNbLeaves leaf descriptors
+  udword                mNbPrimitives;  //!< Number of primitives in the model
+  udword*               mIndices;       //!< Array of primitive indices
 
   // Internal methods
-  void	Release();
+  void  Release();
 };
 
 

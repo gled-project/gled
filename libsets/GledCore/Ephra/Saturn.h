@@ -48,55 +48,55 @@ public:
   struct SocketInfo
   {
     enum OtherSide_e { OS_Moon, OS_Eye };  // What on other side ...
-    OtherSide_e	fWhat;
-    ZGlass*	fLensRep;
+    OtherSide_e fWhat;
+    ZGlass*     fLensRep;
 
     SaturnInfo* get_moon() { return (SaturnInfo*)fLensRep; }
-    EyeInfo*	get_eye()  { return (EyeInfo*)fLensRep; }
+    EyeInfo*    get_eye()  { return (EyeInfo*)fLensRep; }
 
     SocketInfo(OtherSide_e w, ZGlass* g) : fWhat(w), fLensRep(g) {}
   };
 
-  typedef std::unordered_map<TSocket*, SocketInfo>	   hSock2SocketInfo_t;
+  typedef std::unordered_map<TSocket*, SocketInfo>         hSock2SocketInfo_t;
   typedef std::unordered_map<TSocket*, SocketInfo>::iterator hSock2SocketInfo_i;
 
   typedef std::multimap<GTime, ZMIR*>           mTime2MIR_t;
   typedef std::multimap<GTime, ZMIR*>::iterator mTime2MIR_i;
 
 protected:
-  GMutex		mIDLock;	// X{r} ... must allow locking to eyez
-  GMutex		mEyeLock;	// sending to eyes
-  GMutex		mMoonLock;	// sending to moons
-  GMutex		mMasterLock;	// sending to master
-  GMutex		mRulingLock;	// Exec in kings & queens
+  GMutex                mIDLock;        // X{r} ... must allow locking to eyez
+  GMutex                mEyeLock;       // sending to eyes
+  GMutex                mMoonLock;      // sending to moons
+  GMutex                mMasterLock;    // sending to master
+  GMutex                mRulingLock;    // Exec in kings & queens
 
-  GSelector		mSelector;	// fd select wrapper for sockets
+  GSelector             mSelector;      // fd select wrapper for sockets
 
-  ZGod*			mGod;		// X{g}
-  ZKing*		mSunKing;	// X{g}
-  ZSunQueen*		mSunQueen;	// X{g}
-  ZKing*		mKing;		// X{g}
-  ZFireKing*		mFireKing;	// X{g}
-  ZFireQueen*		mFireQueen;	// X{g}
-  SaturnInfo*		mSunInfo;	// X{g}
-  SaturnInfo*		mSaturnInfo;	// X{g}
-  bool			bSunAbsolute;	// X{g}
+  ZGod*                 mGod;           // X{g}
+  ZKing*                mSunKing;       // X{g}
+  ZSunQueen*            mSunQueen;      // X{g}
+  ZKing*                mKing;          // X{g}
+  ZFireKing*            mFireKing;      // X{g}
+  ZFireQueen*           mFireQueen;     // X{g}
+  SaturnInfo*           mSunInfo;       // X{g}
+  SaturnInfo*           mSaturnInfo;    // X{g}
+  bool                  bSunAbsolute;   // X{g}
 
-  Int_t			mQueenLoadNum;	// X{gS}
-  GCondition		mQueenLoadCnd;	// X{r}
+  Int_t                 mQueenLoadNum;  // X{gS}
+  GCondition            mQueenLoadCnd;  // X{r}
 
-  Mountain*		mChaItOss;	// X{g}
-  hID2pZGlass_t		mIDHash;
-  hSock2SocketInfo_t	mSock2InfoHash;
-  lpSaturnInfo_t	mMoons;
-  lpEyeInfo_t		mEyes;
-  TServerSocket*	mServerSocket;
+  Mountain*             mChaItOss;      // X{g}
+  hID2pZGlass_t         mIDHash;
+  hSock2SocketInfo_t    mSock2InfoHash;
+  lpSaturnInfo_t        mMoons;
+  lpEyeInfo_t           mEyes;
+  TServerSocket*        mServerSocket;
 
   // Server Thread
-  GThread*		mServerThread;
+  GThread*              mServerThread;
   GThread*              mShutdownThread;
 
-  Bool_t		bAllowMoons;	// X{g}
+  Bool_t                bAllowMoons;    // X{g}
 
 
   // Detached lens threads
@@ -149,7 +149,7 @@ protected:
 
 
   // Saturn services ... preliminary
-  ZHistoManager*	pZHistoManager;
+  ZHistoManager*        pZHistoManager;
 
   static int start_threads(Saturn *saturn);
   int  create_server_socket();
@@ -176,7 +176,7 @@ protected:
   Bool_t IsMoon(SaturnInfo* si);
   void   CopyMoons(lpSaturnInfo_t& list);
 
-  Int_t	SockSuck();	// Called constantly from ServerThread
+  Int_t SockSuck();     // Called constantly from ServerThread
   SaturnInfo* FindRouteTo(SaturnInfo* target);
 
   void AcceptWrapper(TSocket* newsocket);
@@ -184,7 +184,7 @@ protected:
   void finalize_moon_connection(SaturnInfo* si);
   void finalize_eye_connection(EyeInfo* ei);
 
-  Int_t	Manage(TSocket* sock);
+  Int_t Manage(TSocket* sock);
 
 public:
   Saturn();
@@ -193,12 +193,12 @@ public:
   static TString   HandleClientSideSaturnHandshake(TSocket*& socket);
   static TMessage* HandleClientSideMeeConnection(TSocket* socket, ZMirEmittingEntity* mee);
 
-  void	      Create(SaturnInfo* si);
+  void        Create(SaturnInfo* si);
   SaturnInfo* Connect(SaturnInfo* si);
   TSocket*    MakeSocketPairAndAccept(const TString& name);
   void        OpenServerSocket();
-  void	      AllowMoons();
-  void	      Shutdown();
+  void        AllowMoons();
+  void        Shutdown();
 
   void        LockMIRShooters(bool wait_until_queue_empty=false);
   void        UnlockMIRShooters();
@@ -227,33 +227,33 @@ protected:
     mir_rr_info(GCondition* c) : cond(c), mir_rr(0) {}
   };
 
-  typedef std::unordered_map<UInt_t, mir_rr_info>			hReqHandle2MirRRInfo_t;
-  typedef std::unordered_map<UInt_t, mir_rr_info>::iterator	hReqHandle2MirRRInfo_i;
+  typedef std::unordered_map<UInt_t, mir_rr_info>                       hReqHandle2MirRRInfo_t;
+  typedef std::unordered_map<UInt_t, mir_rr_info>::iterator     hReqHandle2MirRRInfo_i;
 
-  hReqHandle2MirRRInfo_t 	mBeamReqHandles;
+  hReqHandle2MirRRInfo_t        mBeamReqHandles;
 
-  GMutex		mBeamReqHandleMutex;
-  UInt_t		mLastBeamReqHandle;
+  GMutex                mBeamReqHandleMutex;
+  UInt_t                mLastBeamReqHandle;
 
   UInt_t    register_mir_result_request(GCondition* cond);
   ZMIR_RR*  query_mir_result(UInt_t req_handle);
-  void	    handle_mir_result(UInt_t req_handle, ZMIR* mirp);
+  void      handle_mir_result(UInt_t req_handle, ZMIR* mirp);
 
-  GThread*		mMIRShootingThread;
-  GCondition		mMIRShootingCnd;
-  GMutex		mMIRShooterRoutingLock;
-  std::list<ZMIR*>		mMIRShootingQueue;
+  GThread*              mMIRShootingThread;
+  GCondition            mMIRShootingCnd;
+  GMutex                mMIRShooterRoutingLock;
+  std::list<ZMIR*>              mMIRShootingQueue;
 
-  GThread*		mDelayedMIRShootingThread;
-  GCondition		mDelayedMIRShootingCnd;
-  mTime2MIR_t		mDelayedMIRShootingQueue;
+  GThread*              mDelayedMIRShootingThread;
+  GCondition            mDelayedMIRShootingCnd;
+  mTime2MIR_t           mDelayedMIRShootingQueue;
 
   void     markup_posted_mir(ZMIR& mir, ZMirEmittingEntity* caller=0);
   void     post_mir(std::unique_ptr<ZMIR>& mir, ZMirEmittingEntity* caller=0);
   void     shoot_mir(std::unique_ptr<ZMIR>& mir, ZMirEmittingEntity* caller,
-		     bool use_own_thread=false);
+                     bool use_own_thread=false);
   void     delayed_shoot_mir(std::unique_ptr<ZMIR>& mir, ZMirEmittingEntity* caller,
-			     const GTime& at_time);
+                             const GTime& at_time);
 
   void     mir_shooter();
   void     delayed_mir_shooter();
@@ -323,8 +323,8 @@ private:
 
   struct new_connection_ti
   {
-    Saturn*		sat;
-    TSocket*		sock;
+    Saturn*             sat;
+    TSocket*            sock;
     new_connection_ti(Saturn* s, TSocket* so) : sat(s), sock(so) {}
   };
 

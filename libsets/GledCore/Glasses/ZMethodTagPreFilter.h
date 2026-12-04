@@ -16,8 +16,8 @@ private:
   void _init();
 
 protected:
-  TString	mTags;		// X{GS} 7 Textor(-width=>20)
-  ZLink<ZMirFilter>	mFilter;	// X{gS} L{}
+  TString       mTags;          // X{GS} 7 Textor(-width=>20)
+  ZLink<ZMirFilter>     mFilter;        // X{gS} L{}
 
 public:
   ZMethodTagPreFilter(const Text_t* n="ZMethodTagPreFilter", const Text_t* t=0) :

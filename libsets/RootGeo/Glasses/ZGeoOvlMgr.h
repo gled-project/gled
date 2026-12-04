@@ -23,10 +23,10 @@ private:
 
   // Overlap import / markup.
 protected:
-  ZColor		mMotherCol;        // X{GSP} 7 ColorButt()
+  ZColor                mMotherCol;        // X{GSP} 7 ColorButt()
   ZColor                mExtrCol;          // X{GSP} 7 ColorButt()
-  ZColor		mOvlpCol1;         // X{GSP} 7 ColorButt()
-  ZColor		mOvlpCol2;         // X{GSP} 7 ColorButt()
+  ZColor                mOvlpCol1;         // X{GSP} 7 ColorButt()
+  ZColor                mOvlpCol2;         // X{GSP} 7 ColorButt()
   ZColor                mPMExtrCol;        // X{GSP} 7 ColorButt()
   ZColor                mPMOvlpCol;        // X{GSP} 7 ColorButt()
   Float_t               mResol;            // X{GS}  7 Value(-range=>[0,100,1,1000], -join=>1)
@@ -47,11 +47,11 @@ public:
 protected:
   ZTrans      get_ztrans(TGeoMatrix* gm);
   Bool_t      locate_first_from_top(TGeoNode* cur_node, TGeoVolume* v,
-				    ZGeoNode* zn, lgn_t& result);
+                                    ZGeoNode* zn, lgn_t& result);
   TString     setup_absolute_matrix(TGeoNode* top_node, TGeoVolume* v,
-				    ZGeoNode* zn);
+                                    ZGeoNode* zn);
   ZGeoNode*   create_standalone_node(const Text_t* n, const Text_t* t,
-				     TGeoNode* gnode=0, TGeoMatrix* gmatrix=0);
+                                     TGeoNode* gnode=0, TGeoMatrix* gmatrix=0);
   void        set_tnode_by_path(TString path, TGeoNode*& gn);
 
 public:

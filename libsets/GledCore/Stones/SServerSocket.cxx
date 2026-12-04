@@ -53,7 +53,7 @@ SServerSocket::SServerSocket(const char *service, Bool_t reuse, Int_t backlog,
   ResetBit(TSocket::kIsUnix);
   if (service && (!gSystem->AccessPathName(service) ||
 #ifndef WIN32
-		  service[0] == '/')) {
+                  service[0] == '/')) {
 #else
     service[0] == '/' || (service[1] == ':' && service[2] == '/'))) {
 #endif

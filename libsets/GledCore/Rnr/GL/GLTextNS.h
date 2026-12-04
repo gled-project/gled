@@ -46,22 +46,22 @@ namespace GLTextNS
 
   Float_t MeasureWidth(FTFont *ftf, const TString& txt);
   Float_t MeasureWidth(FTFont *ftf, const TString& txt,
-			      Float_t& ascent, Float_t& descent);
+                              Float_t& ascent, Float_t& descent);
 
   void RnrTextBar(RnrDriver* rd, const TString& text);
 
   void RnrTextBar(RnrDriver* rd, const TString& text,
-			 BoxSpecs& bs, float zoffset=0);
+                         BoxSpecs& bs, float zoffset=0);
 
   void RnrTextPoly(RnrDriver* rd, const TString& text);
 
   void RnrText(RnrDriver* rd, const TString& text,
-		      int x, int y, float z,
-		      const ZColor* front_col, const ZColor* back_col=0);
+                      int x, int y, float z,
+                      const ZColor* front_col, const ZColor* back_col=0);
 
   void RnrTextAt(RnrDriver* rd, const TString& text,
-			int x, int yrow, float z,
-			const ZColor* front_col, const ZColor* back_col=0);
+                        int x, int yrow, float z,
+                        const ZColor* front_col, const ZColor* back_col=0);
 }
 
 } // endnamespace gled

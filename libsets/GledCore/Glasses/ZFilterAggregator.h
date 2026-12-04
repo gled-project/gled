@@ -17,12 +17,12 @@ private:
   void _init();
 
 protected:
-  Bool_t	bStrongNone;	// X{gS} 7 Bool(-join=>1)
-  Bool_t	bPreemptNone;	// X{gS} 7 Bool()
-  Bool_t	bPreemptAllow;	// X{gS} 7 Bool(-join=>1)
-  Bool_t	bPreemptDeny;	// X{gS} 7 Bool()
+  Bool_t        bStrongNone;    // X{gS} 7 Bool(-join=>1)
+  Bool_t        bPreemptNone;   // X{gS} 7 Bool()
+  Bool_t        bPreemptAllow;  // X{gS} 7 Bool(-join=>1)
+  Bool_t        bPreemptDeny;   // X{gS} 7 Bool()
 
-  ZLink<ZHashList>  mFilters;	// X{gS} L{}
+  ZLink<ZHashList>  mFilters;   // X{gS} L{}
 
 public:
   ZFilterAggregator(const Text_t* n="ZFilterAggregator", const Text_t* t=0) :

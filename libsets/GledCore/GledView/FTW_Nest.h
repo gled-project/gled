@@ -42,40 +42,40 @@ public:
 
 private:
   typedef std::map<FTW::Locator*, std::list<FTW::LocatorConsumer*> > mpLoc2pLCon_t;
-  typedef std::map<FTW::Locator*, std::list<FTW::LocatorConsumer*> >::iterator	mpLoc2pLCon_i;
+  typedef std::map<FTW::Locator*, std::list<FTW::LocatorConsumer*> >::iterator  mpLoc2pLCon_i;
 
   void _build(int w, int h);
   void _finalize_build();
 
 protected:
-  NestInfo*	 mNestInfo;	// X{g}
+  NestInfo*      mNestInfo;     // X{g}
 
-  int		 mW;
+  int            mW;
 
-  FTW::Locator	 mPoint;	// X{r}
-  FTW::Locator	 mMark;		// X{r}
-  FTW::Locator	 mBelowMouse;	// X{r}
-  FTW::Locator*	 mTargetLoc;	// X{r}
-  TargetType_e	 mTargetType;
-  mpLoc2pLCon_t	 mConsumerMap;
+  FTW::Locator   mPoint;        // X{r}
+  FTW::Locator   mMark;         // X{r}
+  FTW::Locator   mBelowMouse;   // X{r}
+  FTW::Locator*  mTargetLoc;    // X{r}
+  TargetType_e   mTargetType;
+  mpLoc2pLCon_t  mConsumerMap;
 
 
-  Fl_Pack*	 wMainPack;
-  Fl_Pack*	 wMenuPack;
-  Fl_Pack*	 wTargetPack;
+  Fl_Pack*       wMainPack;
+  Fl_Pack*       wMenuPack;
+  Fl_Pack*       wTargetPack;
   Fl_ScrollPack* mPack;         // X{g}
 
-  bool		bLinksShown;	// X{g}
-  bool		bCustomWeedsCreated;
-  bool		bAntsReversed;	// X{g}
+  bool          bLinksShown;    // X{g}
+  bool          bCustomWeedsCreated;
+  bool          bAntsReversed;  // X{g}
 
-  MTW_Layout*	pLayout;	// X{g}
-  Fl_Pack*	wMidPack;
-  Fl_Box*	wSepBox;
-  Fl_Box*	wCustomTitle;
-  Fl_Group*	wCustomLabels;
+  MTW_Layout*   pLayout;        // X{g}
+  Fl_Pack*      wMidPack;
+  Fl_Box*       wSepBox;
+  Fl_Box*       wCustomTitle;
+  Fl_Group*     wCustomLabels;
 
-  Fl_Output*	wInfoBar;	// X{g}
+  Fl_Output*    wInfoBar;       // X{g}
 
   void create_custom_weeds();
   void show_custom_weeds();

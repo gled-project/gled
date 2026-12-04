@@ -63,9 +63,9 @@ void RndSMorphCreator::Operate(Operator::Arg* op_arg)
 
       }
       if(res->HasResult()) {
-	ID_t id; *res >> id;
-	if(bReportID)
-	  printf("%sgot id %u, at %p\n", _eh.Data(), id, mSaturn->DemangleID(id));
+        ID_t id; *res >> id;
+        if(bReportID)
+          printf("%sgot id %u, at %p\n", _eh.Data(), id, mSaturn->DemangleID(id));
       }
     } else {
       mSaturn->ShootMIR(mir);

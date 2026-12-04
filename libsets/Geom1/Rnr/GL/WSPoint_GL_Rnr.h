@@ -14,7 +14,7 @@ class WSPoint_GL_Rnr : public ZNode_GL_Rnr {
 private:
 
 protected:
-  WSPoint*	mWSPoint;
+  WSPoint*      mWSPoint;
 
 public:
   WSPoint_GL_Rnr(WSPoint* idol) : ZNode_GL_Rnr(idol), mWSPoint(idol) {}

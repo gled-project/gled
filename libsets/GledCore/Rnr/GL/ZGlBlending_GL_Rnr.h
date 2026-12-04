@@ -15,7 +15,7 @@ private:
   void _init();
 
 protected:
-  ZGlBlending*	mZGlBlending;
+  ZGlBlending*  mZGlBlending;
 
 public:
   ZGlBlending_GL_Rnr(ZGlBlending* idol) : ZRnrModBase_GL_Rnr(idol), mZGlBlending(idol) {}

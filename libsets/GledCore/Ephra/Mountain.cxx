@@ -100,32 +100,32 @@ namespace
 
     MountainThread* mt = (MountainThread*) GThread::Self();
     fprintf(stderr, "thread id=%d name='%s' state=%s.\n", mt->GetIndex(), mt->GetName(),
-	    GThread::RunningStateName(mt->GetRunningState()));
+            GThread::RunningStateName(mt->GetRunningState()));
 
     switch (sig->fSignal)
     {
       case GThread::SigILL:
-	fprintf(stderr, "Illegal instruction.\n");
-	break;
+        fprintf(stderr, "Illegal instruction.\n");
+        break;
       case GThread::SigBUS:
-	fprintf(stderr, "Bus error.\n");
-	break;
+        fprintf(stderr, "Bus error.\n");
+        break;
       case GThread::SigSEGV:
-	fprintf(stderr, "Segmentation violation.\n");
-	break;
+        fprintf(stderr, "Segmentation violation.\n");
+        break;
       case GThread::SigFPE:
-	fprintf(stderr, "Floating-point exception.\n");
-	// The bits are not set ... seems trap setting overrides it.
-	// {
-	//   int foo = fetestexcept(FE_DIVBYZERO | FE_INVALID | FE_OVERFLOW);
-	//   printf(" FE: DIVBYZERO=%d, INVALID=%d, OVERFLOW=%d\n", foo & FE_DIVBYZERO, foo & FE_INVALID, foo & FE_OVERFLOW);
-	// }
-	// Clear excepts - no need.
-	break;
+        fprintf(stderr, "Floating-point exception.\n");
+        // The bits are not set ... seems trap setting overrides it.
+        // {
+        //   int foo = fetestexcept(FE_DIVBYZERO | FE_INVALID | FE_OVERFLOW);
+        //   printf(" FE: DIVBYZERO=%d, INVALID=%d, OVERFLOW=%d\n", foo & FE_DIVBYZERO, foo & FE_INVALID, foo & FE_OVERFLOW);
+        // }
+        // Clear excepts - no need.
+        break;
 
       default:
-	fprintf(stderr, "Unexpected signal %d\n", sig->fSignal);
-	break;
+        fprintf(stderr, "Unexpected signal %d\n", sig->fSignal);
+        break;
     }
 
     gSystem->StackTrace();
@@ -256,14 +256,14 @@ void* Mountain::DancerBeat(DancerInfo* di)
     try
     {
       {
-	GLensWriteHolder wrlck(di->fEventor);
-	di->fEventor->PreBeat(op_arg);
+        GLensWriteHolder wrlck(di->fEventor);
+        di->fEventor->PreBeat(op_arg);
       }
       // Operate this the only method NOT called with write lock.
       di->fEventor->Operate(op_arg);
       {
-	GLensWriteHolder wrlck(di->fEventor);
-	di->fEventor->PostBeat(op_arg);
+        GLensWriteHolder wrlck(di->fEventor);
+        di->fEventor->PostBeat(op_arg);
       }
     }
     catch (Operator::Exception& op_exc)
@@ -361,16 +361,16 @@ void* Mountain::DancerBeat(DancerInfo* di)
       di->fSuspended = true;
       if (op_arg->fSignalSafe)
       {
-	di->fOpArg->fSuspendidor.Unlock();
-	di->fThread->Kill(GThread::SigUSR1);
+        di->fOpArg->fSuspendidor.Unlock();
+        di->fThread->Kill(GThread::SigUSR1);
       } else {
-	di->fOpArg->fSuspendidor.Wait();
-	di->fOpArg->fSuspendidor.Unlock();
+        di->fOpArg->fSuspendidor.Wait();
+        di->fOpArg->fSuspendidor.Unlock();
       }
       // Check again for exit during suspend
       if (di->fShouldExit)
       {
-	return 0;
+        return 0;
       }
     }
     else
@@ -386,19 +386,19 @@ void* Mountain::DancerBeat(DancerInfo* di)
     {
       if (op_arg->fSignalSafe)
       {
-	gSystem->Sleep(UInt_t(sleep_time));
+        gSystem->Sleep(UInt_t(sleep_time));
       }
       else
       {
-	di->fOpArg->fSuspendidor.Lock();
-	di->fSleeping = true;
-	int timed_out = di->fOpArg->fSuspendidor.TimedWait(GTime::MiliSec(sleep_time));
-	di->fSleeping = false;
-	di->fOpArg->fSuspendidor.Unlock();
-	if (!timed_out)
+        di->fOpArg->fSuspendidor.Lock();
+        di->fSleeping = true;
+        int timed_out = di->fOpArg->fSuspendidor.TimedWait(GTime::MiliSec(sleep_time));
+        di->fSleeping = false;
+        di->fOpArg->fSuspendidor.Unlock();
+        if (!timed_out)
         {
-	  goto suspend_exit_check;
-	}
+          goto suspend_exit_check;
+        }
       }
     }
   } // end forever
@@ -431,8 +431,8 @@ void Mountain::Start(Eventor* e, bool suspend_immediately)
   }
 
   GThread* t = new MountainThread("Mountain-DancerBeat",
-				  (GThread_foo) DancerBeat, 0,
-				  true);
+                                  (GThread_foo) DancerBeat, 0,
+                                  true);
   DancerInfo* di = new DancerInfo(t, e, this);
   hOnStage[e] = di;
   t->SetStartArg((void*) di);
@@ -472,7 +472,7 @@ void Mountain::Stop(Eventor* e)
   if(i == hOnStage.end() || i->second==0) {
     hStageLock.Unlock();
     ISerr(GForm("Mountain::Stop ... can't find thread of %s",
-		e->GetName()));
+                e->GetName()));
     return;
   }
   DancerInfo* di = i->second;
@@ -488,7 +488,7 @@ void Mountain::Suspend(Eventor* e)
   if(i == hOnStage.end() || i->second==0) {
     hStageLock.Unlock();
     ISerr(GForm("Mountain::Suspend ... can't find thread of %s",
-		e->GetName()));
+                e->GetName()));
     return;
   }
   hStageLock.Unlock();
@@ -517,7 +517,7 @@ void Mountain::Resume(Eventor* e)
   if(i == hOnStage.end() || i->second==0) {
     hStageLock.Unlock();
     ISerr(GForm("Mountain::Resume ... can't find thread of %s",
-		e->GetName()));
+                e->GetName()));
     return;
   }
   hStageLock.Unlock();
@@ -542,7 +542,7 @@ void Mountain::Cancel(Eventor* e)
   if(i == hOnStage.end() || i->second==0) {
     hStageLock.Unlock();
     ISerr(GForm("Mountain::Cancel ... can't find thread of %s",
-		e->GetName()));
+                e->GetName()));
     return;
   }
   DancerInfo* di = i->second;
@@ -610,7 +610,7 @@ Int_t Mountain::SuspendAll()
     }
   } while(hSuspendCount < n);
   ISmess(GForm("Mountain::SuspendAll success ... %d threads SIGSUSP-ed",
-	       hSuspendCount));
+               hSuspendCount));
   //hSuspendCond.Unlock();
   return 0;
 }
@@ -624,7 +624,7 @@ void Mountain::ResumeAll()
     hSuspendCount--;
     if(i->second->fSuspended) {
       ISmess(GForm("Mountain::RestartAll restarting thread of %s",
-		   i->second->fEventor->GetName()));
+                   i->second->fEventor->GetName()));
       i->second->fSuspended = false;
       i->second->fThread->Kill(GThread::SigUSR2);
     }
@@ -640,7 +640,7 @@ void Mountain::ConsiderSuspend(DancerInfo* di)
   if(bInSuspend) {
     hSuspendCond.Lock(); hSuspendCond.Signal(); hSuspendCond.Unlock();
     ISmess(GForm("Mountain::ConsiderSuspend suspending thread of %s",
-		 di->fEventor->GetName()));
+                 di->fEventor->GetName()));
     di->fSuspended = true;
     di->fThread->Kill(GThread::SigUSR1);
   }
@@ -669,7 +669,7 @@ void Mountain::Shutdown()
     int n = hOnStage.size();
     if(n > 0 && count > 10) {
       for(hEv2DI_i i=hOnStage.begin(); i!=hOnStage.end(); ++i) {
-	i->second->fThread->Cancel();
+        i->second->fThread->Cancel();
       }
     }
     hStageLock.Unlock();

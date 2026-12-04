@@ -1,17 +1,17 @@
 //----------------------------------------------------------------------
 /*
- *	OPCODE - Optimized Collision Detection
- *	Copyright (C) 2001 Pierre Terdiman
- *	Homepage: http://www.codercorner.com/Opcode.htm
+ *      OPCODE - Optimized Collision Detection
+ *      Copyright (C) 2001 Pierre Terdiman
+ *      Homepage: http://www.codercorner.com/Opcode.htm
  */
 //----------------------------------------------------------------------
 
 //----------------------------------------------------------------------
 /**
- *	Contains code for box pruning.
- *	\file		IceBoxPruning.cpp
- *	\author		Pierre Terdiman
- *	\date		January, 29, 2000
+ *      Contains code for box pruning.
+ *      \file           IceBoxPruning.cpp
+ *      \author         Pierre Terdiman
+ *      \date           January, 29, 2000
  */
 //----------------------------------------------------------------------
 
@@ -46,16 +46,16 @@ inline_ void FindRunningIndex(udword& index, float* array, udword* sorted,
     {
       index = (First+last)>>1;
 
-      if (max>array[sorted[index]])	First	= index+1;
-      else				last	= index-1;
+      if (max>array[sorted[index]])     First   = index+1;
+      else                              last    = index-1;
     }
 }
 // ### could be log(n) !
 // and maybe use cmp integers
 
 // InsertionSort has better coherence, RadixSort is better for one-shot queries.
-#define PRUNING_SORTER	RadixSort
-//#define PRUNING_SORTER	InsertionSort
+#define PRUNING_SORTER  RadixSort
+//#define PRUNING_SORTER        InsertionSort
 
 // Static for coherence
 static PRUNING_SORTER* gCompletePruningSorter   = 0;
@@ -63,17 +63,17 @@ static PRUNING_SORTER* gBipartitePruningSorter0 = 0;
 static PRUNING_SORTER* gBipartitePruningSorter1 = 0;
 inline_ PRUNING_SORTER* GetCompletePruningSorter()
 {
-  if (!gCompletePruningSorter)	gCompletePruningSorter = new PRUNING_SORTER;
+  if (!gCompletePruningSorter)  gCompletePruningSorter = new PRUNING_SORTER;
   return gCompletePruningSorter;
 }
 inline_ PRUNING_SORTER* GetBipartitePruningSorter0()
 {
-  if (!gBipartitePruningSorter0)	gBipartitePruningSorter0 = new PRUNING_SORTER;
+  if (!gBipartitePruningSorter0)        gBipartitePruningSorter0 = new PRUNING_SORTER;
   return gBipartitePruningSorter0;
 }
 inline_ PRUNING_SORTER* GetBipartitePruningSorter1()
 {
-  if (!gBipartitePruningSorter1)	gBipartitePruningSorter1 = new PRUNING_SORTER;
+  if (!gBipartitePruningSorter1)        gBipartitePruningSorter1 = new PRUNING_SORTER;
   return gBipartitePruningSorter1;
 }
 void ReleasePruningSorters()
@@ -86,15 +86,15 @@ void ReleasePruningSorters()
 
 //----------------------------------------------------------------------
 /**
- *	Bipartite box pruning. Returns a list of overlapping pairs of
- *	boxes, each box of the pair belongs to a different set.
- *	\param		nb0	[in] number of boxes in the first set
- *	\param		array0	[in] array of boxes for the first set
- *	\param		nb1	[in] number of boxes in the second set
- *	\param		array1	[in] array of boxes for the second set
- *	\param		pairs	[out] array of overlapping pairs
- *	\param		axes	[in] projection order (0,2,1 is often best)
- *	\return		true if success.
+ *      Bipartite box pruning. Returns a list of overlapping pairs of
+ *      boxes, each box of the pair belongs to a different set.
+ *      \param          nb0     [in] number of boxes in the first set
+ *      \param          array0  [in] array of boxes for the first set
+ *      \param          nb1     [in] number of boxes in the second set
+ *      \param          array1  [in] array of boxes for the second set
+ *      \param          pairs   [out] array of overlapping pairs
+ *      \param          axes    [in] projection order (0,2,1 is often best)
+ *      \return         true if success.
  */
 //----------------------------------------------------------------------
 bool Opcode::BipartiteBoxPruning(udword nb0, const AABB** array0,
@@ -114,8 +114,8 @@ bool Opcode::BipartiteBoxPruning(udword nb0, const AABB** array0,
   float* MinPosList1 = new float[nb1];
 
   // 1) Build main lists using the primary axis
-  for (udword i=0;i<nb0;i++)	MinPosList0[i] = array0[i]->GetMin(Axis0);
-  for (udword i=0;i<nb1;i++)	MinPosList1[i] = array1[i]->GetMin(Axis0);
+  for (udword i=0;i<nb0;i++)    MinPosList0[i] = array0[i]->GetMin(Axis0);
+  for (udword i=0;i<nb1;i++)    MinPosList1[i] = array1[i]->GetMin(Axis0);
 
   // 2) Sort the lists
   PRUNING_SORTER* RS0 = GetBipartitePruningSorter0();
@@ -135,7 +135,7 @@ bool Opcode::BipartiteBoxPruning(udword nb0, const AABB** array0,
   {
     Index0 = *Sorted0++;
 
-    while (RunningAddress1<LastSorted1 && MinPosList1[*RunningAddress1]<MinPosList0[Index0])	RunningAddress1++;
+    while (RunningAddress1<LastSorted1 && MinPosList1[*RunningAddress1]<MinPosList0[Index0])    RunningAddress1++;
 
     const udword* RunningAddress2_1 = RunningAddress1;
 
@@ -157,7 +157,7 @@ bool Opcode::BipartiteBoxPruning(udword nb0, const AABB** array0,
   {
     Index0 = *Sorted1++;
 
-    while (RunningAddress0<LastSorted0 && MinPosList0[*RunningAddress0]<=MinPosList1[Index0])	RunningAddress0++;
+    while (RunningAddress0<LastSorted0 && MinPosList0[*RunningAddress0]<=MinPosList1[Index0])   RunningAddress0++;
 
     const udword* RunningAddress2_0 = RunningAddress0;
 
@@ -185,13 +185,13 @@ bool Opcode::BipartiteBoxPruning(udword nb0, const AABB** array0,
 
 //----------------------------------------------------------------------
 /**
- *	Complete box pruning. Returns a list of overlapping pairs of
- *	boxes, each box of the pair belongs to the same set.
- *	\param		nb	[in] number of boxes
- *	\param		array	[in] array of boxes
- *	\param		pairs	[out] array of overlapping pairs
- *	\param		axes	[in] projection order (0,2,1 is often best)
- *	\return		true if success.
+ *      Complete box pruning. Returns a list of overlapping pairs of
+ *      boxes, each box of the pair belongs to the same set.
+ *      \param          nb      [in] number of boxes
+ *      \param          array   [in] array of boxes
+ *      \param          pairs   [out] array of overlapping pairs
+ *      \param          axes    [in] projection order (0,2,1 is often best)
+ *      \return         true if success.
  */
 //----------------------------------------------------------------------
 bool Opcode::CompleteBoxPruning(udword nb, const AABB** array,
@@ -207,11 +207,11 @@ bool Opcode::CompleteBoxPruning(udword nb, const AABB** array,
 
 #ifdef ORIGINAL_VERSION
   // Allocate some temporary data
-  //	float* PosList = new float[nb];
+  //    float* PosList = new float[nb];
   float* PosList = new float[nb+1];
 
   // 1) Build main list using the primary axis
-  for (udword i=0;i<nb;i++)	PosList[i] = array[i]->GetMin(Axis0);
+  for (udword i=0;i<nb;i++)     PosList[i] = array[i]->GetMin(Axis0);
   PosList[nb++] = MAX_FLOAT;
 
   // 2) Sort the list
@@ -255,11 +255,11 @@ bool Opcode::CompleteBoxPruning(udword nb, const AABB** array,
 
 #ifdef JOAKIM
   // Allocate some temporary data
-  //	float* PosList = new float[nb];
+  //    float* PosList = new float[nb];
   float* MinList = new float[nb+1];
 
   // 1) Build main list using the primary axis
-  for (udword i=0;i<nb;i++)	MinList[i] = array[i]->GetMin(Axis0);
+  for (udword i=0;i<nb;i++)     MinList[i] = array[i]->GetMin(Axis0);
   MinList[nb] = MAX_FLOAT;
 
   // 2) Sort the list
@@ -267,8 +267,8 @@ bool Opcode::CompleteBoxPruning(udword nb, const AABB** array,
   udword* Sorted = RS->Sort(MinList, nb+1).GetRanks();
 
   // 3) Prune the list
-  //	const udword* const LastSorted = &Sorted[nb];
-  //	const udword* const LastSorted = &Sorted[nb-1];
+  //    const udword* const LastSorted = &Sorted[nb];
+  //    const udword* const LastSorted = &Sorted[nb-1];
   const udword* RunningAddress = Sorted;
   udword Index0, Index1;
 
@@ -583,15 +583,15 @@ void Opcode::BipartiteBoxPruner::SinglePruning(Container& hits, int l, const AAB
 
 //----------------------------------------------------------------------
 /**
- *	Brute-force bipartite box pruning. Returns a list of
- *	overlapping pairs of boxes, each box of the pair belongs to a
- *	different set.
- *	\param		nb0	[in] number of boxes in the first set
- *	\param		array0	[in] array of boxes for the first set
- *	\param		nb1	[in] number of boxes in the second set
- *	\param		array1	[in] array of boxes for the second set
- *	\param		pairs	[out] array of overlapping pairs
- *	\return		true if success.
+ *      Brute-force bipartite box pruning. Returns a list of
+ *      overlapping pairs of boxes, each box of the pair belongs to a
+ *      different set.
+ *      \param          nb0     [in] number of boxes in the first set
+ *      \param          array0  [in] array of boxes for the first set
+ *      \param          nb1     [in] number of boxes in the second set
+ *      \param          array1  [in] array of boxes for the second set
+ *      \param          pairs   [out] array of overlapping pairs
+ *      \return         true if success.
  */
 //----------------------------------------------------------------------
 bool Opcode::BruteForceBipartiteBoxTest(udword nb0, const AABB** array0,
@@ -606,7 +606,7 @@ bool Opcode::BruteForceBipartiteBoxTest(udword nb0, const AABB** array0,
     {
       for (udword j=0;j<nb1;j++)
         {
-          if (array0[i]->Intersect(*array1[j]))	pairs.AddPair(i, j);
+          if (array0[i]->Intersect(*array1[j])) pairs.AddPair(i, j);
         }
     }
   return true;
@@ -614,25 +614,25 @@ bool Opcode::BruteForceBipartiteBoxTest(udword nb0, const AABB** array0,
 
 //----------------------------------------------------------------------
 /**
- *	Complete box pruning. Returns a list of overlapping pairs of
- *	boxes, each box of the pair belongs to the same set.
- *	\param		nb	[in] number of boxes
- *	\param		array	[in] array of boxes
- *	\param		pairs	[out] array of overlapping pairs
- *	\return		true if success.
+ *      Complete box pruning. Returns a list of overlapping pairs of
+ *      boxes, each box of the pair belongs to the same set.
+ *      \param          nb      [in] number of boxes
+ *      \param          array   [in] array of boxes
+ *      \param          pairs   [out] array of overlapping pairs
+ *      \return         true if success.
  */
 //----------------------------------------------------------------------
 bool Opcode::BruteForceCompleteBoxTest(udword nb, const AABB** array, Pairs& pairs)
 {
   // Checkings
-  if (!nb || !array)	return false;
+  if (!nb || !array)    return false;
 
   // Brute-force n(n-1)/2 overlap tests
   for (udword i=0;i<nb;i++)
     {
       for (udword j=i+1;j<nb;j++)
         {
-          if (array[i]->Intersect(*array[j]))	pairs.AddPair(i, j);
+          if (array[i]->Intersect(*array[j]))   pairs.AddPair(i, j);
         }
     }
   return true;

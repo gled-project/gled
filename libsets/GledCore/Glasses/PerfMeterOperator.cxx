@@ -44,12 +44,12 @@ void PerfMeterOperator::Operate(Operator::Arg* op_arg)
     {
       if (op_arg->fMultix)
       {
-	mTarget->NullMethod();
+        mTarget->NullMethod();
       }
       else
       {
  std::unique_ptr<ZMIR> mir(mTarget->S_NullMethod());
-	send_beam_or_flare(mir);
+        send_beam_or_flare(mir);
       }
       break;
     }
@@ -57,12 +57,12 @@ void PerfMeterOperator::Operate(Operator::Arg* op_arg)
     {
       if (op_arg->fMultix)
       {
-	mTarget->IncCount();
+        mTarget->IncCount();
       }
       else
       {
  std::unique_ptr<ZMIR> mir(mTarget->S_IncCount());
-	send_beam_or_flare(mir);
+        send_beam_or_flare(mir);
       }
       break;
     }
@@ -71,12 +71,12 @@ void PerfMeterOperator::Operate(Operator::Arg* op_arg)
       TVector vec(mVecSize);
       if (op_arg->fMultix)
       {
-	mTarget->AssignVector(vec);
+        mTarget->AssignVector(vec);
       }
       else
       {
  std::unique_ptr<ZMIR> mir(mTarget->S_AssignVector(vec));
-	send_beam_or_flare(mir);
+        send_beam_or_flare(mir);
       }
       break;
     }

@@ -16,7 +16,7 @@ private:
   void _init();
 
 protected:
-  ZGlPerspective*	mZGlPerspective;
+  ZGlPerspective*       mZGlPerspective;
 
   void setup_matrices(RnrDriver* rd, bool push_p);
 

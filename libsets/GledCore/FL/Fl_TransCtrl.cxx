@@ -91,9 +91,9 @@ public:
     if (m_lock)
     {
       if (ev == FL_PUSH)
-	*m_lock = true;
+        *m_lock = true;
       else if (ev == FL_RELEASE)
-	*m_lock = false;
+        *m_lock = false;
     }
 
     return Fl_Value_Input::handle(ev);

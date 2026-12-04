@@ -16,7 +16,7 @@ private:
   void _init();
 
 protected:
-  TernaryTree*	mTT;
+  TernaryTree*  mTT;
   virtual void DrawStep(Turtle& turtle, TwoParam& p, bool);
   virtual void ProcessExpression(bool);
   

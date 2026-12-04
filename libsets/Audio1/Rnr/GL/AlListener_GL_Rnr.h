@@ -16,7 +16,7 @@ private:
   void _init();
 
 protected:
-  AlListener*	mAlListener;
+  AlListener*   mAlListener;
 
 public:
   AlListener_GL_Rnr(AlListener* idol) :

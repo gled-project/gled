@@ -121,8 +121,8 @@ template<typename TT>
 HPoint<TT> HPoint<TT>::Cross(const HPoint<TT>& b) const
 {
   return HPoint<TT>(y * b.z - z * b.y,
-		    z * b.x - x * b.z,
-		    x * b.y - y * b.x);
+                    z * b.x - x * b.z,
+                    x * b.y - y * b.x);
 }
 
 template<typename TT>

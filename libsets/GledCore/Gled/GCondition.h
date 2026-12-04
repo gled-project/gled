@@ -15,17 +15,17 @@ namespace gled {
 class GCondition : public GMutex
 {
 private:
-  pthread_cond_t	mCond;
+  pthread_cond_t        mCond;
 public:
   GCondition(Init_e e=fast);
   ~GCondition();
 
-  Int_t	Wait();
+  Int_t Wait();
   Int_t TimedWait(GTime time);
   Int_t TimedWaitUntil(GTime time);
-  Int_t	Signal();
+  Int_t Signal();
   Int_t Broadcast();
-  Int_t	LockSignal();
+  Int_t LockSignal();
   Int_t LockBroadcast();
 
 #include "GCondition.h7"

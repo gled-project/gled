@@ -17,8 +17,8 @@ protected:
   typedef std::list<FTW_Leaf*>           lpFTW_Leaf_t;
   typedef std::list<FTW_Leaf*>::iterator lpFTW_Leaf_i;
 
-  std::list<FTW_Leaf*>	mLeaves;
-  TimeStamp_t		mLeavesTimeStamp;
+  std::list<FTW_Leaf*>  mLeaves;
+  TimeStamp_t           mLeavesTimeStamp;
 
   void build_leaves(int insert_pos);
   void wipe_leaves();
@@ -31,8 +31,8 @@ protected:
   AList::ElRep gamma_elrep(Ray& ray);
   lpFTW_Leaf_i leaf_pos(AList::ElRep elrep);
 
-  bool			bLeavesCreated;
-  bool			bListExpanded;	// mLeafs shown
+  bool                  bLeavesCreated;
+  bool                  bListExpanded;  // mLeafs shown
 
   // Leaf Designations
   bool                  mLDShow;  // X{gs}
@@ -45,8 +45,8 @@ protected:
 
 public:
   FTW_Branch(FTW_Nest* nest, FTW_Leaf* parent,
-	     OptoStructs::ZGlassImg* img,
-	     bool is_list_member, bool is_link_desc);
+             OptoStructs::ZGlassImg* img,
+             bool is_list_member, bool is_link_desc);
   virtual ~FTW_Branch();
 
   virtual void AbsorbRay(Ray& ray);

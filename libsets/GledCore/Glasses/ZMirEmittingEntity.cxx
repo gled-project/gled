@@ -39,8 +39,8 @@ void ZMirEmittingEntity::AdEnlightenment()
 Bool_t ZMirEmittingEntity::HasIdentity(ZIdentity* ident)
 {
   return ( mPrimaryIdentity == ident ||
-	  (mActiveIdentities != 0 && mActiveIdentities->Has(ident))
-	 );
+          (mActiveIdentities != 0 && mActiveIdentities->Has(ident))
+         );
 }
 
 /**************************************************************************/

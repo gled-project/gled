@@ -17,12 +17,12 @@ private:
   void _init();
 
 protected:
-  Float_t	mULen;		// X{GS}  7 Value(-range=>[0,1000, 1,1000], -join=>1)
-  Float_t	mVLen;		// X{GS}  7 Value(-range=>[0,1000, 1,1000])
-  Short_t	mUStrips;	// X{GS}  7 Value(-range=>[0,10000,1], -join=>1)
-  Short_t	mVStrips;	// X{GS}  7 Value(-range=>[0,10000,1])
-  Float_t	mWidth;		// X{GS}  7 Value(-range=>[0,128,1,100])
-  ZColor	mColor;		// X{PGS} 7 ColorButt()
+  Float_t       mULen;          // X{GS}  7 Value(-range=>[0,1000, 1,1000], -join=>1)
+  Float_t       mVLen;          // X{GS}  7 Value(-range=>[0,1000, 1,1000])
+  Short_t       mUStrips;       // X{GS}  7 Value(-range=>[0,10000,1], -join=>1)
+  Short_t       mVStrips;       // X{GS}  7 Value(-range=>[0,10000,1])
+  Float_t       mWidth;         // X{GS}  7 Value(-range=>[0,128,1,100])
+  ZColor        mColor;         // X{PGS} 7 ColorButt()
 
 public:
   Rect(const Text_t* n="Rect", const Text_t* t=0) : ZNode(n,t) { _init(); }

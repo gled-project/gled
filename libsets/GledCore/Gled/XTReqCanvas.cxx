@@ -39,7 +39,7 @@ void XTReqCanvas::Act()
 }
 
 TCanvas* XTReqCanvas::Request(const char* name, const char* title,
-			      int w, int h, int npx, int npy)
+                              int w, int h, int npx, int npy)
 {
   std::unique_ptr<XTReqCanvas> creq(new XTReqCanvas(name, title, w, h, npx, npy));
   creq->ShootRequestAndWait();

@@ -14,7 +14,7 @@ namespace gled {
 class Fl_TransPosCtrl : public Fl_Group
 {
 protected:
-  Fl_Value_Input*	mP[3];
+  Fl_Value_Input*       mP[3];
 
 public:
   Fl_TransPosCtrl(int x, int y, int w,int h, const char* l=0);
@@ -33,7 +33,7 @@ public:
 class Fl_TransRotCtrl : public Fl_Group
 {
 protected:
-  Fl_Value_Input*	mP[3];
+  Fl_Value_Input*       mP[3];
   bool                  mLock;
 
   static const double sD2R, sR2D;

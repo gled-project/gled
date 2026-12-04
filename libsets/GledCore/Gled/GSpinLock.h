@@ -24,7 +24,7 @@ protected:
  #ifdef __APPLE__
   OSSpinLock            mSpinLock;
  #else
-  pthread_spinlock_t	mSpinLock;
+  pthread_spinlock_t    mSpinLock;
  #endif
 
 public:

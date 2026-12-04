@@ -135,28 +135,28 @@ public:
   };
 
 private:
-  void		_init();
+  void          _init();
 
 protected:
-  Saturn*	mSaturn;	//! X{g}
-  ZQueen*	mQueen;		//! X{g}
+  Saturn*       mSaturn;        //! X{g}
+  ZQueen*       mQueen;         //! X{g}
 
-  UInt_t	mGlassBits;	//  X{g}
-  TString	mName;		//  X{RGE} 7 Textor()
-  TString	mTitle;		//  X{RGE} 7 Textor()
-  ID_t		mSaturnID;	//  X{G}   7 ValOut(-range=>[0,MAX_ID,1], -width=>10)
+  UInt_t        mGlassBits;     //  X{g}
+  TString       mName;          //  X{RGE} 7 Textor()
+  TString       mTitle;         //  X{RGE} 7 Textor()
+  ID_t          mSaturnID;      //  X{G}   7 ValOut(-range=>[0,MAX_ID,1], -width=>10)
   ZLink<ZMirFilter> mGuard;     //  X{E} L{}
 
-  Bool_t	bMIRActive;	//  X{GS} 7 BoolOut(-join=>1)
-  Bool_t	bAcceptRefs;	//  X{GS} 7 BoolOut()
+  Bool_t        bMIRActive;     //  X{GS} 7 BoolOut(-join=>1)
+  Bool_t        bAcceptRefs;    //  X{GS} 7 BoolOut()
 
   hpZGlass2UInt_t mReverseRefs; //! lenses that reference *this*
   void dec_ref_count(hpZGlass2UInt_i& i, UInt_t n);
-  UInt_t	mRefCount;	//! X{G}  7 ValOut(-width=>4, -join=>1)
-  UInt_t	mMoonRefCount;	//! X{G}  7 ValOut(-width=>4)
-  UInt_t	mSunRefCount;	//! X{G}  7 ValOut(-width=>4, -join=>1)
-  UInt_t	mFireRefCount;	//! X{G}  7 ValOut(-width=>4)
-  UInt_t	mEyeRefCount;	//!
+  UInt_t        mRefCount;      //! X{G}  7 ValOut(-width=>4, -join=>1)
+  UInt_t        mMoonRefCount;  //! X{G}  7 ValOut(-width=>4)
+  UInt_t        mSunRefCount;   //! X{G}  7 ValOut(-width=>4, -join=>1)
+  UInt_t        mFireRefCount;  //! X{G}  7 ValOut(-width=>4)
+  UInt_t        mEyeRefCount;   //!
 
   void queen_check_in(ZGlass* l);
   void set_link_or_die(ZGlass*& link, ZGlass* new_val, FID_t fid);
@@ -187,9 +187,9 @@ public:
 
 protected:
   // Handlers of lens-state change notfications ... called from Saturn/Queen
-  virtual void AdEnlightenment() {}	// called by Saturn on Enlight
-  virtual void AdEndarkenment() {}	// called by Saturn on Endark
-  virtual void AdUnfoldment() {}	// called by Queen after comet unpacking
+  virtual void AdEnlightenment() {}     // called by Saturn on Enlight
+  virtual void AdEndarkenment() {}      // called by Saturn on Endark
+  virtual void AdUnfoldment() {}        // called by Queen after comet unpacking
 
   // MIR stuff
   enum MirComponents_e {
@@ -207,8 +207,8 @@ protected:
   void  warn_caller(const TString& warning);
 
   // TimeStaps
-  TimeStamp_t	 mTimeStamp;	   //! X{GS} TimeStamp of last change
-  TimeStamp_t	 mStampReqTring;   //! X{GS} TimeStamp of last change that requires retriangulation
+  TimeStamp_t    mTimeStamp;       //! X{GS} TimeStamp of last change
+  TimeStamp_t    mStampReqTring;   //! X{GS} TimeStamp of last change that requires retriangulation
 
 public:
 

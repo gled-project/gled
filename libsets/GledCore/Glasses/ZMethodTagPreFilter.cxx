@@ -36,12 +36,12 @@ ZMirFilter::Result_e ZMethodTagPreFilter::FilterMIR(ZMIR& mir)
     GledNS::MethodInfo* mi = ci->FindMethodInfo(mir.fMid);
     for(lStr_i i=tags.begin(); i!=tags.end(); ++i) {
       for(lStr_i j=mi->fTags.begin(); j!=mi->fTags.end(); ++j) {
-	if(*i == *j) {
-	  if(mFilter != 0)
-	    return mFilter->FilterMIR(mir);
-	  else
-	    return PARENT_GLASS::FilterMIR(mir);
-	}
+        if(*i == *j) {
+          if(mFilter != 0)
+            return mFilter->FilterMIR(mir);
+          else
+            return PARENT_GLASS::FilterMIR(mir);
+        }
       }
     }
   }

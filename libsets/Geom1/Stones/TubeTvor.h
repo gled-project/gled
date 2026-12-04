@@ -14,27 +14,27 @@ class TubeTvor
 public:
 
   struct RingInfo {
-    Int_t	fIndex;
-    Int_t	fNVert;
-    Bool_t	fDrawP;
+    Int_t       fIndex;
+    Int_t       fNVert;
+    Bool_t      fDrawP;
 
     RingInfo(Int_t i, Int_t n, Bool_t dp) : fIndex(i), fNVert(n), fDrawP(dp) {}
   };
 
-  typedef std::vector<RingInfo>		vRingInfo_t;
-  typedef std::vector<RingInfo>::iterator	vRingInfo_i;
+  typedef std::vector<RingInfo>         vRingInfo_t;
+  typedef std::vector<RingInfo>::iterator       vRingInfo_i;
 
   // --------------------------------------------------------------
 
-  Int_t		mNP;    // Number of points
-  Int_t		mI;     // Current vertex-index.
-  vRingInfo_t	mRings; // Ring infos
-  Float_t*	mV;     //[3*mNP] Vertices
-  Float_t*	mN;     //[3*mNP] Normals
-  UChar_t*	mC;     //[4*mNP] Colors
-  Float_t*	mT;     //[2*mNP] Texture-coordinates
-  Bool_t	bColP;  // Has colors
-  Bool_t	bTexP;  // Has texture data
+  Int_t         mNP;    // Number of points
+  Int_t         mI;     // Current vertex-index.
+  vRingInfo_t   mRings; // Ring infos
+  Float_t*      mV;     //[3*mNP] Vertices
+  Float_t*      mN;     //[3*mNP] Normals
+  UChar_t*      mC;     //[4*mNP] Colors
+  Float_t*      mT;     //[2*mNP] Texture-coordinates
+  Bool_t        bColP;  // Has colors
+  Bool_t        bTexP;  // Has texture data
 
   // --------------------------------------------------------------
 
@@ -42,7 +42,7 @@ public:
   ~TubeTvor();
 
   void Init(Int_t npoles, Int_t nrings, Int_t nphi,
-	    Bool_t colp=false, Bool_t texp=false);
+            Bool_t colp=false, Bool_t texp=false);
   void NewRing(Int_t n, Bool_t dp);
   void NewVert(Float_t *v, Float_t *n, UChar_t *c=0, Float_t* t=0);
 

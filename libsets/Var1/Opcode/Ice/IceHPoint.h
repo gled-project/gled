@@ -1,10 +1,10 @@
 //----------------------------------------------------------------------
 
 /**
- *	Contains code for homogeneous points.
- *	\file		IceHPoint.h
- *	\author		Pierre Terdiman
- *	\date		April, 4, 2000
+ *      Contains code for homogeneous points.
+ *      \file           IceHPoint.h
+ *      \author         Pierre Terdiman
+ *      \date           April, 4, 2000
  */
 //----------------------------------------------------------------------
 
@@ -29,44 +29,44 @@ public:
   ~HPoint() {}
 
   //! Clear the point
-  HPoint&	Zero()											{ x =			y =			z =			w = 0.0f;		return *this;	}
+  HPoint&       Zero()                                                                                  { x =                   y =                     z =                     w = 0.0f;               return *this;   }
 
   //! Assignment from values
-  HPoint&	Set(float _x, float _y, float _z, float _w )	{ x  = _x;		y  = _y;	z  = _z;	w  = _w;		return *this;	}
+  HPoint&       Set(float _x, float _y, float _z, float _w )    { x  = _x;              y  = _y;        z  = _z;        w  = _w;                return *this;   }
   //! Assignment from array
-  HPoint&	Set(const float f[4])				{ x  = f[_X];	y  = f[_Y];	z  = f[_Z];	w  = f[_W];		return *this;	}
+  HPoint&       Set(const float f[4])                           { x  = f[_X];   y  = f[_Y];     z  = f[_Z];     w  = f[_W];             return *this;   }
   //! Assignment from another h-point
-  HPoint&	Set(const HPoint& src)				{ x  = src.x;	y  = src.y;	z  = src.z;	w = src.w;		return *this;	}
+  HPoint&       Set(const HPoint& src)                          { x  = src.x;   y  = src.y;     z  = src.z;     w = src.w;              return *this;   }
 
   //! Add a vector
-  HPoint&	Add(float _x, float _y, float _z, float _w )	{ x += _x;		y += _y;	z += _z;	w += _w;		return *this;	}
+  HPoint&       Add(float _x, float _y, float _z, float _w )    { x += _x;              y += _y;        z += _z;        w += _w;                return *this;   }
   //! Add a vector
-  HPoint&	Add(const float f[4])				{ x += f[_X];	y += f[_Y];	z += f[_Z];	w += f[_W];		return *this;	}
+  HPoint&       Add(const float f[4])                           { x += f[_X];   y += f[_Y];     z += f[_Z];     w += f[_W];             return *this;   }
 
   //! Subtract a vector
-  HPoint&	Sub(float _x, float _y, float _z, float _w )	{ x -= _x;		y -= _y;	z -= _z;	w -= _w;		return *this;	}
+  HPoint&       Sub(float _x, float _y, float _z, float _w )    { x -= _x;              y -= _y;        z -= _z;        w -= _w;                return *this;   }
   //! Subtract a vector
-  HPoint&	Sub(const float f[4])   			{ x -= f[_X];	y -= f[_Y];	z -= f[_Z];	w -= f[_W];		return *this;	}
+  HPoint&       Sub(const float f[4])                           { x -= f[_X];   y -= f[_Y];     z -= f[_Z];     w -= f[_W];             return *this;   }
 
   //! Multiplies by a scalar
-  HPoint&	Mul(float s)	        { x *= s;  y *= s;  z *= s;  w *= s; return *this; }
+  HPoint&       Mul(float s)            { x *= s;  y *= s;  z *= s;  w *= s; return *this; }
 
   //! Returns MIN(x, y, z, w);
-  float		Min()	const		{ return MIN(x, MIN(y, MIN(z, w))); }
+  float         Min()   const           { return MIN(x, MIN(y, MIN(z, w))); }
   //! Returns MAX(x, y, z, w);
-  float		Max()	const		{ return MAX(x, MAX(y, MAX(z, w))); }
+  float         Max()   const           { return MAX(x, MAX(y, MAX(z, w))); }
   //! Sets each element to be componentwise minimum
-  HPoint&	Min(const HPoint& p)	{ x = MIN(x, p.x); y = MIN(y, p.y); z = MIN(z, p.z); w = MIN(w, p.w);	return *this;	}
+  HPoint&       Min(const HPoint& p)    { x = MIN(x, p.x); y = MIN(y, p.y); z = MIN(z, p.z); w = MIN(w, p.w);   return *this;   }
   //! Sets each element to be componentwise maximum
-  HPoint&	Max(const HPoint& p)	{ x = MAX(x, p.x); y = MAX(y, p.y); z = MAX(z, p.z); w = MAX(w, p.w);	return *this;	}
+  HPoint&       Max(const HPoint& p)    { x = MAX(x, p.x); y = MAX(y, p.y); z = MAX(z, p.z); w = MAX(w, p.w);   return *this;   }
 
   //! Computes square magnitude
-  float		SquareMagnitude() const	{ return x*x + y*y + z*z + w*w; }
+  float         SquareMagnitude() const { return x*x + y*y + z*z + w*w; }
   //! Computes magnitude
-  float		Magnitude()       const	{ return sqrtf(x*x + y*y + z*z + w*w); }
+  float         Magnitude()       const { return sqrtf(x*x + y*y + z*z + w*w); }
 
   //! Normalize the vector
-  HPoint&	Normalize()
+  HPoint&       Normalize()
   {
     float M = Magnitude();
     if(M) { M = 1.0f / M;  x *= M;  y *= M;  z *= M;  w *= M; }
@@ -75,71 +75,71 @@ public:
 
   // Arithmetic operators
   //! Operator for HPoint Negate = - HPoint;
-  HPoint	operator-() const { return HPoint(-x, -y, -z, -w); }
+  HPoint        operator-() const { return HPoint(-x, -y, -z, -w); }
 
   //! Operator for HPoint Plus  = HPoint + HPoint;
-  HPoint	operator+(const HPoint& p) const { return HPoint(x + p.x, y + p.y, z + p.z, w + p.w); }
+  HPoint        operator+(const HPoint& p) const { return HPoint(x + p.x, y + p.y, z + p.z, w + p.w); }
   //! Operator for HPoint Minus = HPoint - HPoint;
-  HPoint	operator-(const HPoint& p) const { return HPoint(x - p.x, y - p.y, z - p.z, w - p.w); }
+  HPoint        operator-(const HPoint& p) const { return HPoint(x - p.x, y - p.y, z - p.z, w - p.w); }
 
   //! Operator for HPoint Mul   = HPoint * HPoint;
-  HPoint	operator*(const HPoint& p) const { return HPoint(x * p.x, y * p.y, z * p.z, w * p.w); }
+  HPoint        operator*(const HPoint& p) const { return HPoint(x * p.x, y * p.y, z * p.z, w * p.w); }
   //! Operator for HPoint Scale = HPoint * float;
-  HPoint	operator*(float s) const { return HPoint(x * s, y * s, z * s, w * s); }
+  HPoint        operator*(float s) const { return HPoint(x * s, y * s, z * s, w * s); }
   //! Operator for HPoint Scale = float * HPoint;
-  friend HPoint	operator*(float s, const HPoint& p) { return HPoint(s * p.x, s * p.y, s * p.z, s * p.w); }
+  friend HPoint operator*(float s, const HPoint& p) { return HPoint(s * p.x, s * p.y, s * p.z, s * p.w); }
 
   //! Operator for HPoint Div   = HPoint / HPoint;
-  HPoint	operator/(const HPoint& p) const { return HPoint(x / p.x, y / p.y, z / p.z, w / p.w); }
+  HPoint        operator/(const HPoint& p) const { return HPoint(x / p.x, y / p.y, z / p.z, w / p.w); }
   //! Operator for HPoint Scale = HPoint / float;
-  HPoint	operator/(float s) const { s = 1.0f / s; return HPoint(x * s, y * s, z * s, w * s); }
+  HPoint        operator/(float s) const { s = 1.0f / s; return HPoint(x * s, y * s, z * s, w * s); }
   //! Operator for HPoint Scale = float / HPoint;
-  friend HPoint	operator/(float s, const HPoint& p) { return HPoint(s / p.x, s / p.y, s / p.z, s / p.w); }
+  friend HPoint operator/(float s, const HPoint& p) { return HPoint(s / p.x, s / p.y, s / p.z, s / p.w); }
 
   //! Operator for float DotProd = HPoint | HPoint;
-  float		operator|(const HPoint& p) const { return x*p.x + y*p.y + z*p.z + w*p.w; }
+  float         operator|(const HPoint& p) const { return x*p.x + y*p.y + z*p.z + w*p.w; }
   // No cross-product in 4D
 
   //! Operator for HPoint += HPoint;
-  HPoint&	operator+=(const HPoint& p)	{ x += p.x; y += p.y; z += p.z; w += p.w;	return *this;	}
+  HPoint&       operator+=(const HPoint& p)     { x += p.x; y += p.y; z += p.z; w += p.w;       return *this;   }
   //! Operator for HPoint += float;
-  HPoint&	operator+=(float s)		{ x += s;   y += s;   z += s;   w += s;		return *this;	}
+  HPoint&       operator+=(float s)             { x += s;   y += s;   z += s;   w += s;         return *this;   }
 
   //! Operator for HPoint -= HPoint;
-  HPoint&	operator-=(const HPoint& p)	{ x -= p.x; y -= p.y; z -= p.z; w -= p.w;	return *this;	}
+  HPoint&       operator-=(const HPoint& p)     { x -= p.x; y -= p.y; z -= p.z; w -= p.w;       return *this;   }
   //! Operator for HPoint -= float;
-  HPoint&	operator-=(float s)		{ x -= s;   y -= s;   z -= s;   w -= s;		return *this;	}
+  HPoint&       operator-=(float s)             { x -= s;   y -= s;   z -= s;   w -= s;         return *this;   }
 
   //! Operator for HPoint *= HPoint;
-  HPoint&	operator*=(const HPoint& p)	{ x *= p.x; y *= p.y; z *= p.z; w *= p.w;	return *this;	}
+  HPoint&       operator*=(const HPoint& p)     { x *= p.x; y *= p.y; z *= p.z; w *= p.w;       return *this;   }
   //! Operator for HPoint *= float;
-  HPoint&	operator*=(float s)		{ x*=s; y*=s; z*=s; w*=s;					return *this;	}
+  HPoint&       operator*=(float s)             { x*=s; y*=s; z*=s; w*=s;                                       return *this;   }
 
   //! Operator for HPoint /= HPoint;
-  HPoint&	operator/=(const HPoint& p)	{ x /= p.x; y /= p.y; z /= p.z; w /= p.w;	return *this;	}
+  HPoint&       operator/=(const HPoint& p)     { x /= p.x; y /= p.y; z /= p.z; w /= p.w;       return *this;   }
   //! Operator for HPoint /= float;
-  HPoint&	operator/=(float s)		{ s = 1.0f / s; x*=s; y*=s; z*=s; w*=s;		return *this;	}
+  HPoint&       operator/=(float s)             { s = 1.0f / s; x*=s; y*=s; z*=s; w*=s;         return *this;   }
 
   // Arithmetic operators
 
   //! Operator for Point Mul = HPoint * Matrix3x3;
-  Point		operator*(const Matrix3x3& mat)		const;
+  Point         operator*(const Matrix3x3& mat)         const;
   //! Operator for HPoint Mul = HPoint * Matrix4x4;
-  HPoint	operator*(const Matrix4x4& mat)		const;
+  HPoint        operator*(const Matrix4x4& mat)         const;
 
   // HPoint *= Matrix3x3 doesn't exist, the matrix is first casted to a 4x4
   //! Operator for HPoint *= Matrix4x4
-  HPoint&	operator*=(const Matrix4x4& mat);
+  HPoint&       operator*=(const Matrix4x4& mat);
 
   // Logical operators
 
   //! Operator for "if(HPoint==HPoint)"
-  bool	operator==(const HPoint& p) const { return ( (x==p.x)&&(y==p.y)&&(z==p.z)&&(w==p.w)); }
+  bool  operator==(const HPoint& p) const { return ( (x==p.x)&&(y==p.y)&&(z==p.z)&&(w==p.w)); }
   //! Operator for "if(HPoint!=HPoint)"
-  bool	operator!=(const HPoint& p) const { return ( (x!=p.x)||(y!=p.y)||(z!=p.z)||(w!=p.w)); }
+  bool  operator!=(const HPoint& p) const { return ( (x!=p.x)||(y!=p.y)||(z!=p.z)||(w!=p.w)); }
 
 public:
-  float		w;
+  float         w;
 };
 
 #endif // __ICEHPOINT_H__

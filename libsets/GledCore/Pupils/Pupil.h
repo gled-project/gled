@@ -29,8 +29,8 @@ class PupilXr;
 
 
 class Pupil : public Fl_Gl_Window,
-	      public FTW_SubShell,
-	      public OptoStructs::A_View
+              public FTW_SubShell,
+              public OptoStructs::A_View
 {
   friend class PupilXr;
 
@@ -47,12 +47,12 @@ protected:
 
   GLRnrDriver*  mDriver;
 
-  Camera*	mCamera;
-  MTW_View* 	mCameraView;
+  Camera*       mCamera;
+  MTW_View*     mCameraView;
 
-  ZNode*	mCamBase;
-  ZTrans	mCamBaseTrans; // Transforamtion of camera-base in absolute space
-  ZTrans	mCamAbsTrans;  // Camera transforamtion in absolute space
+  ZNode*        mCamBase;
+  ZTrans        mCamBaseTrans; // Transforamtion of camera-base in absolute space
+  ZTrans        mCamAbsTrans;  // Camera transforamtion in absolute space
   ZTrans        mProjBase;
   ZTrans        mProjMatrix;
 
@@ -62,22 +62,22 @@ protected:
   UInt_t        mPickBuffSize;
   UInt_t*       mPickBuff;
 
-  int		mMouseX, mMouseY;
+  int           mMouseX, mMouseY;
   int           mMPX,    mMPY;    // MousePointer
   bool          bMPIn;            // MousePointer in window
 
-  bool		bFullScreen;
-  Fl_Window*	mFullScreenWin;
-  int		mFSx, mFSy, mFSw, mFSh;
+  bool          bFullScreen;
+  Fl_Window*    mFullScreenWin;
+  int           mFSx, mFSy, mFSw, mFSh;
 
   bool          bShowOverlay;
   bool          bUseEventHandler;
 
-  bool		bDumpImage;
+  bool          bDumpImage;
   bool          bCopyToScreen;
   bool          bSignalDumpFinish;
-  TString	mImageName;
-  Int_t		mImgNTiles;
+  TString       mImageName;
+  Int_t         mImgNTiles;
   FBO*          mFBO;
   PupilXr*      mXr;
   bool          bXrStartPending;
@@ -89,7 +89,7 @@ protected:
   Bool_t        bStereo;
   Double_t      mFAspect, mFNear, mFFar, mFTop, mFBot, mFLft, mFRgt;
 
-  void		dump_image(const TString& fname);
+  void          dump_image(const TString& fname);
 
   // rendering elements
   void rnr_default_init();
@@ -126,7 +126,7 @@ public:
   {
     OptoStructs::ZGlassImg *img;
     float                   z;
-    TString	            name;
+    TString                 name;
     A_Rnr::lNSE_t           name_stack;
 
     pick_lens_data(OptoStructs::ZGlassImg* i, float depth, const char* n) :
@@ -134,22 +134,22 @@ public:
   };
 
   Int_t Pick(int xpick, int ypick,
-	     bool rnr_self=true, bool rnr_overlay=true);
+             bool rnr_self=true, bool rnr_overlay=true);
 
   Int_t PickTopNameStack(A_Rnr::lNSE_t& result, float& min_z, float& max_z,
-			 int  xpick,    int  ypick,
-			 bool rnr_self, bool rnr_overlay);
+                         int  xpick,    int  ypick,
+                         bool rnr_self, bool rnr_overlay);
 
   Int_t PickLenses(std::list<pick_lens_data>& result,
-		   bool sort_z,        bool fill_stack,
-		   int  xpick,         int  ypick,
-		   bool rnr_self=true, bool rnr_overlay=true);
+                   bool sort_z,        bool fill_stack,
+                   int  xpick,         int  ypick,
+                   bool rnr_self=true, bool rnr_overlay=true);
 
   OptoStructs::ZGlassImg* PickTopLens(int xpick, int ypick,
-				      bool rnr_self=true, bool rnr_overlay=true);
+                                      bool rnr_self=true, bool rnr_overlay=true);
 
   void PickMenu(int xpick, int ypick,
-		bool rnr_self=true, bool rnr_overlay=true);
+                bool rnr_self=true, bool rnr_overlay=true);
 
 
   //--------------------------------------------------------------
@@ -191,9 +191,9 @@ public:
   static void deliver_event_cb(Fl_Widget* w, Pupil::pick_menu_data* ud);
 
   void fill_pick_menu(A_Rnr::lNSE_t& ns, A_Rnr::lNSE_i nsi,
-		      OptoStructs::ZGlassImg* img, Fl_Menu_Button& menu,
-		      FTW_Shell::mir_call_data_list& mcdl,
-		      const TString& prefix);
+                      OptoStructs::ZGlassImg* img, Fl_Menu_Button& menu,
+                      FTW_Shell::mir_call_data_list& mcdl,
+                      const TString& prefix);
 
 
   //--------------------------------------------------------------
@@ -235,8 +235,8 @@ public:
 #include "Pupil.h7"
 }; // endclass Pupil
 
-typedef std::list<Pupil*>		lpPupil_t;
-typedef std::list<Pupil*>::iterator	lpPupil_i;
+typedef std::list<Pupil*>               lpPupil_t;
+typedef std::list<Pupil*>::iterator     lpPupil_i;
 
 } // endnamespace gled
 

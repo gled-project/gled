@@ -143,6 +143,6 @@ void FTW_Ant::recolor_name()
 void FTW_Ant::modify_box_color(Fl_Color mod, bool on_p)
 {
   Fl_Color c = (Fl_Color)(on_p ? wExpander->color() + mod : wExpander->color() - mod);
-  wExpander->color(c);	   wExpander->redraw();
+  wExpander->color(c);     wExpander->redraw();
   wListExpander->color(c); wListExpander->redraw();
 }

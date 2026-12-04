@@ -13,11 +13,11 @@ using namespace gled;
 
 namespace
 {
-  const GLubyte I_Cube[] = { 0,1,2,3,	3,2,6,7, 2,1,5,6,
-			     6,5,4,7, 7,4,0,3, 0,4,5,1 };
+  const GLubyte I_Cube[] = { 0,1,2,3,   3,2,6,7, 2,1,5,6,
+                             6,5,4,7, 7,4,0,3, 0,4,5,1 };
 
   const GLfloat N_Cube[][3] = { { 1,0,0}, {0,0,-1}, {0,-1,0},
-				{-1,0,0}, {0,1, 0}, {0, 0,1} };
+                                {-1,0,0}, {0,1, 0}, {0, 0,1} };
 }
 
 void Box_GL_Rnr::Draw(RnrDriver* rd)
@@ -27,7 +27,7 @@ void Box_GL_Rnr::Draw(RnrDriver* rd)
   GLfloat c = 0.5f * mBox->mC;
 
   GLfloat V_Cube[][3] = { { a,b,c}, { a,-b,c}, { a,-b,-c}, { a,b,-c},
-			  {-a,b,c}, {-a,-b,c}, {-a,-b,-c}, {-a,b,-c} };
+                          {-a,b,c}, {-a,-b,c}, {-a,-b,-c}, {-a,b,-c} };
 
   rd->GL()->Color(mBox->mColor);
 

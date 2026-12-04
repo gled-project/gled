@@ -11,8 +11,8 @@
 
 /*
   TBuffer annotations:
-  int Length()		current pos
-  SetBufferOffset(int) 	set pos
+  int Length()          current pos
+  SetBufferOffset(int)  set pos
   Message header 2*UInt_t: length + message type
  */
 
@@ -32,8 +32,8 @@ public:
   enum Direction_e { D_Unknown=0, D_Up, D_Down };
 
   enum MIR_Bits_e { MB_HeaderWritten      = 1,
-		    MB_HasRecipient       = 2,
-		    MB_HasResultReq       = 4,
+                    MB_HasRecipient       = 2,
+                    MB_HasResultReq       = 4,
                     MB_DetachedExe        = 8,
                     MB_MultixDetachedExe  = 16,
                     MB_HasChainedMIR      = 32
@@ -43,36 +43,36 @@ private:
   void _init();
 
 protected:
-  char         *fTrueBuffer;	//!
+  char         *fTrueBuffer;    //!
 
 public:
-  Direction_e	fDirection;	         //!
-  Bool_t	fSuppressFlareBroadcast; //!
-  Bool_t	fRequiresResult;         //!
+  Direction_e   fDirection;              //!
+  Bool_t        fSuppressFlareBroadcast; //!
+  Bool_t        fRequiresResult;         //!
 
-  UChar_t	fMirBits;
-  ID_t		fCallerID;
+  UChar_t       fMirBits;
+  ID_t          fCallerID;
 
-  ID_t		fRecipientID;		// Must be set via SetRecipient(id)
-  ID_t		fResultRecipientID;	// \_ Must be set via
-  UInt_t	fResultReqHandle;	// /    SetResultReq(id, handle)
+  ID_t          fRecipientID;           // Must be set via SetRecipient(id)
+  ID_t          fResultRecipientID;     // \_ Must be set via
+  UInt_t        fResultReqHandle;       // /    SetResultReq(id, handle)
 
-  ID_t		fAlphaID;
-  ID_t		fBetaID;
-  ID_t		fGammaID;
+  ID_t          fAlphaID;
+  ID_t          fBetaID;
+  ID_t          fGammaID;
 
-  LID_t		fLid;
-  CID_t		fCid;
-  MID_t		fMid;
+  LID_t         fLid;
+  CID_t         fCid;
+  MID_t         fMid;
 
   // Demangled SaturnIDs; used only on the receiving side.
 
-  ZMirEmittingEntity*	fCaller;	  //!
-  SaturnInfo*		fRecipient;	  //!
-  SaturnInfo*		fResultRecipient; //!
-  ZGlass*		fAlpha;		  //!
-  ZGlass*		fBeta;		  //!
-  ZGlass*		fGamma;		  //!
+  ZMirEmittingEntity*   fCaller;          //!
+  SaturnInfo*           fRecipient;       //!
+  SaturnInfo*           fResultRecipient; //!
+  ZGlass*               fAlpha;           //!
+  ZGlass*               fBeta;            //!
+  ZGlass*               fGamma;           //!
 
   ZMIR(ID_t a=0, ID_t b=0, ID_t g=0);
   ZMIR(ZGlass* a, ZGlass* b=0, ZGlass* g=0);
@@ -80,8 +80,8 @@ public:
   ZMIR(void* buf, Int_t size);
   virtual ~ZMIR();
 
-  Bool_t HasRecipient()	{ return (fMirBits & MB_HasRecipient); }
-  Bool_t HasResultReq()	{ return (fMirBits & MB_HasResultReq); }
+  Bool_t HasRecipient() { return (fMirBits & MB_HasRecipient); }
+  Bool_t HasResultReq() { return (fMirBits & MB_HasResultReq); }
   Bool_t IsFlare()      { return !HasRecipient(); }
   Bool_t IsBeam()       { return HasRecipient(); }
   Bool_t ShouldExeDetached()   { return (fMirBits & MB_DetachedExe); }
@@ -145,8 +145,8 @@ private:
 public:
   enum Bits_e { B_HasException = 1, B_HasResult = 2 };
 
-  UChar_t	fMirRRBits;
-  TString	fException;
+  UChar_t       fMirRRBits;
+  TString       fException;
 
   ZMIR_Result_Report() : TBufferFile(TBuffer::kWrite) {}
   virtual ~ZMIR_Result_Report() {}

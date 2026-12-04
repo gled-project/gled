@@ -39,6 +39,6 @@ void sig_test_operator()
   eye(false);
 
   g_nest->SetLayout("ZGlass(Name):Eventor(Start,Stop,Running,Suspended):"
-		    "SigTestOperator(RaiseILL,RaiseBUS,RaiseSEGV,RaiseFPE)");
+                    "SigTestOperator(RaiseILL,RaiseBUS,RaiseSEGV,RaiseFPE)");
   g_nest->SetLeafLayout(NestInfo::LL_Custom);
 }

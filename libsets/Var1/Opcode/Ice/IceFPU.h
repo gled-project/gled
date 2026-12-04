@@ -1,10 +1,10 @@
 //----------------------------------------------------------------------
 
 /**
- *	Contains FPU related code.
- *	\file		IceFPU.h
- *	\author		Pierre Terdiman
- *	\date		April, 4, 2000
+ *      Contains FPU related code.
+ *      \file           IceFPU.h
+ *      \author         Pierre Terdiman
+ *      \date           April, 4, 2000
  */
 //----------------------------------------------------------------------
 
@@ -13,23 +13,23 @@
 #ifndef __ICEFPU_H__
 #define __ICEFPU_H__
 
-#define	SIGN_BITMASK	0x80000000
+#define SIGN_BITMASK    0x80000000
 
 //! Integer representation of a floating-point value.
-#define IR(x)		((udword&)(x))
+#define IR(x)           ((udword&)(x))
 
 //! Signed integer representation of a floating-point value.
-#define SIR(x)		((sdword&)(x))
+#define SIR(x)          ((sdword&)(x))
 
 //! Absolute integer representation of a floating-point value
-#define AIR(x)		(IR(x)&0x7fffffff)
+#define AIR(x)          (IR(x)&0x7fffffff)
 
 //! Floating-point representation of an integer value.
-#define FR(x)		((float&)(x))
+#define FR(x)           ((float&)(x))
 
 //! Integer-based comparison of a floating point value.
 //! Don't use it blindly, it can be faster or slower than the FPU comparison, depends on the context.
-#define IS_NEGATIVE_FLOAT(x)	(IR(x)&0x80000000)
+#define IS_NEGATIVE_FLOAT(x)    (IR(x)&0x80000000)
 
 //! Fast fabs for floating-point values. It just clears the sign bit.
 //! Don't use it blindy, it can be faster or slower than the FPU comparison, depends on the context.
@@ -121,21 +121,21 @@ inline_ float fepsilon(float f)
 }
 
 //! Is the float valid ?
-inline_ bool IsNAN(float value)			{ return (IR(value)&0x7f800000) == 0x7f800000;	}
-inline_ bool IsIndeterminate(float value)	{ return IR(value) == 0xffc00000; }
-inline_ bool IsPlusInf(float value)		{ return IR(value) == 0x7f800000; }
-inline_ bool IsMinusInf(float value)		{ return IR(value) == 0xff800000; }
+inline_ bool IsNAN(float value)                 { return (IR(value)&0x7f800000) == 0x7f800000;  }
+inline_ bool IsIndeterminate(float value)       { return IR(value) == 0xffc00000; }
+inline_ bool IsPlusInf(float value)             { return IR(value) == 0x7f800000; }
+inline_ bool IsMinusInf(float value)            { return IR(value) == 0xff800000; }
 
-inline_	bool IsValidFloat(float value)
+inline_ bool IsValidFloat(float value)
 {
-  if(IsNAN(value))		return false;
-  if(IsIndeterminate(value))	return false;
-  if(IsPlusInf(value))		return false;
-  if(IsMinusInf(value))		return false;
+  if(IsNAN(value))              return false;
+  if(IsIndeterminate(value))    return false;
+  if(IsPlusInf(value))          return false;
+  if(IsMinusInf(value))         return false;
   return true;
 }
 
-#define CHECK_VALID_FLOAT(x)	ASSERT(IsValidFloat(x));
+#define CHECK_VALID_FLOAT(x)    ASSERT(IsValidFloat(x));
 
 /*
 //! FPU precision setting function.
@@ -173,7 +173,7 @@ inline_ float ComputeFloatEpsilon()
 {
   float f = 1.0f;
   ((udword&)f)^=1;
-  return f - 1.0f;	// You can check it's the same as FLT_EPSILON
+  return f - 1.0f;      // You can check it's the same as FLT_EPSILON
 }
 
 inline_ bool IsFloatZero(float x, float epsilon=1e-6f)
@@ -182,56 +182,56 @@ inline_ bool IsFloatZero(float x, float epsilon=1e-6f)
 }
 
 #ifdef WIN32
-#define FCOMI_ST0	_asm	_emit	0xdb	_asm	_emit	0xf0
-#define FCOMIP_ST0	_asm	_emit	0xdf	_asm	_emit	0xf0
-#define FCMOVB_ST0	_asm	_emit	0xda	_asm	_emit	0xc0
-#define FCMOVNB_ST0	_asm	_emit	0xdb	_asm	_emit	0xc0
+#define FCOMI_ST0       _asm    _emit   0xdb    _asm    _emit   0xf0
+#define FCOMIP_ST0      _asm    _emit   0xdf    _asm    _emit   0xf0
+#define FCMOVB_ST0      _asm    _emit   0xda    _asm    _emit   0xc0
+#define FCMOVNB_ST0     _asm    _emit   0xdb    _asm    _emit   0xc0
 
-#define FCOMI_ST1	_asm	_emit	0xdb	_asm	_emit	0xf1
-#define FCOMIP_ST1	_asm	_emit	0xdf	_asm	_emit	0xf1
-#define FCMOVB_ST1	_asm	_emit	0xda	_asm	_emit	0xc1
-#define FCMOVNB_ST1	_asm	_emit	0xdb	_asm	_emit	0xc1
+#define FCOMI_ST1       _asm    _emit   0xdb    _asm    _emit   0xf1
+#define FCOMIP_ST1      _asm    _emit   0xdf    _asm    _emit   0xf1
+#define FCMOVB_ST1      _asm    _emit   0xda    _asm    _emit   0xc1
+#define FCMOVNB_ST1     _asm    _emit   0xdb    _asm    _emit   0xc1
 
-#define FCOMI_ST2	_asm	_emit	0xdb	_asm	_emit	0xf2
-#define FCOMIP_ST2	_asm	_emit	0xdf	_asm	_emit	0xf2
-#define FCMOVB_ST2	_asm	_emit	0xda	_asm	_emit	0xc2
-#define FCMOVNB_ST2	_asm	_emit	0xdb	_asm	_emit	0xc2
+#define FCOMI_ST2       _asm    _emit   0xdb    _asm    _emit   0xf2
+#define FCOMIP_ST2      _asm    _emit   0xdf    _asm    _emit   0xf2
+#define FCMOVB_ST2      _asm    _emit   0xda    _asm    _emit   0xc2
+#define FCMOVNB_ST2     _asm    _emit   0xdb    _asm    _emit   0xc2
 
-#define FCOMI_ST3	_asm	_emit	0xdb	_asm	_emit	0xf3
-#define FCOMIP_ST3	_asm	_emit	0xdf	_asm	_emit	0xf3
-#define FCMOVB_ST3	_asm	_emit	0xda	_asm	_emit	0xc3
-#define FCMOVNB_ST3	_asm	_emit	0xdb	_asm	_emit	0xc3
+#define FCOMI_ST3       _asm    _emit   0xdb    _asm    _emit   0xf3
+#define FCOMIP_ST3      _asm    _emit   0xdf    _asm    _emit   0xf3
+#define FCMOVB_ST3      _asm    _emit   0xda    _asm    _emit   0xc3
+#define FCMOVNB_ST3     _asm    _emit   0xdb    _asm    _emit   0xc3
 
-#define FCOMI_ST4	_asm	_emit	0xdb	_asm	_emit	0xf4
-#define FCOMIP_ST4	_asm	_emit	0xdf	_asm	_emit	0xf4
-#define FCMOVB_ST4	_asm	_emit	0xda	_asm	_emit	0xc4
-#define FCMOVNB_ST4	_asm	_emit	0xdb	_asm	_emit	0xc4
+#define FCOMI_ST4       _asm    _emit   0xdb    _asm    _emit   0xf4
+#define FCOMIP_ST4      _asm    _emit   0xdf    _asm    _emit   0xf4
+#define FCMOVB_ST4      _asm    _emit   0xda    _asm    _emit   0xc4
+#define FCMOVNB_ST4     _asm    _emit   0xdb    _asm    _emit   0xc4
 
-#define FCOMI_ST5	_asm	_emit	0xdb	_asm	_emit	0xf5
-#define FCOMIP_ST5	_asm	_emit	0xdf	_asm	_emit	0xf5
-#define FCMOVB_ST5	_asm	_emit	0xda	_asm	_emit	0xc5
-#define FCMOVNB_ST5	_asm	_emit	0xdb	_asm	_emit	0xc5
+#define FCOMI_ST5       _asm    _emit   0xdb    _asm    _emit   0xf5
+#define FCOMIP_ST5      _asm    _emit   0xdf    _asm    _emit   0xf5
+#define FCMOVB_ST5      _asm    _emit   0xda    _asm    _emit   0xc5
+#define FCMOVNB_ST5     _asm    _emit   0xdb    _asm    _emit   0xc5
 
-#define FCOMI_ST6	_asm	_emit	0xdb	_asm	_emit	0xf6
-#define FCOMIP_ST6	_asm	_emit	0xdf	_asm	_emit	0xf6
-#define FCMOVB_ST6	_asm	_emit	0xda	_asm	_emit	0xc6
-#define FCMOVNB_ST6	_asm	_emit	0xdb	_asm	_emit	0xc6
+#define FCOMI_ST6       _asm    _emit   0xdb    _asm    _emit   0xf6
+#define FCOMIP_ST6      _asm    _emit   0xdf    _asm    _emit   0xf6
+#define FCMOVB_ST6      _asm    _emit   0xda    _asm    _emit   0xc6
+#define FCMOVNB_ST6     _asm    _emit   0xdb    _asm    _emit   0xc6
 
-#define FCOMI_ST7	_asm	_emit	0xdb	_asm	_emit	0xf7
-#define FCOMIP_ST7	_asm	_emit	0xdf	_asm	_emit	0xf7
-#define FCMOVB_ST7	_asm	_emit	0xda	_asm	_emit	0xc7
-#define FCMOVNB_ST7	_asm	_emit	0xdb	_asm	_emit	0xc7
+#define FCOMI_ST7       _asm    _emit   0xdb    _asm    _emit   0xf7
+#define FCOMIP_ST7      _asm    _emit   0xdf    _asm    _emit   0xf7
+#define FCMOVB_ST7      _asm    _emit   0xda    _asm    _emit   0xc7
+#define FCMOVNB_ST7     _asm    _emit   0xdb    _asm    _emit   0xc7
 
 //! A global function to find MAX(a,b) using FCOMI/FCMOV
 inline_ float FCMax2(float a, float b)
 {
   float Res;
-  _asm	fld		[a]
-    _asm	fld	[b]
+  _asm  fld             [a]
+    _asm        fld     [b]
     FCOMI_ST1
     FCMOVB_ST1
-    _asm	fstp	[Res]
-    _asm	fcomp
+    _asm        fstp    [Res]
+    _asm        fcomp
     return Res;
 }
 
@@ -239,12 +239,12 @@ inline_ float FCMax2(float a, float b)
 inline_ float FCMin2(float a, float b)
 {
   float Res;
-  _asm	fld		[a]
-    _asm	fld	[b]
+  _asm  fld             [a]
+    _asm        fld     [b]
     FCOMI_ST1
     FCMOVNB_ST1
-    _asm	fstp	[Res]
-    _asm	fcomp
+    _asm        fstp    [Res]
+    _asm        fcomp
     return Res;
 }
 
@@ -252,15 +252,15 @@ inline_ float FCMin2(float a, float b)
 inline_ float FCMax3(float a, float b, float c)
 {
   float Res;
-  _asm	fld		[a]
-    _asm	fld	[b]
-    _asm	fld	[c]
+  _asm  fld             [a]
+    _asm        fld     [b]
+    _asm        fld     [c]
     FCOMI_ST1
     FCMOVB_ST1
     FCOMI_ST2
     FCMOVB_ST2
-    _asm	fstp	[Res]
-    _asm	fcompp
+    _asm        fstp    [Res]
+    _asm        fcompp
     return Res;
 }
 
@@ -268,15 +268,15 @@ inline_ float FCMax3(float a, float b, float c)
 inline_ float FCMin3(float a, float b, float c)
 {
   float Res;
-  _asm	fld		[a]
-    _asm	fld	[b]
-    _asm	fld	[c]
+  _asm  fld             [a]
+    _asm        fld     [b]
+    _asm        fld     [c]
     FCOMI_ST1
     FCMOVNB_ST1
     FCOMI_ST2
     FCMOVNB_ST2
-    _asm	fstp	[Res]
-    _asm	fcompp
+    _asm        fstp    [Res]
+    _asm        fcompp
     return Res;
 }
 #endif
@@ -293,32 +293,32 @@ inline_ int ConvertToSortable(float f)
 
 enum FPUMode
   {
-    FPU_FLOOR		= 0,
-    FPU_CEIL		= 1,
-    FPU_BEST		= 2,
+    FPU_FLOOR           = 0,
+    FPU_CEIL            = 1,
+    FPU_BEST            = 2,
 
-    FPU_FORCE_DWORD	= 0x7fffffff
+    FPU_FORCE_DWORD     = 0x7fffffff
   };
 
 #ifdef WIN32
-FUNCTION ICECORE_API FPUMode	GetFPUMode();
-FUNCTION ICECORE_API void	SaveFPU();
-FUNCTION ICECORE_API void	RestoreFPU();
-FUNCTION ICECORE_API void	SetFPUFloorMode();
-FUNCTION ICECORE_API void	SetFPUCeilMode();
-FUNCTION ICECORE_API void	SetFPUBestMode();
+FUNCTION ICECORE_API FPUMode    GetFPUMode();
+FUNCTION ICECORE_API void       SaveFPU();
+FUNCTION ICECORE_API void       RestoreFPU();
+FUNCTION ICECORE_API void       SetFPUFloorMode();
+FUNCTION ICECORE_API void       SetFPUCeilMode();
+FUNCTION ICECORE_API void       SetFPUBestMode();
 
-FUNCTION ICECORE_API void	SetFPUPrecision24();
-FUNCTION ICECORE_API void	SetFPUPrecision53();
-FUNCTION ICECORE_API void	SetFPUPrecision64();
-FUNCTION ICECORE_API void	SetFPURoundingChop();
-FUNCTION ICECORE_API void	SetFPURoundingUp();
-FUNCTION ICECORE_API void	SetFPURoundingDown();
-FUNCTION ICECORE_API void	SetFPURoundingNear();
+FUNCTION ICECORE_API void       SetFPUPrecision24();
+FUNCTION ICECORE_API void       SetFPUPrecision53();
+FUNCTION ICECORE_API void       SetFPUPrecision64();
+FUNCTION ICECORE_API void       SetFPURoundingChop();
+FUNCTION ICECORE_API void       SetFPURoundingUp();
+FUNCTION ICECORE_API void       SetFPURoundingDown();
+FUNCTION ICECORE_API void       SetFPURoundingNear();
 
-FUNCTION ICECORE_API int	intChop(const float& f);
-FUNCTION ICECORE_API int	intFloor(const float& f);
-FUNCTION ICECORE_API int	intCeil(const float& f);
+FUNCTION ICECORE_API int        intChop(const float& f);
+FUNCTION ICECORE_API int        intFloor(const float& f);
+FUNCTION ICECORE_API int        intCeil(const float& f);
 #endif
 
 

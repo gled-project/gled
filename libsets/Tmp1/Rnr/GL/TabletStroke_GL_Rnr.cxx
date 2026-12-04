@@ -59,7 +59,7 @@ void TabletStroke_GL_Rnr::Render(RnrDriver* rd)
     for (Int_t i = m; i <= M; ++i)
     {
       if (P[i].p != 0)
-	glVertex3fv(P[i]);
+        glVertex3fv(P[i]);
     }
     glEnd();
 
@@ -77,7 +77,7 @@ void TabletStroke_GL_Rnr::Render(RnrDriver* rd)
     for (Int_t i = m; i <= M; ++i)
     {
       if (P[i].p == 0)
-	glVertex3fv(P[i]);
+        glVertex3fv(P[i]);
     }
     glEnd();
   }
@@ -89,12 +89,12 @@ void TabletStroke_GL_Rnr::Render(RnrDriver* rd)
     {
       if (P[i].p != 0)
       {
-	const STabletPoint &p = P[i];
-	const Float_t       r = RM.GetMarkSize() * powf(p.p, RM.GetPressCurveAlpha());
-	glPushMatrix();
-	glTranslatef(p.x, p.y, p.z);
-	gluSphere(rd->GL()->GetQuadricStd(), r, 20, 20);
-	glPopMatrix();
+        const STabletPoint &p = P[i];
+        const Float_t       r = RM.GetMarkSize() * powf(p.p, RM.GetPressCurveAlpha());
+        glPushMatrix();
+        glTranslatef(p.x, p.y, p.z);
+        gluSphere(rd->GL()->GetQuadricStd(), r, 20, 20);
+        glPopMatrix();
       }
     }
   }

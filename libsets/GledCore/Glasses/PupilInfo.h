@@ -25,80 +25,80 @@ public:
   enum Projection_e { P_Perspective, P_Orthographic };
   enum XrTilt_e     { XT_Ride, XT_Level };
   enum PrivRayQN_e  { PRQN_offset = RayNS::RQN_user_0,
-		      PRQN_resize_window,
-		      PRQN_camera_home,
-		      PRQN_smooth_camera_home,
-		      PRQN_redraw,
-		      PRQN_dump_image,
-		      PRQN_xr_start,
-		      PRQN_xr_stop
+                      PRQN_resize_window,
+                      PRQN_camera_home,
+                      PRQN_smooth_camera_home,
+                      PRQN_redraw,
+                      PRQN_dump_image,
+                      PRQN_xr_start,
+                      PRQN_xr_stop
   };
 
 private:
-  void		_init();
+  void          _init();
 
 protected:
   // Basic config.
-  Int_t		mMaxRnrDepth;	// X{gS} 7 Value(-range=>[1,1000,1,1], -join=>1)
+  Int_t         mMaxRnrDepth;   // X{gS} 7 Value(-range=>[1,1000,1,1], -join=>1)
   Bool_t        bAutoRedraw;    // X{GS} 7 Bool()
-  Int_t		mWidth;         // X{gS} Ray{Resize} 7 Value(-range=>[0,4096,1], -join=>1)
-  Int_t		mHeight;        // X{gS} Ray{Resize} 7 Value(-range=>[0,4096,1])
-  ZColor	mClearColor;	// X{PRGS} 7 ColorButt()
+  Int_t         mWidth;         // X{gS} Ray{Resize} 7 Value(-range=>[0,4096,1], -join=>1)
+  Int_t         mHeight;        // X{gS} Ray{Resize} 7 Value(-range=>[0,4096,1])
+  ZColor        mClearColor;    // X{PRGS} 7 ColorButt()
 
   // CameraInfo.
-  ZLink<ZNode>	mCameraBase;	// X{gE} L{}
+  ZLink<ZNode>  mCameraBase;    // X{gE} L{}
 
-  ZLink<ZNode>	mLookAt;	// X{gE} L{}
-  Float_t	mLookAtMinDist; // X{gS} 7 Value(-range=>[0,1000,1,1000])
+  ZLink<ZNode>  mLookAt;        // X{gE} L{}
+  Float_t       mLookAtMinDist; // X{gS} 7 Value(-range=>[0,1000,1,1000])
 
-  ZLink<ZNode>	mUpReference;	// X{gE} L{}
-  UChar_t	mUpRefAxis;	// X{gS} 7 Value(-range=>[1,3,1,1], -join=>1)
-  Bool_t	bUpRefLockDir;	// X{gS} 7 Bool()
-  Float_t	mUpRefMinAngle;	// X{gS} 7 Value(-range=>[0,90,1,100])
+  ZLink<ZNode>  mUpReference;   // X{gE} L{}
+  UChar_t       mUpRefAxis;     // X{gS} 7 Value(-range=>[1,3,1,1], -join=>1)
+  Bool_t        bUpRefLockDir;  // X{gS} 7 Bool()
+  Float_t       mUpRefMinAngle; // X{gS} 7 Value(-range=>[0,90,1,100])
 
-  Projection_e	mProjMode;	// X{GS} 7 PhonyEnum()
-  Float_t	mZFov;		// X{gS} 7 Value(-width=>6, -range=>[1e-6,180,  1,1000], -join=>1)
-  Float_t	mZSize;		// X{gS} 7 Value(-width=>6, -range=>[1e-6,1000, 1,1000])
-  Float_t	mYFac;		// X{gS} 7 Value(-width=>6, -range=>[1e-6,1000, 1,1000], -join=>1)
-  Float_t	mXDist;		// X{gS} 7 Value(-width=>6, -range=>[1e-6,1000, 1,1000])
-  Float_t	mNearClip;	// X{gS} 7 Value(-width=>6, -range=>[0,100000,1,1000],-join=>1)
-  Float_t	mFarClip;	// X{gS} 7 Value(-width=>6, -range=>[0,100000,1,1000])
-  Float_t	mZoomFac;       // X{gS} 7 Value(-width=>6, -range=>[1,2,1,10000])
-  Float_t   	mDefZFov;	// X{gS}
-  Float_t   	mDefZSize;	// X{gS}
-  Float_t       mMinZFov;	// X{gS}
-  Float_t       mMaxZFov;	// X{gS}
+  Projection_e  mProjMode;      // X{GS} 7 PhonyEnum()
+  Float_t       mZFov;          // X{gS} 7 Value(-width=>6, -range=>[1e-6,180,  1,1000], -join=>1)
+  Float_t       mZSize;         // X{gS} 7 Value(-width=>6, -range=>[1e-6,1000, 1,1000])
+  Float_t       mYFac;          // X{gS} 7 Value(-width=>6, -range=>[1e-6,1000, 1,1000], -join=>1)
+  Float_t       mXDist;         // X{gS} 7 Value(-width=>6, -range=>[1e-6,1000, 1,1000])
+  Float_t       mNearClip;      // X{gS} 7 Value(-width=>6, -range=>[0,100000,1,1000],-join=>1)
+  Float_t       mFarClip;       // X{gS} 7 Value(-width=>6, -range=>[0,100000,1,1000])
+  Float_t       mZoomFac;       // X{gS} 7 Value(-width=>6, -range=>[1,2,1,10000])
+  Float_t       mDefZFov;       // X{gS}
+  Float_t       mDefZSize;      // X{gS}
+  Float_t       mMinZFov;       // X{gS}
+  Float_t       mMaxZFov;       // X{gS}
 
   // Basic rendering options.
-  Int_t		mFrontMode;	// X{gS} 7 PhonyEnum(-vals=>[GL_POINT,Point, GL_LINE,Line, GL_FILL,Fill],-width=>6,-join=>1)
-  Int_t		mBackMode;	// X{gS} 7 PhonyEnum(-vals=>[GL_POINT,Point, GL_LINE,Line, GL_FILL,Fill],-width=>6)
-  Bool_t	bLiMo2Side;	// X{gS} 7 Bool(-join=>1)
-  Bool_t	bBlend;		// X{gS} 7 Bool()
+  Int_t         mFrontMode;     // X{gS} 7 PhonyEnum(-vals=>[GL_POINT,Point, GL_LINE,Line, GL_FILL,Fill],-width=>6,-join=>1)
+  Int_t         mBackMode;      // X{gS} 7 PhonyEnum(-vals=>[GL_POINT,Point, GL_LINE,Line, GL_FILL,Fill],-width=>6)
+  Bool_t        bLiMo2Side;     // X{gS} 7 Bool(-join=>1)
+  Bool_t        bBlend;         // X{gS} 7 Bool()
 
   // User interaction and feedback.
-  Float_t	mMSRotFac;	// X{gS} 7 Value(-range=>[-1000,1000,1,100], -join=>1)
-  Float_t	mMSMoveFac;	// X{gS} 7 Value(-range=>[-1000,1000,1,100])
-  Float_t	mMoveOM;	// X{gS} 7 Value(-range=>[-30,30,1,100], -join=>1)
-  Float_t	mAccelExp;	// X{gS} 7 Value(-range=>[-10,10,1,1000])
+  Float_t       mMSRotFac;      // X{gS} 7 Value(-range=>[-1000,1000,1,100], -join=>1)
+  Float_t       mMSMoveFac;     // X{gS} 7 Value(-range=>[-1000,1000,1,100])
+  Float_t       mMoveOM;        // X{gS} 7 Value(-range=>[-30,30,1,100], -join=>1)
+  Float_t       mAccelExp;      // X{gS} 7 Value(-range=>[-10,10,1,1000])
 
-  Float_t	mCHSize;	// X{GS} 7 Value(-range=>[0,1,  1,1000], -width=>4, -join=>1)
+  Float_t       mCHSize;        // X{GS} 7 Value(-range=>[0,1,  1,1000], -width=>4, -join=>1)
   Float_t       mMPSize;        // X{GS} 7 Value(-range=>[0,1,  1,1000], -width=>4)
   Float_t       mHomeAnimTime;  // X{GS} 7 Value(-range=>[0,10, 1,1000])
 
-  Bool_t	bShowRPS;	// X{gS} 7 Bool(-join=>1)
-  Bool_t	bShowView;	// X{gS} 7 Bool(-join=>1)
-  Bool_t	bRnrNames;	// X{gS} 7 Bool()
-  Bool_t	bRnrFakeOverlayInCapture; // X{GS} 7 Bool()
+  Bool_t        bShowRPS;       // X{gS} 7 Bool(-join=>1)
+  Bool_t        bShowView;      // X{gS} 7 Bool(-join=>1)
+  Bool_t        bRnrNames;      // X{gS} 7 Bool()
+  Bool_t        bRnrFakeOverlayInCapture; // X{GS} 7 Bool()
 
-  UInt_t	mBuffSize;	// X{gS} 7 Value(-range=>[0,65535,1])
-  Int_t		mPickR;		// X{gS} 7 Value(-range=>[0,100,1],-join=>1)
+  UInt_t        mBuffSize;      // X{gS} 7 Value(-range=>[0,65535,1])
+  Int_t         mPickR;         // X{gS} 7 Value(-range=>[0,100,1],-join=>1)
   UChar_t       mPickDisp;      // X{gS} 7 PhonyEnum(-vals=>[0,Default, 1,"Z-distance", 2,"Z-percentage"], -width=>9, -join=>1)
   Int_t         mPickMaxN;      // X{GS} 7 Value(-range=>[1,100,1])
 
-  Int_t		mPopupDx;	// X{GS} 7 Value(-range=>[-2000,2000,1,1], -join=>1)
-  Int_t		mPopupDy;	// X{GS} 7 Value(-range=>[-2000,2000,1,1])
-  Float_t	mPopupFx;	// X{GS} 7 Value(-range=>[-10,10,1,10], -join=>1)
-  Float_t	mPopupFy;	// X{GS} 7 Value(-range=>[-10,10,1,10])
+  Int_t         mPopupDx;       // X{GS} 7 Value(-range=>[-2000,2000,1,1], -join=>1)
+  Int_t         mPopupDy;       // X{GS} 7 Value(-range=>[-2000,2000,1,1])
+  Float_t       mPopupFx;       // X{GS} 7 Value(-range=>[-10,10,1,10], -join=>1)
+  Float_t       mPopupFy;       // X{GS} 7 Value(-range=>[-10,10,1,10])
 
   ZLink<ZGlass> mOverlay;       // X{GS} L{f}
   FID_t         mOverlay_fid;   //!

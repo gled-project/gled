@@ -1,10 +1,10 @@
 //----------------------------------------------------------------------
 
 /**
- *	Contains code for 4x4 matrices.
- *	\file		IceMatrix4x4.h
- *	\author		Pierre Terdiman
- *	\date		April, 4, 2000
+ *      Contains code for 4x4 matrices.
+ *      \file           IceMatrix4x4.h
+ *      \author         Pierre Terdiman
+ *      \date           April, 4, 2000
  */
 //----------------------------------------------------------------------
 
@@ -17,12 +17,12 @@
 class PRS;
 class PR;
 
-#define	MATRIX4X4_EPSILON		(1.0e-7f)
+#define MATRIX4X4_EPSILON               (1.0e-7f)
 
 class ICEMATHS_API Matrix4x4
 {
-  //	void	LUBackwardSubstitution( sdword *indx, float* b );
-  //	void	LUDecomposition( sdword* indx, float* d );
+  //    void    LUBackwardSubstitution( sdword *indx, float* b );
+  //    void    LUDecomposition( sdword* indx, float* d );
 
 public:
   //! Empty constructor.
@@ -67,57 +67,57 @@ public:
   }
 
   //! Copy from a Matrix4x4
-  void	Copy(const Matrix4x4& source) { CopyMemory(m, source.m, 16*sizeof(float)); }
+  void  Copy(const Matrix4x4& source) { CopyMemory(m, source.m, 16*sizeof(float)); }
 
   // Row-column access
   //! Returns a row.
-  void	GetRow(const udword r, HPoint& p) const { p.x=m[r][0]; p.y=m[r][1]; p.z=m[r][2];  p.w=m[r][3]; }
+  void  GetRow(const udword r, HPoint& p) const { p.x=m[r][0]; p.y=m[r][1]; p.z=m[r][2];  p.w=m[r][3]; }
   //! Returns a row.
-  void	GetRow(const udword r, Point& p)  const { p.x=m[r][0]; p.y=m[r][1]; p.z=m[r][2]; }
+  void  GetRow(const udword r, Point& p)  const { p.x=m[r][0]; p.y=m[r][1]; p.z=m[r][2]; }
   //! Returns a row.
-  const HPoint&	GetRow(const udword r)    const { return *(const HPoint*)&m[r][0]; }
+  const HPoint& GetRow(const udword r)    const { return *(const HPoint*)&m[r][0]; }
   //! Returns a row.
-  HPoint&	GetRow(const udword r)		{ return *(HPoint*)&m[r][0]; }
+  HPoint&       GetRow(const udword r)          { return *(HPoint*)&m[r][0]; }
 
   //! Sets a row.
-  void	SetRow(const udword r, const HPoint& p)	{ m[r][0]=p.x; m[r][1]=p.y; m[r][2]=p.z; m[r][3]=p.w; }
+  void  SetRow(const udword r, const HPoint& p) { m[r][0]=p.x; m[r][1]=p.y; m[r][2]=p.z; m[r][3]=p.w; }
   //! Sets a row.
-  void	SetRow(const udword r, const Point& p)	{ m[r][0]=p.x; m[r][1]=p.y; m[r][2]=p.z; m[r][3]= (r!=3) ? 0.0f : 1.0f; }
+  void  SetRow(const udword r, const Point& p)  { m[r][0]=p.x; m[r][1]=p.y; m[r][2]=p.z; m[r][3]= (r!=3) ? 0.0f : 1.0f; }
   //! Returns a column.
-  void	GetCol(const udword c, HPoint& p) const	{ p.x=m[0][c]; p.y=m[1][c]; p.z=m[2][c]; p.w=m[3][c]; }
+  void  GetCol(const udword c, HPoint& p) const { p.x=m[0][c]; p.y=m[1][c]; p.z=m[2][c]; p.w=m[3][c]; }
   //! Returns a column.
-  void	GetCol(const udword c, Point& p)const	{ p.x=m[0][c]; p.y=m[1][c]; p.z=m[2][c]; }
+  void  GetCol(const udword c, Point& p)const   { p.x=m[0][c]; p.y=m[1][c]; p.z=m[2][c]; }
   //! Sets a column.
-  void	SetCol(const udword c, const HPoint& p)	{ m[0][c]=p.x; m[1][c]=p.y; m[2][c]=p.z; m[3][c]=p.w; }
+  void  SetCol(const udword c, const HPoint& p) { m[0][c]=p.x; m[1][c]=p.y; m[2][c]=p.z; m[3][c]=p.w; }
   //! Sets a column.
-  void	SetCol(const udword c, const Point& p)	{ m[0][c]=p.x; m[1][c]=p.y; m[2][c]=p.z; m[3][c]= (c!=3) ? 0.0f : 1.0f;	}
+  void  SetCol(const udword c, const Point& p)  { m[0][c]=p.x; m[1][c]=p.y; m[2][c]=p.z; m[3][c]= (c!=3) ? 0.0f : 1.0f; }
 
   // Translation
   //! Returns the translation part of the matrix.
-  const HPoint&	GetTrans() const { return GetRow(3); }
+  const HPoint& GetTrans() const { return GetRow(3); }
   //! Gets the translation part of the matrix
-  void	GetTrans(Point& p) const  { p.x=m[3][0]; p.y=m[3][1]; p.z=m[3][2]; }
+  void  GetTrans(Point& p) const  { p.x=m[3][0]; p.y=m[3][1]; p.z=m[3][2]; }
   //! Sets the translation part of the matrix, from a Point.
-  void	SetTrans(const Point& p)  { m[3][0]=p.x; m[3][1]=p.y; m[3][2]=p.z; }
+  void  SetTrans(const Point& p)  { m[3][0]=p.x; m[3][1]=p.y; m[3][2]=p.z; }
   //! Sets the translation part of the matrix, from a HPoint.
-  void	SetTrans(const HPoint& p) { m[3][0]=p.x; m[3][1]=p.y; m[3][2]=p.z; m[3][3]=p.w;	}
+  void  SetTrans(const HPoint& p) { m[3][0]=p.x; m[3][1]=p.y; m[3][2]=p.z; m[3][3]=p.w; }
   //! Sets the translation part of the matrix, from floats.
-  void	SetTrans(float tx, float ty, float tz) { m[3][0]=tx; m[3][1]=ty; m[3][2]=tz; }
+  void  SetTrans(float tx, float ty, float tz) { m[3][0]=tx; m[3][1]=ty; m[3][2]=tz; }
 
   // Scale
   //! Sets the scale from a Point. The point is put on the diagonal.
-  void	SetScale(const Point& p)        	{ m[0][0]=p.x; m[1][1]=p.y; m[2][2]=p.z; }
+  void  SetScale(const Point& p)                { m[0][0]=p.x; m[1][1]=p.y; m[2][2]=p.z; }
   //! Sets the scale from floats. Values are put on the diagonal.
-  void	SetScale(float sx, float sy, float sz)	{ m[0][0]=sx; m[1][1]=sy; m[2][2]=sz; }
+  void  SetScale(float sx, float sy, float sz)  { m[0][0]=sx; m[1][1]=sy; m[2][2]=sz; }
   //! Scales from a Point. Each row is multiplied by a component.
-  void	Scale(const Point& p)
+  void  Scale(const Point& p)
   {
     m[0][0] *= p.x;  m[1][0] *= p.y;  m[2][0] *= p.z;
     m[0][1] *= p.x;  m[1][1] *= p.y;  m[2][1] *= p.z;
     m[0][2] *= p.x;  m[1][2] *= p.y;  m[2][2] *= p.z;
   }
   //! Scales from floats. Each row is multiplied by a value.
-  void		Scale(float sx, float sy, float sz)
+  void          Scale(float sx, float sy, float sz)
   {
     m[0][0] *= sx;  m[1][0] *= sy;  m[2][0] *= sz;
     m[0][1] *= sx;  m[1][1] *= sy;  m[2][1] *= sz;
@@ -135,17 +135,17 @@ public:
   m[row][1] = p.y;
   m[row][2] = p.z;
   m[row][3] = (row != 3) ? 0.0f : 1.0f;
-  return	*this;
+  return        *this;
   }
   //! Returns a column.
   HPoint GetCol(const udword col) const
   {
-  HPoint	Res;
+  HPoint        Res;
   Res.x = m[0][col];
   Res.y = m[1][col];
   Res.z = m[2][col];
   Res.w = m[3][col];
-  return	Res;
+  return        Res;
   }
   //! Sets a column.
   Matrix4x4& SetCol(const udword col, const HPoint& p)
@@ -154,7 +154,7 @@ public:
   m[1][col] = p.y;
   m[2][col] = p.z;
   m[3][col] = p.w;
-  return	*this;
+  return        *this;
   }
   //! Sets a column.
   Matrix4x4& SetCol(const udword col, const Point& p)
@@ -163,67 +163,67 @@ public:
   m[1][col] = p.y;
   m[2][col] = p.z;
   m[3][col] = (col != 3) ? 0.0f : 1.0f;
-  return	*this;
+  return        *this;
   }
   */
   //! Computes the trace. The trace is the sum of the 4 diagonal components.
-  float	Trace()    const { return m[0][0] + m[1][1] + m[2][2] + m[3][3]; }
+  float Trace()    const { return m[0][0] + m[1][1] + m[2][2] + m[3][3]; }
   //! Computes the trace of the upper 3x3 matrix.
-  float	Trace3x3() const { return m[0][0] + m[1][1] + m[2][2]; }
+  float Trace3x3() const { return m[0][0] + m[1][1] + m[2][2]; }
   //! Clears the matrix.
-  void	Zero()     { ZeroMemory(&m,  sizeof(m)); }
+  void  Zero()     { ZeroMemory(&m,  sizeof(m)); }
   //! Sets the identity matrix.
-  void	Identity() { Zero(); m[0][0] = m[1][1] = m[2][2] = m[3][3] = 1.0f; }
+  void  Identity() { Zero(); m[0][0] = m[1][1] = m[2][2] = m[3][3] = 1.0f; }
   //! Checks for identity
-  bool	IsIdentity() const
+  bool  IsIdentity() const
   {
-    if(IR(m[0][0])!=IEEE_1_0)	return false;
-    if(IR(m[0][1])!=0)		return false;
-    if(IR(m[0][2])!=0)		return false;
-    if(IR(m[0][3])!=0)		return false;
+    if(IR(m[0][0])!=IEEE_1_0)   return false;
+    if(IR(m[0][1])!=0)          return false;
+    if(IR(m[0][2])!=0)          return false;
+    if(IR(m[0][3])!=0)          return false;
 
-    if(IR(m[1][0])!=0)		return false;
-    if(IR(m[1][1])!=IEEE_1_0)	return false;
-    if(IR(m[1][2])!=0)		return false;
-    if(IR(m[1][3])!=0)		return false;
+    if(IR(m[1][0])!=0)          return false;
+    if(IR(m[1][1])!=IEEE_1_0)   return false;
+    if(IR(m[1][2])!=0)          return false;
+    if(IR(m[1][3])!=0)          return false;
 
-    if(IR(m[2][0])!=0)		return false;
-    if(IR(m[2][1])!=0)		return false;
-    if(IR(m[2][2])!=IEEE_1_0)	return false;
-    if(IR(m[2][3])!=0)		return false;
+    if(IR(m[2][0])!=0)          return false;
+    if(IR(m[2][1])!=0)          return false;
+    if(IR(m[2][2])!=IEEE_1_0)   return false;
+    if(IR(m[2][3])!=0)          return false;
 
-    if(IR(m[3][0])!=0)		return false;
-    if(IR(m[3][1])!=0)		return false;
-    if(IR(m[3][2])!=0)		return false;
-    if(IR(m[3][3])!=IEEE_1_0)	return false;
+    if(IR(m[3][0])!=0)          return false;
+    if(IR(m[3][1])!=0)          return false;
+    if(IR(m[3][2])!=0)          return false;
+    if(IR(m[3][3])!=IEEE_1_0)   return false;
     return true;
   }
 
   //! Checks matrix validity
-  bool	IsValid() const
+  bool  IsValid() const
   {
     for(udword j=0;j<4;j++)
       {
         for(udword i=0;i<4;i++)
           {
-            if(!IsValidFloat(m[j][i]))	return false;
+            if(!IsValidFloat(m[j][i]))  return false;
           }
       }
     return true;
   }
 
   //! Sets a rotation matrix around the X axis.
-  void	RotX(float angle) { float Cos = cosf(angle), Sin = sinf(angle); Identity(); m[1][1] = m[2][2] = Cos; m[2][1] = -Sin;	m[1][2] = Sin;	}
+  void  RotX(float angle) { float Cos = cosf(angle), Sin = sinf(angle); Identity(); m[1][1] = m[2][2] = Cos; m[2][1] = -Sin;    m[1][2] = Sin;  }
   //! Sets a rotation matrix around the Y axis.
-  void	RotY(float angle) { float Cos = cosf(angle), Sin = sinf(angle); Identity(); m[0][0] = m[2][2] = Cos; m[2][0] = Sin;	m[0][2] = -Sin;	}
+  void  RotY(float angle) { float Cos = cosf(angle), Sin = sinf(angle); Identity(); m[0][0] = m[2][2] = Cos; m[2][0] = Sin;     m[0][2] = -Sin; }
   //! Sets a rotation matrix around the Z axis.
-  void	RotZ(float angle) { float Cos = cosf(angle), Sin = sinf(angle); Identity(); m[0][0] = m[1][1] = Cos; m[1][0] = -Sin;	m[0][1] = Sin;	}
+  void  RotZ(float angle) { float Cos = cosf(angle), Sin = sinf(angle); Identity(); m[0][0] = m[1][1] = Cos; m[1][0] = -Sin;    m[0][1] = Sin;  }
 
   //! Makes a rotation matrix about an arbitrary axis
-  Matrix4x4&	Rot(float angle, Point& p1, Point& p2);
+  Matrix4x4&    Rot(float angle, Point& p1, Point& p2);
 
   //! Transposes the matrix.
-  void		Transpose()
+  void          Transpose()
   {
     IR(m[1][0]) ^= IR(m[0][1]);  IR(m[0][1]) ^= IR(m[1][0]);  IR(m[1][0]) ^= IR(m[0][1]);
     IR(m[2][0]) ^= IR(m[0][2]);  IR(m[0][2]) ^= IR(m[2][0]);  IR(m[2][0]) ^= IR(m[0][2]);
@@ -234,16 +234,16 @@ public:
   }
 
   //! Computes a cofactor. Used for matrix inversion.
-  float		CoFactor(udword row, udword col) const;
+  float         CoFactor(udword row, udword col) const;
   //! Computes the determinant of the matrix.
-  float		Determinant() const;
+  float         Determinant() const;
   //! Inverts the matrix. Determinant must be different from zero, else matrix can't be inverted.
-  Matrix4x4&	Invert();
-  //Matrix&	ComputeAxisMatrix(Point& axis, float angle);
+  Matrix4x4&    Invert();
+  //Matrix&     ComputeAxisMatrix(Point& axis, float angle);
 
   // Arithmetic operators
   //! Operator for Matrix4x4 Plus = Matrix4x4 + Matrix4x4;
-  Matrix4x4	operator+(const Matrix4x4& mat)	const
+  Matrix4x4     operator+(const Matrix4x4& mat) const
   {
     return Matrix4x4
       (m[0][0]+mat.m[0][0], m[0][1]+mat.m[0][1], m[0][2]+mat.m[0][2], m[0][3]+mat.m[0][3],
@@ -253,7 +253,7 @@ public:
   }
 
   //! Operator for Matrix4x4 Minus = Matrix4x4 - Matrix4x4;
-  Matrix4x4	operator-(const Matrix4x4& mat)	const
+  Matrix4x4     operator-(const Matrix4x4& mat) const
   {
     return Matrix4x4
       (m[0][0]-mat.m[0][0], m[0][1]-mat.m[0][1], m[0][2]-mat.m[0][2], m[0][3]-mat.m[0][3],
@@ -263,7 +263,7 @@ public:
   }
 
   //! Operator for Matrix4x4 Mul = Matrix4x4 * Matrix4x4;
-  Matrix4x4	operator*(const Matrix4x4& mat)	const
+  Matrix4x4     operator*(const Matrix4x4& mat) const
   {
     return Matrix4x4
       (m[0][0]*mat.m[0][0] + m[0][1]*mat.m[1][0] + m[0][2]*mat.m[2][0] + m[0][3]*mat.m[3][0],
@@ -291,7 +291,7 @@ public:
   HPoint operator*(const HPoint& v) const { return HPoint(GetRow(0)|v, GetRow(1)|v, GetRow(2)|v, GetRow(3)|v); }
 
   //! Operator for Point Mul = Matrix4x4 * Point;
-  Point	operator*(const Point& v)  const
+  Point operator*(const Point& v)  const
   {
     return Point(m[0][0]*v.x + m[0][1]*v.y + m[0][2]*v.z + m[0][3],
                  m[1][0]*v.x + m[1][1]*v.y + m[1][2]*v.z + m[1][3],
@@ -301,10 +301,10 @@ public:
   //! Operator for Matrix4x4 Scale = Matrix4x4 * float;
   Matrix4x4 operator*(float s) const
   {
-    return Matrix4x4(m[0][0]*s,	m[0][1]*s, m[0][2]*s, m[0][3]*s,
-                     m[1][0]*s,	m[1][1]*s, m[1][2]*s, m[1][3]*s,
-                     m[2][0]*s,	m[2][1]*s, m[2][2]*s, m[2][3]*s,
-                     m[3][0]*s,	m[3][1]*s, m[3][2]*s, m[3][3]*s);
+    return Matrix4x4(m[0][0]*s, m[0][1]*s, m[0][2]*s, m[0][3]*s,
+                     m[1][0]*s, m[1][1]*s, m[1][2]*s, m[1][3]*s,
+                     m[2][0]*s, m[2][1]*s, m[2][2]*s, m[2][3]*s,
+                     m[3][0]*s, m[3][1]*s, m[3][2]*s, m[3][3]*s);
   }
 
   //! Operator for Matrix4x4 Scale = float * Matrix4x4;
@@ -321,20 +321,20 @@ public:
   {
     if(s) s = 1.0f / s;
 
-    return Matrix4x4(m[0][0]*s,	m[0][1]*s, m[0][2]*s, m[0][3]*s,
-                     m[1][0]*s,	m[1][1]*s, m[1][2]*s, m[1][3]*s,
-                     m[2][0]*s,	m[2][1]*s, m[2][2]*s, m[2][3]*s,
-                     m[3][0]*s,	m[3][1]*s, m[3][2]*s, m[3][3]*s);
+    return Matrix4x4(m[0][0]*s, m[0][1]*s, m[0][2]*s, m[0][3]*s,
+                     m[1][0]*s, m[1][1]*s, m[1][2]*s, m[1][3]*s,
+                     m[2][0]*s, m[2][1]*s, m[2][2]*s, m[2][3]*s,
+                     m[3][0]*s, m[3][1]*s, m[3][2]*s, m[3][3]*s);
   }
 
   //! Operator for Matrix4x4 Div = float / Matrix4x4;
   friend Matrix4x4 operator/(float s, const Matrix4x4& mat)
   {
     return Matrix4x4
-      (s/mat.m[0][0],	s/mat.m[0][1],	s/mat.m[0][2],	s/mat.m[0][3],
-       s/mat.m[1][0],	s/mat.m[1][1],	s/mat.m[1][2],	s/mat.m[1][3],
-       s/mat.m[2][0],	s/mat.m[2][1],	s/mat.m[2][2],	s/mat.m[2][3],
-       s/mat.m[3][0],	s/mat.m[3][1],	s/mat.m[3][2],	s/mat.m[3][3]);
+      (s/mat.m[0][0],   s/mat.m[0][1],  s/mat.m[0][2],  s/mat.m[0][3],
+       s/mat.m[1][0],   s/mat.m[1][1],  s/mat.m[1][2],  s/mat.m[1][3],
+       s/mat.m[2][0],   s/mat.m[2][1],  s/mat.m[2][2],  s/mat.m[2][3],
+       s/mat.m[3][0],   s/mat.m[3][1],  s/mat.m[3][2],  s/mat.m[3][3]);
   }
 
   //! Operator for Matrix4x4 += Matrix4x4;
@@ -344,7 +344,7 @@ public:
     m[1][0]+=mat.m[1][0]; m[1][1]+=mat.m[1][1]; m[1][2]+=mat.m[1][2]; m[1][3]+=mat.m[1][3];
     m[2][0]+=mat.m[2][0]; m[2][1]+=mat.m[2][1]; m[2][2]+=mat.m[2][2]; m[2][3]+=mat.m[2][3];
     m[3][0]+=mat.m[3][0]; m[3][1]+=mat.m[3][1]; m[3][2]+=mat.m[3][2]; m[3][3]+=mat.m[3][3];
-    return	*this;
+    return      *this;
   }
 
   //! Operator for Matrix4x4 -= Matrix4x4;
@@ -354,7 +354,7 @@ public:
     m[1][0]-=mat.m[1][0]; m[1][1]-=mat.m[1][1]; m[1][2]-=mat.m[1][2]; m[1][3]-=mat.m[1][3];
     m[2][0]-=mat.m[2][0]; m[2][1]-=mat.m[2][1]; m[2][2]-=mat.m[2][2]; m[2][3]-=mat.m[2][3];
     m[3][0]-=mat.m[3][0]; m[3][1]-=mat.m[3][1]; m[3][2]-=mat.m[3][2]; m[3][3]-=mat.m[3][3];
-    return	*this;
+    return      *this;
   }
 
   //! Operator for Matrix4x4 *= Matrix4x4;
@@ -386,28 +386,28 @@ public:
     m[3][2] = TempRow.x*mat.m[0][2] + TempRow.y*mat.m[1][2] + TempRow.z*mat.m[2][2] + TempRow.w*mat.m[3][2];
     m[3][3] = TempRow.x*mat.m[0][3] + TempRow.y*mat.m[1][3] + TempRow.z*mat.m[2][3] + TempRow.w*mat.m[3][3];
 
-    return	*this;
+    return      *this;
   }
 
   //! Operator for Matrix4x4 *= float;
   Matrix4x4& operator*=(float s)
   {
-    m[0][0]*=s;	m[0][1]*=s;	m[0][2]*=s;	m[0][3]*=s;
-    m[1][0]*=s;	m[1][1]*=s;	m[1][2]*=s;	m[1][3]*=s;
-    m[2][0]*=s;	m[2][1]*=s;	m[2][2]*=s;	m[2][3]*=s;
-    m[3][0]*=s;	m[3][1]*=s;	m[3][2]*=s;	m[3][3]*=s;
-    return	*this;
+    m[0][0]*=s; m[0][1]*=s;     m[0][2]*=s;     m[0][3]*=s;
+    m[1][0]*=s; m[1][1]*=s;     m[1][2]*=s;     m[1][3]*=s;
+    m[2][0]*=s; m[2][1]*=s;     m[2][2]*=s;     m[2][3]*=s;
+    m[3][0]*=s; m[3][1]*=s;     m[3][2]*=s;     m[3][3]*=s;
+    return      *this;
   }
 
   //! Operator for Matrix4x4 /= float;
   Matrix4x4& operator/=(float s)
   {
     if(s)  s = 1.0f / s;
-    m[0][0]*=s;	m[0][1]*=s;	m[0][2]*=s;	m[0][3]*=s;
-    m[1][0]*=s;	m[1][1]*=s;	m[1][2]*=s;	m[1][3]*=s;
-    m[2][0]*=s;	m[2][1]*=s;	m[2][2]*=s;	m[2][3]*=s;
-    m[3][0]*=s;	m[3][1]*=s;	m[3][2]*=s;	m[3][3]*=s;
-    return	*this;
+    m[0][0]*=s; m[0][1]*=s;     m[0][2]*=s;     m[0][3]*=s;
+    m[1][0]*=s; m[1][1]*=s;     m[1][2]*=s;     m[1][3]*=s;
+    m[2][0]*=s; m[2][1]*=s;     m[2][2]*=s;     m[2][3]*=s;
+    m[3][0]*=s; m[3][1]*=s;     m[3][2]*=s;     m[3][3]*=s;
+    return      *this;
   }
 
   // Cast operators
@@ -423,15 +423,15 @@ public:
   //! Casts a Matrix4x4 to a PR.
   operator PR()   const;
 
-  const HPoint&	operator[](int row) const { return *(const HPoint*)&m[row][0]; }
-  HPoint&	operator[](int row)       { return *(HPoint*)&m[row][0]; }
+  const HPoint& operator[](int row) const { return *(const HPoint*)&m[row][0]; }
+  HPoint&       operator[](int row)       { return *(HPoint*)&m[row][0]; }
 
-  operator const float*() const	{ return &m[0][0]; }
+  operator const float*() const { return &m[0][0]; }
   operator       float*()       { return &m[0][0]; }
 
 public:
 
-  float		m[4][4];
+  float         m[4][4];
 };
 
 //! Quickly rotates & translates a vector, using the 4x3 part of a 4x4 matrix

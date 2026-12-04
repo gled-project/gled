@@ -11,7 +11,7 @@
 namespace gled {
 
 class GTSTorus : public GTSurf,
-		 public GTSIsoMakerFunctor
+                 public GTSIsoMakerFunctor
 {
   MAC_RNR_FRIENDS(GTSTorus);
 

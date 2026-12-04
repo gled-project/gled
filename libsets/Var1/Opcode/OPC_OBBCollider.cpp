@@ -1,28 +1,28 @@
 //----------------------------------------------------------------------
 /*
- *	OPCODE - Optimized Collision Detection
- *	Copyright (C) 2001 Pierre Terdiman
- *	Homepage: http://www.codercorner.com/Opcode.htm
+ *      OPCODE - Optimized Collision Detection
+ *      Copyright (C) 2001 Pierre Terdiman
+ *      Homepage: http://www.codercorner.com/Opcode.htm
  */
 //----------------------------------------------------------------------
 
 //----------------------------------------------------------------------
 /**
- *	Contains code for an OBB collider.
- *	\file		OPC_OBBCollider.cpp
- *	\author		Pierre Terdiman
- *	\date		January, 1st, 2002
+ *      Contains code for an OBB collider.
+ *      \file           OPC_OBBCollider.cpp
+ *      \author         Pierre Terdiman
+ *      \date           January, 1st, 2002
  */
 //----------------------------------------------------------------------
 
 //----------------------------------------------------------------------
 /**
- *	Contains an OBB-vs-tree collider.
+ *      Contains an OBB-vs-tree collider.
  *
- *	\class		OBBCollider
- *	\author		Pierre Terdiman
- *	\version	1.3
- *	\date		January, 1st, 2002
+ *      \class          OBBCollider
+ *      \author         Pierre Terdiman
+ *      \version        1.3
+ *      \date           January, 1st, 2002
  */
 //----------------------------------------------------------------------
 
@@ -43,7 +43,7 @@ using namespace Opcode;
 //! OBB-triangle test
 #define OBB_PRIM(prim_index, flag)                            \
   /* Request vertices from the app */                         \
-  VertexPointers VP;	mIMesh->GetTriangle(VP, prim_index);  \
+  VertexPointers VP;    mIMesh->GetTriangle(VP, prim_index);  \
   /* Transform them in a common space */                      \
   TransformPoint(mLeafVerts[0], *VP.Vertex[0], mRModelToBox, mTModelToBox); \
   TransformPoint(mLeafVerts[1], *VP.Vertex[1], mRModelToBox, mTModelToBox); \
@@ -56,7 +56,7 @@ using namespace Opcode;
 
 //----------------------------------------------------------------------
 /**
- *	Constructor.
+ *      Constructor.
  */
 //----------------------------------------------------------------------
 OBBCollider::OBBCollider() : mFullBoxBoxTest(true)
@@ -64,7 +64,7 @@ OBBCollider::OBBCollider() : mFullBoxBoxTest(true)
 
 //----------------------------------------------------------------------
 /**
- *	Destructor.
+ *      Destructor.
  */
 //----------------------------------------------------------------------
 OBBCollider::~OBBCollider()
@@ -74,7 +74,7 @@ OBBCollider::~OBBCollider()
 /**
  * Validates current settings. You should call this method after all
  * the settings and callbacks have been defined.
- * \return	0 if everything is ok, else a string describing the problem
+ * \return      0 if everything is ok, else a string describing the problem
  */
 //----------------------------------------------------------------------
 const char* OBBCollider::ValidateSettings()
@@ -87,29 +87,29 @@ const char* OBBCollider::ValidateSettings()
 
 //----------------------------------------------------------------------
 /**
- *	Generic collision query for generic OPCODE models. After the
- *	call, access the results:
- *	- with GetContactStatus()
- *	- with GetNbTouchedPrimitives()
- *	- with GetTouchedPrimitives()
+ *      Generic collision query for generic OPCODE models. After the
+ *      call, access the results:
+ *      - with GetContactStatus()
+ *      - with GetNbTouchedPrimitives()
+ *      - with GetTouchedPrimitives()
  *
- *	\param		cache		[in/out] a box cache
- *	\param		box		[in] collision OBB in local space
- *	\param		model		[in] Opcode model to collide with
- *	\param		worldb		[in] OBB's world matrix, or 0
- *	\param		worldm		[in] model's world matrix, or 0
- *	\return		true if success
- *	\warning	SCALE NOT SUPPORTED. The matrices must contain rotation & translation parts only.
+ *      \param          cache           [in/out] a box cache
+ *      \param          box             [in] collision OBB in local space
+ *      \param          model           [in] Opcode model to collide with
+ *      \param          worldb          [in] OBB's world matrix, or 0
+ *      \param          worldm          [in] model's world matrix, or 0
+ *      \return         true if success
+ *      \warning        SCALE NOT SUPPORTED. The matrices must contain rotation & translation parts only.
  */
 //----------------------------------------------------------------------
 bool OBBCollider::Collide(OBBCache& cache, const OBB& box, const Model& model,
                           const Matrix4x4* worldb, const Matrix4x4* worldm)
 {
   // Checkings
-  if(!Setup(&model))	return false;
+  if(!Setup(&model))    return false;
 
   // Init collision query
-  if(InitQuery(cache, box, worldb, worldm))	return true;
+  if(InitQuery(cache, box, worldb, worldm))     return true;
 
   if(!model.HasLeafNodes())
     {
@@ -118,20 +118,20 @@ bool OBBCollider::Collide(OBBCache& cache, const OBB& box, const Model& model,
           const AABBQuantizedNoLeafTree* Tree = (const AABBQuantizedNoLeafTree*)model.GetTree();
 
           // Setup dequantization coeffs
-          mCenterCoeff	= Tree->mCenterCoeff;
-          mExtentsCoeff	= Tree->mExtentsCoeff;
+          mCenterCoeff  = Tree->mCenterCoeff;
+          mExtentsCoeff = Tree->mExtentsCoeff;
 
           // Perform collision query
-          if(SkipPrimitiveTests())	_CollideNoPrimitiveTest(Tree->GetNodes());
-          else				_Collide(Tree->GetNodes());
+          if(SkipPrimitiveTests())      _CollideNoPrimitiveTest(Tree->GetNodes());
+          else                          _Collide(Tree->GetNodes());
         }
       else
         {
           const AABBNoLeafTree* Tree = (const AABBNoLeafTree*)model.GetTree();
 
           // Perform collision query
-          if(SkipPrimitiveTests())	_CollideNoPrimitiveTest(Tree->GetNodes());
-          else				_Collide(Tree->GetNodes());
+          if(SkipPrimitiveTests())      _CollideNoPrimitiveTest(Tree->GetNodes());
+          else                          _Collide(Tree->GetNodes());
         }
     }
   else
@@ -141,20 +141,20 @@ bool OBBCollider::Collide(OBBCache& cache, const OBB& box, const Model& model,
           const AABBQuantizedTree* Tree = (const AABBQuantizedTree*)model.GetTree();
 
           // Setup dequantization coeffs
-          mCenterCoeff	= Tree->mCenterCoeff;
-          mExtentsCoeff	= Tree->mExtentsCoeff;
+          mCenterCoeff  = Tree->mCenterCoeff;
+          mExtentsCoeff = Tree->mExtentsCoeff;
 
           // Perform collision query
-          if(SkipPrimitiveTests())	_CollideNoPrimitiveTest(Tree->GetNodes());
-          else				_Collide(Tree->GetNodes());
+          if(SkipPrimitiveTests())      _CollideNoPrimitiveTest(Tree->GetNodes());
+          else                          _Collide(Tree->GetNodes());
         }
       else
         {
           const AABBCollisionTree* Tree = (const AABBCollisionTree*)model.GetTree();
 
           // Perform collision query
-          if(SkipPrimitiveTests())	_CollideNoPrimitiveTest(Tree->GetNodes());
-          else				_Collide(Tree->GetNodes());
+          if(SkipPrimitiveTests())      _CollideNoPrimitiveTest(Tree->GetNodes());
+          else                          _Collide(Tree->GetNodes());
         }
     }
 
@@ -163,17 +163,17 @@ bool OBBCollider::Collide(OBBCache& cache, const OBB& box, const Model& model,
 
 //----------------------------------------------------------------------
 /**
- *	Initializes a collision query :
- *	- reset stats & contact status
- *	- setup matrices
- *	- check temporal coherence
+ *      Initializes a collision query :
+ *      - reset stats & contact status
+ *      - setup matrices
+ *      - check temporal coherence
  *
- *	\param		cache		[in/out] a box cache
- *	\param		box		[in] obb in local space
- *	\param		worldb		[in] obb's world matrix, or 0
- *	\param		worldm		[in] model's world matrix, or 0
- *	\return		true if we can return immediately
- *	\warning	SCALE NOT SUPPORTED. The matrices must contain rotation & translation parts only.
+ *      \param          cache           [in/out] a box cache
+ *      \param          box             [in] obb in local space
+ *      \param          worldb          [in] obb's world matrix, or 0
+ *      \param          worldm          [in] model's world matrix, or 0
+ *      \return         true if we can return immediately
+ *      \warning        SCALE NOT SUPPORTED. The matrices must contain rotation & translation parts only.
  */
 //----------------------------------------------------------------------
 bool OBBCollider::InitQuery(OBBCache& cache, const OBB& box, const Matrix4x4* worldb, const Matrix4x4* worldm)
@@ -264,7 +264,7 @@ bool OBBCollider::InitQuery(OBBCache& cache, const OBB& box, const Matrix4x4* wo
               OBB_PRIM(PreviouslyTouchedFace, OPC_TEMPORAL_CONTACT)
 
               // Return immediately if possible
-              if(GetContactStatus())	return true;
+              if(GetContactStatus())    return true;
             }
           // else no face has been touched during previous query =>
           // we'll have to perform a normal query
@@ -348,11 +348,11 @@ bool OBBCollider::InitQuery(OBBCache& cache, const OBB& box, const Matrix4x4* wo
 
 //----------------------------------------------------------------------
 /**
- *	Checks the OBB completely contains the box. In which case we
- *	can end the query sooner.
- *	\param		bc	[in] box center
- *	\param		be	[in] box extents
- *	\return		true if the OBB contains the whole box
+ *      Checks the OBB completely contains the box. In which case we
+ *      can end the query sooner.
+ *      \param          bc      [in] box center
+ *      \param          be      [in] box extents
+ *      \return         true if the OBB contains the whole box
  */
 //----------------------------------------------------------------------
 inline_ bool OBBCollider::OBBContainsBox(const Point& bc, const Point& be)
@@ -360,8 +360,8 @@ inline_ bool OBBCollider::OBBContainsBox(const Point& bc, const Point& be)
   // I assume if all 8 box vertices are inside the OBB, so does the whole box.
   // Sounds ok but maybe there's a better way?
   /*
-    #define TEST_PT(a,b,c)		\
-    p.x = a;  p.y=b;  p.z=c;  p+=bc;	\
+    #define TEST_PT(a,b,c)              \
+    p.x = a;  p.y=b;  p.z=c;  p+=bc;    \
     f = p.x * mRModelToBox.m[0][0] + p.y * mRModelToBox.m[1][0] + p.z * mRModelToBox.m[2][0];  if(f>mB0.x || f<mB1.x) return false;\
     f = p.x * mRModelToBox.m[0][1] + p.y * mRModelToBox.m[1][1] + p.z * mRModelToBox.m[2][1];  if(f>mB0.y || f<mB1.y) return false;\
     f = p.x * mRModelToBox.m[0][2] + p.y * mRModelToBox.m[1][2] + p.z * mRModelToBox.m[2][2];  if(f>mB0.z || f<mB1.z) return false;
@@ -387,28 +387,28 @@ inline_ bool OBBCollider::OBBContainsBox(const Point& bc, const Point& be)
   float NCx = bc.x * mRModelToBox.m[0][0] + bc.y * mRModelToBox.m[1][0] + bc.z * mRModelToBox.m[2][0];
   float NEx = fabsf(mRModelToBox.m[0][0] * be.x) + fabsf(mRModelToBox.m[1][0] * be.y) + fabsf(mRModelToBox.m[2][0] * be.z);
 
-  if(mB0.x < NCx+NEx)	return false;
-  if(mB1.x > NCx-NEx)	return false;
+  if(mB0.x < NCx+NEx)   return false;
+  if(mB1.x > NCx-NEx)   return false;
 
   float NCy = bc.x * mRModelToBox.m[0][1] + bc.y * mRModelToBox.m[1][1] + bc.z * mRModelToBox.m[2][1];
   float NEy = fabsf(mRModelToBox.m[0][1] * be.x) + fabsf(mRModelToBox.m[1][1] * be.y) + fabsf(mRModelToBox.m[2][1] * be.z);
 
-  if(mB0.y < NCy+NEy)	return false;
-  if(mB1.y > NCy-NEy)	return false;
+  if(mB0.y < NCy+NEy)   return false;
+  if(mB1.y > NCy-NEy)   return false;
 
   float NCz = bc.x * mRModelToBox.m[0][2] + bc.y * mRModelToBox.m[1][2] + bc.z * mRModelToBox.m[2][2];
   float NEz = fabsf(mRModelToBox.m[0][2] * be.x) + fabsf(mRModelToBox.m[1][2] * be.y) + fabsf(mRModelToBox.m[2][2] * be.z);
 
-  if(mB0.z < NCz+NEz)	return false;
-  if(mB1.z > NCz-NEz)	return false;
+  if(mB0.z < NCz+NEz)   return false;
+  if(mB1.z > NCz-NEz)   return false;
 
   return true;
 }
 
-#define TEST_BOX_IN_OBB(center, extents)	\
-  if(OBBContainsBox(center, extents))		\
+#define TEST_BOX_IN_OBB(center, extents)        \
+  if(OBBContainsBox(center, extents))           \
     {                                           \
-      /* Set contact status */			\
+      /* Set contact status */                  \
       mFlags |= OPC_CONTACT;                    \
       _Dump(node);                              \
       return;                                   \
@@ -416,14 +416,14 @@ inline_ bool OBBCollider::OBBContainsBox(const Point& bc, const Point& be)
 
 //----------------------------------------------------------------------
 /**
- *	Recursive collision query for normal AABB trees.
- *	\param		node	[in] current collision node
+ *      Recursive collision query for normal AABB trees.
+ *      \param          node    [in] current collision node
  */
 //----------------------------------------------------------------------
 void OBBCollider::_Collide(const AABBCollisionNode* node)
 {
   // Perform OBB-AABB overlap test
-  if(!BoxBoxOverlap(node->mAABB.mExtents, node->mAABB.mCenter))	return;
+  if(!BoxBoxOverlap(node->mAABB.mExtents, node->mAABB.mCenter)) return;
 
   TEST_BOX_IN_OBB(node->mAABB.mCenter, node->mAABB.mExtents)
 
@@ -443,14 +443,14 @@ void OBBCollider::_Collide(const AABBCollisionNode* node)
 
 //----------------------------------------------------------------------
 /**
- *	Recursive collision query for normal AABB trees, without primitive tests.
- *	\param		node	[in] current collision node
+ *      Recursive collision query for normal AABB trees, without primitive tests.
+ *      \param          node    [in] current collision node
  */
 //----------------------------------------------------------------------
 void OBBCollider::_CollideNoPrimitiveTest(const AABBCollisionNode* node)
 {
   // Perform OBB-AABB overlap test
-  if(!BoxBoxOverlap(node->mAABB.mExtents, node->mAABB.mCenter))	return;
+  if(!BoxBoxOverlap(node->mAABB.mExtents, node->mAABB.mCenter)) return;
 
   TEST_BOX_IN_OBB(node->mAABB.mCenter, node->mAABB.mExtents)
 
@@ -470,8 +470,8 @@ void OBBCollider::_CollideNoPrimitiveTest(const AABBCollisionNode* node)
 
 //----------------------------------------------------------------------
 /**
- *	Recursive collision query for quantized AABB trees.
- *	\param		node	[in] current collision node
+ *      Recursive collision query for quantized AABB trees.
+ *      \param          node    [in] current collision node
  */
 //----------------------------------------------------------------------
 void OBBCollider::_Collide(const AABBQuantizedNode* node)
@@ -503,7 +503,7 @@ void OBBCollider::_Collide(const AABBQuantizedNode* node)
 //----------------------------------------------------------------------
 /**
  * Recursive collision query for quantized AABB trees, without primitive tests.
- * \param		node	[in] current collision node
+ * \param               node    [in] current collision node
  */
 //----------------------------------------------------------------------
 void OBBCollider::_CollideNoPrimitiveTest(const AABBQuantizedNode* node)
@@ -518,7 +518,7 @@ void OBBCollider::_CollideNoPrimitiveTest(const AABBQuantizedNode* node)
                       float(Box.mExtents[2]) * mExtentsCoeff.z);
 
   // Perform OBB-AABB overlap test
-  if(!BoxBoxOverlap(Extents, Center))	return;
+  if(!BoxBoxOverlap(Extents, Center))   return;
 
   TEST_BOX_IN_OBB(Center, Extents)
 
@@ -538,52 +538,52 @@ void OBBCollider::_CollideNoPrimitiveTest(const AABBQuantizedNode* node)
 
 //----------------------------------------------------------------------
 /**
- *	Recursive collision query for no-leaf AABB trees.
- *	\param		node	[in] current collision node
+ *      Recursive collision query for no-leaf AABB trees.
+ *      \param          node    [in] current collision node
  */
 //----------------------------------------------------------------------
 void OBBCollider::_Collide(const AABBNoLeafNode* node)
 {
   // Perform OBB-AABB overlap test
-  if(!BoxBoxOverlap(node->mAABB.mExtents, node->mAABB.mCenter))	return;
+  if(!BoxBoxOverlap(node->mAABB.mExtents, node->mAABB.mCenter)) return;
 
   TEST_BOX_IN_OBB(node->mAABB.mCenter, node->mAABB.mExtents)
 
-    if(node->HasPosLeaf())	{ OBB_PRIM(node->GetPosPrimitive(), OPC_CONTACT) }
-    else			_Collide(node->GetPos());
+    if(node->HasPosLeaf())      { OBB_PRIM(node->GetPosPrimitive(), OPC_CONTACT) }
+    else                        _Collide(node->GetPos());
 
   if(ContactFound()) return;
 
-  if(node->HasNegLeaf())	{ OBB_PRIM(node->GetNegPrimitive(), OPC_CONTACT) }
-  else				_Collide(node->GetNeg());
+  if(node->HasNegLeaf())        { OBB_PRIM(node->GetNegPrimitive(), OPC_CONTACT) }
+  else                          _Collide(node->GetNeg());
 }
 
 //----------------------------------------------------------------------
 /**
- *	Recursive collision query for no-leaf AABB trees, without primitive tests.
- *	\param		node	[in] current collision node
+ *      Recursive collision query for no-leaf AABB trees, without primitive tests.
+ *      \param          node    [in] current collision node
  */
 //----------------------------------------------------------------------
 void OBBCollider::_CollideNoPrimitiveTest(const AABBNoLeafNode* node)
 {
   // Perform OBB-AABB overlap test
-  if(!BoxBoxOverlap(node->mAABB.mExtents, node->mAABB.mCenter))	return;
+  if(!BoxBoxOverlap(node->mAABB.mExtents, node->mAABB.mCenter)) return;
 
   TEST_BOX_IN_OBB(node->mAABB.mCenter, node->mAABB.mExtents)
 
-    if(node->HasPosLeaf())	{ SET_CONTACT(node->GetPosPrimitive(), OPC_CONTACT) }
-    else			_CollideNoPrimitiveTest(node->GetPos());
+    if(node->HasPosLeaf())      { SET_CONTACT(node->GetPosPrimitive(), OPC_CONTACT) }
+    else                        _CollideNoPrimitiveTest(node->GetPos());
 
   if(ContactFound()) return;
 
-  if(node->HasNegLeaf())	{ SET_CONTACT(node->GetNegPrimitive(), OPC_CONTACT) }
-  else				_CollideNoPrimitiveTest(node->GetNeg());
+  if(node->HasNegLeaf())        { SET_CONTACT(node->GetNegPrimitive(), OPC_CONTACT) }
+  else                          _CollideNoPrimitiveTest(node->GetNeg());
 }
 
 //----------------------------------------------------------------------
 /**
- *	Recursive collision query for quantized no-leaf AABB trees.
- *	\param		node	[in] current collision node
+ *      Recursive collision query for quantized no-leaf AABB trees.
+ *      \param          node    [in] current collision node
  */
 //----------------------------------------------------------------------
 void OBBCollider::_Collide(const AABBQuantizedNoLeafNode* node)
@@ -594,23 +594,23 @@ void OBBCollider::_Collide(const AABBQuantizedNoLeafNode* node)
   const Point Extents(float(Box.mExtents[0]) * mExtentsCoeff.x, float(Box.mExtents[1]) * mExtentsCoeff.y, float(Box.mExtents[2]) * mExtentsCoeff.z);
 
   // Perform OBB-AABB overlap test
-  if(!BoxBoxOverlap(Extents, Center))	return;
+  if(!BoxBoxOverlap(Extents, Center))   return;
 
   TEST_BOX_IN_OBB(Center, Extents)
 
-    if(node->HasPosLeaf())	{ OBB_PRIM(node->GetPosPrimitive(), OPC_CONTACT) }
-    else			_Collide(node->GetPos());
+    if(node->HasPosLeaf())      { OBB_PRIM(node->GetPosPrimitive(), OPC_CONTACT) }
+    else                        _Collide(node->GetPos());
 
   if(ContactFound()) return;
 
-  if(node->HasNegLeaf())	{ OBB_PRIM(node->GetNegPrimitive(), OPC_CONTACT) }
-  else				_Collide(node->GetNeg());
+  if(node->HasNegLeaf())        { OBB_PRIM(node->GetNegPrimitive(), OPC_CONTACT) }
+  else                          _Collide(node->GetNeg());
 }
 
 //----------------------------------------------------------------------
 /**
- *	Recursive collision query for quantized no-leaf AABB trees, without primitive tests.
- *	\param		node	[in] current collision node
+ *      Recursive collision query for quantized no-leaf AABB trees, without primitive tests.
+ *      \param          node    [in] current collision node
  */
 //----------------------------------------------------------------------
 void OBBCollider::_CollideNoPrimitiveTest(const AABBQuantizedNoLeafNode* node)
@@ -621,24 +621,24 @@ void OBBCollider::_CollideNoPrimitiveTest(const AABBQuantizedNoLeafNode* node)
   const Point Extents(float(Box.mExtents[0]) * mExtentsCoeff.x, float(Box.mExtents[1]) * mExtentsCoeff.y, float(Box.mExtents[2]) * mExtentsCoeff.z);
 
   // Perform OBB-AABB overlap test
-  if(!BoxBoxOverlap(Extents, Center))	return;
+  if(!BoxBoxOverlap(Extents, Center))   return;
 
   TEST_BOX_IN_OBB(Center, Extents)
 
-    if(node->HasPosLeaf())	{ SET_CONTACT(node->GetPosPrimitive(), OPC_CONTACT) }
-    else			_CollideNoPrimitiveTest(node->GetPos());
+    if(node->HasPosLeaf())      { SET_CONTACT(node->GetPosPrimitive(), OPC_CONTACT) }
+    else                        _CollideNoPrimitiveTest(node->GetPos());
 
   if(ContactFound()) return;
 
-  if(node->HasNegLeaf())	{ SET_CONTACT(node->GetNegPrimitive(), OPC_CONTACT) }
-  else				_CollideNoPrimitiveTest(node->GetNeg());
+  if(node->HasNegLeaf())        { SET_CONTACT(node->GetNegPrimitive(), OPC_CONTACT) }
+  else                          _CollideNoPrimitiveTest(node->GetNeg());
 }
 
 
 
 //----------------------------------------------------------------------
 /**
- *	Constructor.
+ *      Constructor.
  */
 //----------------------------------------------------------------------
 HybridOBBCollider::HybridOBBCollider()
@@ -646,7 +646,7 @@ HybridOBBCollider::HybridOBBCollider()
 
 //----------------------------------------------------------------------
 /**
- *	Destructor.
+ *      Destructor.
  */
 //----------------------------------------------------------------------
 HybridOBBCollider::~HybridOBBCollider()
@@ -658,10 +658,10 @@ bool HybridOBBCollider::Collide(OBBCache& cache, const OBB& box, const HybridMod
   mFlags |= OPC_NO_PRIMITIVE_TESTS;
 
   // Checkings
-  if(!Setup(&model))	return false;
+  if(!Setup(&model))    return false;
 
   // Init collision query
-  if(InitQuery(cache, box, worldb, worldm))	return true;
+  if(InitQuery(cache, box, worldb, worldm))     return true;
 
   // Special case for 1-leaf trees
   if(mCurrentModel && mCurrentModel->HasSingleNode())
@@ -689,8 +689,8 @@ bool HybridOBBCollider::Collide(OBBCache& cache, const OBB& box, const HybridMod
           const AABBQuantizedNoLeafTree* Tree = (const AABBQuantizedNoLeafTree*)model.GetTree();
 
           // Setup dequantization coeffs
-          mCenterCoeff	= Tree->mCenterCoeff;
-          mExtentsCoeff	= Tree->mExtentsCoeff;
+          mCenterCoeff  = Tree->mCenterCoeff;
+          mExtentsCoeff = Tree->mExtentsCoeff;
 
           // Perform collision query - we don't want primitive tests here!
           _CollideNoPrimitiveTest(Tree->GetNodes());
@@ -710,8 +710,8 @@ bool HybridOBBCollider::Collide(OBBCache& cache, const OBB& box, const HybridMod
           const AABBQuantizedTree* Tree = (const AABBQuantizedTree*)model.GetTree();
 
           // Setup dequantization coeffs
-          mCenterCoeff	= Tree->mCenterCoeff;
-          mExtentsCoeff	= Tree->mExtentsCoeff;
+          mCenterCoeff  = Tree->mCenterCoeff;
+          mExtentsCoeff = Tree->mExtentsCoeff;
 
           // Perform collision query - we don't want primitive tests here!
           _CollideNoPrimitiveTest(Tree->GetNodes());

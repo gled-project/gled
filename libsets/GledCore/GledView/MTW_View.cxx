@@ -50,9 +50,9 @@ void MTW_View::auto_label()
   }
   if(mSelfRep) {
     mSelfRep->copy_label(GForm("%s [ID=%d, RC=%d] '%s'",
-			       mGlass->GetName(),
-			       mGlass->GetSaturnID(), mGlass->GetRefCount(),
-			       mGlass->GetTitle()));
+                               mGlass->GetName(),
+                               mGlass->GetSaturnID(), mGlass->GetRefCount(),
+                               mGlass->GetTitle()));
   }
 }
 
@@ -122,9 +122,9 @@ void MTW_View::Labelofy()
       GVNS::WeedInfo& wi = *w->fWeedInfo;
       o->label(w->fWeedInfo->fName.Data());
       if(wi.bLabel && !wi.bLabelInside) {
-	o->align(FL_ALIGN_LEFT);
-	dx += FGS::swm_label_width(w->fWeedInfo->fName, swm_manager->cell_w());
-	o->position(o->x()+dx, o->y());
+        o->align(FL_ALIGN_LEFT);
+        dx += FGS::swm_label_width(w->fWeedInfo->fName, swm_manager->cell_w());
+        o->position(o->x()+dx, o->y());
       }
     }
     (*sv)->size((*sv)->w() + dx, (*sv)->y());
@@ -182,7 +182,7 @@ MTW_View::SelfRep::SelfRep(MTW_View* v, int x, int y, int w, int h) :
       Fl_Box(x,y,w,h), fView(v)
 {
   box(FL_EMBOSSED_BOX);
-  if(labelfont() < FL_BOLD)	labelfont(labelfont() + FL_BOLD);
+  if(labelfont() < FL_BOLD)     labelfont(labelfont() + FL_BOLD);
   align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
   color(fl_rgb_color(220,200,200));
 }
@@ -195,22 +195,22 @@ int MTW_View::SelfRep::handle(int ev)
 
     case FL_PUSH: {
       if(Fl::event_button() == 2) {
-	Fl::paste(*this);
+        Fl::paste(*this);
       }
       if(Fl::event_button() == 3) {
-	shell->FullMenu(fView->fImg, Fl::event_x(), Fl::event_y());
+        shell->FullMenu(fView->fImg, Fl::event_x(), Fl::event_y());
       }
       return 1;
     }
 
     case FL_DRAG: {
       if(Fl::event_state(FL_BUTTON1) && ! Fl::event_inside(this)) {
-	ID_t id          = fView->fImg->fLens->GetSaturnID();
-	const char* text = GForm("%u", id);
-	shell->X_SetSource(fView->fImg);
-	Fl::copy(text, strlen(text), 0);
-	Fl::dnd();
-	return 1;
+        ID_t id          = fView->fImg->fLens->GetSaturnID();
+        const char* text = GForm("%u", id);
+        shell->X_SetSource(fView->fImg);
+        Fl::copy(text, strlen(text), 0);
+        Fl::dnd();
+        return 1;
       }
     }
 
@@ -225,10 +225,10 @@ int MTW_View::SelfRep::handle(int ev)
 
     case FL_PASTE: {
       if(fView->fImg->IsList() && shell->GetSource()->has_contents()) {
-	AList* l = (AList*) fView->fImg->fLens;
+        AList* l = (AList*) fView->fImg->fLens;
  std::unique_ptr<ZMIR> mir ( l->MkMir_Add(0) );
-	shell->GetSource()->fix_MIR_beta(mir);
-	fView->fImg->fEye->Send(*mir);
+        shell->GetSource()->fix_MIR_beta(mir);
+        fView->fImg->fEye->Send(*mir);
       }
       return 1;
     }

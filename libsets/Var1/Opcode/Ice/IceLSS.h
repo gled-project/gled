@@ -1,10 +1,10 @@
 //----------------------------------------------------------------------
 
 /**
- *	Contains code for line-swept spheres.
- *	\file		IceLSS.h
- *	\author		Pierre Terdiman
- *	\date		April, 4, 2000
+ *      Contains code for line-swept spheres.
+ *      \file           IceLSS.h
+ *      \author         Pierre Terdiman
+ *      \date           April, 4, 2000
  */
 //----------------------------------------------------------------------
 
@@ -19,49 +19,49 @@ public:
   //! Constructor
   LSS() {}
   //! Constructor
-  LSS(const Segment& seg, float radius) : Segment(seg), mRadius(radius)	{}
+  LSS(const Segment& seg, float radius) : Segment(seg), mRadius(radius) {}
   //! Destructor
   ~LSS() {}
 
   //----------------------------------------------------------------------
   /**
-   *	Computes an OBB surrounding the LSS.
-   *	\param		box	[out] the OBB
+   *    Computes an OBB surrounding the LSS.
+   *    \param          box     [out] the OBB
    */
   //----------------------------------------------------------------------
   void ComputeOBB(OBB& box);
 
   //----------------------------------------------------------------------
   /**
-   *	Tests if a point is contained within the LSS.
-   *	\param		pt	[in] the point to test
-   *	\return		true if inside the LSS
-   *	\warning	point and LSS must be in same space
+   *    Tests if a point is contained within the LSS.
+   *    \param          pt      [in] the point to test
+   *    \return         true if inside the LSS
+   *    \warning        point and LSS must be in same space
    */
   //----------------------------------------------------------------------
-  inline_ bool Contains(const Point& pt) const { return SquareDistance(pt) <= mRadius*mRadius;	}
+  inline_ bool Contains(const Point& pt) const { return SquareDistance(pt) <= mRadius*mRadius;  }
 
   //----------------------------------------------------------------------
   /**
-   *	Tests if a sphere is contained within the LSS.
-   *	\param		sphere	[in] the sphere to test
-   *	\return		true if inside the LSS
-   *	\warning	sphere and LSS must be in same space
+   *    Tests if a sphere is contained within the LSS.
+   *    \param          sphere  [in] the sphere to test
+   *    \return         true if inside the LSS
+   *    \warning        sphere and LSS must be in same space
    */
   //----------------------------------------------------------------------
   inline_ bool Contains(const Sphere& sphere)
   {
     float d = mRadius - sphere.mRadius;
-    if(d>=0.0f)	return SquareDistance(sphere.mCenter) <= d*d;
-    else		return false;
+    if(d>=0.0f) return SquareDistance(sphere.mCenter) <= d*d;
+    else                return false;
   }
 
   //----------------------------------------------------------------------
   /**
-   *	Tests if an LSS is contained within the LSS.
-   *	\param		lss	[in] the LSS to test
-   *	\return		true if inside the LSS
-   *	\warning	both LSS must be in same space
+   *    Tests if an LSS is contained within the LSS.
+   *    \param          lss     [in] the LSS to test
+   *    \return         true if inside the LSS
+   *    \warning        both LSS must be in same space
    */
   //----------------------------------------------------------------------
   inline_ bool Contains(const LSS& lss)
@@ -70,7 +70,7 @@ public:
     return Contains(Sphere(lss.mP0, lss.mRadius)) && Contains(Sphere(lss.mP0, lss.mRadius));
   }
 
-  float	mRadius;	//!< Sphere radius
+  float mRadius;        //!< Sphere radius
 };
 
 

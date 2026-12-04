@@ -16,7 +16,7 @@ const Double_t LimZ  = 0.2;
 const Double_t Delta = 0.005;
 
 void setup_grid(GTSIsoMaker* maker,   Double_t delta=Delta,
-		Double_t limxy=LimXY, Double_t limz=LimZ)
+                Double_t limxy=LimXY, Double_t limz=LimZ)
 {
   Int_t nxy = TMath::Nint(2.0*LimXY/Delta);
   Int_t nz  = TMath::Nint(2.0*LimZ /Delta);

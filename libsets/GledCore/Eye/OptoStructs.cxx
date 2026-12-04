@@ -77,7 +77,7 @@ void ZGlassImg::PreAbsorption(Ray& ray)
     {
       if (i->fToGlass != i->fLinkRep.fLinkRef)
       {
-	i->ResetToGlass();
+        i->ResetToGlass();
       }
     }
   }
@@ -166,7 +166,7 @@ void ZGlassImg::DumpLinkData()
   for (lZLinkDatum_i i = fLinkData.begin(); i != fLinkData.end(); ++i)
   {
     printf("  img=%p, linkref=%p, linkinfo=%p\n",
-	   i->fImg, i->fLinkRep.fLinkRef, i->fLinkRep.fLinkInfo);
+           i->fImg, i->fLinkRep.fLinkRef, i->fLinkRep.fLinkInfo);
   }
 }
 

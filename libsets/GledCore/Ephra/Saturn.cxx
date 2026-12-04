@@ -203,7 +203,7 @@ bool Saturn::cancel_and_join_thread(ZGlass* lens, GThread* thread)
                    _eh.Data(), lens->GetName()));
   int retc = thread->Cancel();
   ISdebug(2, GForm("%scancellation of thread of lens '%s' returned %d.",
-		     _eh.Data(), lens->GetName(), retc));
+                     _eh.Data(), lens->GetName(), retc));
   if (retc)
   {
     ISerr(_eh + "having problems cancelling a detached thread of " + lens->GetName() + ".");
@@ -244,7 +244,7 @@ void* Saturn::tl_MIR_DetachedExecutor(Saturn* sat)
   ZMIR    *mir  = self->get_mir();
   {
     ISdebug(1, GForm("%sregistering a detached thread %p to '%s'.",
-		     _eh.Data(), self, mir->fAlpha->GetName()));
+                     _eh.Data(), self, mir->fAlpha->GetName()));
 
     sat->register_detached_thread(mir->fAlpha, self);
   }
@@ -284,7 +284,7 @@ void Saturn::tl_MIR_DetachedCleanUp(Saturn* sat)
 
   {
     ISdebug(1, GForm("%sunregistering a detached thread %p from '%s'.",
-		     _eh.Data(), self, mir->fAlpha->GetName()));
+                     _eh.Data(), self, mir->fAlpha->GetName()));
 
     sat->unregister_detached_thread(mir->fAlpha, self);
   }
@@ -385,7 +385,7 @@ TString Saturn::HandleClientSideSaturnHandshake(TSocket*& socket)
   {
     delete socket; socket = 0;
     throw _eh + GForm("opening socket to %s:%d failed.",
-		      ia.GetHostName(), ia.GetPort());
+                      ia.GetHostName(), ia.GetPort());
   }
 
   // Receive greeting
@@ -395,7 +395,7 @@ TString Saturn::HandleClientSideSaturnHandshake(TSocket*& socket)
   {
     delete socket; socket = 0;
     throw _eh + GForm("handshake with %s:%d failed: len=%d.",
-		      ia.GetHostName(), ia.GetPort(), ml);
+                      ia.GetHostName(), ia.GetPort(), ml);
   }
   buf[ml] = 0;
   return TString(buf);
@@ -490,7 +490,7 @@ void Saturn::Create(SaturnInfo* si)
 
   {
     GThread thread_starter("saturn-thread_starter",
-			   (GThread_foo) start_threads, this, false);
+                           (GThread_foo) start_threads, this, false);
     void *result;
     thread_starter.Spawn();
     thread_starter.Join(&result);
@@ -563,7 +563,7 @@ SaturnInfo* Saturn::Connect(SaturnInfo* si)
       Int_t sproto; *r >> sproto;
       delete sock; delete r;
       throw _eh + GForm("protocol mismatch: server=%d, client=%d.",
-			sproto, s_Gled_Protocol_Version);
+                        sproto, s_Gled_Protocol_Version);
     }
     else
     {
@@ -633,7 +633,7 @@ SaturnInfo* Saturn::Connect(SaturnInfo* si)
 
   {
     GThread thread_starter("saturn-thread_starter",
-			   (GThread_foo) start_threads, this, false);
+                           (GThread_foo) start_threads, this, false);
     void *result;
     thread_starter.Spawn();
     thread_starter.Join(&result);
@@ -655,7 +655,7 @@ SaturnInfo* Saturn::Connect(SaturnInfo* si)
       q->mKing = k;
       if (q->GetMandatory() && ! q->GetRuling())
       {
-	mFireKing->RequestQueenMirroring(q);
+        mFireKing->RequestQueenMirroring(q);
       }
     }
   }
@@ -794,7 +794,7 @@ void Saturn::Enlight(ZGlass* glass, ID_t id)
   if(i != mIDHash.end()) {
     mIDLock.Unlock();
     throw(_eh + GForm("id=%u already used by '%s' (new is '%s'; stalling...",
-		      id, i->second->GetName(), glass->GetName()));
+                      id, i->second->GetName(), glass->GetName()));
   }
   mIDHash[id] = glass;
   mIDLock.Unlock();
@@ -872,21 +872,21 @@ void Saturn::Freeze(ZGlass* lens)
       hpZGlass2DetachedThreadPerLens_i i = mDetachedThreadsHash.find(lens);
       if (i == mDetachedThreadsHash.end())
       {
-	break;
+        break;
       }
       if (i->second.IsEmpty())
       {
-	mDetachedThreadsHash.erase(i);
-	break;
+        mDetachedThreadsHash.erase(i);
+        break;
       }
 
       thr = i->second.GetLastThread();
       if (thr->ClearDetachOnExit() == false)
       {
-	// We caught the thread in its last breath, yield cpu before next
-	// attempt (but get out of lock first).
-	yield = true;
-	continue;
+        // We caught the thread in its last breath, yield cpu before next
+        // attempt (but get out of lock first).
+        yield = true;
+        continue;
       }
     }
 
@@ -895,7 +895,7 @@ void Saturn::Freeze(ZGlass* lens)
   if (ok > 0 || failed > 0)
   {
     ISdebug(1, GForm("%ssuccessfully canceled %d (failed for %d) detached MIR threads of lens '%s'.",
-		     _eh.Data(), ok, failed, lens->GetName()));
+                     _eh.Data(), ok, failed, lens->GetName()));
   }
 }
 
@@ -1075,13 +1075,13 @@ void Saturn::Accept(TSocket* newsocket)
   static const Exc_t _eh("Saturn::Accept ");
 
   ISdebug(0, _eh + GForm("Connection from '%s'.",
-		   newsocket->GetInetAddress().GetHostName()));
+                   newsocket->GetInetAddress().GetHostName()));
 
   // Initial handshake
   char msgbuf[256];
   int  len = snprintf(msgbuf, 256,
-		      "This is Saturn \"%s\", Gled version %s (%s). Hello ...",
-		      mSaturnInfo->GetName(), GLED_BUILD_VERSION, GLED_BUILD_DATE);
+                      "This is Saturn \"%s\", Gled version %s (%s). Hello ...",
+                      mSaturnInfo->GetName(), GLED_BUILD_VERSION, GLED_BUILD_DATE);
   if (len > 255) len = 255;
   newsocket->SendRaw(msgbuf, len);
 
@@ -1120,12 +1120,12 @@ void Saturn::Accept(TSocket* newsocket)
       delete newsocket;
       if (len == 0)
       {
-	ISdebug(0, _eh +"other side closed connection.");
-	return;
+        ISdebug(0, _eh +"other side closed connection.");
+        return;
       }
       else
       {
-	throw _eh + GForm("error receiving message (len=%d).", len);
+        throw _eh + GForm("error receiving message (len=%d).", len);
       }
     }
 
@@ -1137,13 +1137,13 @@ void Saturn::Accept(TSocket* newsocket)
       *msg >> client_proto;
       bool compatible_p = (client_proto == s_Gled_Protocol_Version);
       TMessage reply(compatible_p ? GledNS::MT_GledProtocol :
-		     GledNS::MT_ProtocolMismatch, TBuffer::kMinimalSize);
+                     GledNS::MT_ProtocolMismatch, TBuffer::kMinimalSize);
       reply << s_Gled_Protocol_Version;
       newsocket->Send(reply);
       if (!compatible_p)
       {
-	loop_error = true;
-	loop_error_msg = "incompatible protocols.";
+        loop_error = true;
+        loop_error_msg = "incompatible protocols.";
       }
       break;
     }
@@ -1167,35 +1167,35 @@ void Saturn::Accept(TSocket* newsocket)
       mee = dynamic_cast<ZMirEmittingEntity*>(GledNS::StreamLens(*msg));
       if (mee == 0)
       {
-	loop_error = true;
-	loop_error_msg = "MEE_Connect not followed by a MirEmittingEntity.";
-	break;
+        loop_error = true;
+        loop_error_msg = "MEE_Connect not followed by a MirEmittingEntity.";
+        break;
       }
       ISmess(_eh + GForm("MEE_Connect (type='%s', name='%s', host='%s').",
-			 mee->IsA()->GetName(), mee->GetName(),
-			 newsocket->GetInetAddress().GetHostName()));
+                         mee->IsA()->GetName(), mee->GetName(),
+                         newsocket->GetInetAddress().GetHostName()));
       try
       {
-	// Now we ask SunQueen to negotiate instantiation of the new MEE with
-	// its master replica on SunAbsolute. This is done by sending over a
-	// MIR and the protections on SunQueen give permissions to call this
-	// functions (moon/eye creation) to some saturn identities (called
-	// mooned and eyed saturns). So, we need to set this Saturn as the
-	// caller.
-	// SunQueen then performs the authentication with the new MEE
-	// directly over a special socket.
-	GThread::OwnerChanger _chown(mSaturnInfo);
+        // Now we ask SunQueen to negotiate instantiation of the new MEE with
+        // its master replica on SunAbsolute. This is done by sending over a
+        // MIR and the protections on SunQueen give permissions to call this
+        // functions (moon/eye creation) to some saturn identities (called
+        // mooned and eyed saturns). So, we need to set this Saturn as the
+        // caller.
+        // SunQueen then performs the authentication with the new MEE
+        // directly over a special socket.
+        GThread::OwnerChanger _chown(mSaturnInfo);
 
-	mSunQueen->handle_mee_connection(mee, newsocket);
+        mSunQueen->handle_mee_connection(mee, newsocket);
       }
       catch(Exc_t& exc)
       {
-	TMessage m(GledNS::MT_MEE_ConnectionDenied);
-	m << exc;
-	newsocket->Send(m);
-	loop_error = true;
-	loop_error_msg = exc;
-	break;
+        TMessage m(GledNS::MT_MEE_ConnectionDenied);
+        m << exc;
+        newsocket->Send(m);
+        loop_error = true;
+        loop_error_msg = exc;
+        break;
       }
       loop_done = true;
       break;
@@ -1209,13 +1209,13 @@ void Saturn::Accept(TSocket* newsocket)
       *msg >> conn_id;
       try
       {
-	mSunQueen->handle_mee_authentication(conn_id, newsocket);
+        mSunQueen->handle_mee_authentication(conn_id, newsocket);
       }
       catch(Exc_t& exc)
       {
-	loop_error = true;
-	loop_error_msg = exc;
-	break;
+        loop_error = true;
+        loop_error_msg = exc;
+        break;
       }
       delete newsocket;
       loop_done = true;
@@ -1261,10 +1261,10 @@ void Saturn::finalize_moon_connection(SaturnInfo* si)
       s->Streamer(m);
       delete s;
       if(first) { // Stream also SunQueen
-	s = mSunQueen->MakeComet();
-	s->Streamer(m);
-	delete s;
-	first = false;
+        s = mSunQueen->MakeComet();
+        s->Streamer(m);
+        delete s;
+        first = false;
       }
     }
     si->hSocket->Send(m);
@@ -1276,15 +1276,15 @@ void Saturn::finalize_moon_connection(SaturnInfo* si)
   mServerThread->Kill(GThread::SigUSR1);
   mSelector.Unlock();
   mSock2InfoHash.insert(std::pair<TSocket*, SocketInfo>
-			(si->hSocket, SocketInfo(SocketInfo::OS_Moon, si)));
+                        (si->hSocket, SocketInfo(SocketInfo::OS_Moon, si)));
   mMoons.push_back(si);
   mSunQueen->add_reflector(si);
   si->hQueens.insert(mSunQueen);
   mMoonLock.Unlock();
 
   ISmess(_eh + GForm("(type='%s', name='%s', host='%s').",
-		     si->IsA()->GetName(), si->GetName(),
-		     si->hSocket->GetInetAddress().GetHostName()));
+                     si->IsA()->GetName(), si->GetName(),
+                     si->hSocket->GetInetAddress().GetHostName()));
 }
 
 void Saturn::finalize_eye_connection(EyeInfo* ei)
@@ -1303,14 +1303,14 @@ void Saturn::finalize_eye_connection(EyeInfo* ei)
   mServerThread->Kill(GThread::SigUSR1);
   mSelector.Unlock();
   mSock2InfoHash.insert(std::pair<TSocket*, SocketInfo>
-			(ei->hSocket, SocketInfo(SocketInfo::OS_Eye, ei)));
+                        (ei->hSocket, SocketInfo(SocketInfo::OS_Eye, ei)));
   mEyes.push_back(ei);
   bAcceptsRays = true;
   mEyeLock.Unlock();
 
   ISmess(_eh + GForm("(type='%s', name='%s', host='%s').",
-		     ei->IsA()->GetName(), ei->GetName(),
-		     ei->hSocket->GetInetAddress().GetHostName()));
+                     ei->IsA()->GetName(), ei->GetName(),
+                     ei->hSocket->GetInetAddress().GetHostName()));
 
 }
 
@@ -1322,9 +1322,9 @@ Int_t Saturn::Manage(TSocket* sock)
   static const Exc_t _eh("Saturn::Manage ");
 
   ISdebug(8, GForm("%sgot sth from\t%s/%s:%d", _eh.Data(),
-		   sock->GetInetAddress().GetHostName(),
-		   sock->GetInetAddress().GetHostAddress(),
-		   sock->GetInetAddress().GetPort()));
+                   sock->GetInetAddress().GetHostName(),
+                   sock->GetInetAddress().GetHostAddress(),
+                   sock->GetInetAddress().GetPort()));
 
   int len, cnt = 0;
   TMessage *m;
@@ -1361,19 +1361,19 @@ Int_t Saturn::Manage(TSocket* sock)
       case GledNS::MT_Flare:
       case GledNS::MT_Beam:
       {
-	// Swallows the message 'm', deletes it and sets it to null.
+        // Swallows the message 'm', deletes it and sets it to null.
  std::unique_ptr<ZMIR> mir( new ZMIR(m) );
-	mir->ReadRoutingHeader();
-	// Could have dedicated thread for listening to the master.
-	if(!bSunAbsolute && sock == mSaturnInfo->GetMaster()->hSocket) {
-	  mir->fDirection = ZMIR::D_Down;
-	} else {
-	  mir->fDirection = ZMIR::D_Up;
-	  // These could be handled in separate threads, the first
-	  // listening to saturns and the second to eyes.
-	  hSock2SocketInfo_i i = mSock2InfoHash.find(sock);
-	  if(i == mSock2InfoHash.end()) throw(_eh + "unknown socket");
-	  switch(i->second.fWhat) {
+        mir->ReadRoutingHeader();
+        // Could have dedicated thread for listening to the master.
+        if(!bSunAbsolute && sock == mSaturnInfo->GetMaster()->hSocket) {
+          mir->fDirection = ZMIR::D_Down;
+        } else {
+          mir->fDirection = ZMIR::D_Up;
+          // These could be handled in separate threads, the first
+          // listening to saturns and the second to eyes.
+          hSock2SocketInfo_i i = mSock2InfoHash.find(sock);
+          if(i == mSock2InfoHash.end()) throw(_eh + "unknown socket");
+          switch(i->second.fWhat) {
             case SocketInfo::OS_Moon:
               // ?? Perhaps should check authenticity of caller
               break;
@@ -1383,10 +1383,10 @@ Int_t Saturn::Manage(TSocket* sock)
               break;
             default:
               throw(_eh + "internal inconsistency");
-	  } // switch from
-	}
-	RouteMIR(mir);
-	break;
+          } // switch from
+        }
+        RouteMIR(mir);
+        break;
       }
 
       default:
@@ -1490,7 +1490,7 @@ void Saturn::post_mir(std::unique_ptr<ZMIR>& mir, ZMirEmittingEntity* caller)
 }
 
 void Saturn::shoot_mir(std::unique_ptr<ZMIR>& mir, ZMirEmittingEntity* caller,
-		       bool use_own_thread)
+                       bool use_own_thread)
 {
   // The std::unique_ptr<ZMIR> is released and should not be used afterwards.
 
@@ -1515,7 +1515,7 @@ void Saturn::shoot_mir(std::unique_ptr<ZMIR>& mir, ZMirEmittingEntity* caller,
 }
 
 void Saturn::delayed_shoot_mir(std::unique_ptr<ZMIR>& mir, ZMirEmittingEntity* caller,
-			       const GTime& at_time)
+                               const GTime& at_time)
 {
   // The std::unique_ptr<ZMIR> is released and should not be used afterwards.
 
@@ -1797,21 +1797,21 @@ void Saturn::RouteMIR(std::unique_ptr<ZMIR>& mir)
     {
       switch (mir->fDirection)
       {
-	case ZMIR::D_Up:
-	  if(mir->fAlphaID < mKing->GetSaturnID()) {
-	    // This could in principle break if the connection has just been lost.
-	    // But this is catastrophic anyway.
-	    ForwardMIR(*mir, mSaturnInfo->GetMaster());
-	  } else {
-	    UnfoldMIR(mir);
-	  }
-	  break;
-	case ZMIR::D_Down:
-	  UnfoldMIR(mir);
-	  break;
-	default:
-	  ISerr(_eh + "unknown direction of a flare.");
-	  break;
+        case ZMIR::D_Up:
+          if(mir->fAlphaID < mKing->GetSaturnID()) {
+            // This could in principle break if the connection has just been lost.
+            // But this is catastrophic anyway.
+            ForwardMIR(*mir, mSaturnInfo->GetMaster());
+          } else {
+            UnfoldMIR(mir);
+          }
+          break;
+        case ZMIR::D_Down:
+          UnfoldMIR(mir);
+          break;
+        default:
+          ISerr(_eh + "unknown direction of a flare.");
+          break;
       }
       break;
     }
@@ -1820,31 +1820,31 @@ void Saturn::RouteMIR(std::unique_ptr<ZMIR>& mir)
     {
       try
       {
-	if (mir->fRecipientID == 0 || mir->fRecipientID == mSaturnInfo->GetSaturnID())
-	{
-	  mir->fRecipient = mSaturnInfo;
-	  UnfoldMIR(mir);
-	}
-	else
-	{
-	  mir->fRecipient = dynamic_cast<SaturnInfo*>(DemangleID(mir->fRecipientID));
-	  if (mir->fRecipient == 0)
-	    throw _eh + "can't demangle recipient of a beam.";
+        if (mir->fRecipientID == 0 || mir->fRecipientID == mSaturnInfo->GetSaturnID())
+        {
+          mir->fRecipient = mSaturnInfo;
+          UnfoldMIR(mir);
+        }
+        else
+        {
+          mir->fRecipient = dynamic_cast<SaturnInfo*>(DemangleID(mir->fRecipientID));
+          if (mir->fRecipient == 0)
+            throw _eh + "can't demangle recipient of a beam.";
 
-	  SaturnInfo* route = mir->fRecipient->hRoute;
-	  if (route == 0)
-	  {
-	    route = FindRouteTo(mir->fRecipient);
-	    if (route == 0 || route->hSocket == 0)
-	      throw _eh + "no route to recipient.";
-	    mir->fRecipient->hRoute = route;
-	  }
+          SaturnInfo* route = mir->fRecipient->hRoute;
+          if (route == 0)
+          {
+            route = FindRouteTo(mir->fRecipient);
+            if (route == 0 || route->hSocket == 0)
+              throw _eh + "no route to recipient.";
+            mir->fRecipient->hRoute = route;
+          }
 
-	  ForwardMIR(*mir, route);
-	}
+          ForwardMIR(*mir, route);
+        }
       }
       catch(Exc_t& exc) {
-	report_mir_pre_demangling_error(*mir, exc);
+        report_mir_pre_demangling_error(*mir, exc);
       }
       break;
     }
@@ -1877,13 +1877,13 @@ void Saturn::UnfoldMIR(std::unique_ptr<ZMIR>& mir)
     is_moon_space   = true;
   }
   else if (mir->fAlphaID >= mKing->GetSaturnID() &&
-	   mir->fAlphaID <= mKing->GetMaxID())
+           mir->fAlphaID <= mKing->GetMaxID())
   {
     is_shared_space = true;
     is_sun_space    = true;
   }
   else if (mir->fAlphaID >= mFireKing->GetSaturnID() &&
-	   mir->fAlphaID <= mFireKing->GetMaxID())
+           mir->fAlphaID <= mFireKing->GetMaxID())
   {
     is_shared_space = false;
     // is_fire_space   = true;
@@ -1899,11 +1899,11 @@ void Saturn::UnfoldMIR(std::unique_ptr<ZMIR>& mir)
     if ((!is_flare || (is_flare && is_sun_space)))
     {
       try {
-	mir->DemangleResultRecipient(this);
+        mir->DemangleResultRecipient(this);
       }
       catch(Exc_t& exc) {
-	report_mir_pre_demangling_error(*mir, _eh + "could not demangle result recipient.");
-	return;
+        report_mir_pre_demangling_error(*mir, _eh + "could not demangle result recipient.");
+        return;
       }
       mir->fRequiresResult = true;
     }
@@ -1950,52 +1950,52 @@ void Saturn::UnfoldMIR(std::unique_ptr<ZMIR>& mir)
     {
       if (is_moon_space)
       {
-	BroadcastMIR(*mir, *reflectors);
-	if(mir->ShouldExeDetached()) {
-	  ExecDetachedMIR(mir);
-	} else {
-	  if(is_ruler) { GMutexHolder rulerGMH(mRulingLock); ExecMIR(mir); }
-	  else         { ExecMIR(mir); }
-	}
+        BroadcastMIR(*mir, *reflectors);
+        if(mir->ShouldExeDetached()) {
+          ExecDetachedMIR(mir);
+        } else {
+          if(is_ruler) { GMutexHolder rulerGMH(mRulingLock); ExecMIR(mir); }
+          else         { ExecMIR(mir); }
+        }
       }
       else
       {
-	{ GMutexHolder blessGMH(ruler->mReadMutex); priest->BlessMIR(*mir); }
-	if(mir->ShouldExeDetached()) {
-	  if(is_shared_space && mir->IsDetachedExeMultix()) {
-	    BroadcastMIR(*mir, *reflectors);
-	  }
-	  ExecDetachedMIR(mir);
-	} else {
-	  if(is_ruler) { GMutexHolder rulerGMH(mRulingLock); ExecMIR(mir); }
-	  else         { ExecMIR(mir); }
-	  if(is_shared_space && mir->fSuppressFlareBroadcast == false) {
-	    BroadcastMIR(*mir, *reflectors);
-	  }
-	  if(mir->fRequiresResult) generick_shoot_mir_result(*mir, 0, 0);
-	}
+        { GMutexHolder blessGMH(ruler->mReadMutex); priest->BlessMIR(*mir); }
+        if(mir->ShouldExeDetached()) {
+          if(is_shared_space && mir->IsDetachedExeMultix()) {
+            BroadcastMIR(*mir, *reflectors);
+          }
+          ExecDetachedMIR(mir);
+        } else {
+          if(is_ruler) { GMutexHolder rulerGMH(mRulingLock); ExecMIR(mir); }
+          else         { ExecMIR(mir); }
+          if(is_shared_space && mir->fSuppressFlareBroadcast == false) {
+            BroadcastMIR(*mir, *reflectors);
+          }
+          if(mir->fRequiresResult) generick_shoot_mir_result(*mir, 0, 0);
+        }
 
       }
     }
     else // it's a beam
     {
       {
-	GMutexHolder blessGMH(ruler->mReadMutex);
-	priest->BlessMIR(*mir);
+        GMutexHolder blessGMH(ruler->mReadMutex);
+        priest->BlessMIR(*mir);
       }
       if (mir->ShouldExeDetached())
       {
-	ExecDetachedMIR(mir);
+        ExecDetachedMIR(mir);
       }
       else
       {
-	if (is_ruler) {
-	  GMutexHolder rulerGMH(mRulingLock);
-	  ExecMIR(mir);
-	} else {
-	  ExecMIR(mir);
-	}
-	if (mir->fRequiresResult) generick_shoot_mir_result(*mir, 0, 0);
+        if (is_ruler) {
+          GMutexHolder rulerGMH(mRulingLock);
+          ExecMIR(mir);
+        } else {
+          ExecMIR(mir);
+        }
+        if (mir->fRequiresResult) generick_shoot_mir_result(*mir, 0, 0);
       }
 
     }
@@ -2116,8 +2116,8 @@ void Saturn::BroadcastMIR(ZMIR& mir, lpSaturnInfo_t& moons)
     if(moon->hSocket) {
       Int_t ret = moon->hSocket->Send(mir);
       if(ret < 0) {
-	// Should be more gracefull !!!!?
-	wipe_moon(moon, true);
+        // Should be more gracefull !!!!?
+        wipe_moon(moon, true);
       }
     }
   }
@@ -2144,8 +2144,8 @@ void Saturn::BroadcastBeamMIR(ZMIR& mir, lpSaturnInfo_t& moons)
       mir.SetRecipient(moon);
       Int_t ret = moon->hSocket->Send(mir);
       if(ret < 0) {
-	// Should be more gracefull !!!!
-	wipe_moon(moon, true);
+        // Should be more gracefull !!!!
+        wipe_moon(moon, true);
       }
     }
   }
@@ -2184,20 +2184,20 @@ void Saturn::ray_emitter()
     {
       if ((*i)->hSocket != 0)
       {
-	ssize_t len = send((*i)->hSocket->GetDescriptor(), &rqe.first, sizeof(Ray*), 0);
-	if (len != sizeof(Ray*))
-	{
-	  ISerr(_eh + GForm("sent too little: Eye=%s, exp_len=%3d, ret=%3d.",
-			    (*i)->GetName(), sizeof(Ray*), len));
-	}
-	if (len < 0)
-	{
-	  wipe_eye(*i, true);
-	}
+        ssize_t len = send((*i)->hSocket->GetDescriptor(), &rqe.first, sizeof(Ray*), 0);
+        if (len != sizeof(Ray*))
+        {
+          ISerr(_eh + GForm("sent too little: Eye=%s, exp_len=%3d, ret=%3d.",
+                            (*i)->GetName(), sizeof(Ray*), len));
+        }
+        if (len < 0)
+        {
+          wipe_eye(*i, true);
+        }
       }
       else
       {
-	rqe.first->DecRefCnt();
+        rqe.first->DecRefCnt();
       }
       ++i;
     }
@@ -2255,7 +2255,7 @@ open_server_socket:
       delete mServerSocket;
       mServerSocket = 0;
       ISwarn(GForm("%sfailed opening server socket at port %d. Trying %d.",
-		   _eh.Data(), serv_port, serv_port + 1));
+                   _eh.Data(), serv_port, serv_port + 1));
       mSaturnInfo->SetServerPort(serv_port + 1);
       goto open_server_socket;
     }
@@ -2265,7 +2265,7 @@ open_server_socket:
   }
 
   ISdebug(2, GForm("%sregistering server socket at port=%d", _eh.Data(),
-		   mSaturnInfo->GetServerPort()));
+                   mSaturnInfo->GetServerPort()));
 
   mSelector.Lock();
   mSelector.fRead.Add(mServerSocket);
@@ -2283,7 +2283,7 @@ int Saturn::start_server()
   if (mServerThread->Spawn())
   {
     ISerr(GForm("%scan not create server thread ... giving up. errno=%d",
-		_eh.Data(), errno));
+                _eh.Data(), errno));
     return 1;
   }
   ISdebug(2, _eh + "started server thread.");
@@ -2333,7 +2333,7 @@ int Saturn::start_shooters()
   if (mMIRShootingThread->Spawn())
   {
     ISerr(GForm("%scould not create a MirShooter thread ... dying (errno=%d).",
-		_eh.Data(), errno));
+                _eh.Data(), errno));
     return 1;
   }
   ISdebug(2, _eh + "started MirShooter thread.");
@@ -2344,7 +2344,7 @@ int Saturn::start_shooters()
   if (mDelayedMIRShootingThread->Spawn())
   {
     ISerr(GForm("%scould not create a DelayedMirShooter thread (errno=%d).",
-		_eh.Data(), errno));
+                _eh.Data(), errno));
     return 1;
   }
   ISdebug(2, _eh + "started DelayedMirShooter thread.");
@@ -2355,7 +2355,7 @@ int Saturn::start_shooters()
   if (mRayEmittingThread->Spawn())
   {
     ISerr(GForm("%scould not create a RayEmitting thread (errno=%d).",
-		_eh.Data(), errno));
+                _eh.Data(), errno));
     return 1;
   }
   ISdebug(2, _eh + "started RayEmitting thread.");
@@ -2416,15 +2416,15 @@ int Saturn::stop_detached_threads()
       GMutexHolder _lck(mDetachedMirMutex);
       if (mDetachedThreadsList.empty())
       {
-	return 0;
+        return 0;
       }
       dti = mDetachedThreadsList.back();
       if (dti.fThread->ClearDetachOnExit() == false)
       {
-	// We caught the thread in its last breath, yield cpu before next
-	// attempt (but get out of lock first).
-	yield = true;
-	continue;
+        // We caught the thread in its last breath, yield cpu before next
+        // attempt (but get out of lock first).
+        yield = true;
+        continue;
       }
     }
 
@@ -2575,18 +2575,18 @@ void Saturn::fix_fire_king_id(SaturnInfo* si)
   }
   si->mFireKingID = si->mKingID + si->mSunSpaceSize;
   ISmess(GForm("Saturn::fix_fire_king_id sun_space(beg=%5.3f siz=%5.3f) "
-	       "fire-space: beg=%5.3f siz=%5.3f",
-	       double(si->mKingID)/ID_t(-1),
-	       double(si->mFireKingID - si->mKingID)/ID_t(-1),
-	       double(si->mFireKingID)/ID_t(-1),
-	       double(ID_t(-1) - si->mFireKingID)/ID_t(-1)));
+               "fire-space: beg=%5.3f siz=%5.3f",
+               double(si->mKingID)/ID_t(-1),
+               double(si->mFireKingID - si->mKingID)/ID_t(-1),
+               double(si->mFireKingID)/ID_t(-1),
+               double(ID_t(-1) - si->mFireKingID)/ID_t(-1)));
 }
 
 void Saturn::create_kings(const char* king, const char* whore_king)
 {
   // Local King
   mKing = new ZKing(mSaturnInfo->mKingID + 1, mSaturnInfo->mFireKingID - 1,
-		    king);
+                    king);
   mKing->mSaturnInfo = mSaturnInfo;
   mKing->mLightType = ZKing::LT_Sun;
   Enlight(mKing, mSaturnInfo->mKingID);
@@ -2609,7 +2609,7 @@ void Saturn::arrival_of_kings(TMessage* m)
   ID_t satinfo_id = GledNS::ReadLensID(*m);
   UInt_t nk; *m >> nk;
   ISmess(GForm("Saturn::arrival_of_kings %d king(s), len=%d",
-	       nk, m->BufferSize()));
+               nk, m->BufferSize()));
   for(UInt_t i=0; i<nk; ++i) {
     ZComet c;
     c.Streamer(*m);

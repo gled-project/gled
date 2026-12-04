@@ -17,9 +17,9 @@ namespace {
   float x = sqrt(sqrt3/2), z = (1-sqrt3)/2, y = sqrt3*x/2;
 
   // Tethraedron
-  GLfloat V_Tetrus[] = { 0,0,1,	x,0,z,	-x/2,y,z,	-x/2,-y,z };
-  //GLfloat N_Tetrus[] = { 0,0,1,	x,0,z,	-x/2,y,z,	-x/2,-y,z };
-  GLubyte I_Tetrus[] = { 0,1,2,	0,2,3,	0,3,1,	1,3,2 };
+  GLfloat V_Tetrus[] = { 0,0,1, x,0,z,  -x/2,y,z,       -x/2,-y,z };
+  //GLfloat N_Tetrus[] = { 0,0,1,       x,0,z,  -x/2,y,z,       -x/2,-y,z };
+  GLubyte I_Tetrus[] = { 0,1,2, 0,2,3,  0,3,1,  1,3,2 };
 
   // Cube
   float Ca = 2/sqrt3;
@@ -32,11 +32,11 @@ namespace {
     {1,1,1},  {1,0,1},  {1,0,0},  {1,1,0},
     {0,1,1},  {0,0,1},  {0,0,0},  {0,1,0}
   };
-  GLubyte I_Cube[] = { 0,1,2,3,	3,2,6,7,	2,1,5,6,   6,5,4,7,
-		       7,4,0,3,	0,4,5,1
+  GLubyte I_Cube[] = { 0,1,2,3, 3,2,6,7,        2,1,5,6,   6,5,4,7,
+                       7,4,0,3, 0,4,5,1
   };
   GLfloat N_Cube[] = { 1,0,0,   0,0,-1,         0,-1,0,   -1,0,0,
-		       0,1,0,   0,0,1
+                       0,1,0,   0,0,1
   };
 
   float b = sqrt2/2;
@@ -45,14 +45,14 @@ namespace {
 }
 
 namespace gled::SphereTrings {
-  GLfloat  CubeA	= Ca;
-  GLfloat  OctusA	= sqrt2;
+  GLfloat  CubeA        = Ca;
+  GLfloat  OctusA       = sqrt2;
 
-  GLfloat *Vertexen[5]	= { V_Tetrus, V_Cube, V_Octus };
-  GLfloat *Normaleen[5]	= { V_Tetrus, N_Cube, V_Octus };
-  GLubyte *Indexen[5]	= { I_Tetrus, I_Cube, I_Octus };
-  GLenum   GLmode[5]	= { GL_TRIANGLES, GL_QUADS, GL_TRIANGLES };
-  GLsizei  IndexSize[5]	= { 12, 24, 24 };
+  GLfloat *Vertexen[5]  = { V_Tetrus, V_Cube, V_Octus };
+  GLfloat *Normaleen[5] = { V_Tetrus, N_Cube, V_Octus };
+  GLubyte *Indexen[5]   = { I_Tetrus, I_Cube, I_Octus };
+  GLenum   GLmode[5]    = { GL_TRIANGLES, GL_QUADS, GL_TRIANGLES };
+  GLsizei  IndexSize[5] = { 12, 24, 24 };
   GLsizei  NumFaces[5]  = {  4,  6,  8 };
   GLsizei  NumVerts[5]  = {  4,  8,  6 };
   GLubyte  Vert5Face[5] = {  3,  4,  3 };
@@ -60,7 +60,7 @@ namespace gled::SphereTrings {
 
 /**************************************************************************/
 // These two set up and execute DrawElements ... you should enable texturing
-//	or coloring yourself
+//      or coloring yourself
 
 using namespace gled::SphereTrings;
 

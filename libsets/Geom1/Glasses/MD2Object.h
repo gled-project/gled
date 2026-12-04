@@ -77,11 +77,11 @@ private:
   void _clear_data();
 
 protected:
-  TString	mFile;		// X{GS}   7 Filor()
+  TString       mFile;          // X{GS}   7 Filor()
   Float_t       mFrameTime;     // X{GS}   7 Value(-range=>[0,1000,1,100], -join=>1)
   Int_t         mMaxFrame;      // X{G}    7 ValOut()
   Float_t       mNormFac;       // X{GS}   7 Value(-range=>[-10,10,1,100], -join=>1)
-  ZColor	mColor;		// X{PGS}  7 ColorButt()
+  ZColor        mColor;         // X{PGS}  7 ColorButt()
 
 public:
   MD2Object(const Text_t* n="MD2Object", const Text_t* t=0) :

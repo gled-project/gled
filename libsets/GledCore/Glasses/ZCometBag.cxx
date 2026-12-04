@@ -35,7 +35,7 @@ void ZCometBag::on_insert(ZList::iterator it)
 ZSubTree* ZCometBag::make_sub_tree_rep(ZGlass* lens)
 {
   ZSubTree* st = new ZSubTree(mDepth, bFollowLinks, bFollowLists,
-			      GForm("ST of %s", lens->GetName()));
+                              GForm("ST of %s", lens->GetName()));
   mQueen->CheckIn(st);
   st->SetRoot(lens);
   return st;
@@ -65,7 +65,7 @@ ZComet* ZCometBag::MakeComet()
   Stepper<ZSubTree> s(this);
   while(s.step()) {
     comet->AddTopLevel(s->GetRoot(), s->GetFollowLinks(), s->GetFollowLists(),
-		       s->GetDepth());
+                       s->GetDepth());
   }
   WriteUnlock();
   return comet;

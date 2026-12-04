@@ -30,7 +30,7 @@ protected:
     bool   mChangedWidth;
   };
   
-  ParametricSystem*	mPS;
+  ParametricSystem*     mPS;
   GLUquadricObj*    mQuadric;
   float             mScale;
   TRandom*          mRandom;

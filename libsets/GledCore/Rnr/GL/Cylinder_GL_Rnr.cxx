@@ -40,12 +40,12 @@ void Cylinder_GL_Rnr::Render(RnrDriver* rd)
   if(C.mRInBase != 0 || C.mRInTop != 0) {
     gluQuadricOrientation(mQuadric,GLU_INSIDE);
     gluCylinder(mQuadric, C.mRInBase, C.mRInTop, C.mHeight,
-		C.mLodPhi, C.mLodH);
+                C.mLodPhi, C.mLodH);
   }
   // outer cylinder
   gluQuadricOrientation(mQuadric,GLU_OUTSIDE);
   gluCylinder(mQuadric, C.mROutBase, C.mROutTop, C.mHeight,
-	      C.mLodPhi, C.mLodH);
+              C.mLodPhi, C.mLodH);
   // base and top plates
   if(C.bRnrDisks){
     gluQuadricOrientation(mQuadric,GLU_INSIDE);

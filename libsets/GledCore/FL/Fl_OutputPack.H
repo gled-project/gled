@@ -15,13 +15,13 @@ private:
   void _remove_lines();
 
 protected:
-  int	_base_size_mod;
-  int	_base_skip_mod;
-  int	_max_lines;
-  bool	_keep_pos;
+  int   _base_size_mod;
+  int   _base_skip_mod;
+  int   _max_lines;
+  bool  _keep_pos;
 
-  int	_max_w;
-  int	_sum_h;
+  int   _max_w;
+  int   _sum_h;
 
   Fl_SWM_Manager* swm_mgr;
 
@@ -34,7 +34,7 @@ protected:
   };
 
 public:
-  Fl_Pack*	pack;
+  Fl_Pack*      pack;
 
   Fl_OutputPack(int x, int y, int w, int h, const char* t=0);
 

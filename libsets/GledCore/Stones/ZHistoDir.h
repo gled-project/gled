@@ -12,16 +12,16 @@
 
 namespace gled {
 
-typedef std::map<const Text_t*, ZHistoGroup*>		mName2HistoGroup_t;
-typedef std::map<const Text_t*, ZHistoGroup*>::iterator	mName2HistoGroup_i;
+typedef std::map<const Text_t*, ZHistoGroup*>           mName2HistoGroup_t;
+typedef std::map<const Text_t*, ZHistoGroup*>::iterator mName2HistoGroup_i;
 
 class ZHistoDir {
 
 protected:
-  TDirectory*		mDir;		// X{g}
+  TDirectory*           mDir;           // X{g}
 
-  ZHisto*		mHisto;		// X{g}
-  mName2HistoGroup_t	mName2Group;
+  ZHisto*               mHisto;         // X{g}
+  mName2HistoGroup_t    mName2Group;
 
 public:
   ZHistoDir(ZHisto* n, const Text_t* name, const Text_t* title);

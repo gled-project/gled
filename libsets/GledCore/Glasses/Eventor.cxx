@@ -107,10 +107,10 @@ Operator::Arg* Eventor::PreDance(Operator::Arg* op_arg)
   if(op_arg == 0) op_arg = new Operator::Arg;
 
   op_arg->fEventor      = this;
-  op_arg->fMultix	= bMultix;
-  op_arg->fSignalSafe	= bSignalSafe;
-  op_arg->fContinuous	= bContinuous;
-  op_arg->fUseDynCast	= bUseDynCast;
+  op_arg->fMultix       = bMultix;
+  op_arg->fSignalSafe   = bSignalSafe;
+  op_arg->fContinuous   = bContinuous;
+  op_arg->fUseDynCast   = bUseDynCast;
 
   return op_arg;
 }

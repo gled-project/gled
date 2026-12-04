@@ -35,7 +35,7 @@ protected:
   virtual void DrawFlower(Turtle& t) const;
   virtual void DecreaseWidth(Turtle& t) const;
     
-  Weed*	       mWeed;
+  Weed*        mWeed;
   float        mStepSize;
   
 public:

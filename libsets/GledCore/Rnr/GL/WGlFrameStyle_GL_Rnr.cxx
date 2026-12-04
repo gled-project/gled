@@ -45,7 +45,7 @@ void WGlFrameStyle_GL_Rnr::PostDraw(RnrDriver* rd)
 /**************************************************************************/
 
 void WGlFrameStyle_GL_Rnr::BoxLimits(float& dx, float& dy,
-				     float&  x, float&  y, float& w, float& h)
+                                     float&  x, float&  y, float& w, float& h)
 {
   // Sets-up full-frame extent (dx, dy) and inner region limits (x,y,w,h).
 
@@ -59,8 +59,8 @@ void WGlFrameStyle_GL_Rnr::BoxLimits(float& dx, float& dy,
 }
 
 void WGlFrameStyle_GL_Rnr::StudyText(FTFont *txf, const TString& label,
-				     float& scale,
-				     float& x, float& y, float& w, float& h)
+                                     float& scale,
+                                     float& x, float& y, float& w, float& h)
 {
   // Places text in the given box. Returns text-box and sets scale to
   // be used for text drawing.
@@ -107,7 +107,7 @@ void WGlFrameStyle_GL_Rnr::StudyText(FTFont *txf, const TString& label,
 /**************************************************************************/
 
 void WGlFrameStyle_GL_Rnr::RenderTile(float dx, float dy, bool belowmouse,
-				      const ZColor* col)
+                                      const ZColor* col)
 {
    WGlFrameStyle& FS = *mWGlFrameStyle;
    if(FS.bDrawTile) {
@@ -138,8 +138,8 @@ void WGlFrameStyle_GL_Rnr::RenderFrame(float dx, float dy)
 }
 
 void WGlFrameStyle_GL_Rnr::RenderText(FTFont *txf, const TString& label,
-				      float scale,
-				      float x, float y, float max_w)
+                                      float scale,
+                                      float x, float y, float max_w)
 {
   WGlFrameStyle& FS = *mWGlFrameStyle;
 
@@ -159,7 +159,7 @@ void WGlFrameStyle_GL_Rnr::RenderText(FTFont *txf, const TString& label,
 /**************************************************************************/
 
 void WGlFrameStyle_GL_Rnr::FullRender(FTFont *txf, const TString& label,
-				      float dx, float dy, bool belowmouse)
+                                      float dx, float dy, bool belowmouse)
 {
   WGlFrameStyle& FS = *mWGlFrameStyle;
 
@@ -192,8 +192,8 @@ void WGlFrameStyle_GL_Rnr::FullRender(FTFont *txf, const TString& label,
 /**************************************************************************/
 
 void WGlFrameStyle_GL_Rnr::FullSymbolRender(FTFont *txf, const TString& label,
-					    float dx, float dy, bool belowmouse,
-					    const ZColor* back_col, const ZColor* sym_color)
+                                            float dx, float dy, bool belowmouse,
+                                            const ZColor* back_col, const ZColor* sym_color)
 {
   WGlFrameStyle& FS = *mWGlFrameStyle;
 
@@ -236,7 +236,7 @@ void WGlFrameStyle_GL_Rnr::FullSymbolRender(FTFont *txf, const TString& label,
 /**************************************************************************/
 
 void WGlFrameStyle_GL_Rnr::render_triangle(int id, float dx, float dy,
-					   const ZColor* col)
+                                           const ZColor* col)
 {
   glColor4fv((*col)());
   float xs = 0.25f*dx, ys = 0.25f*dy;

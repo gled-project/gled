@@ -35,7 +35,7 @@ protected:
 
 public:
   MCW_Button(OptoStructs::ZGlassImg* img, Data& dt,
-	     int x, int y, int w, int h, const char* t=0);
+             int x, int y, int w, int h, const char* t=0);
 
   static void FillData(GledNS::MethodInfo* mi, const char* label,  Data& d);
 

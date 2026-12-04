@@ -1,28 +1,28 @@
 //----------------------------------------------------------------------
 /*
- *	OPCODE - Optimized Collision Detection
- *	Copyright (C) 2001 Pierre Terdiman
- *	Homepage: http://www.codercorner.com/Opcode.htm
+ *      OPCODE - Optimized Collision Detection
+ *      Copyright (C) 2001 Pierre Terdiman
+ *      Homepage: http://www.codercorner.com/Opcode.htm
  */
 //----------------------------------------------------------------------
 
 //----------------------------------------------------------------------
 /**
- *	Contains base volume collider class.
- *	\file		OPC_VolumeCollider.cpp
- *	\author		Pierre Terdiman
- *	\date		June, 2, 2001
+ *      Contains base volume collider class.
+ *      \file           OPC_VolumeCollider.cpp
+ *      \author         Pierre Terdiman
+ *      \date           June, 2, 2001
  */
 //----------------------------------------------------------------------
 
 //----------------------------------------------------------------------
 /**
- *	Contains the abstract class for volume colliders.
+ *      Contains the abstract class for volume colliders.
  *
- *	\class		VolumeCollider
- *	\author		Pierre Terdiman
- *	\version	1.3
- *	\date		June, 2, 2001
+ *      \class          VolumeCollider
+ *      \author         Pierre Terdiman
+ *      \version        1.3
+ *      \date           June, 2, 2001
  */
 //----------------------------------------------------------------------
 
@@ -34,18 +34,18 @@ using namespace Opcode;
 
 //----------------------------------------------------------------------
 /**
- *	Constructor.
+ *      Constructor.
  */
 //----------------------------------------------------------------------
 VolumeCollider::VolumeCollider() :
-  mTouchedPrimitives	(0),
-  mNbVolumeBVTests	(0),
-  mNbVolumePrimTests	(0)
+  mTouchedPrimitives    (0),
+  mNbVolumeBVTests      (0),
+  mNbVolumePrimTests    (0)
 {}
 
 //----------------------------------------------------------------------
 /**
- *	Destructor.
+ *      Destructor.
  */
 //----------------------------------------------------------------------
 VolumeCollider::~VolumeCollider()
@@ -57,7 +57,7 @@ VolumeCollider::~VolumeCollider()
 /**
  *  Validates current settings. You should call this method after all
  *  the settings / callbacks have been defined for a collider.
- *  \return	0 if everything is ok, else a string describing the problem
+ *  \return     0 if everything is ok, else a string describing the problem
  */
 //----------------------------------------------------------------------
 const char* VolumeCollider::ValidateSettings()
@@ -71,12 +71,12 @@ const char* VolumeCollider::ValidateSettings()
   void VolumeCollider::_Dump(const type* node)          \
   {                                                     \
     if(node->HasPosLeaf())  mTouchedPrimitives->Add((udword) node->GetPosPrimitive()); \
-    else		   _Dump(node->GetPos());       \
+    else                   _Dump(node->GetPos());       \
                                                         \
     if(ContactFound()) return;                          \
                                                         \
     if(node->HasNegLeaf())  mTouchedPrimitives->Add((udword) node->GetNegPrimitive()); \
-    else		   _Dump(node->GetNeg());       \
+    else                   _Dump(node->GetNeg());       \
   }
 
 #define IMPLEMENT_LEAFDUMP(type)                        \
@@ -84,7 +84,7 @@ const char* VolumeCollider::ValidateSettings()
   {                                                     \
     if(node->IsLeaf())                                  \
       {                                                 \
-        mTouchedPrimitives->Add((udword) node->GetPrimitive());	\
+        mTouchedPrimitives->Add((udword) node->GetPrimitive()); \
       }                                                 \
     else                                                \
       {                                                 \

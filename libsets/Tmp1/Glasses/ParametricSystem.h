@@ -49,7 +49,7 @@ protected:
   Int_t          mLevel;      // X{GST} 7 Value(-range=>[1, 11, 1])
   TString        mStart;      // X{GST} 7 Textor()  
   ZLink<ZVector> mRules;      // X{GS}  L {}
-  ZColor	       mLineColor;  // X{GSPT} 7 ColorButt()
+  ZColor               mLineColor;  // X{GSPT} 7 ColorButt()
 
   
   NameMap_t      mNameMap;

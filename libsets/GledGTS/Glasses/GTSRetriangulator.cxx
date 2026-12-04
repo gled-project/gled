@@ -277,7 +277,7 @@ void GTSRetriangulator::OutOfCoreSimplification()
   s.reset();
 
   printf ("%d clusters of size: min: %g avg: %.1f|%.1f max: %g\n",
-	   c_stats.n, c_stats.min, c_stats.mean, c_stats.stddev, c_stats.max);
+           c_stats.n, c_stats.min, c_stats.mean, c_stats.stddev, c_stats.max);
 
   if (bMeasureTime) SetRunTime(start_time->TimeUntilNow().ToDouble());
 

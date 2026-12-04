@@ -46,14 +46,14 @@ protected:
 
   //--------------------------------
 
-  Int_t		mMaxLamps;	 // X{g}
-  A_Rnr**	mLamps;
+  Int_t         mMaxLamps;       // X{g}
+  A_Rnr**       mLamps;
 
-  Int_t		mMaxClipPlanes;  // X{g}
-  A_Rnr**	mClipPlanes;
+  Int_t         mMaxClipPlanes;  // X{g}
+  A_Rnr**       mClipPlanes;
 
   Bool_t        bInDLRebuild;    // X{gs}
-  Bool_t        bMarkupNodes;	 // X{gs}
+  Bool_t        bMarkupNodes;    // X{gs}
 
   Bool_t        bRedraw;         // X{gs}
 

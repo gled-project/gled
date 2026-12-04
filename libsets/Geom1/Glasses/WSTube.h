@@ -19,7 +19,7 @@ class WSTube : public WSSeed
 
 public:
   enum ConnState_e { CS_Disconnected, CS_Connecting,
-		     CS_Connected,    CS_Disconnecting };
+                     CS_Connected,    CS_Disconnecting };
 
   enum TransSource_e { TS_Links, TS_Transes };
 
@@ -45,26 +45,26 @@ private:
 protected:
   TransSource_e mTransSource;   // X{GS} 7 PhonyEnum()
 
-  ZLink<ZNode>	mNodeA;		// X{GS} L{}
-  ZLink<ZNode>	mNodeB;		// X{GS} L{}
+  ZLink<ZNode>  mNodeA;         // X{GS} L{}
+  ZLink<ZNode>  mNodeB;         // X{GS} L{}
 
   ZTrans        mTransA;        // X{r}
   ZTrans        mTransB;        // X{r}
 
   Bool_t        bWeakConnect;   // X{GS} 7 Bool()
-  Float_t	mDefWidth;	// X{GS} 7 Value(-range=>[  0,1000, 1,1000], join=>1)
-  Float_t	mDefSpread;	// X{GS} 7 Value(-range=>[-180,180, 1,1000], join=>1)
-  Float_t	mDefTension;	// X{GS} 7 Value(-range=>[-10,10,1,100])
+  Float_t       mDefWidth;      // X{GS} 7 Value(-range=>[  0,1000, 1,1000], join=>1)
+  Float_t       mDefSpread;     // X{GS} 7 Value(-range=>[-180,180, 1,1000], join=>1)
+  Float_t       mDefTension;    // X{GS} 7 Value(-range=>[-10,10,1,100])
 
-  TLorentzVector mVecA;		// X{GSRr} 7 LorentzVector()
-  TLorentzVector mSgmA;		// X{GSRr} 7 LorentzVector()
-  TLorentzVector mVecB;		// X{GSRr} 7 LorentzVector()
-  TLorentzVector mSgmB;		// X{GSRr} 7 LorentzVector()
+  TLorentzVector mVecA;         // X{GSRr} 7 LorentzVector()
+  TLorentzVector mSgmA;         // X{GSRr} 7 LorentzVector()
+  TLorentzVector mVecB;         // X{GSRr} 7 LorentzVector()
+  TLorentzVector mSgmB;         // X{GSRr} 7 LorentzVector()
 
   TRandom       mRnd;
 
   void define_direction(ZTrans& t, const ZPoint& dr,
-			const TLorentzVector& vec, const TLorentzVector& sgm);
+                        const TLorentzVector& vec, const TLorentzVector& sgm);
 
 public:
   WSTube(const Text_t* n="WSTube", const Text_t* t=0);

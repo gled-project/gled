@@ -16,7 +16,7 @@ private:
 
 protected:
   Bool_t        bWarn;
-  LampLink*	mLampLink;
+  LampLink*     mLampLink;
 
 public:
   LampLink_GL_Rnr(LampLink* idol) : ZGlass_GL_Rnr(idol), mLampLink(idol) { _init(); }

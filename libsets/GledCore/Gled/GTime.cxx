@@ -228,7 +228,7 @@ namespace
     foo(&time, &t);
     TString txt;
     txt.Form("%s, %d %s %d %02d:%02d:%02d", day_names[t.tm_wday], t.tm_mday,
-	     month_names[t.tm_mon], 1900 + t.tm_year, t.tm_hour, t.tm_min, t.tm_sec);
+             month_names[t.tm_mon], 1900 + t.tm_year, t.tm_hour, t.tm_min, t.tm_sec);
     if (show_tz) {
       txt += " ";
       txt += (foo == gmtime_r) ? "GMT" : t.tm_zone;
@@ -337,8 +337,8 @@ void GTime::Sleep()
 //------------------------------------------------------------------------------
 
 Long64_t GTime::SleepMiliSec(UInt_t ms,
-			     Bool_t break_on_signal,
-			     Bool_t warn_on_signal)
+                             Bool_t break_on_signal,
+                             Bool_t warn_on_signal)
 {
   struct timespec req, rem;
   req.tv_sec  = ms / 1000;
@@ -350,16 +350,16 @@ Long64_t GTime::SleepMiliSec(UInt_t ms,
     {
       if (warn_on_signal)
       {
-	perror("GTime::SleepMiliSec");
+        perror("GTime::SleepMiliSec");
       }
       if (break_on_signal)
       {
-	Long64_t remms = 1000ll*rem.tv_sec + rem.tv_nsec / 1000000;
-	return remms;
+        Long64_t remms = 1000ll*rem.tv_sec + rem.tv_nsec / 1000000;
+        return remms;
       }
       else
       {
-	req = rem;
+        req = rem;
       }
     }
     else

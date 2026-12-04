@@ -28,26 +28,26 @@ class GledGUI : public Gled, public Fl_Window, public Fl_SWM_Client
 protected:
   struct Message
   {
-    TString	fMsg;
-    Fl_Color	fCol;
+    TString     fMsg;
+    Fl_Color    fCol;
     Message(const char* m, Fl_Color c=(Fl_Color)0) : fMsg(m), fCol(c) {}
   };
-  typedef std::list<Message>		lMessage_t;
+  typedef std::list<Message>            lMessage_t;
 
   Fl_OutputPack*  wOutPack;
 
-  Bool_t	  bGuiUp;
+  Bool_t          bGuiUp;
 
-  Fl_Button	     *wSwmResizer;
-  Fl_Value_Input *wDebugLevel;	// X{g}
-  Fl_Input       *wLibSetName;	// X{g}
-  Fl_Input       *wEyeName;	// X{g}
+  Fl_Button          *wSwmResizer;
+  Fl_Value_Input *wDebugLevel;  // X{g}
+  Fl_Input       *wLibSetName;  // X{g}
+  Fl_Input       *wEyeName;     // X{g}
 
   GThread      *mMessenger;
   GCondition    mMsgCond;
   lMessage_t    mMsgQueue;
 
-  Int_t	          mNumShells;
+  Int_t           mNumShells;
 
   Fl_SWM_Manager *mSwmManager;  // X{g}
 
@@ -89,7 +89,7 @@ public:
   virtual Bool_t HasGUILibs() const { return true; }
 
   virtual EyeInfo* SpawnEye(EyeInfo* ei, ZGlass* ud,
-			    const TString& libset, const TString& eyector);
+                            const TString& libset, const TString& eyector);
 
   virtual int handle(int ev);
 

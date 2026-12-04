@@ -15,7 +15,7 @@ private:
   void _init();
 
 protected:
-  ZGlMaterial*	mZGlMaterial;
+  ZGlMaterial*  mZGlMaterial;
 
 public:
   ZGlMaterial_GL_Rnr(ZGlMaterial* idol) : ZRnrModBase_GL_Rnr(idol), mZGlMaterial(idol) {}

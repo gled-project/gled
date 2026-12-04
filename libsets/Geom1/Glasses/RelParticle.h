@@ -17,8 +17,8 @@ private:
   void _init();
 
 protected:
-  TLorentzVector	mX;	// X{GSR} 7 LorentzVector()
-  TLorentzVector	mP;	// X{GSR} 7 LorentzVector()
+  TLorentzVector        mX;     // X{GSR} 7 LorentzVector()
+  TLorentzVector        mP;     // X{GSR} 7 LorentzVector()
 
 public:
   RelParticle(const Text_t* n="RelParticle", const Text_t* t=0) : ZGlass(n,t) { _init(); }

@@ -14,7 +14,7 @@ class Board_GL_Rnr : public ZNode_GL_Rnr
 private:
 
 protected:
-  Board*	mBoard;
+  Board*        mBoard;
 
 public:
   Board_GL_Rnr(Board* b) : ZNode_GL_Rnr(b), mBoard(b) {}

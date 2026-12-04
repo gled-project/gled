@@ -1,9 +1,9 @@
 //----------------------------------------------------------------------
 /**
- *	Contains code for random generators.
- *	\file		IceRandom.cpp
- *	\author		Pierre Terdiman
- *	\date		August, 9, 2001
+ *      Contains code for random generators.
+ *      \file           IceRandom.cpp
+ *      \author         Pierre Terdiman
+ *      \date           August, 9, 2001
  */
 //----------------------------------------------------------------------
 

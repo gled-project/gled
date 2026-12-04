@@ -245,7 +245,7 @@ void ZGeoOvlMgr::Restore()
 
       Stepper<ZGeoOvl> ovl(*mn);
       while(ovl.step()) {
-	ovl->Restore( mn->GetVolume());
+        ovl->Restore( mn->GetVolume());
       }
     }
   }
@@ -289,7 +289,7 @@ ZTrans ZGeoOvlMgr::get_ztrans(TGeoMatrix* gm)
 /**************************************************************************/
 
 Bool_t ZGeoOvlMgr::locate_first_from_top(TGeoNode* cur_node, TGeoVolume* vol,
-					 ZGeoNode* zn, lgn_t& result)
+                                         ZGeoNode* zn, lgn_t& result)
 {
   if (cur_node->GetVolume() == vol) {
     zn->SetTNode(cur_node);
@@ -313,7 +313,7 @@ Bool_t ZGeoOvlMgr::locate_first_from_top(TGeoNode* cur_node, TGeoVolume* vol,
 /*************************************************************************/
 
 TString ZGeoOvlMgr::setup_absolute_matrix(TGeoNode* top_node, TGeoVolume* vol,
-					 ZGeoNode* zn)
+                                         ZGeoNode* zn)
 {
   lgn_t  path;
   ZTrans  mt;
@@ -336,7 +336,7 @@ TString ZGeoOvlMgr::setup_absolute_matrix(TGeoNode* top_node, TGeoVolume* vol,
 /**************************************************************************/
 
 ZGeoNode* ZGeoOvlMgr::create_standalone_node(const Text_t* n, const Text_t* t,
-					    TGeoNode* gnode, TGeoMatrix* gmatrix)
+                                            TGeoNode* gnode, TGeoMatrix* gmatrix)
 {
   ZGeoNode *nn = new ZGeoNode(n, t);
 
@@ -377,11 +377,11 @@ void ZGeoOvlMgr::set_tnode_by_path(TString path, TGeoNode*& gn)
       // printf("search  %s in volume %s \n", path.Data(), vol->GetName());
       TGeoNode* n = vol->FindNode(path.Data());
       if (n) {
-	gn = n;
-	// printf("TGeoNode %s found from path  %s in volume %s \n", gn->GetName(), path.Data(), vol->GetName());
+        gn = n;
+        // printf("TGeoNode %s found from path  %s in volume %s \n", gn->GetName(), path.Data(), vol->GetName());
       }
       else {
-	ISerr(GForm("%s Can't find reference for %s in gGeoManager.", _eh.Data(),path.Data()));
+        ISerr(GForm("%s Can't find reference for %s in gGeoManager.", _eh.Data(),path.Data()));
       }
     }
   } else {
@@ -391,11 +391,11 @@ void ZGeoOvlMgr::set_tnode_by_path(TString path, TGeoNode*& gn)
       // printf("temp %s \n", path.Data());
       TGeoVolume* vol = gn->GetVolume();
       if (vol->GetNodes()) {
-	TGeoNode* n = vol->FindNode(nname.Data());
-	if (n) {
-	  gn = n;
-	  set_tnode_by_path(path, gn);
-	}
+        TGeoNode* n = vol->FindNode(nname.Data());
+        if (n) {
+          gn = n;
+          set_tnode_by_path(path, gn);
+        }
       }
     }
   }

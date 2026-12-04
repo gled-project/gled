@@ -38,31 +38,31 @@ void ZGlPerspective_GL_Rnr::setup_matrices(RnrDriver* rd, bool push_p)
     {
       case ZGlPerspective::VM_OrthoPixel:
       {
-	glOrtho(0, rd->GetWidth(), 0, rd->GetHeight(), M.mOrthoNear, M.mOrthoFar);
-	break;
+        glOrtho(0, rd->GetWidth(), 0, rd->GetHeight(), M.mOrthoNear, M.mOrthoFar);
+        break;
       }
       case ZGlPerspective::VM_OrthoFixed:
       {
-	glOrtho(0, M.mOrthoW, 0, M.mOrthoH, M.mOrthoNear, M.mOrthoFar);
-	break;
+        glOrtho(0, M.mOrthoW, 0, M.mOrthoH, M.mOrthoNear, M.mOrthoFar);
+        break;
       }
       case ZGlPerspective::VM_OrthoTrueAspect:
       {
-	Int_t w = rd->GetWidth(), h = rd->GetHeight();
-	if (w > h)
-	{
-	  Float_t ww = (Float_t) w / h;
-	  glOrtho(-ww, ww, -1, 1, M.mOrthoNear, M.mOrthoFar);
-	}
-	else
-	{
-	  Float_t hh = (Float_t) h / w;
-	  glOrtho(-1, 1, -hh, hh, M.mOrthoNear, M.mOrthoFar);
-	}
-	break;
+        Int_t w = rd->GetWidth(), h = rd->GetHeight();
+        if (w > h)
+        {
+          Float_t ww = (Float_t) w / h;
+          glOrtho(-ww, ww, -1, 1, M.mOrthoNear, M.mOrthoFar);
+        }
+        else
+        {
+          Float_t hh = (Float_t) h / w;
+          glOrtho(-1, 1, -hh, hh, M.mOrthoNear, M.mOrthoFar);
+        }
+        break;
       }
       default:
-	break;
+        break;
     }
     glMatrixMode(GL_MODELVIEW);
   }

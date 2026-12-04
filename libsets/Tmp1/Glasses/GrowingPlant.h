@@ -54,8 +54,8 @@ protected:
   
   SegmentList    mStart;
   
-  ZColor	       mLineColor;    // X{GSPT} 7 ColorButt()
-  ZColor	       mFlowerColor;  // X{GSPT} 7 ColorButt()
+  ZColor               mLineColor;    // X{GSPT} 7 ColorButt()
+  ZColor               mFlowerColor;  // X{GSPT} 7 ColorButt()
   
   
   virtual void SegmentStepTime(Segments_i olfIdx,Segments_t& in, Segments_t& out) {}; // abstract

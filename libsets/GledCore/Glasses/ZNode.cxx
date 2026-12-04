@@ -379,8 +379,8 @@ ZTrans* ZNode::ToMFR(int depth)
     if(bUseOM && p->bUseOM) {
       Float_t dom =  mOM - p->mOM;
       if(dom != 0) {
-	const Double_t s = TMath::Power(10, dom);
-	x->Scale(s, s, s);
+        const Double_t s = TMath::Power(10, dom);
+        x->Scale(s, s, s);
       }
     }
     ReadUnlock();

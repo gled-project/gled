@@ -16,7 +16,7 @@ private:
   void _init();
 
 protected:
-  TabletRnrMod*	mTabletRnrMod;
+  TabletRnrMod* mTabletRnrMod;
 
 public:
   TabletRnrMod_GL_Rnr(TabletRnrMod* idol);

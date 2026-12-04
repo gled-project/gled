@@ -66,16 +66,16 @@ void Fl_ScrollPack::draw()
     Fl_Widget* c = child(i);
     if(c->visible()) {
       if(done) {
-	c->Fl_Widget::resize(c->x(), -32000, c->w(), c->h());
+        c->Fl_Widget::resize(c->x(), -32000, c->w(), c->h());
       } else {
-	if(ycur + c->h() > ypos_) {
-	  c->Fl_Widget::resize(c->x(), y()+ycur-ypos_, c->w(), c->h());
-	  draw_child(*c);
-	} else {
-	  c->Fl_Widget::resize(c->x(), -32000, c->w(), c->h());
-	}
-	ycur += c->h();
-	if(ycur >= ypos_ + h()) done = true;
+        if(ycur + c->h() > ypos_) {
+          c->Fl_Widget::resize(c->x(), y()+ycur-ypos_, c->w(), c->h());
+          draw_child(*c);
+        } else {
+          c->Fl_Widget::resize(c->x(), -32000, c->w(), c->h());
+        }
+        ycur += c->h();
+        if(ycur >= ypos_ + h()) done = true;
       }
     }
   }

@@ -18,7 +18,7 @@ class TH2I;
 namespace gled {
 
 class TabletStrokeList : public ZNode,
-			 public GTSIsoMakerFunctor
+                         public GTSIsoMakerFunctor
 {
   MAC_RNR_FRIENDS(TabletStrokeList);
 
@@ -56,21 +56,21 @@ protected:
   void calculate_qubic_coeffs(const vSTabletPoint_t& vec, Int_t i, CCoefs& c);
 
   void distance_derivatives(Float_t t, const HPointF& P, const CCoefs& c,
-			    Float_t& d1, Float_t& d2);
+                            Float_t& d1, Float_t& d2);
 
   bool find_closest_points(Double_t x, Double_t y, Double_t z,
-			   Int_t id[2], Double_t vm[2]);
+                           Int_t id[2], Double_t vm[2]);
 
   void get_linear_approx(Double_t x, Double_t y, Double_t z,
-			 Int_t id[2], Double_t vm[2],
-			 Double_t& value, STabletPoint* point=0);
+                         Int_t id[2], Double_t vm[2],
+                         Double_t& value, STabletPoint* point=0);
 
   void get_cubic_approx (Double_t x, Double_t y, Double_t z,
-			 Int_t id[2], Double_t vm[2],
-			 Double_t& value, STabletPoint* point=0);
+                         Int_t id[2], Double_t vm[2],
+                         Double_t& value, STabletPoint* point=0);
 
   void add_gradient(HPointD& g, Double_t x, Double_t y, Double_t z,
-		    Double_t value, STabletPoint* point);
+                    Double_t value, STabletPoint* point);
 
   TH1I *mHN;             //!
   TH2I *mHCubTimevsTime; //!

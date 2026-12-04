@@ -45,7 +45,7 @@ void PipeEventor::OnStart(Operator::Arg* op_arg)
   mPipe = gSystem->OpenPipe(mCommand.Data(), "w");
   if(!mPipe) {
     ISerr(GForm("PipeEventor::OnStart [%s] OpenPipe(%s) failed",
-		GetName(), mCommand.Data()));
+                GetName(), mCommand.Data()));
     return;
   }
   setlinebuf(mPipe);

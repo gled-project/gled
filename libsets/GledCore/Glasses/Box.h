@@ -17,10 +17,10 @@ private:
   void _init();
 
 protected:
-  Float_t	mA;	// X{GS}  7 Value(-range=>[0,1000,1,100], -join=>1)
-  Float_t	mB;	// X{GS}  7 Value(-range=>[0,1000,1,100], -join=>1)
-  Float_t	mC;	// X{GS}  7 Value(-range=>[0,1000,1,100])
-  ZColor	mColor;	// X{PGS} 7 ColorButt()
+  Float_t       mA;     // X{GS}  7 Value(-range=>[0,1000,1,100], -join=>1)
+  Float_t       mB;     // X{GS}  7 Value(-range=>[0,1000,1,100], -join=>1)
+  Float_t       mC;     // X{GS}  7 Value(-range=>[0,1000,1,100])
+  ZColor        mColor; // X{PGS} 7 ColorButt()
 public:
   Box(const Text_t* n="Box", const Text_t* t=0) : ZNode(n,t) { _init(); }
 

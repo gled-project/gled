@@ -1,18 +1,18 @@
 //----------------------------------------------------------------------
 
 /*
- *	OPCODE - Optimized Collision Detection
- *	Copyright (C) 2001 Pierre Terdiman
- *	Homepage: http://www.codercorner.com/Opcode.htm
+ *      OPCODE - Optimized Collision Detection
+ *      Copyright (C) 2001 Pierre Terdiman
+ *      Homepage: http://www.codercorner.com/Opcode.htm
  */
 //----------------------------------------------------------------------
 
 //----------------------------------------------------------------------
 /**
- *	Contains code for a tree collider.
- *	\file		OPC_TreeCollider.h
- *	\author		Pierre Terdiman
- *	\date		March, 20, 2001
+ *      Contains code for a tree collider.
+ *      \file           OPC_TreeCollider.h
+ *      \author         Pierre Terdiman
+ *      \date           March, 20, 2001
  */
 //----------------------------------------------------------------------
 
@@ -38,34 +38,34 @@ struct OPCODE_API BVTCache : Pair
     ResetCountDown();
   }
 
-  void	ResetCache()
+  void  ResetCache()
   {
-    Model0	= 0;
-    Model1	= 0;
-    id0		= 0;
-    id1		= 1;
-#ifdef __MESHMERIZER_H__	// Collision hulls only supported within ICE !
-    HullTest		= true;
-    SepVector.pid	= 0;
-    SepVector.qid	= 0;
-    SepVector.SV	= Point(1.0f, 0.0f, 0.0f);
+    Model0      = 0;
+    Model1      = 0;
+    id0         = 0;
+    id1         = 1;
+#ifdef __MESHMERIZER_H__        // Collision hulls only supported within ICE !
+    HullTest            = true;
+    SepVector.pid       = 0;
+    SepVector.qid       = 0;
+    SepVector.SV        = Point(1.0f, 0.0f, 0.0f);
 #endif // __MESHMERIZER_H__
   }
 
-  inline_	void	ResetCountDown()
+  inline_       void    ResetCountDown()
   {
-#ifdef __MESHMERIZER_H__	// Collision hulls only supported within ICE !
-    CountDown		= 50;
+#ifdef __MESHMERIZER_H__        // Collision hulls only supported within ICE !
+    CountDown           = 50;
 #endif // __MESHMERIZER_H__
   }
 
-  const Model*		Model0;	//!< Model for first object
-  const Model*		Model1;	//!< Model for second object
+  const Model*          Model0; //!< Model for first object
+  const Model*          Model1; //!< Model for second object
 
-#ifdef __MESHMERIZER_H__	// Collision hulls only supported within ICE !
-  SVCache		SepVector;
-  udword		CountDown;
-  bool			HullTest;
+#ifdef __MESHMERIZER_H__        // Collision hulls only supported within ICE !
+  SVCache               SepVector;
+  udword                CountDown;
+  bool                  HullTest;
 #endif // __MESHMERIZER_H__
 };
 
@@ -79,16 +79,16 @@ public:
 
   //----------------------------------------------------------------------
   /**
-   *	Generic collision query for generic OPCODE models. After the call, access the results with:
-   *	- GetContactStatus()
-   *	- GetNbPairs()
-   *	- GetPairs()
+   *    Generic collision query for generic OPCODE models. After the call, access the results with:
+   *    - GetContactStatus()
+   *    - GetNbPairs()
+   *    - GetPairs()
    *
-   *	\param		cache		[in] collision cache for model pointers and a colliding pair of primitives
-   *	\param		world0		[in] world matrix for first object, or 0
-   *	\param		world1		[in] world matrix for second object, or 0
-   *	\return		true if success
-   *	\warning	SCALE NOT SUPPORTED. The matrices must contain rotation & translation parts only.
+   *    \param          cache           [in] collision cache for model pointers and a colliding pair of primitives
+   *    \param          world0          [in] world matrix for first object, or 0
+   *    \param          world1          [in] world matrix for second object, or 0
+   *    \return         true if success
+   *    \warning        SCALE NOT SUPPORTED. The matrices must contain rotation & translation parts only.
    */
   //----------------------------------------------------------------------
   bool Collide(BVTCache& cache, const Matrix4x4* world0=0, const Matrix4x4* world1=0);
@@ -107,20 +107,20 @@ public:
 
   //----------------------------------------------------------------------
   /**
-   *	Settings: selects between full box-box tests or "SAT-lite"
-   *	tests (where Class III axes are discarded)
-   *	\param	flag		[in] true for full tests, false for coarse tests
-   *	\see	SetFullPrimBoxTest(bool flag)
+   *    Settings: selects between full box-box tests or "SAT-lite"
+   *    tests (where Class III axes are discarded)
+   *    \param  flag            [in] true for full tests, false for coarse tests
+   *    \see    SetFullPrimBoxTest(bool flag)
    */
   //----------------------------------------------------------------------
   void SetFullBoxBoxTest(bool flag) { mFullBoxBoxTest = flag; }
 
   //----------------------------------------------------------------------
   /**
-   *	Settings: selects between full triangle-box tests or
-   *	"SAT-lite" tests (where Class III axes are discarded)
-   *	\param	flag	[in] true for full tests, false for coarse tests
-   *	\see	SetFullBoxBoxTest(bool flag)
+   *    Settings: selects between full triangle-box tests or
+   *    "SAT-lite" tests (where Class III axes are discarded)
+   *    \param  flag    [in] true for full tests, false for coarse tests
+   *    \see    SetFullBoxBoxTest(bool flag)
    */
   //----------------------------------------------------------------------
   void SetFullPrimBoxTest(bool flag) { mFullPrimBoxTest = flag; }
@@ -129,10 +129,10 @@ public:
 
   //----------------------------------------------------------------------
   /**
-   *	Stats: gets the number of BV-BV overlap tests after a collision query.
-   *	\see		GetNbPrimPrimTests()
-   *	\see		GetNbBVPrimTests()
-   *	\return		the number of BV-BV tests performed during last query
+   *    Stats: gets the number of BV-BV overlap tests after a collision query.
+   *    \see            GetNbPrimPrimTests()
+   *    \see            GetNbBVPrimTests()
+   *    \return         the number of BV-BV tests performed during last query
    */
   //----------------------------------------------------------------------
   udword GetNbBVBVTests() const { return mNbBVBVTests; }
@@ -151,9 +151,9 @@ public:
   //----------------------------------------------------------------------
   /**
    * Stats: gets the number of BV-Triangle overlap tests after a collision query.
-   * \see	GetNbBVBVTests()
-   * \see	GetNbPrimPrimTests()
-   * \return	the number of BV-Triangle tests performed during last query
+   * \see       GetNbBVBVTests()
+   * \see       GetNbPrimPrimTests()
+   * \return    the number of BV-Triangle tests performed during last query
    */
   //----------------------------------------------------------------------
   udword GetNbBVPrimTests() const { return mNbBVPrimTests; }
@@ -162,91 +162,91 @@ public:
 
   //----------------------------------------------------------------------
   /**
-   *	Gets the number of contacts after a collision query.
-   *	\see		GetContactStatus()
-   *	\see		GetPairs()
-   *	\return		the number of contacts / colliding pairs.
+   *    Gets the number of contacts after a collision query.
+   *    \see            GetContactStatus()
+   *    \see            GetPairs()
+   *    \return         the number of contacts / colliding pairs.
    */
   //----------------------------------------------------------------------
   udword GetNbPairs() const { return mPairs.GetNbEntries()>>1; }
 
   //----------------------------------------------------------------------
   /**
-   *	Gets the pairs of colliding triangles after a collision query.
-   *	\see		GetContactStatus()
-   *	\see		GetNbPairs()
-   *	\return		the list of colliding pairs (triangle indices)
+   *    Gets the pairs of colliding triangles after a collision query.
+   *    \see            GetContactStatus()
+   *    \see            GetNbPairs()
+   *    \return         the list of colliding pairs (triangle indices)
    */
   //----------------------------------------------------------------------
-  const Pair*	GetPairs() const { return (const Pair*)mPairs.GetEntries(); }
+  const Pair*   GetPairs() const { return (const Pair*)mPairs.GetEntries(); }
 
   //----------------------------------------------------------------------
   /**
-   *	Validates current settings. You should call this method after
-   *	all the settings and callbacks have been defined for a
-   *	collider.
-   *	\return	  0 if everything is ok, else a string describing the problem
+   *    Validates current settings. You should call this method after
+   *    all the settings and callbacks have been defined for a
+   *    collider.
+   *    \return   0 if everything is ok, else a string describing the problem
    */
   //----------------------------------------------------------------------
-  override(Collider)	const char*	ValidateSettings();
+  override(Collider)    const char*     ValidateSettings();
 
 protected:
   // Colliding pairs
-  Container		mPairs;	  //!< Pairs of colliding primitives
+  Container             mPairs;   //!< Pairs of colliding primitives
   // User mesh interfaces
-  const	MeshInterface*	mIMesh0;  //!< User-defined mesh interface for object0
-  const	MeshInterface*	mIMesh1;  //!< User-defined mesh interface for object1
+  const MeshInterface*  mIMesh0;  //!< User-defined mesh interface for object0
+  const MeshInterface*  mIMesh1;  //!< User-defined mesh interface for object1
 
   // Stats
-  udword	mNbBVBVTests;	  //!< Number of BV-BV tests
-  udword	mNbPrimPrimTests; //!< Number of Primitive-Primitive tests
-  udword	mNbBVPrimTests;	  //!< Number of BV-Primitive tests
+  udword        mNbBVBVTests;     //!< Number of BV-BV tests
+  udword        mNbPrimPrimTests; //!< Number of Primitive-Primitive tests
+  udword        mNbBVPrimTests;   //!< Number of BV-Primitive tests
   // Precomputed data
-  Matrix3x3	mAR;		  //!< Absolute rotation matrix
-  Matrix3x3	mR0to1;		  //!< Rotation from object0 to object1
-  Matrix3x3	mR1to0;		  //!< Rotation from object1 to object0
-  Point		mT0to1;		  //!< Translation from object0 to object1
-  Point		mT1to0;		  //!< Translation from object1 to object0
+  Matrix3x3     mAR;              //!< Absolute rotation matrix
+  Matrix3x3     mR0to1;           //!< Rotation from object0 to object1
+  Matrix3x3     mR1to0;           //!< Rotation from object1 to object0
+  Point         mT0to1;           //!< Translation from object0 to object1
+  Point         mT1to0;           //!< Translation from object1 to object0
   // Dequantization coeffs
-  Point		mCenterCoeff0;
-  Point		mExtentsCoeff0;
-  Point		mCenterCoeff1;
-  Point		mExtentsCoeff1;
+  Point         mCenterCoeff0;
+  Point         mExtentsCoeff0;
+  Point         mCenterCoeff1;
+  Point         mExtentsCoeff1;
   // Leaf description
-  Point		mLeafVerts[3];	  //!< Triangle vertices
-  udword	mLeafIndex;	  //!< Triangle index
+  Point         mLeafVerts[3];    //!< Triangle vertices
+  udword        mLeafIndex;       //!< Triangle index
   // Settings
-  bool		mFullBoxBoxTest;  //!< Perform full BV-BV tests (true) or SAT-lite tests (false)
-  bool		mFullPrimBoxTest; //!< Perform full Primitive-BV tests (true) or SAT-lite tests (false)
+  bool          mFullBoxBoxTest;  //!< Perform full BV-BV tests (true) or SAT-lite tests (false)
+  bool          mFullPrimBoxTest; //!< Perform full Primitive-BV tests (true) or SAT-lite tests (false)
 
   // Internal methods
 
   // Standard AABB trees
-  void	_Collide(const AABBCollisionNode* b0, const AABBCollisionNode* b1);
+  void  _Collide(const AABBCollisionNode* b0, const AABBCollisionNode* b1);
   // Quantized AABB trees
-  void	_Collide(const AABBQuantizedNode* b0, const AABBQuantizedNode* b1, const Point& a, const Point& Pa, const Point& b, const Point& Pb);
+  void  _Collide(const AABBQuantizedNode* b0, const AABBQuantizedNode* b1, const Point& a, const Point& Pa, const Point& b, const Point& Pb);
   // No-leaf AABB trees
-  void	_CollideTriBox(const AABBNoLeafNode* b);
-  void	_CollideBoxTri(const AABBNoLeafNode* b);
-  void	_Collide(const AABBNoLeafNode* a, const AABBNoLeafNode* b);
+  void  _CollideTriBox(const AABBNoLeafNode* b);
+  void  _CollideBoxTri(const AABBNoLeafNode* b);
+  void  _Collide(const AABBNoLeafNode* a, const AABBNoLeafNode* b);
   // Quantized no-leaf AABB trees
-  void	_CollideTriBox(const AABBQuantizedNoLeafNode* b);
-  void	_CollideBoxTri(const AABBQuantizedNoLeafNode* b);
-  void	_Collide(const AABBQuantizedNoLeafNode* a, const AABBQuantizedNoLeafNode* b);
+  void  _CollideTriBox(const AABBQuantizedNoLeafNode* b);
+  void  _CollideBoxTri(const AABBQuantizedNoLeafNode* b);
+  void  _Collide(const AABBQuantizedNoLeafNode* a, const AABBQuantizedNoLeafNode* b);
 
   // Overlap tests
-  void	PrimTest(udword id0, udword id1);
-  inline_ void	PrimTestTriIndex(udword id1);
-  inline_ void	PrimTestIndexTri(udword id0);
+  void  PrimTest(udword id0, udword id1);
+  inline_ void  PrimTestTriIndex(udword id1);
+  inline_ void  PrimTestIndexTri(udword id0);
 
-  inline_ bool	BoxBoxOverlap(const Point& ea, const Point& ca, const Point& eb, const Point& cb);
-  inline_ bool	TriBoxOverlap(const Point& center, const Point& extents);
-  inline_ bool	TriTriOverlap(const Point& V0, const Point& V1, const Point& V2, const Point& U0, const Point& U1, const Point& U2);
+  inline_ bool  BoxBoxOverlap(const Point& ea, const Point& ca, const Point& eb, const Point& cb);
+  inline_ bool  TriBoxOverlap(const Point& center, const Point& extents);
+  inline_ bool  TriTriOverlap(const Point& V0, const Point& V1, const Point& V2, const Point& U0, const Point& U1, const Point& U2);
   // Init methods
-  void	InitQuery(const Matrix4x4* world0=0, const Matrix4x4* world1=0);
-  bool	CheckTemporalCoherence(Pair* cache);
+  void  InitQuery(const Matrix4x4* world0=0, const Matrix4x4* world1=0);
+  bool  CheckTemporalCoherence(Pair* cache);
 
-  bool	Setup(const MeshInterface* mi0, const MeshInterface* mi1)
+  bool  Setup(const MeshInterface* mi0, const MeshInterface* mi1)
   {
     mIMesh0 = mi0;
     mIMesh1 = mi1;

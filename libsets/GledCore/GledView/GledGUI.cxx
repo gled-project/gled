@@ -289,7 +289,7 @@ void GledGUI::ParseArguments(Bool_t allow_daemon)
   fl_message_font((Fl_Font) font, swm_fs);
 
   Fl_Tooltip::size(mSwmManager->cell_fontsize() - 1);
-  Fl_Tooltip::enable();	// enable tooltips
+  Fl_Tooltip::enable(); // enable tooltips
   Fl::visible_focus(0); // no focus for buttons ETC
 
   if (no_msg_window == false)
@@ -338,7 +338,7 @@ void GledGUI::Run()
 
   // printf("GledGUI::Run entering GUI event loop.\n");
 
-  Fl::lock();		// init thread support
+  Fl::lock();           // init thread support
 
   if (bGuiUp)
   {
@@ -481,7 +481,7 @@ void GledGUI::error(const char* s)
 /**************************************************************************/
 
 EyeInfo* GledGUI::SpawnEye(EyeInfo* ei, ZGlass* ud,
-			   const TString& libset, const TString& eyector)
+                           const TString& libset, const TString& eyector)
 {
   // Wrapper for eye spawning from CINT.
 
@@ -507,12 +507,12 @@ EyeInfo* GledGUI::SpawnEye(EyeInfo* ei, ZGlass* ud,
     {
       try
       {
-	fEye = fECFoo(fSocket, fEyeInfo, fUserData);
+        fEye = fECFoo(fSocket, fEyeInfo, fUserData);
       }
       catch(Exc_t& exc)
       {
-	delete fSocket;
-	ISerr(_eh + "Eye creation failed: '" + exc + "'.");
+        delete fSocket;
+        ISerr(_eh + "Eye creation failed: '" + exc + "'.");
       }
     }
 

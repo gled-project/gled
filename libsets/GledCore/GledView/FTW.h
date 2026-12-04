@@ -26,16 +26,16 @@ class FTW_Leaf;  class FTW_Ant;
 
 namespace FTW {
 
-extern Fl_Color	background_color;
-extern Fl_Color	separator_color;
-extern Fl_Color	postnamebox_color;
-extern Fl_Color	postnamebox_edit_color;
-extern Fl_Color	postnamebox_textcolor;
-extern Fl_Color	postnamebox_edit_textcolor;
+extern Fl_Color background_color;
+extern Fl_Color separator_color;
+extern Fl_Color postnamebox_color;
+extern Fl_Color postnamebox_edit_color;
+extern Fl_Color postnamebox_textcolor;
+extern Fl_Color postnamebox_edit_textcolor;
 
-extern Fl_Color	target_modcol;
-extern Fl_Color	source_modcol;
-extern Fl_Color	sink_modcol;
+extern Fl_Color target_modcol;
+extern Fl_Color source_modcol;
+extern Fl_Color sink_modcol;
 
 extern Fl_Boxtype separator_box;
 extern Fl_Boxtype postnamebox_box;
@@ -47,14 +47,14 @@ extern Fl_Boxtype postnamebox_box;
 class Locator
 {
 public:
-  bool	 is_link;
-  bool	 is_list_member;
+  bool   is_link;
+  bool   is_list_member;
   virtual bool has_contents();
   virtual bool is_list();
 
-  FTW_Leaf	*leaf, *old_leaf;
-  FTW_Ant	*ant,  *old_ant;
-  FTW_Nest	*nest;
+  FTW_Leaf      *leaf, *old_leaf;
+  FTW_Ant       *ant,  *old_ant;
+  FTW_Nest      *nest;
 
   Locator(FTW_Nest* n) : nest(n)
   { clear(); }
@@ -108,10 +108,10 @@ public:
   enum Loc_e   { L_Leaf, L_Ant };
 
 protected:
-  Loc_e	m_loc;
+  Loc_e m_loc;
 
-  FTW_Leaf*	get_leaf();
-  FTW_Ant*	get_ant();
+  FTW_Leaf*     get_leaf();
+  FTW_Ant*      get_ant();
 
   void set_nests_info_bar(FTW_Leaf* leaf, FTW_Ant* ant, const char* prefix="");
 
@@ -171,8 +171,8 @@ public:
   enum Type_e { T_Undef=-1, T_Locator, T_Inst, T_Direct, T_DevNull };
 
 protected:
-  FTW_Shell*	m_shell;
-  Type_e	m_cur_type;
+  FTW_Shell*    m_shell;
+  Type_e        m_cur_type;
 
 public:
   Top_Selector(FTW_Shell* s) : m_shell(s), m_cur_type(T_Undef) {}
@@ -191,7 +191,7 @@ public:
 class Bot_Selector
 {
 protected:
-  Top_Selector*	 m_top;
+  Top_Selector*  m_top;
   Top_Selector::Type_e m_type_for_top;
 
 public:
@@ -241,21 +241,21 @@ public:
   enum LS_Type_e { LST_Undef=0, LST_Point, LST_Mark };
 
 protected:
-  LS_Type_e	m_type;
-  bool	b_colored;
+  LS_Type_e     m_type;
+  bool  b_colored;
 
-  Fl_Button*	wTop;
-  NameBox*	wNestName;
-  Fl_Choice*	wType;
-  Fl_Button*	wPoint;
-  Fl_Button*	wMark;
+  Fl_Button*    wTop;
+  NameBox*      wNestName;
+  Fl_Choice*    wType;
+  Fl_Button*    wPoint;
+  Fl_Button*    wMark;
 
 public:
   Locator_Selector(Top_Selector* ts, Top_Selector::Type_e t);
   virtual ~Locator_Selector() {}
 
-  Locator*  get_locator()	{ return m_base; }
-  FTW_Nest* get_nest()	{ return m_base ? m_base->nest : 0; }
+  Locator*  get_locator()       { return m_base; }
+  FTW_Nest* get_nest()  { return m_base ? m_base->nest : 0; }
 
   void set_type(LS_Type_e type);
   virtual void set_base(Locator& loc);
@@ -296,7 +296,7 @@ public:
 
 class Null_Selector : public Bot_Selector, public Fl_Group {
 protected:
-  Fl_Button*	wTop;
+  Fl_Button*    wTop;
 public:
   Null_Selector(Top_Selector* ts, Top_Selector::Type_e t);
   virtual ~Null_Selector() {}
@@ -314,13 +314,13 @@ public:
 class Source_Selector : public Top_Selector, public Fl_Pack {
   friend class gled::FTW_Shell;
 protected:
-  Locator_Selector*	wLoc_Sel;
-  Inst_Selector*	wInst_Sel;
-  Direct_Selector*	wDir_Sel;
+  Locator_Selector*     wLoc_Sel;
+  Inst_Selector*        wInst_Sel;
+  Direct_Selector*      wDir_Sel;
 
-  Bot_Selector*	wCurrent;
+  Bot_Selector* wCurrent;
 
-  //    ListOpsSelector*	wListOpsSel;
+  //    ListOpsSelector*        wListOpsSel;
 
 public:
   Source_Selector(FTW_Shell* s, int x, int y, int dw, const char* t);
@@ -342,13 +342,13 @@ public:
 class Sink_Selector : public Top_Selector, public Fl_Pack {
   friend class gled::FTW_Shell;
 protected:
-  Locator_Selector*	wLoc_Sel;
-  Direct_Selector*	wDir_Sel;
-  Null_Selector*	wNull_Sel;
+  Locator_Selector*     wLoc_Sel;
+  Direct_Selector*      wDir_Sel;
+  Null_Selector*        wNull_Sel;
 
-  Bot_Selector*	wCurrent;
+  Bot_Selector* wCurrent;
 
-  // ListOpsSelector*	wListOpsSel;
+  // ListOpsSelector*   wListOpsSel;
 
 public:
   Sink_Selector(FTW_Shell* s, int x, int y, int dw, const char* t);

@@ -50,8 +50,8 @@ namespace FGS  = FltkGledStuff;
 /**************************************************************************/
 
 FTW_Shell* FTW_Shell::Create_FTW_Shell(TSocket* sock,
-				       EyeInfo* ei,
-				       ZGlass* ud_lens)
+                                       EyeInfo* ei,
+                                       ZGlass* ud_lens)
 {
   static const Exc_t _eh("FTW_Shell::Create_FTW_Shell ");
 
@@ -322,7 +322,7 @@ void FTW_Shell::_bootstrap()
   resizable(wMainPack);
 
   swm_size_range = new SWM_Size_Range(min_W, min_H + min_canvas_H + wOutPack->h(),
-				      max_W, max_H);
+                                      max_W, max_H);
   adopt_window(this);
 
   label_shell();
@@ -409,49 +409,49 @@ void FTW_Shell::AbsorbRay(Ray& ray)
     switch (ray.fRQN)
     {
       case ShellInfo::PRQN_set_def_subshell:
-	set_canvased_subshell(fImg->fEye->GetCurrentBetaImg());
-	break;
+        set_canvased_subshell(fImg->fEye->GetCurrentBetaImg());
+        break;
 
       case ShellInfo::PRQN_add_subshell:
-	spawn_subshell(fImg->fEye->GetCurrentBetaImg());
-	break;
+        spawn_subshell(fImg->fEye->GetCurrentBetaImg());
+        break;
 
       case ShellInfo::PRQN_remove_subshell:
-	kill_subshell(fImg->fEye->GetCurrentBetaImg());
-	break;
+        kill_subshell(fImg->fEye->GetCurrentBetaImg());
+        break;
 
       case ShellInfo::PRQN_spawn_classview:
-	SpawnMTW_View(fImg->fEye->GetCurrentBetaImg(), true, true);
-	break;
+        SpawnMTW_View(fImg->fEye->GetCurrentBetaImg(), true, true);
+        break;
 
       case ShellInfo::PRQN_spawn_metagui:
-	// printf("Shell spawning metagui of %s, template %s\n",
-	//    ray.fBeta->Identify().Data(), ray.fGamma->Identify().Data());
-	SpawnMetaView(fImg->fEye->GetCurrentBetaImg(), ray.fGamma, true);
-	break;
+        // printf("Shell spawning metagui of %s, template %s\n",
+        //    ray.fBeta->Identify().Data(), ray.fGamma->Identify().Data());
+        SpawnMetaView(fImg->fEye->GetCurrentBetaImg(), ray.fGamma, true);
+        break;
 
       case ShellInfo::PRQN_resize_window:
       {
-	int cmoh = wOutPack->h()/cell_h();
-	int nmoh = mShellInfo->GetMsgOutH();
-	int delta = nmoh - cmoh;
-	// printf("cur=%d new=%d delta=%d\n", cmoh, nmoh, delta);
-	if (delta != 0)
-	{
-	  int cch = wCanvas->h()/cell_h();
-	  if (cch - delta < min_canvas_H)
-	  {
-	    size(w(), h() + (min_canvas_H - cch + delta)*cell_h());
-	  }
+        int cmoh = wOutPack->h()/cell_h();
+        int nmoh = mShellInfo->GetMsgOutH();
+        int delta = nmoh - cmoh;
+        // printf("cur=%d new=%d delta=%d\n", cmoh, nmoh, delta);
+        if (delta != 0)
+        {
+          int cch = wCanvas->h()/cell_h();
+          if (cch - delta < min_canvas_H)
+          {
+            size(w(), h() + (min_canvas_H - cch + delta)*cell_h());
+          }
 
-	  wCanvas ->size(w(), wCanvas->h()  - delta*cell_h());
-	  wOutPack->size(w(), wOutPack->h() + delta*cell_h());
-	  wMainPack->init_sizes();
-	  wMsgPack->init_sizes();
-	  set_size_range();
-	  redraw();
-	}
-	break;
+          wCanvas ->size(w(), wCanvas->h()  - delta*cell_h());
+          wOutPack->size(w(), wOutPack->h() + delta*cell_h());
+          wMainPack->init_sizes();
+          wMsgPack->init_sizes();
+          set_size_range();
+          redraw();
+        }
+        break;
       }
     }
   }
@@ -516,7 +516,7 @@ FTW_SubShell* FTW_Shell::spawn_subshell(OS::ZGlassImg* img, bool show_p)
   }
 
   TString foo_name(GForm("SubShellCreator_%s_%s",
-			ssinfo->GetCtorLibset(), ssinfo->GetCtorName()));
+                        ssinfo->GetCtorLibset(), ssinfo->GetCtorName()));
   long* p2foo = (long*) GledNS::FindSymbol(foo_name);
   if(!p2foo) {
     Message(_eh +"can't find symbol '"+ foo_name +"'.", ISwarning);
@@ -545,7 +545,7 @@ void FTW_Shell::kill_subshell(OS::ZGlassImg* img)
   hpImg2pSShell_i i = mImg2SShell.find(img);
   if(i == mImg2SShell.end()) {
     Message(_eh + "view of " + img->fLens->Identify() + " does not exist.",
-	    ISwarning);
+            ISwarning);
     return;
   }
   delete i->second;
@@ -643,7 +643,7 @@ void FTW_Shell::X_SetLinkOrElement(FTW::Locator& target)
 {
   static const Exc_t _eh("FTW_Shell::X_SetLinkOrElement ");
 
-  if(!mSource->has_contents())	throw(_eh + "source has no contents.");
+  if(!mSource->has_contents())  throw(_eh + "source has no contents.");
 
   if (target.is_link) {
     GNS::MethodInfo* mi = target.ant->GetLinkInfo()->fSetMethod;
@@ -695,7 +695,7 @@ void FTW_Shell::X_Yank(FTW::Locator& target)
 
   static const Exc_t _eh("FTW_Shell::X_Yank ");
 
-  if(!target.has_contents())	throw(_eh + "target has no contents");
+  if(!target.has_contents())    throw(_eh + "target has no contents");
   mSink->swallow_victim(target.get_glass());
 }
 
@@ -705,7 +705,7 @@ void FTW_Shell::X_Add(FTW::Locator& target)
 {
   static const Exc_t _eh("FTW_Shell::X_Add ");
 
-  if(!target.is_list())		throw(_eh + "target is not a list");
+  if(!target.is_list())         throw(_eh + "target is not a list");
 
   AList* l = (AList*) target.get_glass();
   std::unique_ptr<ZMIR> mir( l->MkMir_Add(0) );
@@ -717,8 +717,8 @@ void FTW_Shell::X_Push(FTW::Locator& target)
 {
   static const Exc_t _eh("FTW_Shell::X_Push ");
 
-  if(!target.is_list())		throw(_eh + "target is not a list");
-  if(!mSource->has_contents())	throw(_eh + "source has no contents");
+  if(!target.is_list())         throw(_eh + "target is not a list");
+  if(!mSource->has_contents())  throw(_eh + "source has no contents");
 
   AList* l = (AList*) target.get_glass();
   std::unique_ptr<ZMIR> mir( l->MkMir_PushBack(0) );
@@ -731,7 +731,7 @@ void FTW_Shell::X_Pop(FTW::Locator& target)
   // need sink here !!!!
   static const Exc_t _eh("FTW_Shell::X_Pop ");
 
-  if(!target.is_list())	throw(_eh + "target is not a list");
+  if(!target.is_list()) throw(_eh + "target is not a list");
 
   AList* l = (AList*) target.get_glass();
   std::unique_ptr<ZMIR> mir( l->MkMir_PopBack() );
@@ -743,8 +743,8 @@ void FTW_Shell::X_Unshift(FTW::Locator& target)
 {
   static const Exc_t _eh("FTW_Shell::X_Unshift ");
 
-  if(!target.is_list())		throw(_eh + "target is not a list");
-  if(!mSource->has_contents())	throw(_eh + "source has no contents");
+  if(!target.is_list())         throw(_eh + "target is not a list");
+  if(!mSource->has_contents())  throw(_eh + "source has no contents");
 
   AList* l = (AList*) target.get_glass();
   std::unique_ptr<ZMIR> mir( l->MkMir_PushFront(0) );
@@ -757,7 +757,7 @@ void FTW_Shell::X_Shift(FTW::Locator& target)
   // need sink here !!!!
   static const Exc_t _eh("FTW_Shell::X_Shift ");
 
-  if(!target.is_list())	throw(_eh + "target is not a list");
+  if(!target.is_list()) throw(_eh + "target is not a list");
 
   AList* l = (AList*) target.get_glass();
   std::unique_ptr<ZMIR> mir( l->MkMir_PopFront() );
@@ -770,8 +770,8 @@ void FTW_Shell::X_Insert(FTW::Locator& target)
 {
   static const Exc_t _eh("FTW_Shell::X_Insert ");
 
-  if(!target.is_list_member)	throw(_eh + "target is not a list member");
-  if(!mSource->has_contents())	throw(_eh + "source has no contents");
+  if(!target.is_list_member)    throw(_eh + "target is not a list member");
+  if(!mSource->has_contents())  throw(_eh + "source has no contents");
 
   FTW_Leaf* parent_leaf = target.leaf->GetParent();
   if(parent_leaf == 0)             throw(_eh + "no parent.");
@@ -789,10 +789,10 @@ void FTW_Shell::X_Remove(FTW::Locator& target)
   // need sink here !!!!
   static const Exc_t _eh("FTW_Shell::X_Remove ");
 
-  if(!target.is_list_member)	throw(_eh + "target is not a list member");
+  if(!target.is_list_member)    throw(_eh + "target is not a list member");
 
   FTW_Leaf* parent_leaf = target.leaf->GetParent();
-  if(parent_leaf == 0)		throw(_eh + "can not remove top level object");
+  if(parent_leaf == 0)          throw(_eh + "can not remove top level object");
 
   AList*           l = (AList*) parent_leaf->fImg->fLens;
   AList::ElRep elrep = target.leaf->GetElRep();
@@ -823,7 +823,7 @@ void FTW_Shell::ExportToInterpreter(OS::ZGlassImg* img, const char* varname)
 {
   GNS::ClassInfo* ci = img->GetCI();
   gROOT->ProcessLine(GForm("%s* %s = (%s*)%p;", ci->fName.Data(), varname,
-			  ci->fName.Data(), img->fLens));
+                          ci->fName.Data(), img->fLens));
 }
 
 /**************************************************************************/
@@ -876,7 +876,7 @@ MTW_ClassView* FTW_Shell::SpawnMTW_View(OS::ZGlassImg* img, bool manage_p, bool 
 }
 
 MTW_ClassView* FTW_Shell::SpawnMTW_View(OS::ZGlassImg* img, bool manage_p, bool show_p,
-					int x, int y, float xf, float yf)
+                                        int x, int y, float xf, float yf)
 {
   MTW_ClassView *cv  = SpawnMTW_View(img, manage_p, false);
   Fl_Window     *win = cv->GetWindow();
@@ -941,7 +941,7 @@ MCW_View* FTW_Shell::MakeMCW_View(OS::ZGlassImg* img, GNS::MethodInfo* cmi)
 }
 
 MCW_View* FTW_Shell::SpawnMCW_View(OS::ZGlassImg* img, GNS::MethodInfo* cmi,
-				   bool show_p)
+                                   bool show_p)
 {
   static const Exc_t _eh("FTW_Shell::SpawnMCW_View ");
 
@@ -1023,34 +1023,34 @@ namespace
 }
 
 void FTW_Shell::FillShellVarsMenu(OS::ZGlassImg* img, Fl_Menu_Button& menu,
-				mir_call_data_list& mcdl, const TString& prefix)
+                                mir_call_data_list& mcdl, const TString& prefix)
 {
     mcdl.push_back(new mir_call_data_img(img, this, 0));
 
     menu.add(GForm("%sSet as Source", prefix.Data()),
-	     0, (Fl_Callback*)set_source_cb, mcdl.back());
+             0, (Fl_Callback*)set_source_cb, mcdl.back());
     menu.add(GForm("%sSet as Sink", prefix.Data()),
-		   0, (Fl_Callback*)set_sink_cb, mcdl.back(), FL_MENU_DIVIDER);
+                   0, (Fl_Callback*)set_sink_cb, mcdl.back(), FL_MENU_DIVIDER);
 
     menu.add(GForm("%sSet as Beta", prefix.Data()),
-		   0, (Fl_Callback*)set_beta_cb, mcdl.back());
+                   0, (Fl_Callback*)set_beta_cb, mcdl.back());
     menu.add(GForm("%sSet as Gamma", prefix.Data()),
-		   0, (Fl_Callback*)set_gamma_cb, mcdl.back(), FL_MENU_DIVIDER);
+                   0, (Fl_Callback*)set_gamma_cb, mcdl.back(), FL_MENU_DIVIDER);
 }
 
 void FTW_Shell::FillLensMenu(OS::ZGlassImg* img, Fl_Menu_Button& menu,
-			      mir_call_data_list& mcdl, const TString& prefix)
+                              mir_call_data_list& mcdl, const TString& prefix)
 {
   const char* p1   = "Methods";
 
   mcdl.push_back(new mir_call_data_img(img, this, 0));
 
   menu.add(GForm("%sOpen class view ...", prefix.Data()),
-	   0, (Fl_Callback*)open_full_view_cb, mcdl.back());
+           0, (Fl_Callback*)open_full_view_cb, mcdl.back());
   menu.add(GForm("%sOpen in Nest ...", prefix.Data()),
-	   0, (Fl_Callback*)open_nest_cb, mcdl.back());
+           0, (Fl_Callback*)open_nest_cb, mcdl.back());
   menu.add(GForm("%sExport to CINT ...", prefix.Data()),
-	   0, (Fl_Callback*)glass_export_cb, mcdl.back(), FL_MENU_DIVIDER);
+           0, (Fl_Callback*)glass_export_cb, mcdl.back(), FL_MENU_DIVIDER);
 
   menu.add(GForm("%s%s", prefix.Data(), p1), 0, 0, 0, FL_SUBMENU | FL_MENU_DIVIDER);
   { // Methods ... obtained from ClassInfo
@@ -1060,26 +1060,26 @@ void FTW_Shell::FillLensMenu(OS::ZGlassImg* img, Fl_Menu_Button& menu,
       TString s2(GForm("%s (%d,%d)", ci->fName.Data(), ci->fFid.fLid, ci->fFid.fCid));
       const char* p2 = s2.Data();
       for(GNS::lpMethodInfo_i cmi=ci->fMethodList.begin();
-	  cmi!=ci->fMethodList.end(); ++cmi)
-	{
-	  mcdl.push_back(new mir_call_data_img(img, this, *cmi));
-	  TString& mn( (*cmi)->fName );
-	  if ((mn.Length() >= 4 && mn.BeginsWith("Set") && isupper(mn[3])) ||
-	      (mn.Length() >= 6 && mn.BeginsWith("Delta") && isupper(mn[5])))
-	  {
-	    menu.add(GForm("%s%s/%s/%s/%s (%d; %d,%d)", prefix.Data(),
-			   p1, p2, pset,
-			   (*cmi)->fName.Data(), (*cmi)->fMid,
-			   (*cmi)->fContextArgs.size(), (*cmi)->fArgs.size()),
-		     0, (Fl_Callback*)spawn_mcw_cb, mcdl.back(), 0);
-	  } else {
-	    menu.add(GForm("%s%s/%s/%s (%d; %d,%d)", prefix.Data(),
-			   p1, p2,
-			   (*cmi)->fName.Data(), (*cmi)->fMid,
-			   (*cmi)->fContextArgs.size(), (*cmi)->fArgs.size()),
-		     0, (Fl_Callback*)spawn_mcw_cb, mcdl.back(), 0);
-	  }
-	}
+          cmi!=ci->fMethodList.end(); ++cmi)
+        {
+          mcdl.push_back(new mir_call_data_img(img, this, *cmi));
+          TString& mn( (*cmi)->fName );
+          if ((mn.Length() >= 4 && mn.BeginsWith("Set") && isupper(mn[3])) ||
+              (mn.Length() >= 6 && mn.BeginsWith("Delta") && isupper(mn[5])))
+          {
+            menu.add(GForm("%s%s/%s/%s/%s (%d; %d,%d)", prefix.Data(),
+                           p1, p2, pset,
+                           (*cmi)->fName.Data(), (*cmi)->fMid,
+                           (*cmi)->fContextArgs.size(), (*cmi)->fArgs.size()),
+                     0, (Fl_Callback*)spawn_mcw_cb, mcdl.back(), 0);
+          } else {
+            menu.add(GForm("%s%s/%s/%s (%d; %d,%d)", prefix.Data(),
+                           p1, p2,
+                           (*cmi)->fName.Data(), (*cmi)->fMid,
+                           (*cmi)->fContextArgs.size(), (*cmi)->fArgs.size()),
+                     0, (Fl_Callback*)spawn_mcw_cb, mcdl.back(), 0);
+          }
+        }
       ci = ci->GetParentCI();
     };
 
@@ -1169,7 +1169,7 @@ void FTW_Shell::set_vis_of_vertical_component(Fl_Widget* w, bool on_p)
   if(on_p) w->show(); else w->hide();
   int dh = w->h()*(on_p ? -1 : 1);
   wCanvas->resize(wCanvas->x(), wCanvas->y() - dh,
-		  wCanvas->w(), wCanvas->h() + dh);
+                  wCanvas->w(), wCanvas->h() + dh);
   wMainPack->init_sizes();
   redraw();
 }

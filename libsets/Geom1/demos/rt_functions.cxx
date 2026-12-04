@@ -43,6 +43,6 @@ void create_smorphs(Int_t NSN, Int_t NNN, Int_t SMS)
     if(eventor->GetRunning())
       goto sleep_label;
     printf("Done creation of smorphs for subnode %d (%llu).\n", i,
-	   t.TimeUntilNow().ToMiliSec());
+           t.TimeUntilNow().ToMiliSec());
   }
 }

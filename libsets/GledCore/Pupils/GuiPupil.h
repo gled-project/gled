@@ -19,7 +19,7 @@ class Pupil;
 class GuiPupilInfo;
 
 class GuiPupil : public FTW_SubShell,
-		 public OptoStructs::A_View,
+                 public OptoStructs::A_View,
                  public Fl_Group
 {
 private:

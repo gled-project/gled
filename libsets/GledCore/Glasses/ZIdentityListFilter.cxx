@@ -32,7 +32,7 @@ ZMirFilter::Result_e ZIdentityListFilter::FilterMIR(ZMIR& mir)
     AList::Stepper<> s(*mIdentities);
     while(s.step()) {
       if(mir.fCaller->HasIdentity((ZIdentity*)*s))
-	return (Result_e)mOnMatch;
+        return (Result_e)mOnMatch;
     }
     return NegateResult((Result_e)mOnMatch);
   }

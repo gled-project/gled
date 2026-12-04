@@ -21,13 +21,13 @@ protected:
   
   float mLateralAngle;          // X{GST} 7 Value(-range=>[0, 90, 1])
   
-  ZColor		mSColor;  // X{PGST} 7 ColorButt(-join=>1)
+  ZColor                mSColor;  // X{PGST} 7 ColorButt(-join=>1)
   float     mSSize;  // X{GST} 7 Value(-range=>[0, 1, 1, 100])
   
-  ZColor		mTColor;  // X{PGST} 7 ColorButt(-join=>1)
+  ZColor                mTColor;  // X{PGST} 7 ColorButt(-join=>1)
   float     mTSize;  // X{GST} 7 Value(-range=>[0, 1, 1, 100])
   
-  ZColor		mUColor;  // X{PGST} 7 ColorButt(-join=>1)
+  ZColor                mUColor;  // X{PGST} 7 ColorButt(-join=>1)
   float     mUSize;  // X{GST} 7 Value(-range=>[0, 1, 1, 100])
   
 public:

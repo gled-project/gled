@@ -1,19 +1,19 @@
 //----------------------------------------------------------------------
 /**
- *	Contains code for rays.
- *	\file		IceRay.cpp
- *	\author		Pierre Terdiman
- *	\date		April, 4, 2000
+ *      Contains code for rays.
+ *      \file           IceRay.cpp
+ *      \author         Pierre Terdiman
+ *      \date           April, 4, 2000
  */
 //----------------------------------------------------------------------
 
 //----------------------------------------------------------------------
 /**
- *	Ray class.
- *	A ray is a half-line P(t) = mOrig + mDir * t, with 0 <= t <= +infinity
- *	\class		Ray
- *	\author		Pierre Terdiman
- *	\version	1.0
+ *      Ray class.
+ *      A ray is a half-line P(t) = mOrig + mDir * t, with 0 <= t <= +infinity
+ *      \class          Ray
+ *      \author         Pierre Terdiman
+ *      \version        1.0
  */
 //----------------------------------------------------------------------
 
@@ -61,7 +61,7 @@
 
 using namespace Opcode;
  
-float Ray::SquareDistance(const Point& point, float* t)	const
+float Ray::SquareDistance(const Point& point, float* t) const
 {
   Point Diff = point - mOrig;
   float fT = Diff | mDir;

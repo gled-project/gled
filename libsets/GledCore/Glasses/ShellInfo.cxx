@@ -47,7 +47,7 @@ void ShellInfo::AdEnlightenment()
   PARENT_GLASS::AdEnlightenment();
   if(mSubShells == 0) {
     assign_link<ZHashList>(mSubShells, FID(), "SubShells",
-			   GForm("SubShells of %s", GetName()));
+                           GForm("SubShells of %s", GetName()));
     mSubShells->SetMIRActive(false);
   }
   const TString etc("Etc");

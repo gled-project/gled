@@ -31,7 +31,7 @@ void Operator::ResetRecursively()
     lpZGlass_t l; CopyList(l);
     for(lpZGlass_i i=l.begin(); i!=l.end(); ++i) {
       if(Operator* o = dynamic_cast<Operator*>(*i)) {
-	if(o->bOpActive) o->ResetRecursively();
+        if(o->bOpActive) o->ResetRecursively();
       }
     }
   }
@@ -56,14 +56,14 @@ void Operator::PostOperate(Operator::Arg* op_arg)
     lpZGlass_t l; CopyList(l);
     if(op_arg->fUseDynCast) {
       for(lpZGlass_i i=l.begin(); i!=l.end(); ++i) {
-	if(Operator* o = dynamic_cast<Operator*>(*i)) {
-	  if(o->bOpActive) o->Operate(op_arg);
-	}
+        if(Operator* o = dynamic_cast<Operator*>(*i)) {
+          if(o->bOpActive) o->Operate(op_arg);
+        }
       }
     } else {
       for(lpZGlass_i i=l.begin(); i!=l.end(); ++i) {
-	Operator* o = (Operator*)(*i);
-	if(o->bOpActive) o->Operate(op_arg);
+        Operator* o = (Operator*)(*i);
+        if(o->bOpActive) o->Operate(op_arg);
       }
     }
   }

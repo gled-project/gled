@@ -43,11 +43,11 @@ void GlobalLamps_GL_Rnr::PreDraw(RnrDriver* rd)
       Lamp_GL_Rnr* lrnr = dynamic_cast<Lamp_GL_Rnr*>(rd->GetLensRnr(*l));
       if(lrnr==0) {
  std::cout << _eh <<"got 0 lamp rnr.\n";
-	delete tr;
-	continue;
+        delete tr;
+        continue;
       }
       if(lrnr->LampOn(rd, tr) == 0)
-	mLampsOn.push_back(lrnr);
+        mLampsOn.push_back(lrnr);
       delete tr;
     } else {
       std::cout << _eh <<"no route from lamp to top.\n";

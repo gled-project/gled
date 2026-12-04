@@ -119,12 +119,12 @@ void TimeMaker::Operate(Operator::Arg* op_arg)
     dt = bLastTOK ? t - mLastT : 0;
     if (bPrintOut)
       printf("%s Operate t_in = %g, t_pf = %g, t = %g, dt = %g\n",
-	     Identify().Data(), op_arg->fEventor->GetEventTime(), t_pf, t, dt);
+             Identify().Data(), op_arg->fEventor->GetEventTime(), t_pf, t, dt);
   } else {
     dt = bLastTOK ? t - mLastT : 0;
     if (bPrintOut)
       printf("%s Operate t_in = %g, t = %g, dt = %g\n",
-	     Identify().Data(), op_arg->fEventor->GetEventTime(), t, dt);
+             Identify().Data(), op_arg->fEventor->GetEventTime(), t, dt);
   }
 
   if (mClients != 0)

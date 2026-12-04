@@ -257,34 +257,34 @@ struct bar {
 
 bar tests[] =
 {
-  { "emptyloop",	emptyloop	},
-  { "dbl_to_flt",	dbl_to_flt,	},
-  { "flt_to_dbl",	flt_to_dbl	},
+  { "emptyloop",        emptyloop       },
+  { "dbl_to_flt",       dbl_to_flt,     },
+  { "flt_to_dbl",       flt_to_dbl      },
 
-  { "dbl_plus_dbl",	dbl_plus_dbl	},
-  { "dbl_plus_flt",	dbl_plus_flt	},
-  { "flt_plus_flt",	flt_plus_flt	},
-  { "flt_plus_dbl",	flt_plus_dbl	},
-  { "flt_plus_dbl_2",	flt_plus_dbl_2	},
+  { "dbl_plus_dbl",     dbl_plus_dbl    },
+  { "dbl_plus_flt",     dbl_plus_flt    },
+  { "flt_plus_flt",     flt_plus_flt    },
+  { "flt_plus_dbl",     flt_plus_dbl    },
+  { "flt_plus_dbl_2",   flt_plus_dbl_2  },
 
-  { "dbl_times_dbl",	dbl_times_dbl	},
-  { "dbl_times_flt",	dbl_times_flt	},
-  { "flt_times_flt",	flt_times_flt	},
-  { "flt_times_dbl",	flt_times_dbl	},
-  { "flt_times_dbl_2",	flt_times_dbl_2	},
+  { "dbl_times_dbl",    dbl_times_dbl   },
+  { "dbl_times_flt",    dbl_times_flt   },
+  { "flt_times_flt",    flt_times_flt   },
+  { "flt_times_dbl",    flt_times_dbl   },
+  { "flt_times_dbl_2",  flt_times_dbl_2 },
 
-  { "dbl_divide_dbl",	dbl_divide_dbl	},
-  { "dbl_divide_flt",	dbl_divide_flt	},
-  { "flt_divide_flt",	flt_divide_flt	},
-  { "flt_divide_dbl",	flt_divide_dbl	},
-  { "flt_divide_dbl_2",	flt_divide_dbl_2},
+  { "dbl_divide_dbl",   dbl_divide_dbl  },
+  { "dbl_divide_flt",   dbl_divide_flt  },
+  { "flt_divide_flt",   flt_divide_flt  },
+  { "flt_divide_dbl",   flt_divide_dbl  },
+  { "flt_divide_dbl_2", flt_divide_dbl_2},
 
-  { "sin_flt",		sin_flt         },
-  { "sin_dbl",	        sin_dbl 	},
-  { "sinf_flt",		sinf_flt        },
-  { "sinf_dbl",	        sinf_dbl 	},
+  { "sin_flt",          sin_flt         },
+  { "sin_dbl",          sin_dbl         },
+  { "sinf_flt",         sinf_flt        },
+  { "sinf_dbl",         sinf_dbl        },
 
-  // { "",		},
+  // { "",              },
   { 0, 0 }
 };
 

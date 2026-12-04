@@ -1,18 +1,18 @@
 //----------------------------------------------------------------------
 /**
- *	Contains OBB-related code.
- *	\file		IceOBB.cpp
- *	\author		Pierre Terdiman
- *	\date		January, 29, 2000
+ *      Contains OBB-related code.
+ *      \file           IceOBB.cpp
+ *      \author         Pierre Terdiman
+ *      \date           January, 29, 2000
  */
 //----------------------------------------------------------------------
 
 //----------------------------------------------------------------------
 /**
- *	An Oriented Bounding Box (OBB).
- *	\class		OBB
- *	\author		Pierre Terdiman
- *	\version	1.0
+ *      An Oriented Bounding Box (OBB).
+ *      \class          OBB
+ *      \author         Pierre Terdiman
+ *      \version        1.0
  */
 //----------------------------------------------------------------------
 
@@ -24,9 +24,9 @@ using namespace Opcode;
 
 //----------------------------------------------------------------------
 /**
- *	Tests if a point is contained within the OBB.
- *	\param		p	[in] the world point to test
- *	\return		true if inside the OBB
+ *      Tests if a point is contained within the OBB.
+ *      \param          p       [in] the world point to test
+ *      \return         true if inside the OBB
  */
 //----------------------------------------------------------------------
 bool OBB::ContainsPoint(const Point& p) const
@@ -52,9 +52,9 @@ bool OBB::ContainsPoint(const Point& p) const
 
 //----------------------------------------------------------------------
 /**
- *	Builds an OBB from an AABB and a world transform.
- *	\param		aabb	[in] the aabb
- *	\param		mat	[in] the world transform
+ *      Builds an OBB from an AABB and a world transform.
+ *      \param          aabb    [in] the aabb
+ *      \param          mat     [in] the world transform
  */
 //----------------------------------------------------------------------
 void OBB::Create(const AABB& aabb, const Matrix4x4& mat)
@@ -75,15 +75,15 @@ void OBB::Create(const AABB& aabb, const Matrix4x4& mat)
 
 //----------------------------------------------------------------------
 /**
- *	Computes the obb planes.
- *	\param		planes	[out] 6 box planes
- *	\return		true if success
+ *      Computes the obb planes.
+ *      \param          planes  [out] 6 box planes
+ *      \return         true if success
  */
 //----------------------------------------------------------------------
-bool OBB::ComputePlanes(Plane* planes)	const
+bool OBB::ComputePlanes(Plane* planes)  const
 {
   // Checkings
-  if(!planes)	return false;
+  if(!planes)   return false;
 
   Point Axis0 = mRot[0];
   Point Axis1 = mRot[1];
@@ -118,15 +118,15 @@ bool OBB::ComputePlanes(Plane* planes)	const
 
 //----------------------------------------------------------------------
 /**
- *	Computes the obb points.
- *	\param		pts	[out] 8 box points
- *	\return		true if success
+ *      Computes the obb points.
+ *      \param          pts     [out] 8 box points
+ *      \return         true if success
  */
 //----------------------------------------------------------------------
 bool OBB::ComputePoints(Point* pts) const
 {
   // Checkings
-  if(!pts)	return false;
+  if(!pts)      return false;
 
   Point Axis0 = mRot[0];
   Point Axis1 = mRot[1];
@@ -136,14 +136,14 @@ bool OBB::ComputePoints(Point* pts) const
   Axis1 *= mExtents.y;
   Axis2 *= mExtents.z;
 
-  //     7+------+6		0 = ---
-  //     /|     /|		1 = +--
-  //    / |    / |		2 = ++-
-  //   / 4+---/--+5		3 = -+-
-  // 3+------+2 /    y   z	4 = --+
-  //  | /    | /     |  /	5 = +-+
-  //  |/     |/      |/		6 = +++
-  // 0+------+1      *---x	7 = -++
+  //     7+------+6             0 = ---
+  //     /|     /|              1 = +--
+  //    / |    / |              2 = ++-
+  //   / 4+---/--+5             3 = -+-
+  // 3+------+2 /    y   z      4 = --+
+  //  | /    | /     |  /       5 = +-+
+  //  |/     |/      |/         6 = +++
+  // 0+------+1      *---x      7 = -++
 
   pts[0] = mCenter - Axis0 - Axis1 - Axis2;
   pts[1] = mCenter + Axis0 - Axis1 - Axis2;
@@ -159,12 +159,12 @@ bool OBB::ComputePoints(Point* pts) const
 
 //----------------------------------------------------------------------
 /**
- *	Computes vertex normals.
- *	\param		pts	[out] 8 box points
- *	\return		true if success
+ *      Computes vertex normals.
+ *      \param          pts     [out] 8 box points
+ *      \return         true if success
  */
 //----------------------------------------------------------------------
-bool OBB::ComputeVertexNormals(Point* pts)	const
+bool OBB::ComputeVertexNormals(Point* pts)      const
 {
   static float VertexNormals[] = 
     {
@@ -178,7 +178,7 @@ bool OBB::ComputeVertexNormals(Point* pts)	const
       -INVSQRT3,  INVSQRT3,  INVSQRT3
     };
 
-  if(!pts)	return false;
+  if(!pts)      return false;
 
   const Point* VN = (const Point*)VertexNormals;
   for(udword i=0;i<8;i++)
@@ -191,8 +191,8 @@ bool OBB::ComputeVertexNormals(Point* pts)	const
 
 //----------------------------------------------------------------------
 /**
- *	Returns edges.
- *	\return		24 indices (12 edges) indexing the list returned by ComputePoints()
+ *      Returns edges.
+ *      \return         24 indices (12 edges) indexing the list returned by ComputePoints()
  */
 //----------------------------------------------------------------------
 const udword* OBB::GetEdges() const
@@ -208,37 +208,37 @@ const udword* OBB::GetEdges() const
 
 //----------------------------------------------------------------------
 /**
- *	Returns local edge normals.
- *	\return		edge normals in local space
+ *      Returns local edge normals.
+ *      \return         edge normals in local space
  */
 //----------------------------------------------------------------------
 const Point* OBB::GetLocalEdgeNormals() const
 {
   static float EdgeNormals[] = 
     {
-      0,	-INVSQRT2,     -INVSQRT2,	// 0-1
-      INVSQRT2,	        0,     -INVSQRT2,	// 1-2
-      0, 	 INVSQRT2,     -INVSQRT2,	// 2-3
-     -INVSQRT2,	        0,     -INVSQRT2,	// 3-0
+      0,        -INVSQRT2,     -INVSQRT2,       // 0-1
+      INVSQRT2,         0,     -INVSQRT2,       // 1-2
+      0,         INVSQRT2,     -INVSQRT2,       // 2-3
+     -INVSQRT2,         0,     -INVSQRT2,       // 3-0
 
-      0,	 INVSQRT2,	INVSQRT2,	// 7-6
-      INVSQRT2,	        0,	INVSQRT2,	// 6-5
-      0,	-INVSQRT2,	INVSQRT2,	// 5-4
-     -INVSQRT2,	        0,	INVSQRT2,	// 4-7
+      0,         INVSQRT2,      INVSQRT2,       // 7-6
+      INVSQRT2,         0,      INVSQRT2,       // 6-5
+      0,        -INVSQRT2,      INVSQRT2,       // 5-4
+     -INVSQRT2,         0,      INVSQRT2,       // 4-7
 
-      INVSQRT2,	-INVSQRT2,	0,		// 1-5
-      INVSQRT2,  INVSQRT2,	0,		// 6-2
-     -INVSQRT2,  INVSQRT2,	0,		// 3-7
-     -INVSQRT2, -INVSQRT2,	0		// 4-0
+      INVSQRT2, -INVSQRT2,      0,              // 1-5
+      INVSQRT2,  INVSQRT2,      0,              // 6-2
+     -INVSQRT2,  INVSQRT2,      0,              // 3-7
+     -INVSQRT2, -INVSQRT2,      0               // 4-0
     };
   return (const Point*)EdgeNormals;
 }
 
 //----------------------------------------------------------------------
 /**
- *	Returns world edge normal
- *	\param		edge_index	[in] 0 <= edge index < 12
- *	\param		world_normal	[out] edge normal in world space
+ *      Returns world edge normal
+ *      \param          edge_index      [in] 0 <= edge index < 12
+ *      \param          world_normal    [out] edge normal in world space
  */
 //----------------------------------------------------------------------
 void OBB::ComputeWorldEdgeNormal(udword edge_index, Point& world_normal) const
@@ -249,8 +249,8 @@ void OBB::ComputeWorldEdgeNormal(udword edge_index, Point& world_normal) const
 
 //----------------------------------------------------------------------
 /**
- *	Computes an LSS surrounding the OBB.
- *	\param		lss		[out] the LSS
+ *      Computes an LSS surrounding the OBB.
+ *      \param          lss             [out] the LSS
  */
 //----------------------------------------------------------------------
 void OBB::ComputeLSS(LSS& lss) const
@@ -281,9 +281,9 @@ void OBB::ComputeLSS(LSS& lss) const
 
 //----------------------------------------------------------------------
 /**
- *	Checks the OBB is inside another OBB.
- *	\param		box	[in] the other OBB
- *	\return		true if we're inside the other box
+ *      Checks the OBB is inside another OBB.
+ *      \param          box     [in] the other OBB
+ *      \return         true if we're inside the other box
  */
 //----------------------------------------------------------------------
 bool OBB::IsInside(const OBB& box) const
@@ -309,16 +309,16 @@ bool OBB::IsInside(const OBB& box) const
   const Matrix3x3& mtx = _1in0.mRot;
 
   float f = fabsf(mtx.m[0][0] * mExtents.x) + fabsf(mtx.m[1][0] * mExtents.y) + fabsf(mtx.m[2][0] * mExtents.z) - box.mExtents.x;
-  if(f > _1in0.mCenter.x)	return false;
-  if(-f < _1in0.mCenter.x)	return false;
+  if(f > _1in0.mCenter.x)       return false;
+  if(-f < _1in0.mCenter.x)      return false;
 
   f = fabsf(mtx.m[0][1] * mExtents.x) + fabsf(mtx.m[1][1] * mExtents.y) + fabsf(mtx.m[2][1] * mExtents.z) - box.mExtents.y;
-  if(f > _1in0.mCenter.y)	return false;
-  if(-f < _1in0.mCenter.y)	return false;
+  if(f > _1in0.mCenter.y)       return false;
+  if(-f < _1in0.mCenter.y)      return false;
 
   f = fabsf(mtx.m[0][2] * mExtents.x) + fabsf(mtx.m[1][2] * mExtents.y) + fabsf(mtx.m[2][2] * mExtents.z) - box.mExtents.z;
-  if(f > _1in0.mCenter.z)	return false;
-  if(-f < _1in0.mCenter.z)	return false;
+  if(f > _1in0.mCenter.z)       return false;
+  if(-f < _1in0.mCenter.z)      return false;
 
   return true;
 }

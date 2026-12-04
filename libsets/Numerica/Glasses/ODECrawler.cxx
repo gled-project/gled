@@ -245,8 +245,8 @@ void ODECrawler::Integrate()
     h_last = h;
 
     int err = gsl_odeiv_evolve_apply(m_gsl_evolve, m_gsl_control, m_gsl_step,
-				     m_gsl_system, &x, mX2, &h,
-				     &mY[0]);
+                                     m_gsl_system, &x, mX2, &h,
+                                     &mY[0]);
     if (err != GSL_SUCCESS)
     {
       throw _eh + GForm("gsl error %d: %s", err, gsl_strerror(err));
@@ -254,7 +254,7 @@ void ODECrawler::Integrate()
 
     if (mStoreMax < 0 ||
         (mStoreMax > 0 && mStored < mStoreMax - 1 &&
-				    TMath::Abs(x - xsav) > mStoreDx))
+                                    TMath::Abs(x - xsav) > mStoreDx))
     {
       mStorage->AddEntry(x, &mY[0]);
       ++mStored;

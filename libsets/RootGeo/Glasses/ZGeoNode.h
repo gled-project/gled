@@ -28,14 +28,14 @@ private:
   void _assert_tnode(const Exc_t& _eh, bool ggeo_fallbackp=false);
 
 protected:
-  TGeoNode	       *mTNode;     //! X{g}
+  TGeoNode             *mTNode;     //! X{g}
   // only restored reference to TGeoNode is its name
   TString               mTNodeName; // X{GS}
-  Int_t			mNNodes;    // X{G}   7 ValOut(-join=>1);
-  Float_t		mNodeAlpha; // X{GS}  7 Value(-range=>[0,1,1,1000])
+  Int_t                 mNNodes;    // X{G}   7 ValOut(-join=>1);
+  Float_t               mNodeAlpha; // X{GS}  7 Value(-range=>[0,1,1,1000])
   TString               mMaterial;  // X{GS}  7 Textor(-join=>1)
-  ZColor		mColor;     // X{GSP} 7 ColorButt()
-  TString		mDefFile;   // X{GS} 7 Filor()
+  ZColor                mColor;     // X{GSP} 7 ColorButt()
+  TString               mDefFile;   // X{GS} 7 Filor()
 
   void setup_ztrans(ZNode* zn, const TGeoMatrix* gm);
   void setup_color(Float_t alpha);
@@ -64,7 +64,7 @@ public:
 
   // Persistence.
   void SaveToFile(Bool_t as_top_level, Bool_t save_links=true,
-		  const Text_t* file=0);   // X{E}  7 MCWButt(-join=>1)
+                  const Text_t* file=0);   // X{E}  7 MCWButt(-join=>1)
   void LoadFromFile(const Text_t* file=0); // X{Ed} 7 MCWButt()
   virtual void Restore();                  // X{Ed} 7 MButt()
 

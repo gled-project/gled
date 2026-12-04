@@ -108,29 +108,29 @@ Int_t GSelector::Select()
     switch (errno)
     {
       case 0: // Cancelled ... or sth ...
-	fError = SE_Null;
+        fError = SE_Null;
         fErrorStr = "Unknown error (errno=0).";
-	return -1;
+        return -1;
       case EBADF:
-	fError = SE_BadFD;
-	fErrorStr = "Bad file-descriptor.";
-	return -1;
+        fError = SE_BadFD;
+        fErrorStr = "Bad file-descriptor.";
+        return -1;
       case EINTR:
-	fError = SE_Interrupt;
-	fErrorStr = "Interrupted select.";
-	return -1;
+        fError = SE_Interrupt;
+        fErrorStr = "Interrupted select.";
+        return -1;
       case EINVAL:
-	fError = SE_BadArg;
-	fErrorStr = "Bad parameters (num fds or timeout).";
-	return -1;
+        fError = SE_BadArg;
+        fErrorStr = "Bad parameters (num fds or timeout).";
+        return -1;
       case ENOMEM:
-	fError = SE_NoMem;
-	fErrorStr = "No memory for select.";
-	return -1;
+        fError = SE_NoMem;
+        fErrorStr = "No memory for select.";
+        return -1;
       default:
-	fError = SE_Unknown;
-	fErrorStr = GForm("Undocumented error in select, errno=%d.", errno);
-	return -1;
+        fError = SE_Unknown;
+        fErrorStr = GForm("Undocumented error in select, errno=%d.", errno);
+        return -1;
     } // end switch
   }
 

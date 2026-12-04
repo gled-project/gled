@@ -91,18 +91,18 @@ void ZGlass_GL_Rnr::Draw(RnrDriver* rd)
     {
       if (glrd->GetInDLRebuild())
       {
-	Render(rd);
+        Render(rd);
       }
       else
       {
-	glrd->SetInDLRebuild(true);
+        glrd->SetInDLRebuild(true);
         // Compared with GL_COMPILE and then glCallList() but there was
         // no difference. 24.2.07, gl-version ATI 2.0.6234
-	glNewList(mDispList, GL_COMPILE_AND_EXECUTE);
-	Render(rd);
-	glEndList();
-	glrd->SetInDLRebuild(false);
-	bRebuildDL = false;
+        glNewList(mDispList, GL_COMPILE_AND_EXECUTE);
+        Render(rd);
+        glEndList();
+        glrd->SetInDLRebuild(false);
+        bRebuildDL = false;
       }
     }
     else
@@ -157,7 +157,7 @@ int ZGlass_GL_Rnr::Handle(RnrDriver* rd, Fl_Event& ev)
     {
       A_Rnr *rnr = rd->GetRnr(*i);
       if (rnr->Handle(rd, ev))
-	return 1;
+        return 1;
     }
   }
   return 0;

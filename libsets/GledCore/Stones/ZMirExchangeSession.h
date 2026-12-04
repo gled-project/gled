@@ -16,8 +16,8 @@ class ZMES_map : private std::unordered_map<UInt_t, void*> {
   typedef std::unordered_map<UInt_t, void*>           base;
   typedef std::unordered_map<UInt_t, void*>::iterator iter;
 
-  GMutex	m_mutex;
-  UInt_t	m_key;
+  GMutex        m_mutex;
+  UInt_t        m_key;
 public:
   ZMES_map() : m_key(0) {}
 

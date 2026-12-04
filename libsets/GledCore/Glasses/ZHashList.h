@@ -26,9 +26,9 @@ protected:
   virtual void on_remove(ZList::iterator it);
   virtual void on_rebuild();
 
-  bool	bNerdyListOps;	    // X{GS} 7 Bool()
-  typedef std::unordered_map<ZGlass*, ZList::iterator>		hpLens2Iter_t;
-  typedef std::unordered_map<ZGlass*, ZList::iterator>::iterator	hpLens2Iter_i;
+  bool  bNerdyListOps;      // X{GS} 7 Bool()
+  typedef std::unordered_map<ZGlass*, ZList::iterator>          hpLens2Iter_t;
+  typedef std::unordered_map<ZGlass*, ZList::iterator>::iterator        hpLens2Iter_i;
 
   hpLens2Iter_t mItHash; //!
 

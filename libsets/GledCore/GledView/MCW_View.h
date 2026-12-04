@@ -18,8 +18,8 @@
 namespace gled {
 
 class MCW_View : public Fl_Window,
-		 public Fl_SWM_Client,
-		 public FTW_ShellClient
+                 public Fl_SWM_Client,
+                 public FTW_ShellClient
 {
  public:
 
@@ -29,7 +29,7 @@ class MCW_View : public Fl_Window,
     TString         _typ, _base_typ, _name;
 
     ArgBase(const TString& typ,  const TString& base_typ,
-	    const TString& name, const TString& defval, int cell_w);
+            const TString& name, const TString& defval, int cell_w);
 
     virtual void StreamData(TBuffer& b) {}
 
@@ -39,10 +39,10 @@ class MCW_View : public Fl_Window,
   class CtxArg  : public ArgBase
   {
   public:
-    FID_t	_carg_fid;
+    FID_t       _carg_fid;
 
     CtxArg(const TString& typ,  const TString& base_typ,
-	   const TString& name, const TString& defval, int cell_w);
+           const TString& name, const TString& defval, int cell_w);
 
     void SetImage(OptoStructs::ZGlassImg* img);
     OptoStructs::ZGlassImg* GetImage();
@@ -58,7 +58,7 @@ class MCW_View : public Fl_Window,
 
   public:
     VarArg(const TString& typ,  const TString& base_typ,
-	   const TString& name, const TString& defval, int cell_w);
+           const TString& name, const TString& defval, int cell_w);
 
     virtual void StreamData(TBuffer& b);
 
@@ -66,15 +66,15 @@ class MCW_View : public Fl_Window,
   };
 
  protected:
-  TString		mTitle;
+  TString               mTitle;
 
-  GledNS::MethodInfo*	mMInfo;
+  GledNS::MethodInfo*   mMInfo;
 
-  Fl_Pack*		mPack;
-  Fl_Pack*		mCtxPack;
-  Fl_Pack*		mVarPack;
+  Fl_Pack*              mPack;
+  Fl_Pack*              mCtxPack;
+  Fl_Pack*              mVarPack;
 
-  Fl_Button*		bSendOnChange;
+  Fl_Button*            bSendOnChange;
 
   void deduce_max_widths(Fl_Group* g, int *wmaxs);
   void apply_max_widths(Fl_Group* g, int *wmaxs);

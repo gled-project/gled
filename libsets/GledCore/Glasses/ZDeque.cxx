@@ -70,11 +70,11 @@ Int_t ZDeque::RebuildListRefs(An_ID_Demangler* idd)
     ZGlass* lens = idd->DemangleID(GledNS::CastLens2ID(i()));
     if(lens) {
       try {
-	lens->IncRefCount(this);
-	mElements.push_back(lens); ++mSize;
+        lens->IncRefCount(this);
+        mElements.push_back(lens); ++mSize;
       }
       catch(...) {
-	++ret;
+        ++ret;
       }
     } else {
       ++ret;

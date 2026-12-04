@@ -20,8 +20,8 @@ public:
   enum Init_e { I_Zero, I_Now, I_Never };
 
 protected:
-  Long64_t	mSec;	// X{GS}
-  Long64_t	mNSec;	// X{GS}
+  Long64_t      mSec;   // X{GS}
+  Long64_t      mNSec;  // X{GS}
 
   void canonize();
 
@@ -92,8 +92,8 @@ public:
   void     Sleep();
 
   static Long64_t SleepMiliSec(UInt_t ms,
-			       Bool_t break_on_signal=true,
-			       Bool_t warn_on_signal=true);
+                               Bool_t break_on_signal=true,
+                               Bool_t warn_on_signal=true);
 
   static const GTime& ApproximateTime();
   static       GTime  ApproximateFuture(Double_t sec);

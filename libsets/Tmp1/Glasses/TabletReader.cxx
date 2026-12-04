@@ -95,11 +95,11 @@ Bool_t TabletReader::check_pen_buttons(Int_t buttons_delta)
     {
       if (down)
       {
-	begin_stroke();
+        begin_stroke();
       }
       else
       {
-	end_stroke();
+        end_stroke();
       }
     }
     bInTouch = down;

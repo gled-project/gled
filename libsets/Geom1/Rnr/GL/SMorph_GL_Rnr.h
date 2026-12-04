@@ -14,7 +14,7 @@ class SMorph_GL_Rnr : public ZNode_GL_Rnr {
 private:
 
 protected:
-  SMorph*	mSMorph;
+  SMorph*       mSMorph;
 
 public:
   SMorph_GL_Rnr(SMorph* m) : ZNode_GL_Rnr(m), mSMorph(m) {}

@@ -15,7 +15,7 @@ private:
   void _init();
 
 protected:
-  MD2Object*	mMD2Object;
+  MD2Object*    mMD2Object;
 
 public:
   MD2Object_GL_Rnr(MD2Object* idol) :

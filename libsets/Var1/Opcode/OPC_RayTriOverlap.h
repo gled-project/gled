@@ -4,16 +4,16 @@
 
 //----------------------------------------------------------------------
 /**
- *	Computes a ray-triangle intersection test.
- *	Original code from Tomas Moller's "Fast Minimum Storage Ray-Triangle
+ *      Computes a ray-triangle intersection test.
+ *      Original code from Tomas Moller's "Fast Minimum Storage Ray-Triangle
  *      Intersection".
- *	It's been optimized a bit with integer code, and modified to return
+ *      It's been optimized a bit with integer code, and modified to return
  *      a non-intersection if distance from ray origin to triangle is negative.
  *
- *	\param	vert0	[in] triangle vertex
- *	\param	vert1	[in] triangle vertex
- *	\param	vert2	[in] triangle vertex
- *	\return	true on overlap. mStabbedFace is filled with relevant info.
+ *      \param  vert0   [in] triangle vertex
+ *      \param  vert1   [in] triangle vertex
+ *      \param  vert2   [in] triangle vertex
+ *      \return true on overlap. mStabbedFace is filled with relevant info.
  */
 //----------------------------------------------------------------------
 inline_ bool RayCollider::RayTriOverlap(const Point& vert0, const Point& vert1,
@@ -34,7 +34,7 @@ inline_ bool RayCollider::RayTriOverlap(const Point& vert0, const Point& vert1,
 
   if(mCulling)
     {
-      if(det<LOCAL_EPSILON)	return false;
+      if(det<LOCAL_EPSILON)     return false;
       // From here, det is > 0. So we can use integer cmp.
 
       // Calculate distance from vert0 to ray origin
@@ -42,7 +42,7 @@ inline_ bool RayCollider::RayTriOverlap(const Point& vert0, const Point& vert1,
 
       // Calculate U parameter and test bounds
       mStabbedFace.mU = tvec|pvec;
-      // if(IR(u)&0x80000000 || u>det)	return false;
+      // if(IR(u)&0x80000000 || u>det)  return false;
       if(IS_NEGATIVE_FLOAT(mStabbedFace.mU) || IR(mStabbedFace.mU)>IR(det))
         return false;
 
@@ -52,7 +52,7 @@ inline_ bool RayCollider::RayTriOverlap(const Point& vert0, const Point& vert1,
       // Calculate V parameter and test bounds
       mStabbedFace.mV = mDir|qvec;
       if(IS_NEGATIVE_FLOAT(mStabbedFace.mV) || mStabbedFace.mU+mStabbedFace.mV>det)
-	return false;
+        return false;
 
       // Calculate t, scale parameters, ray intersects triangle
       mStabbedFace.mDistance = edge2|qvec;
@@ -89,7 +89,7 @@ inline_ bool RayCollider::RayTriOverlap(const Point& vert0, const Point& vert1,
       // Calculate V parameter and test bounds
       mStabbedFace.mV = (mDir|qvec) * OneOverDet;
       if(IS_NEGATIVE_FLOAT(mStabbedFace.mV) || mStabbedFace.mU+mStabbedFace.mV>1.0f)
-	return false;
+        return false;
 
       // Calculate t, ray intersects triangle
       mStabbedFace.mDistance = (edge2|qvec) * OneOverDet;

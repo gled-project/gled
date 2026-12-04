@@ -25,14 +25,14 @@ class Fl_RGBA_Chooser;
 class Fl_RGBA_Button : public Fl_Button
 {
 protected:
-  static void	generate_achip(void*, int, int, int, uchar*);
+  static void   generate_achip(void*, int, int, int, uchar*);
   Fl_RGBA_Chooser* rgba_chooser;
-  Fl_Callback*	on_change_cb;
-  void*		on_change_ud;
-  int		th;     // height of the color area, for generate_achip()
+  Fl_Callback*  on_change_cb;
+  void*         on_change_ud;
+  int           th;     // height of the color area, for generate_achip()
 
 public:
-  float		r, g, b, a;
+  float         r, g, b, a;
 
   Fl_RGBA_Button(int x, int y, int w, int h, char const *t=0);
   ~Fl_RGBA_Button();

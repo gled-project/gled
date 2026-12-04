@@ -18,8 +18,8 @@ private:
   void _init();
 
 protected:
-  ZRlFont	*mZRlFont;
-  FTFont	*mFont;    // X{g}
+  ZRlFont       *mZRlFont;
+  FTFont        *mFont;    // X{g}
 
 public:
   ZRlFont_GL_Rnr(ZRlFont* idol) :

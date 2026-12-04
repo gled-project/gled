@@ -34,18 +34,18 @@ ZMirFilter::Result_e ZFilterAggregator::FilterMIR(ZMIR& mir)
       GMutexHolder filter_lock(mFilters->RefListMutex());
       AList::Stepper<> s(*mFilters);
       while(s.step()) {
-	UChar_t r = ((ZMirFilter*)*s)->FilterMIR(mir);
-	if(r & preempt) {
-	  return FinaliseResult((Result_e)r);
-	}
-	result |= r;
-	if(result & R_Allow && result & R_Deny) break;
+        UChar_t r = ((ZMirFilter*)*s)->FilterMIR(mir);
+        if(r & preempt) {
+          return FinaliseResult((Result_e)r);
+        }
+        result |= r;
+        if(result & R_Allow && result & R_Deny) break;
       }
     }
     if( (result & R_Allow && result & R_Deny) ||
         (result & ZMirFilter::R_None && bStrongNone) )
       {
-	return FinaliseResult(R_None);
+        return FinaliseResult(R_None);
       }
     if(result & R_Allow) return R_Allow;
     if(result & R_Deny)  return R_Deny;

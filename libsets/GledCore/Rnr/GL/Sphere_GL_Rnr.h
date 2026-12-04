@@ -14,7 +14,7 @@ private:
   void _init();
 
 protected:
-  Sphere*	 mSphere;
+  Sphere*        mSphere;
   GLUquadricObj* mQuadric;
 
 public:

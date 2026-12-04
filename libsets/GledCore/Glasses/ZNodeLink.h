@@ -12,10 +12,10 @@ namespace gled {
 class ZNodeLink : public ZNode {
   MAC_RNR_FRIENDS(ZNodeLink);
 private:
-  void		_init() 	{ mLens = 0; }
+  void          _init()         { mLens = 0; }
 
 protected:
-  ZLink<ZGlass>	mLens;		// X{gS} L{}
+  ZLink<ZGlass> mLens;          // X{gS} L{}
 
 public:
   ZNodeLink(const Text_t* n="ZNodeLink", const Text_t* t=0) : ZNode(n,t)

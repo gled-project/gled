@@ -17,15 +17,15 @@ class Mountain;
 
 struct DancerInfo
 {
-  GThread*		fThread;
-  Eventor*		fEventor;
-  Mountain*		fMountain;
-  Operator::Arg* 	fOpArg;
+  GThread*              fThread;
+  Eventor*              fEventor;
+  Mountain*             fMountain;
+  Operator::Arg*        fOpArg;
 
-  bool			fSuspended;
-  bool			fSleeping;
-  bool			fShouldSuspend;
-  bool			fShouldExit;
+  bool                  fSuspended;
+  bool                  fSleeping;
+  bool                  fShouldSuspend;
+  bool                  fShouldExit;
 
   DancerInfo(GThread* t, Eventor* e, Mountain* m) :
     fThread(t), fEventor(e), fMountain(m), fOpArg(0),
@@ -36,21 +36,21 @@ struct DancerInfo
   ~DancerInfo() {}
 };
 
-typedef std::unordered_map<Eventor*, DancerInfo*>			hEv2DI_t;
-typedef std::unordered_map<Eventor*, DancerInfo*>::iterator	hEv2DI_i;
+typedef std::unordered_map<Eventor*, DancerInfo*>                       hEv2DI_t;
+typedef std::unordered_map<Eventor*, DancerInfo*>::iterator     hEv2DI_i;
 
 
 class Mountain
 {
 private:
-  GMutex		hStageLock;
-  GCondition		hSuspendCond;
-  bool			bInSuspend;
-  UInt_t		hSuspendCount;
+  GMutex                hStageLock;
+  GCondition            hSuspendCond;
+  bool                  bInSuspend;
+  UInt_t                hSuspendCount;
 
 protected:
-  hEv2DI_t		hOnStage;
-  Saturn*		mSaturn;	// X{g}
+  hEv2DI_t              hOnStage;
+  Saturn*               mSaturn;        // X{g}
 
   void stop_thread(DancerInfo* di);
 
@@ -71,8 +71,8 @@ public:
 
   // Suspension mechanism
   Int_t SuspendAll();
-  void 	ResumeAll();
-  void 	ConsiderSuspend(DancerInfo* di);
+  void  ResumeAll();
+  void  ConsiderSuspend(DancerInfo* di);
 
   // Shutdown ... kill all threads
   void Shutdown();

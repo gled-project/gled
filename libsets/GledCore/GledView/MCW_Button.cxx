@@ -28,7 +28,7 @@ namespace OS   = OptoStructs;
 namespace GNS  = GledNS;
 
 MCW_Button::MCW_Button(OS::ZGlassImg* img, Data& dt,
-		       int x, int y, int w, int h, const char* t):
+                       int x, int y, int w, int h, const char* t):
   Fl_Button(x,y,w,h,t), fImg(img), fData(dt)
 {
   if(fImg == 0) deactivate();
@@ -40,7 +40,7 @@ MCW_Button::MCW_Button(OS::ZGlassImg* img, Data& dt,
 /**************************************************************************/
 
 void MCW_Button::FillData(GNS::MethodInfo* mi, const char* label,
-			  MCW_Button::Data& dt)
+                          MCW_Button::Data& dt)
 {
   dt.fMInfo = mi;
   dt.fLabel = "";
@@ -98,12 +98,12 @@ int MCW_Button::handle(int ev)
       FTW_Shell* shell = dynamic_cast<FTW_Shell*>(fImg->fEye);
       if(shell && Fl::event_button() == 1 && fData.fDirectP) {
  std::unique_ptr<MCW_View> v( shell->MakeMCW_View(fImg, fData.fMInfo) );
-	if(v.get() != 0) {
-	  v->SetABG(fImg->fLens);
-	  v->Send();
-	}
+        if(v.get() != 0) {
+          v->SetABG(fImg->fLens);
+          v->Send();
+        }
       } else {
-	shell->SpawnMCW_View(fImg, fData.fMInfo);
+        shell->SpawnMCW_View(fImg, fData.fMInfo);
       }
     }
     break;
@@ -120,8 +120,8 @@ int MCW_Button::handle(int ev)
     if(beta_id != 0) {
       std::unique_ptr<MCW_View> v( shell->MakeMCW_View(fImg, fData.fMInfo) );
       if(v.get() != 0) {
-	v->SetABG(fImg->fLens->GetSaturnID(), beta_id);
-	v->Send();
+        v->SetABG(fImg->fLens->GetSaturnID(), beta_id);
+        v->Send();
       }
     }
     return 1;

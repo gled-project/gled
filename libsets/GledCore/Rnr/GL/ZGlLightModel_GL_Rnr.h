@@ -15,7 +15,7 @@ private:
   void _init();
 
 protected:
-  ZGlLightModel*	mZGlLightModel;
+  ZGlLightModel*        mZGlLightModel;
 
 public:
   ZGlLightModel_GL_Rnr(ZGlLightModel* idol) : ZRnrModBase_GL_Rnr(idol), mZGlLightModel(idol) {}

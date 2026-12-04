@@ -16,7 +16,7 @@ private:
 
 protected:
   bool          bExState;
-  ZRlNameStack*	mZRlNameStack;
+  ZRlNameStack* mZRlNameStack;
 
 public:
   ZRlNameStack_GL_Rnr(ZRlNameStack* idol) :

@@ -210,8 +210,8 @@ namespace
 void A_Rnr::Fl_Event::dump()
 {
   printf("%s: key=%d but=%d state=0x%x text='%s' len=%d\n",
-	 fl_event_names[fEvent], fKey, fButton, fState,
-	 fText.Data(), fText.Length());
+         fl_event_names[fEvent], fKey, fButton, fState,
+         fText.Data(), fText.Length());
 }
 
 /**************************************************************************/

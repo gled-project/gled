@@ -191,7 +191,7 @@ struct RnrModStore
 {
   RnrMod      *fRnrMod;
   TimeStamp_t  fTringTS;
-  FID_t	       fFid;
+  FID_t        fFid;
 
   RnrModStore(FID_t f) : fRnrMod(0), fTringTS(0), fFid(f) {}
 

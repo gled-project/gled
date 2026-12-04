@@ -15,7 +15,7 @@ private:
   void _init();
 
 protected:
-  AlContext*	mAlContext;
+  AlContext*    mAlContext;
 
 public:
   AlContext_GL_Rnr(AlContext* idol) :

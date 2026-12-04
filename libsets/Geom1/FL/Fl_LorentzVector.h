@@ -13,7 +13,7 @@ namespace gled {
 
 class Fl_LorentzVector : public Fl_Group {
 protected:
-  Fl_Value_Input*	mP[4];
+  Fl_Value_Input*       mP[4];
 
 public:
   Fl_LorentzVector(int x, int y, int w,int h, const char* l=0);

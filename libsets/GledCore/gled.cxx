@@ -103,8 +103,8 @@ int main(int argc, char **argv)
   {
     TSeqCollection *s = gROOT->GetListOfSpecials();
     printf("About to ditch gROOT, now is %p, is-valid %d; s=%p, s_on_heap=%d\n",
-	   gROOT, gROOT->TestBit(TObject::kInvalidObject),
-	   s, s->IsOnHeap());
+           gROOT, gROOT->TestBit(TObject::kInvalidObject),
+           s, s->IsOnHeap());
   }
   // So, let's trick ~TROOT into not doing anything.
   gROOT = 0;

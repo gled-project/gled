@@ -32,8 +32,8 @@ namespace FGS = FltkGledStuff;
 /**************************************************************************/
 
 MCW_View::ArgBase::ArgBase(const TString& typ,  const TString& base_typ,
-			   const TString& name, const TString& defval,
-			   int cell_w) :
+                           const TString& name, const TString& defval,
+                           int cell_w) :
   Fl_Pack(0,0,0,1),
   _typ(typ), _base_typ(base_typ), _name(name)
 {
@@ -56,8 +56,8 @@ void MCW_View::ArgBase::insert_box(int w, const char* l)
 /**************************************************************************/
 
 MCW_View::CtxArg::CtxArg(const TString& typ,  const TString& base_typ,
-			 const TString& name, const TString& defval,
-			 int cell_w) :
+                         const TString& name, const TString& defval,
+                         int cell_w) :
   ArgBase(typ, base_typ, name, defval, cell_w)
 {
   FGS::LensNameBox* b = new FGS::LensNameBox(0, 0, 0, 14, 1);
@@ -87,9 +87,9 @@ namespace {
   struct arg_type {
     const char*    type;
     unsigned char  weed_type;
-    int		   weed_w;
-    double	   min, max;
-    int		   stepA, stepB;
+    int            weed_w;
+    double         min, max;
+    int            stepA, stepB;
   };
 
   arg_type VarArgTypes[] = {
@@ -118,7 +118,7 @@ namespace {
     int i=0;
     while(VarArgTypes[i].type != 0) {
       if(strcmp(t, VarArgTypes[i].type) == 0)
-	return i;
+        return i;
       ++i;
     }
     return -1;
@@ -126,8 +126,8 @@ namespace {
 }
 
 MCW_View::VarArg::VarArg(const TString& typ,  const TString& base_typ,
-			 const TString& name, const TString& defval,
-			 int cell_w) :
+                         const TString& name, const TString& defval,
+                         int cell_w) :
   ArgBase(typ, base_typ, name, defval, cell_w)
 {
   static const Exc_t _eh("MCW_View::VarArg::VarArg ");
@@ -151,10 +151,10 @@ MCW_View::VarArg::VarArg(const TString& typ,  const TString& base_typ,
       w->step(at.stepA, at.stepB);
       if (!defval.IsNull())
       {
-	double x = strtod(defval.Data(), 0);
-	if (at.stepB > at.stepA && fabs(x) < (double)at.stepA / at.stepB)
-	  w->step(0, 1);
-	w->value(x);
+        double x = strtod(defval.Data(), 0);
+        if (at.stepB > at.stepA && fabs(x) < (double)at.stepA / at.stepB)
+          w->step(0, 1);
+        w->value(x);
       }
       // !!! Here should add range/step control widget
       insert_box(4, "Rng");
@@ -165,8 +165,8 @@ MCW_View::VarArg::VarArg(const TString& typ,  const TString& base_typ,
       Fl_Light_Button* w = new Fl_Light_Button(0, 0, at.weed_w, 1);
       // w->callback((Fl_Callback*)s_Change_cb, FGS::grep_parent<MCW_View*>(this));
       if(!defval.IsNull()) {
-	if(defval == "true" || defval == "")
-	  w->value(1);
+        if(defval == "true" || defval == "")
+          w->value(1);
       }
       break;
     }
@@ -176,9 +176,9 @@ MCW_View::VarArg::VarArg(const TString& typ,  const TString& base_typ,
       Fl_Input* w = new Fl_Input(0, 0, at.weed_w, 1);
       // w->callback((Fl_Callback*)s_Change_cb, FGS::grep_parent<MCW_View*>(this));
       if(!defval.IsNull() && defval(0) == '"' && defval(defval.Length()-1) == '"') {
-	TString def(defval);
-	def.Remove(0, 1); def.Remove(def.Length()-1, 1);
-	w->value(def.Data());
+        TString def(defval);
+        def.Remove(0, 1); def.Remove(def.Length()-1, 1);
+        w->value(def.Data());
       }
       break;
     }
@@ -319,9 +319,9 @@ void MCW_View::ParseMethodInfo(GledNS::MethodInfo* mi)
   apply_max_widths(mCtxPack, wmaxs);
   apply_max_widths(mVarPack, wmaxs);
 
-  mCtxPack->size(wmaxs[4], hctx);	mCtxPack->resizable(0);
-  mVarPack->size(wmaxs[4], harg);	mVarPack->resizable(0);
-  mPack->size(wmaxs[4], hctx + harg);	mPack->resizable(0);
+  mCtxPack->size(wmaxs[4], hctx);       mCtxPack->resizable(0);
+  mVarPack->size(wmaxs[4], harg);       mVarPack->resizable(0);
+  mPack->size(wmaxs[4], hctx + harg);   mPack->resizable(0);
 
   {
     Fl_Group* butg = new Fl_Group(0, 0, wmaxs[4], 1);
@@ -396,7 +396,7 @@ void MCW_View::Send()
   }
   if(ctx[1] == 0) {
     mShell->Message("MCW_View::Send attempt to emit MIR with alpha==null blocked.",
-		    ISwarning);
+                    ISwarning);
     return;
   }
 
@@ -452,8 +452,8 @@ void MCW_View::deduce_max_widths(Fl_Group* g, int *wmaxs)
     ArgBase* a = dynamic_cast<ArgBase*>( g->child(c) );
     if(a) {
       for(int i=0; i<4 && i<a->children(); ++i) {
-	Fl_Widget* w = a->child(i);
-	if(wmaxs[i] < w->w()) wmaxs[i] = w->w();
+        Fl_Widget* w = a->child(i);
+        if(wmaxs[i] < w->w()) wmaxs[i] = w->w();
       }
     }
   }
@@ -465,8 +465,8 @@ void MCW_View::apply_max_widths(Fl_Group* g, int *wmaxs)
     ArgBase* a = dynamic_cast<ArgBase*>( g->child(c) );
     if(a) {
       for(int i=0; i<4 && i<a->children(); ++i) {
-	Fl_Widget* w = a->child(i);
-	w->size(wmaxs[i], w->h());
+        Fl_Widget* w = a->child(i);
+        w->size(wmaxs[i], w->h());
       }
     }
   }

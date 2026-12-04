@@ -20,7 +20,7 @@ protected:
   TString     mFile;      //  X{GS} 7 Filor()
 
   Int_t       mUseCount;  //! X{G} Not used, I fear.
-  UInt_t      mAlBuf;	  //! X{G}
+  UInt_t      mAlBuf;     //! X{G}
 
   Int_t       mFrequency; //! X{G} 7 ValOut()
   Int_t       mSize;      //! X{G} 7 ValOut()

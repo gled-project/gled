@@ -19,12 +19,12 @@ private:
   void _init();
 
 protected:
-  ZLink<ZNode>	mTarget;	// X{gS} L{}
+  ZLink<ZNode>  mTarget;        // X{gS} L{}
 
-  Bool_t	bReportID;	// X{gS} 7 Bool(-join=>1)
-  Bool_t	bGetResult;	// X{gS} 7 Bool()
+  Bool_t        bReportID;      // X{gS} 7 Bool(-join=>1)
+  Bool_t        bGetResult;     // X{gS} 7 Bool()
 
-  TRandom	mRnd;		//!
+  TRandom       mRnd;           //!
   Double_t rnd(Double_t k=1, Double_t n=0);
 
 public:

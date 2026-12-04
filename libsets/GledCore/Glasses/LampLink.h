@@ -17,9 +17,9 @@ private:
   void _init();
 
 protected:
-  ZLink<Lamp>		mLamp;	  // X{gS} L{}
-  Bool_t	bTurnOn;  // X{gS} 7 Bool(-join=>1)
-  Bool_t	bTurnOff; // X{gS} 7 Bool()
+  ZLink<Lamp>           mLamp;    // X{gS} L{}
+  Bool_t        bTurnOn;  // X{gS} 7 Bool(-join=>1)
+  Bool_t        bTurnOff; // X{gS} 7 Bool()
 
 public:
   LampLink(const Text_t* n="LampLink", const Text_t* t=0) : ZGlass(n,t) { _init(); }

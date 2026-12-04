@@ -155,32 +155,32 @@ private:
 protected:
   ZLink<ZGlass> mODEMaster;     // X{GS} L{a}
 
-  Int_t 	mStepOK;	//! X{G}  7 ValOut(-join=>1)
-  Int_t 	mStepChanged;	//! X{G}  7 ValOut()
-  Int_t 	mStored;	//! X{G}  7 ValOut(-join=>1)
-  Int_t 	mMaxSteps;	//  X{GS} 7 Value()
-  Int_t 	mStoreMax;	//  X{GS} 7 Value(-join=>1)
-  Double_t	mStoreDx;	//  X{GS} 7 Value(-range=>[0,1e12])
+  Int_t         mStepOK;        //! X{G}  7 ValOut(-join=>1)
+  Int_t         mStepChanged;   //! X{G}  7 ValOut()
+  Int_t         mStored;        //! X{G}  7 ValOut(-join=>1)
+  Int_t         mMaxSteps;      //  X{GS} 7 Value()
+  Int_t         mStoreMax;      //  X{GS} 7 Value(-join=>1)
+  Double_t      mStoreDx;       //  X{GS} 7 Value(-range=>[0,1e12])
   ODEStorage   *mStorage;       //  X{g}
 
-  std::vector<Double_t> mY;		//! X{r}
-  Int_t		mN;		//  X{G}  7 ValOut()
-  Double_t	mEpsAbs;	//  X{GS} 7 Value(-range=>[0,1000], -join=>1)
-  Double_t	mEpsRel;	//  X{GS} 7 Value(-range=>[0,1])
-  Double_t	mFacVal;	//  X{GS} 7 Value(-range=>[0,100], -join=>1)
-  Double_t	mFacDer;	//  X{GS} 7 Value(-range=>[0,100])
-  Double_t	mH1;		//  X{GS} 7 Value(-join=>1)
-  Double_t	mHmin;		//  X{GS} 7 Value()
+  std::vector<Double_t> mY;             //! X{r}
+  Int_t         mN;             //  X{G}  7 ValOut()
+  Double_t      mEpsAbs;        //  X{GS} 7 Value(-range=>[0,1000], -join=>1)
+  Double_t      mEpsRel;        //  X{GS} 7 Value(-range=>[0,1])
+  Double_t      mFacVal;        //  X{GS} 7 Value(-range=>[0,100], -join=>1)
+  Double_t      mFacDer;        //  X{GS} 7 Value(-range=>[0,100])
+  Double_t      mH1;            //  X{GS} 7 Value(-join=>1)
+  Double_t      mHmin;          //  X{GS} 7 Value()
   Double_t      mH;             //  X{G}  7 ValOut(-join=>1)
-  Bool_t        bStoreH;	//  X{GS} 7 Bool()
+  Bool_t        bStoreH;        //  X{GS} 7 Bool()
   StepFunc_e    mStepFunc;      //  X{GS} 7 PhonyEnum()
   StepFunc_e    mPrevStepFunc;  //!
-  Double_t	mX1;		//  X{GS} 7 Value(-join=>1)
-  Double_t	mX2;		//  X{GS} 7 Value()
+  Double_t      mX1;            //  X{GS} 7 Value(-join=>1)
+  Double_t      mX2;            //  X{GS} 7 Value()
 
   void          init_integration(Bool_t call_ode_start);
 
-  void		Integrate();
+  void          Integrate();
 
 public:
   ODECrawler(const Text_t* n="ODECrawler", const Text_t* t=0);

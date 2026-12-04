@@ -247,7 +247,7 @@ void RectTerrain::Smooth(Float_t fac)
     for(Int_t j=1; j<=mNy; ++j) {
       mP(i,j) = (M(i,j) + fa*(M(i-1,j) + M(i+1,j) + M(i,j-1) + M(i,j+1)) +
                       fb*(M(i-1,j-1) + M(i+1,j+1) + M(i+1,j-1) + M(i-1,j+1))
-		 ) * normfac;
+                 ) * normfac;
     }
   }
   mStampReqTring = Stamp(FID());
@@ -365,47 +365,47 @@ TringTvor* RectTerrain::SpawnTringTvor(Bool_t smoothp, Bool_t flatp,
 
       if (smoothp)
       {
-	Int_t il=i,ih=i,jh=j,jl=j;
-	if(i>0) il--;
-	if(i<=mNx) ih++;
-	if(j>0) jl--;
-	if(j<=mNy) jh++;
-	Float_t dvx[] = { (ih-il)*mDx, 0, mP[ih][j] - mP[il][j] };
-	Float_t dvy[] = { 0, (jh-jl)*mDy, mP[i][jh] - mP[i][jl] };
-	Float_t *n = TT.Normal(idx);
-	n[0] = -dvy[1]*dvx[2];
+        Int_t il=i,ih=i,jh=j,jl=j;
+        if(i>0) il--;
+        if(i<=mNx) ih++;
+        if(j>0) jl--;
+        if(j<=mNy) jh++;
+        Float_t dvx[] = { (ih-il)*mDx, 0, mP[ih][j] - mP[il][j] };
+        Float_t dvy[] = { 0, (jh-jl)*mDy, mP[i][jh] - mP[i][jl] };
+        Float_t *n = TT.Normal(idx);
+        n[0] = -dvy[1]*dvx[2];
         n[1] = -dvx[0]*dvy[2];
         n[2] =  dvx[0]*dvy[1];
         TMath::Normalize(n);
 
-	if (colp)
-	{
-	  make_color(mP[i][j]).to_ubyte(TT.Color(idx));
-	}
+        if (colp)
+        {
+          make_color(mP[i][j]).to_ubyte(TT.Color(idx));
+        }
       }
 
       if (texp)
       {
-	Float_t* t = TT.Texture(idx);
-	t[0] = tex_fx*(i-minX);
-	t[1] = tex_fy*(j-minY);
+        Float_t* t = TT.Texture(idx);
+        t[0] = tex_fx*(i-minX);
+        t[1] = tex_fy*(j-minY);
       }
 
       if (i < maxX && j < maxY)
       {
-	Float_t d1 = TMath::Abs(mP[i][j]   - mP[i+1][j+1] );
-	Float_t d2 = TMath::Abs(mP[i][j+1] - mP[i+1][j]   );
-	Int_t* T = TT.Triangle(tring_idx);
-	// printf("j=%3d i=%3d idx=%4d tidx=%4d d1=%f, d2=%f\n",
+        Float_t d1 = TMath::Abs(mP[i][j]   - mP[i+1][j+1] );
+        Float_t d2 = TMath::Abs(mP[i][j+1] - mP[i+1][j]   );
+        Int_t* T = TT.Triangle(tring_idx);
+        // printf("j=%3d i=%3d idx=%4d tidx=%4d d1=%f, d2=%f\n",
         //        j, i, idx, tring_idx, d1, d2);
-	if(d1 > d2) {
-	  T[0] = idx;   T[1] = idx+1;    T[2] = idx+nx;   T += 3;
-	  T[0] = idx+1; T[1] = idx+nx+1; T[2] = idx+nx;
-	} else {
-	  T[0] = idx;   T[1] = idx+1;    T[2] = idx+nx+1; T += 3;
-	  T[0] = idx;   T[1] = idx+nx+1; T[2] = idx+nx;
-	}
-	tring_idx += 2;
+        if(d1 > d2) {
+          T[0] = idx;   T[1] = idx+1;    T[2] = idx+nx;   T += 3;
+          T[0] = idx+1; T[1] = idx+nx+1; T[2] = idx+nx;
+        } else {
+          T[0] = idx;   T[1] = idx+1;    T[2] = idx+nx+1; T += 3;
+          T[0] = idx;   T[1] = idx+nx+1; T[2] = idx+nx;
+        }
+        tring_idx += 2;
       }
 
       ++idx;

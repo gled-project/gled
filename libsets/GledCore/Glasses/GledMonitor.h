@@ -21,13 +21,13 @@ private:
 
 protected:
   Int_t         mCpuSampleTime; // X{GS} 7 Value(-range=>[0, 10000, 1])
-  Bool_t	bFillHistos;	// X{GS} 7 Bool()
+  Bool_t        bFillHistos;    // X{GS} 7 Bool()
 
   // 7777 InstallHandler(GLED::Histo);
 
-  TH1F*		h1LAvg1;  // X{gs} H7_LAvg("%m","%m for %c", 100, 0, 10)
-  TH1F*		h1LAvg5;  // X{gs} H7_LAvg("%m","%m for %c", 100, 0, 10)
-  TH1F*		h1LAvg15; // X{gs} H7_LAvg("%m","%m for %c", 100, 0, 10)
+  TH1F*         h1LAvg1;  // X{gs} H7_LAvg("%m","%m for %c", 100, 0, 10)
+  TH1F*         h1LAvg5;  // X{gs} H7_LAvg("%m","%m for %c", 100, 0, 10)
+  TH1F*         h1LAvg15; // X{gs} H7_LAvg("%m","%m for %c", 100, 0, 10)
 
 public:
   GledMonitor(const Text_t* n="GledMonitor", const Text_t* t=0) :

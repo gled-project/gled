@@ -15,12 +15,12 @@ private:
   void _init();
 
 protected:
-  Text*	      mText;
+  Text*       mText;
   RnrModStore mFontRMS;
 
 public:
   Text_GL_Rnr(Text* idol) : ZNode_GL_Rnr(idol),
-			    mText(idol), mFontRMS(ZRlFont::FID())
+                            mText(idol), mFontRMS(ZRlFont::FID())
   { _init(); }
 
   virtual void Draw(RnrDriver* rd);

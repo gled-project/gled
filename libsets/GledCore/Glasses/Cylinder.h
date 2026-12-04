@@ -24,13 +24,13 @@ protected:
 
   Float_t       mHeight;        // X{GST}  7 Value(-range=>[0,1000,1,1000], -join=>1)
   Bool_t        bRnrDisks;      // X{gST}  7 Bool()
-  Float_t	mRInBase;	// X{GST}  7 Value(-range=>[0,1000,1,1000], -join=>1)
-  Float_t	mRInTop;	// X{GST}  7 Value(-range=>[0,1000,1,1000])
-  Float_t	mROutBase;	// X{GST}  7 Value(-range=>[0,1000,1,1000], -join=>1)
-  Float_t	mROutTop;	// X{GST}  7 Value(-range=>[0,1000,1,1000])
-  ZColor	mColor;		// X{PGST} 7 ColorButt()
-  Int_t		mLodH;		// X{GST}  7 Value(-range=>[1,100,1,1], -join=>1)
-  Int_t		mLodPhi;	// X{GST}  7 Value(-range=>[1,100,1,1])
+  Float_t       mRInBase;       // X{GST}  7 Value(-range=>[0,1000,1,1000], -join=>1)
+  Float_t       mRInTop;        // X{GST}  7 Value(-range=>[0,1000,1,1000])
+  Float_t       mROutBase;      // X{GST}  7 Value(-range=>[0,1000,1,1000], -join=>1)
+  Float_t       mROutTop;       // X{GST}  7 Value(-range=>[0,1000,1,1000])
+  ZColor        mColor;         // X{PGST} 7 ColorButt()
+  Int_t         mLodH;          // X{GST}  7 Value(-range=>[1,100,1,1], -join=>1)
+  Int_t         mLodPhi;        // X{GST}  7 Value(-range=>[1,100,1,1])
 
 public:
   Cylinder(const Text_t* n="Cylinder", const Text_t* t=0) :

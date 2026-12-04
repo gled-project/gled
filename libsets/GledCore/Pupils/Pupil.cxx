@@ -291,7 +291,7 @@ void Pupil::AbsorbRay(Ray& ray)
     case RayNS::RQN_link_change:
     {
       if (mOverlayImg.UpdateImg(fImg->fEye->DemanglePtr(mInfo->GetOverlay())))
-	bShowOverlay = true;
+        bShowOverlay = true;
       mEventHandlerImg.UpdateImg(fImg->fEye->DemanglePtr(mInfo->GetEventHandler()));
       break;
     }
@@ -352,17 +352,17 @@ void Pupil::AbsorbRay(Ray& ray)
         // smaller(!) width/height and ScreenDumper was running in an
         // update thread (Var1, tringula.C demo).
 
-	make_current();
-	draw();
-	valid(1);
-	swap_buffers();
-	// Let fltk handle input before the next frame's rays.
-	fImg->fEye->BreakManageLoop();
+        make_current();
+        draw();
+        valid(1);
+        swap_buffers();
+        // Let fltk handle input before the next frame's rays.
+        fImg->fEye->BreakManageLoop();
       }
       else if (bSignalDumpFinish)
       {
-	mInfo->ReceiveDumpFinishedSignal();
-	bSignalDumpFinish = false;
+        mInfo->ReceiveDumpFinishedSignal();
+        bSignalDumpFinish = false;
       }
       break;
     }
@@ -375,9 +375,9 @@ void Pupil::AbsorbRay(Ray& ray)
       bDumpImage = true;
       if (bCopyToScreen && mImgNTiles > 1)
       {
-	printf("%sdump-image-ray: copy-to-screen requested but n-tiles > 1. Disabling copy-to-screen.\n",
-	       _eh.Data());
-	bCopyToScreen = false;
+        printf("%sdump-image-ray: copy-to-screen requested but n-tiles > 1. Disabling copy-to-screen.\n",
+               _eh.Data());
+        bCopyToScreen = false;
       }
       fImg->fEye->BreakManageLoop();
       redraw();
@@ -456,11 +456,11 @@ void Pupil::SetAbsRelCamera()
       std::unique_ptr<ZTrans> t( mInfo->ToPupilFrame(cam_base) );
       if (t.get() != 0)
       {
-	mCamBase = cam_base;
-	mCamBaseTrans = *t;
-	t->Invert();
-	*t *= mCamera->RefTrans();
-	mCamera->SetTrans(*t);
+        mCamBase = cam_base;
+        mCamBaseTrans = *t;
+        t->Invert();
+        *t *= mCamera->RefTrans();
+        mCamera->SetTrans(*t);
       }
       else
       {
@@ -509,9 +509,9 @@ void Pupil::SetAbsRelCamera()
       Double_t min_dist = mInfo->GetLookAtMinDist();
       if (min_dist != 0)
       {
-	Double_t dist = x_vec.Mag();
-	if (dist < min_dist)
-	  c_pos = o_pos - min_dist/dist*x_vec;
+        Double_t dist = x_vec.Mag();
+        if (dist < min_dist)
+          c_pos = o_pos - min_dist/dist*x_vec;
       }
       abs_cam_changed = true;
       look_at_p       = true;
@@ -551,21 +551,21 @@ void Pupil::SetAbsRelCamera()
     {
       if (mInfo->GetUpRefLockDir() && look_at_p == false)
       {
-	Double_t sgn_mdp = TMath::Sign(max_dp, xz_dp);
-	ZPoint   ortog = (x_vec - xz_dp*z_vec);
-	ortog.Normalize();
-	x_vec  = sgn_mdp*z_vec + TMath::Sqrt(1 - max_dp*max_dp)*ortog;
-	x_vec.Normalize();
-	xz_dp  = z_vec.Dot(x_vec);
-	z_vec -= xz_dp*x_vec;
-	z_vec.Normalize();
+        Double_t sgn_mdp = TMath::Sign(max_dp, xz_dp);
+        ZPoint   ortog = (x_vec - xz_dp*z_vec);
+        ortog.Normalize();
+        x_vec  = sgn_mdp*z_vec + TMath::Sqrt(1 - max_dp*max_dp)*ortog;
+        x_vec.Normalize();
+        xz_dp  = z_vec.Dot(x_vec);
+        z_vec -= xz_dp*x_vec;
+        z_vec.Normalize();
       }
       else
       {
-	z_vec  = mCamAbsTrans.GetBaseVec(3);
-	xz_dp  = z_vec.Dot(x_vec);
-	z_vec -= xz_dp*x_vec;
-	z_vec.Normalize();
+        z_vec  = mCamAbsTrans.GetBaseVec(3);
+        xz_dp  = z_vec.Dot(x_vec);
+        z_vec -= xz_dp*x_vec;
+        z_vec.Normalize();
       }
     }
     else
@@ -604,8 +604,8 @@ void Pupil::SetCameraView()
   const Double_t *Up  = mCamAbsTrans.ArrZ();
 
   gluLookAt(Pos[0],        Pos[1],        Pos[2],
-	    Pos[0]+Fwd[0], Pos[1]+Fwd[1], Pos[2]+Fwd[2],
-	    Up [0],        Up [1],        Up [2]);
+            Pos[0]+Fwd[0], Pos[1]+Fwd[1], Pos[2]+Fwd[2],
+            Up [0],        Up [1],        Up [2]);
 }
 
 ZTrans Pupil::RideFrame()
@@ -837,23 +837,23 @@ void Pupil::deliver_event_cb(Fl_Widget* w, Pupil::pick_menu_data* ud)
 {
   printf("deliver event activated ... size=%zu\n", ud->name_stack.size());
   ud->name_stack_iterator->fRnr->HandlePick(ud->pupil->mDriver,
-					    ud->name_stack,
-					    ud->name_stack_iterator);
+                                            ud->name_stack,
+                                            ud->name_stack_iterator);
 }
 
 void Pupil::fill_pick_menu(A_Rnr::lNSE_t& ns, A_Rnr::lNSE_i nsi,
-			   OS::ZGlassImg* img, Fl_Menu_Button& menu,
-			   FTW_Shell::mir_call_data_list& mcdl,
-			   const TString& prefix)
+                           OS::ZGlassImg* img, Fl_Menu_Button& menu,
+                           FTW_Shell::mir_call_data_list& mcdl,
+                           const TString& prefix)
 {
   mcdl.push_back(new pick_menu_data(this, ns, nsi, img));
 
   menu.add(GForm("%sJump Towards", prefix.Data()),
-	   0, (Fl_Callback*)cam_towards_cb, mcdl.back(), 0);
+           0, (Fl_Callback*)cam_towards_cb, mcdl.back(), 0);
   menu.add(GForm("%sJump At", prefix.Data()),
-	   0, (Fl_Callback*)cam_at_cb, mcdl.back(), 0);
+           0, (Fl_Callback*)cam_at_cb, mcdl.back(), 0);
   menu.add(GForm("%sDeliver Event", prefix.Data()),
-	   0, (Fl_Callback*)deliver_event_cb, mcdl.back(), FL_MENU_DIVIDER);
+           0, (Fl_Callback*)deliver_event_cb, mcdl.back(), FL_MENU_DIVIDER);
 }
 
 
@@ -866,7 +866,7 @@ Int_t Pupil::Pick(int xpick, int ypick, bool rnr_self, bool rnr_overlay)
   glMatrixMode(GL_PROJECTION);
   glLoadIdentity();
   gluPickMatrix((GLdouble) xpick, (GLdouble)(vp[3] - ypick),
-		mInfo->GetPickR(), mInfo->GetPickR(), vp);
+                mInfo->GetPickR(), mInfo->GetPickR(), vp);
   SetProjection();
 
   glMatrixMode(GL_MODELVIEW);
@@ -888,8 +888,8 @@ Int_t Pupil::Pick(int xpick, int ypick, bool rnr_self, bool rnr_overlay)
 }
 
 Int_t Pupil::PickTopNameStack(A_Rnr::lNSE_t& result, float& min_z, float& max_z,
-			      int  xpick,    int  ypick,
-			      bool rnr_self, bool rnr_overlay)
+                              int  xpick,    int  ypick,
+                              bool rnr_self, bool rnr_overlay)
 {
   Int_t n = Pick(xpick, ypick, rnr_self, rnr_overlay);
 
@@ -904,9 +904,9 @@ Int_t Pupil::PickTopNameStack(A_Rnr::lNSE_t& result, float& min_z, float& max_z,
       float zmin = (float) *(x+1)/0x7fffffff;
       if (zmin < min_z)
       {
-	min_z = zmin;
-	max_z = (float) *(x+2)/0x7fffffff;
-	min_p = x;
+        min_z = zmin;
+        max_z = (float) *(x+2)/0x7fffffff;
+        min_p = x;
       }
       x += 3 + *x;
     }
@@ -923,9 +923,9 @@ Int_t Pupil::PickTopNameStack(A_Rnr::lNSE_t& result, float& min_z, float& max_z,
 }
 
 Int_t Pupil::PickLenses(std::list<pick_lens_data>& result,
-			bool sort_z,   bool fill_stack,
-			int  xpick,    int  ypick,
-			bool rnr_self, bool rnr_overlay)
+                        bool sort_z,   bool fill_stack,
+                        int  xpick,    int  ypick,
+                        bool rnr_self, bool rnr_overlay)
 {
   // Fill the 'result' list with data obtained from GL.
   // See definition of the struct pick_lens_data in the header file.
@@ -943,14 +943,14 @@ Int_t Pupil::PickLenses(std::list<pick_lens_data>& result,
       UInt_t m = *x; x++;
 
       if (m == 0) {
-	// This is ok ... name-stack ops can be switched off.
-	x += 2 + m;
-	continue;
+        // This is ok ... name-stack ops can be switched off.
+        x += 2 + m;
+        continue;
       }
       if (x - mPickBuff + 2 + m > mPickBuffSize) {
  std::cout << _eh << "overflow of selection buffer, should not happen.\n";
-	x += 2 + m;
-	continue;
+        x += 2 + m;
+        continue;
       }
 
       float zmin = (float) *x/0x7fffffff;
@@ -967,21 +967,21 @@ Int_t Pupil::PickLenses(std::list<pick_lens_data>& result,
 
       if (fill_stack)
       {
-	pld.name_stack.push_back(mDriver->NameStack(id));
-	for (int j = m-2; j >= 0; --j) {
-	  UInt_t p_id = x[j];
-	  pld.name_stack.push_back(mDriver->NameStack(p_id));
-	}
+        pld.name_stack.push_back(mDriver->NameStack(id));
+        for (int j = m-2; j >= 0; --j) {
+          UInt_t p_id = x[j];
+          pld.name_stack.push_back(mDriver->NameStack(p_id));
+        }
       }
 
       if (sort_z) {
  std::list<pick_lens_data>::iterator ins_pos = result.begin();
-	while (ins_pos != result.end() && ins_pos->z < pld.z) {
-	  ++ins_pos;
-	}
-	result.insert(ins_pos, pld);
+        while (ins_pos != result.end() && ins_pos->z < pld.z) {
+          ++ins_pos;
+        }
+        result.insert(ins_pos, pld);
       } else {
-	result.push_back(pld);
+        result.push_back(pld);
       }
 
       x += m;
@@ -992,7 +992,7 @@ Int_t Pupil::PickLenses(std::list<pick_lens_data>& result,
 }
 
 OS::ZGlassImg* Pupil::PickTopLens(int xpick, int ypick,
-				  bool rnr_self, bool rnr_overlay)
+                                  bool rnr_self, bool rnr_overlay)
 {
   // Return image of the closest lens that matches selection.
 
@@ -1019,25 +1019,25 @@ void Pupil::PickMenu(int xpick, int ypick, bool rnr_self, bool rnr_overlay)
 
     int loc = 1;
     for (std::list<pick_lens_data>::iterator gdi = gdl.begin();
-	 gdi != gdl.end(); ++gdi)
+         gdi != gdl.end(); ++gdi)
     {
       if (mInfo->GetPickDisp() != 0)
       {
-	Float_t near  = mInfo->GetNearClip();
-	Float_t far   = mInfo->GetFarClip();
-	Float_t zdist = near*far/(far - gdi->z/2*(far - near));
-	if (mInfo->GetPickDisp() == 1)
-	  gdi->name = GForm("%2d. (%6.3f)  %s/",  loc, zdist, gdi->name.Data());
-	else
-	  gdi->name = GForm("%2d. (%6.3f%%)  %s/", loc, 100*(zdist/far), gdi->name.Data());
+        Float_t near  = mInfo->GetNearClip();
+        Float_t far   = mInfo->GetFarClip();
+        Float_t zdist = near*far/(far - gdi->z/2*(far - near));
+        if (mInfo->GetPickDisp() == 1)
+          gdi->name = GForm("%2d. (%6.3f)  %s/",  loc, zdist, gdi->name.Data());
+        else
+          gdi->name = GForm("%2d. (%6.3f%%)  %s/", loc, 100*(zdist/far), gdi->name.Data());
       }
       else
       {
-	gdi->name = GForm("%2d. %s/", loc, gdi->name.Data());
+        gdi->name = GForm("%2d. %s/", loc, gdi->name.Data());
       }
 
       fill_pick_menu(gdi->name_stack, gdi->name_stack.begin(), gdi->img,
-		     menu, mcdl, gdi->name);
+                     menu, mcdl, gdi->name);
       mShell->FillLensMenu(gdi->img, menu, mcdl, gdi->name);
       mShell->FillShellVarsMenu(gdi->img, menu, mcdl, gdi->name);
 
@@ -1047,12 +1047,12 @@ void Pupil::PickMenu(int xpick, int ypick, bool rnr_self, bool rnr_overlay)
       ++pe; // skip top entry
       while (pe != gdi->name_stack.end())
       {
-	OS::ZGlassImg *img = pe->fRnr->fImg;
-	TString entry(GForm("%sParents/%s/", gdi->name.Data(), img->fLens->GetName()));
-	fill_pick_menu(gdi->name_stack, pe, img, menu, mcdl, entry);
-	mShell->FillLensMenu(img, menu, mcdl, entry);
-	mShell->FillShellVarsMenu(img, menu, mcdl, entry);
-	++pe;
+        OS::ZGlassImg *img = pe->fRnr->fImg;
+        TString entry(GForm("%sParents/%s/", gdi->name.Data(), img->fLens->GetName()));
+        fill_pick_menu(gdi->name_stack, pe, img, menu, mcdl, entry);
+        mShell->FillLensMenu(img, menu, mcdl, entry);
+        mShell->FillShellVarsMenu(img, menu, mcdl, entry);
+        ++pe;
       }
 
       ++loc;
@@ -1151,7 +1151,7 @@ void Pupil::draw()
     try {
       if (mFBO == 0)
       {
-	mFBO = new FBO();
+        mFBO = new FBO();
       }
       if (mFBO->fW != w() || mFBO->fH != h())
         mFBO->init(w(), h());
@@ -1164,17 +1164,17 @@ void Pupil::draw()
     {
       for (Int_t xi=0; xi<mImgNTiles; ++xi)
       {
-	for (Int_t yi=0; yi<mImgNTiles; ++yi)
-	{
+        for (Int_t yi=0; yi<mImgNTiles; ++yi)
+        {
           mFBO->bind();
-	  rnr_standard(false, mImgNTiles, xi, yi);
-	  TString fname(GForm("%s-%d-%d.tga", mImageName.Data(), yi, xi));
-	  dump_image(fname);
+          rnr_standard(false, mImgNTiles, xi, yi);
+          TString fname(GForm("%s-%d-%d.tga", mImageName.Data(), yi, xi));
+          dump_image(fname);
           mFBO->unbind();
-	}
+        }
       }
       printf("Merge with: montage -tile %dx%d -geometry %dx%d %s-* %s.png\n",
-	     mImgNTiles, mImgNTiles, w(), h(), mImageName.Data(), mImageName.Data());
+             mImgNTiles, mImgNTiles, w(), h(), mImageName.Data(), mImageName.Data());
     }
     else
     {
@@ -1307,7 +1307,7 @@ void Pupil::rnr_stereo(bool rnr_overlay_p)
   glMatrixMode(GL_PROJECTION);
   glLoadMatrixd(mProjBase.Array());
   glFrustum(mFLft + frustum_asym, mFRgt + frustum_asym,
-	    mFBot, mFTop, mFNear, mFFar);
+            mFBot, mFTop, mFNear, mFFar);
   glMatrixMode(GL_MODELVIEW);
 
   rnr_default_init();
@@ -1325,7 +1325,7 @@ void Pupil::rnr_stereo(bool rnr_overlay_p)
   glMatrixMode(GL_PROJECTION);
   glLoadMatrixd(mProjBase.Array());
   glFrustum(mFLft - frustum_asym, mFRgt - frustum_asym,
-	    mFBot, mFTop, mFNear, mFFar);
+            mFBot, mFTop, mFNear, mFFar);
   glMatrixMode(GL_MODELVIEW);
 
   rnr_default_init();
@@ -1420,9 +1420,9 @@ void Pupil::rnr_fake_overlay(GTime& rnr_time)
     glLineWidth(1);
     glColor3f(1,0,0);
     glBegin(GL_LINES); {
-      glVertex2f(ch_size, 0);	 glVertex2f(ch_size/3,0);
+      glVertex2f(ch_size, 0);    glVertex2f(ch_size/3,0);
       glVertex2f(-ch_size/3, 0); glVertex2f(-ch_size,0);
-      glVertex2f(0, ch_size);	 glVertex2f(0,ch_size/3);
+      glVertex2f(0, ch_size);    glVertex2f(0,ch_size/3);
       glVertex2f(0, -ch_size/3); glVertex2f(0,-ch_size);
     } glEnd();
   }
@@ -1461,11 +1461,11 @@ void Pupil::rnr_fake_overlay(GTime& rnr_time)
 
     const TString text1
       (GForm("mode='%s' %s=%.2f clip=(%.3f,%.3f)",
-	     mode, zstr, zval,
-	     mInfo->GetNearClip(), mInfo->GetFarClip()));
+             mode, zstr, zval,
+             mInfo->GetNearClip(), mInfo->GetFarClip()));
     const TString text2
       (GForm("base='%1$s' pos=(%2$.*5$f,%3$.*5$f,%4$.*5$f)",
-	     base, z(1,4), z(2,4), z(3,4), omw));
+             base, z(1,4), z(2,4), z(3,4), omw));
 
     ZColor col = ZColor(1,1,1) - mInfo->RefClearColor();
     GLTextNS::RnrTextAt(mDriver, text1, -2, 0, 1e-3, &col, 0);
@@ -1500,7 +1500,7 @@ void Pupil::setup_rnr_event(int ev, A_Rnr::Fl_Event& e)
   e.fIsKey   = (ev == FL_KEYDOWN || ev == FL_KEYUP);
 
   e.fIsMouse = (ev == FL_ENTER || ev == FL_MOVE || ev == FL_LEAVE ||
-		ev == FL_PUSH  || ev == FL_DRAG || ev == FL_RELEASE ||
+                ev == FL_PUSH  || ev == FL_DRAG || ev == FL_RELEASE ||
                 ev == FL_MOUSEWHEEL);
 
   e.fIsOverlay  = false;
@@ -1532,7 +1532,7 @@ int Pupil::overlay_pick_and_deliver(A_Rnr::Fl_Event& e)
     while (e.fCurrentNSE != e.fNameStack.end())
     {
       if (e.fCurrentNSE->fRnr->Handle(mDriver, e))
-	return 1;
+        return 1;
       ++e.fCurrentNSE;
     }
   }
@@ -1574,35 +1574,35 @@ int Pupil::handle_overlay(A_Rnr::Fl_Event& e)
       e.fEvent = FL_ENTER;
       e.fCurrentNSE = e.fNameStack.begin();
       while (e.fCurrentNSE != e.fNameStack.end() &&
-	     e.fCurrentNSE->fRnr != below_mouse)
+             e.fCurrentNSE->fRnr != below_mouse)
       {
-	if (e.fCurrentNSE->fRnr->Handle(mDriver, e))
-	{
-	  if (below_mouse)
-	  {
-	    e.fEvent = FL_LEAVE;
-	    below_mouse->Handle(mDriver, e);
-	  }
-	  mDriver->SetBelowMouse(e.fCurrentNSE->fRnr);
-	  return 1;
-	}
-	++e.fCurrentNSE;
+        if (e.fCurrentNSE->fRnr->Handle(mDriver, e))
+        {
+          if (below_mouse)
+          {
+            e.fEvent = FL_LEAVE;
+            below_mouse->Handle(mDriver, e);
+          }
+          mDriver->SetBelowMouse(e.fCurrentNSE->fRnr);
+          return 1;
+        }
+        ++e.fCurrentNSE;
       }
       // Deliver MOVE
       e.fEvent = FL_MOVE;
       if (below_mouse)
       {
-	return below_mouse->Handle(mDriver, e);
+        return below_mouse->Handle(mDriver, e);
       }
     }
     else
     {
       if (below_mouse)
       {
-	e.fEvent = FL_LEAVE;
-	below_mouse->Handle(mDriver, e);
-	mDriver->SetBelowMouse(0);
-	return 1;
+        e.fEvent = FL_LEAVE;
+        below_mouse->Handle(mDriver, e);
+        mDriver->SetBelowMouse(0);
+        return 1;
       }
     }
     return 0;
@@ -1616,7 +1616,7 @@ int Pupil::handle_overlay(A_Rnr::Fl_Event& e)
       pushed->Handle(mDriver, e);
       if (ev == FL_RELEASE) // as in fltk; would prefer "&& e.fButtons == 0"
       {
-	mDriver->SetPushed(0);
+        mDriver->SetPushed(0);
       }
       return 1;
     }
@@ -1624,11 +1624,11 @@ int Pupil::handle_overlay(A_Rnr::Fl_Event& e)
     {
       if (ev == FL_PUSH)
       {
-	if (overlay_pick_and_deliver(e))
-	{
-	  mDriver->SetPushed(e.fCurrentNSE->fRnr);
-	  return 1;
-	}
+        if (overlay_pick_and_deliver(e))
+        {
+          mDriver->SetPushed(e.fCurrentNSE->fRnr);
+          return 1;
+        }
       }
     }
   }
@@ -1768,22 +1768,22 @@ int Pupil::handle(int ev)
 
       // Raise on click.
       if(Fl::event_button() == 1) {
-	show();
+        show();
       }
 
       if(Fl::event_button() == 1 && Fl::event_clicks() == 1) {
-	Fl::event_clicks(0);
-	OS::ZGlassImg* img = PickTopLens(mMouseX, mMouseY);
-	if(img) {
-	  int x = Fl::event_x_root() + mInfo->GetPopupDx();
-	  int y = Fl::event_y_root() + mInfo->GetPopupDy();
-	  mShell->SpawnMTW_View(img, true, true,
-				x, y, mInfo->GetPopupFx(), mInfo->GetPopupFy());
-	}
+        Fl::event_clicks(0);
+        OS::ZGlassImg* img = PickTopLens(mMouseX, mMouseY);
+        if(img) {
+          int x = Fl::event_x_root() + mInfo->GetPopupDx();
+          int y = Fl::event_y_root() + mInfo->GetPopupDy();
+          mShell->SpawnMTW_View(img, true, true,
+                                x, y, mInfo->GetPopupFx(), mInfo->GetPopupFy());
+        }
       }
 
       if(Fl::event_button() == 3) {
-	PickMenu(mMouseX, mMouseY);
+        PickMenu(mMouseX, mMouseY);
       }
 
       return 1;
@@ -1798,40 +1798,40 @@ int Pupil::handle(int ev)
       dx = -dx; dy = -dy;
       mMouseX = x; mMouseY = y;
       Float_t move_fac = mInfo->GetMSMoveFac() *
-	TMath::Power(10, mInfo->GetMoveOM());
+        TMath::Power(10, mInfo->GetMoveOM());
       Float_t rot_fac  = mInfo->GetMSRotFac() * TMath::TwoPi() / 1000;
       if(Fl::event_state(FL_BUTTON1)) {
-	double Dy = dy*move_fac*TMath::Power(abs(dy), mInfo->GetAccelExp());
-	if(Dy != 0) {
-	  chg = 1;
-	  if(!Fl::event_state(FL_CTRL)) {
-	    mCamera->MoveLF(1, Dy);
-	  } else {
-	    mCamera->MoveLF(3, Dy);
-	  }
-	}
-	double Dx = dx*move_fac*TMath::Power(abs(dx), mInfo->GetAccelExp());
-	if(Dx != 0) {
-	  chg = 1;
-	  mCamera->MoveLF(2, Dx);
-	}
+        double Dy = dy*move_fac*TMath::Power(abs(dy), mInfo->GetAccelExp());
+        if(Dy != 0) {
+          chg = 1;
+          if(!Fl::event_state(FL_CTRL)) {
+            mCamera->MoveLF(1, Dy);
+          } else {
+            mCamera->MoveLF(3, Dy);
+          }
+        }
+        double Dx = dx*move_fac*TMath::Power(abs(dx), mInfo->GetAccelExp());
+        if(Dx != 0) {
+          chg = 1;
+          mCamera->MoveLF(2, Dx);
+        }
       }
 
       if(Fl::event_state(FL_BUTTON2) && dy!=0) {
-	if(!Fl::event_state(FL_CTRL)) {
-	  mCamera->RotateLF(1,3,dy*rot_fac);
-	} else {
-	  mCamera->RotateLF(1,3,-dy*rot_fac);
-	}
-	chg=1;
+        if(!Fl::event_state(FL_CTRL)) {
+          mCamera->RotateLF(1,3,dy*rot_fac);
+        } else {
+          mCamera->RotateLF(1,3,-dy*rot_fac);
+        }
+        chg=1;
       }
       if(Fl::event_state(FL_BUTTON2) && dx!=0) {
-	if(!Fl::event_state(FL_CTRL)) {
-	  mCamera->RotateLF(1, 2, dx*rot_fac);
-	} else {
-	  mCamera->RotateLF(2, 3, -dx*rot_fac);
-	}
-	chg=1;
+        if(!Fl::event_state(FL_CTRL)) {
+          mCamera->RotateLF(1, 2, dx*rot_fac);
+        } else {
+          mCamera->RotateLF(2, 3, -dx*rot_fac);
+        }
+        chg=1;
       }
       if(chg) redraw();
       return 1;
@@ -1840,19 +1840,19 @@ int Pupil::handle(int ev)
     case FL_MOUSEWHEEL:
     {
       if(Fl::event_dy() != 0) {
-	Float_t delta = -Fl::event_dy();
-	Float_t fac = mInfo->GetZoomFac();
-	if(fac != 1) {
-	  if(Fl::event_state(FL_CTRL))       fac = TMath::Power(fac, 0.25);
-	  else if(Fl::event_state(FL_SHIFT)) fac = TMath::Power(fac, 4);
-	  std::unique_ptr<ZMIR> mir( mInfo->S_ZoomFac(TMath::Power(fac, delta)) );
-	  mShell->Send(*mir);
-	} else {
-	  if(Fl::event_state(FL_CTRL))       delta *= 0.2;
-	  else if(Fl::event_state(FL_SHIFT)) delta *= 5;
-	  std::unique_ptr<ZMIR> mir( mInfo->S_Zoom(delta) );
-	  mShell->Send(*mir);
-	}
+        Float_t delta = -Fl::event_dy();
+        Float_t fac = mInfo->GetZoomFac();
+        if(fac != 1) {
+          if(Fl::event_state(FL_CTRL))       fac = TMath::Power(fac, 0.25);
+          else if(Fl::event_state(FL_SHIFT)) fac = TMath::Power(fac, 4);
+          std::unique_ptr<ZMIR> mir( mInfo->S_ZoomFac(TMath::Power(fac, delta)) );
+          mShell->Send(*mir);
+        } else {
+          if(Fl::event_state(FL_CTRL))       delta *= 0.2;
+          else if(Fl::event_state(FL_SHIFT)) delta *= 5;
+          std::unique_ptr<ZMIR> mir( mInfo->S_Zoom(delta) );
+          mShell->Send(*mir);
+        }
       }
       return 1;
     }
@@ -1861,49 +1861,49 @@ int Pupil::handle(int ev)
     {
       switch(Fl::event_key())
       {
-	case FL_Home:
-	{
-	  bool smooth = Fl::event_state(FL_SHIFT);
-	  std::unique_ptr<ZMIR> mir( mInfo->S_Home(smooth) );
-	  mShell->Send(*mir);
-	  return 1;
-	}
-	case FL_Tab:
-	{
-	  bShowOverlay = !bShowOverlay; redraw();
-	  return 1;
-	}
-	case 'f':
-	case FL_F+12:
-	{
-	  Fl_Group* fsg = this;
-	  while(fsg->parent()) fsg = fsg->parent();
-	  if(fsg->type() >= FL_WINDOW) {
-	    Fl_Window* fsw = (Fl_Window*)fsg;
-	    FullScreen(fsw);
-	    fsw->redraw();
-	  }
-	  return 1;
-	}
-	case FL_F+1:
-	{
-	  mShell->SpawnMTW_View(fImg, true, true);
-	  return 1;
-	}
-	case FL_F+2:
-	{
-	  if(mCameraView == 0) {
-	    FTW_Window* w = new FTW_Window(0,0);
-	    MTW_ClassView* cv = new MTW_ClassView(mCamera, mShell);
-	    mCameraView = cv;
-	    w->end();
-	    cv->BuildVerticalView();
-	    mShell->adopt_window(w);
-	    mCamera->register_ray_absorber(&mCameraCB);
-	  }
-	  mCameraView->GetWindow()->show();
-	  return 1;
-	}
+        case FL_Home:
+        {
+          bool smooth = Fl::event_state(FL_SHIFT);
+          std::unique_ptr<ZMIR> mir( mInfo->S_Home(smooth) );
+          mShell->Send(*mir);
+          return 1;
+        }
+        case FL_Tab:
+        {
+          bShowOverlay = !bShowOverlay; redraw();
+          return 1;
+        }
+        case 'f':
+        case FL_F+12:
+        {
+          Fl_Group* fsg = this;
+          while(fsg->parent()) fsg = fsg->parent();
+          if(fsg->type() >= FL_WINDOW) {
+            Fl_Window* fsw = (Fl_Window*)fsg;
+            FullScreen(fsw);
+            fsw->redraw();
+          }
+          return 1;
+        }
+        case FL_F+1:
+        {
+          mShell->SpawnMTW_View(fImg, true, true);
+          return 1;
+        }
+        case FL_F+2:
+        {
+          if(mCameraView == 0) {
+            FTW_Window* w = new FTW_Window(0,0);
+            MTW_ClassView* cv = new MTW_ClassView(mCamera, mShell);
+            mCameraView = cv;
+            w->end();
+            cv->BuildVerticalView();
+            mShell->adopt_window(w);
+            mCamera->register_ray_absorber(&mCameraCB);
+          }
+          mCameraView->GetWindow()->show();
+          return 1;
+        }
       } // end switch(Fl::event_key())
 
       return 1;
@@ -1939,8 +1939,8 @@ int Pupil::deliver_rnr_event(A_Rnr::Fl_Event& e)
       e.fIsOverlay = true;
       if (handle_overlay(e))
       {
-	check_driver_redraw();
-	return 1;
+        check_driver_redraw();
+        return 1;
       }
       // Restore event-type - handle_overlay() can change MOVE to ENTER/LEAVE.
       e.fEvent     = ev;

@@ -89,7 +89,7 @@ GThread::GThread(const Text_t* name) :
 }
 
 GThread::GThread(const Text_t* name, GThread_foo foo, void* arg,
-		 bool detached, bool detach_on_exit) :
+                 bool detached, bool detach_on_exit) :
   mRunningState (RS_Incubating),
   mIndex        (-1),
   mThreadListIt (),
@@ -281,7 +281,7 @@ int GThread::Spawn()
   if (mStackSize && (Int_t) stacksize < mStackSize)
   {
     ISmess(_eh + "increasing stack size for thread '" + mName +"' to " +
-	   GForm("%dkB (was %dkB).", mStackSize/1024, (Int_t)stacksize/1024));
+           GForm("%dkB (was %dkB).", mStackSize/1024, (Int_t)stacksize/1024));
     pthread_attr_setstacksize(&attr, mStackSize);
   }
 
@@ -543,7 +543,7 @@ void GThread::TheSignalHandler(GSignal* sig)
   }
 
   ISdebug(1, _eh + GForm("sys_signal %d, gled_signal %d, sig_name %s in thread '%s'.",
-			 sig->fSysSignal, sig->fSignal, SignalName(sig->fSignal), self->mName.Data()));
+                         sig->fSysSignal, sig->fSignal, SignalName(sig->fSignal), self->mName.Data()));
 
   const char* ehcp = _eh.Data();
 
@@ -563,7 +563,7 @@ void GThread::TheSignalHandler(GSignal* sig)
     (self->mSigHandlerDefault)(sig);
   }
   else if (sig->fSignal == SigILL  ||  sig->fSignal == SigSEGV ||
-	   sig->fSignal == SigBUS  ||  sig->fSignal == SigFPE)
+           sig->fSignal == SigBUS  ||  sig->fSignal == SigFPE)
   {
     fprintf(stderr, "%sTerminal signal %s in thread '%s'.",
                     ehcp, SignalName(sig->fSignal), self->mName.Data());

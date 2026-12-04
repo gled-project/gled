@@ -131,12 +131,12 @@ void MTW_SubView::UpdateVerticalStats(MTW_Vertical_Stats& vs, int cell_w)
     int full_w = 0, lab_w = 0, weed_w = mi.fWidth;
     if(mi.bLabel) {
       if(mi.bLabelInside) {
-	weed_w += FGS::swm_string_width(i->fWeedInfo->fName, cell_w);
+        weed_w += FGS::swm_string_width(i->fWeedInfo->fName, cell_w);
       } else {
-	lab_w = TMath::Max(FGS::swm_label_width(i->fWeedInfo->fName, cell_w),
-			   MinLabelWidth);
-	vs.fMaxOutsideLabeledW = TMath::Max(vs.fMaxOutsideLabeledW, weed_w);
-	vs.fMaxLabelW          = TMath::Max(vs.fMaxLabelW, lab_w);
+        lab_w = TMath::Max(FGS::swm_label_width(i->fWeedInfo->fName, cell_w),
+                           MinLabelWidth);
+        vs.fMaxOutsideLabeledW = TMath::Max(vs.fMaxOutsideLabeledW, weed_w);
+        vs.fMaxLabelW          = TMath::Max(vs.fMaxLabelW, lab_w);
       }
     }
     full_w = lab_w + weed_w;
@@ -146,8 +146,8 @@ void MTW_SubView::UpdateVerticalStats(MTW_Vertical_Stats& vs, int cell_w)
       join_w += full_w;
       lMTW_Weed_i ii = i; ++ii;
       if(! mi.bJoinNext || ii==mWeeds.end()) {
-	vs.fMaxGreedyJoinW = TMath::Max(vs.fMaxGreedyJoinW, join_w);
-	in_join = false;
+        vs.fMaxGreedyJoinW = TMath::Max(vs.fMaxGreedyJoinW, join_w);
+        in_join = false;
       }
     } else {
       if(mi.bJoinNext) { join_w = full_w; in_join = true; }
@@ -168,10 +168,10 @@ int MTW_SubView::ResizeByVerticalStats(MTW_Vertical_Stats& vs, int cell_w)
     {
       lMTW_Weed_i ii = i;
       while(j != mWeeds.end() && ii->fWeedInfo->bJoinNext) {
-	MTW_Widths z = j->GetWidths(cell_w);
-	if(z.full + w.full > lim.full) break;
-	max_h = TMath::Max(max_h, j->fWeedInfo->fHeight);
-	w += z; ii = j++; ++n_join;
+        MTW_Widths z = j->GetWidths(cell_w);
+        if(z.full + w.full > lim.full) break;
+        max_h = TMath::Max(max_h, j->fWeedInfo->fHeight);
+        w += z; ii = j++; ++n_join;
       }
     }
 
@@ -182,50 +182,50 @@ int MTW_SubView::ResizeByVerticalStats(MTW_Vertical_Stats& vs, int cell_w)
       bool flip_align = (n_join==2 && vs.bRightLabelPair);
       int  n_join_org = n_join;
       while(i != j) {
-	GVNS::WeedInfo& mi = *i->fWeedInfo;
-	MTW_Widths z = i->GetWidths(cell_w);
-	int dw;
-	if(n_join_org == 2) {
-	  int ideal = int( roundf(((float)(lim.full - taken))/n_join) );
-	  dw = (ideal - z.full < spare) ? ideal - z.full : spare;
-	} else {
-	  dw = spare / n_join;
-	}
-	spare -= dw;
-	if(dw > 0) {
-	  if(mi.bLabel && !mi.bLabelInside) {
-	    int dl = mi.bCanResize ? int( roundf(0.25*dw) ) : dw;
-	    z.label += dl; dw -= dl;
-	  }
-	  if(mi.bCanResize) z.weed += dw;
-	  z.full = z.label + z.weed;
-	}
-	int h = mi.bCanResize ? max_h : mi.fHeight;
+        GVNS::WeedInfo& mi = *i->fWeedInfo;
+        MTW_Widths z = i->GetWidths(cell_w);
+        int dw;
+        if(n_join_org == 2) {
+          int ideal = int( roundf(((float)(lim.full - taken))/n_join) );
+          dw = (ideal - z.full < spare) ? ideal - z.full : spare;
+        } else {
+          dw = spare / n_join;
+        }
+        spare -= dw;
+        if(dw > 0) {
+          if(mi.bLabel && !mi.bLabelInside) {
+            int dl = mi.bCanResize ? int( roundf(0.25*dw) ) : dw;
+            z.label += dl; dw -= dl;
+          }
+          if(mi.bCanResize) z.weed += dw;
+          z.full = z.label + z.weed;
+        }
+        int h = mi.bCanResize ? max_h : mi.fHeight;
 
-	if(flip_align && n_join==1) {
-	  i->fWeed->resize(taken, y, z.weed, h);
-	} else {
-	  i->fWeed->resize(taken + z.label, y, z.weed, h);
-	}
-	if(mi.bLabel && !mi.bLabelInside) i->fWeed->align(align);
+        if(flip_align && n_join==1) {
+          i->fWeed->resize(taken, y, z.weed, h);
+        } else {
+          i->fWeed->resize(taken + z.label, y, z.weed, h);
+        }
+        if(mi.bLabel && !mi.bLabelInside) i->fWeed->align(align);
 
-	taken += z.full;
-	++i; --n_join;
-	if(flip_align) align = FL_ALIGN_RIGHT;
+        taken += z.full;
+        ++i; --n_join;
+        if(flip_align) align = FL_ALIGN_RIGHT;
       }
-    } else {	  // Set a single weed
+    } else {      // Set a single weed
       GVNS::WeedInfo& mi = *i->fWeedInfo;
       int free = lim.full - w.full;
       if(mi.bLabel && !mi.bLabelInside && w.label<lim.label) {
-	int dl = lim.label - w.label;
-	if(free <= dl) {
-	  w.label += free; free = 0;
-	} else {
-	  w.label += dl; free -= dl;
-	}
+        int dl = lim.label - w.label;
+        if(free <= dl) {
+          w.label += free; free = 0;
+        } else {
+          w.label += dl; free -= dl;
+        }
       }
       if(free > 0 && mi.bCanResize) {
-	w.weed += free;
+        w.weed += free;
       }
       i->fWeed->resize(w.label, y, w.weed, max_h);
       if(mi.bLabel && !mi.bLabelInside) i->fWeed->align(FL_ALIGN_LEFT);
@@ -245,7 +245,7 @@ OS::ZLinkDatum* MTW_SubView::GrepLinkDatum(const TString& link_fqn)
     OS::lZLinkDatum_t& lds = mView->fImg->fLinkData;
     for(OS::lZLinkDatum_i i=lds.begin(); i!=lds.end(); ++i)
       if(i->GetLinkInfo()->FullName() == link_fqn)
-	return &(*i);
+        return &(*i);
   }
   return 0;
 }

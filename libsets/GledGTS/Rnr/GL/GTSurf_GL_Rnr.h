@@ -13,7 +13,7 @@ namespace gled {
 class GTSurf_GL_Rnr : public ZNode_GL_Rnr
 {
 protected:
-  GTSurf*	mGTSurf;
+  GTSurf*       mGTSurf;
 
 public:
   GTSurf_GL_Rnr(GTSurf* idol) : ZNode_GL_Rnr(idol), mGTSurf(idol) {}

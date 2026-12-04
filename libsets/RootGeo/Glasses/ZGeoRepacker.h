@@ -41,8 +41,8 @@ protected:
 #undef _PAIN_
 #endif
 
-  TGeoManager*	  mSrcGeo;  //!
-  TGeoManager*	  mNeoGeo;  //!
+  TGeoManager*    mSrcGeo;  //!
+  TGeoManager*    mNeoGeo;  //!
 
   ZLink<ZGeoNode> mRoot;    // X{gS} L{}
   TString         mOutFile; // X{GS} 7 Textor()

@@ -114,13 +114,13 @@ Int_t WGlDirectory::count_entries()
     if(*mContents != 0) {
       GledNS::ClassInfo* bci = GetCbackBetaClassInfo();
       if(bci == 0) {
-	mNEntries = mContents->Size();
+        mNEntries = mContents->Size();
       } else {
-	lpZGlass_t cont; mContents->CopyList(cont);
-	for(lpZGlass_i i=cont.begin(); i!=cont.end(); ++i) {
-	  if(GledNS::IsA(*i, bci->fFid))
-	    ++mNEntries;
-	}
+        lpZGlass_t cont; mContents->CopyList(cont);
+        for(lpZGlass_i i=cont.begin(); i!=cont.end(); ++i) {
+          if(GledNS::IsA(*i, bci->fFid))
+            ++mNEntries;
+        }
       }
     }
     mNEntriesStamp = mContents->GetListTimeStamp();

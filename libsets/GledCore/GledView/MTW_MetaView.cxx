@@ -69,7 +69,7 @@ namespace {
 }
 
 void MTW_MetaView::build_subview(MTW_SubView* sv, MetaSubViewInfo* msvi,
-				 Int_t cX, Int_t cY)
+                                 Int_t cX, Int_t cY)
 {
   static const Exc_t _eh("MTW_MetaView::build_subview ");
 
@@ -92,7 +92,7 @@ void MTW_MetaView::build_subview(MTW_SubView* sv, MetaSubViewInfo* msvi,
     if(rec == 0) {
       GVNS::WeedInfo* wi = msvi_ci->fViewPart->FindWeedInfo(mwi->GetName());
       if(wi == 0)
-	throw(_eh + GForm("member '%s::%s' not found.", msvi->GetName(), mwi->GetName()));
+        throw(_eh + GForm("member '%s::%s' not found.", msvi->GetName(), mwi->GetName()));
 
       // printf("    W: %s (%p) %d,%d,%d,%d\n", mwi->GetName(), wi,
       //     mwi->GetX(), mwi->GetY(), mwi->GetW(), mwi->GetH());
@@ -102,10 +102,10 @@ void MTW_MetaView::build_subview(MTW_SubView* sv, MetaSubViewInfo* msvi,
       o = w;
     } else {
       if(re[1] == "box") {
-	Fl_Box* b = new Fl_Box(mwi->GetX() + cX, mwi->GetY() + cY,
-			       mwi->GetW(), mwi->GetH());
-	b->copy_label(mwi->GetTitle());
-	o = b;
+        Fl_Box* b = new Fl_Box(mwi->GetX() + cX, mwi->GetY() + cY,
+                               mwi->GetW(), mwi->GetH());
+        b->copy_label(mwi->GetTitle());
+        o = b;
       }
     }
     if(o == 0)

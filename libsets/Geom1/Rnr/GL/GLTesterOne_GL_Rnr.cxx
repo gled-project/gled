@@ -49,24 +49,24 @@ void GLTesterOne_GL_Rnr::Render(RnrDriver* rd)
 
       switch (T.mRAtom) {
       case GLTesterOne::RA_Point:
-	glBegin(GL_POINTS);
-	for(int i=0; i<T.mNSteps; ++i, x+=step) glVertex2f(x, 0);
-	glEnd();
-	break;
+        glBegin(GL_POINTS);
+        for(int i=0; i<T.mNSteps; ++i, x+=step) glVertex2f(x, 0);
+        glEnd();
+        break;
       case GLTesterOne::RA_Line:
-	glBegin(GL_LINE_STRIP);
-	for(int i=0; i<T.mNSteps; ++i, x+=step) glVertex2f(x, 0);
-	glEnd();
-	break;
+        glBegin(GL_LINE_STRIP);
+        for(int i=0; i<T.mNSteps; ++i, x+=step) glVertex2f(x, 0);
+        glEnd();
+        break;
       case GLTesterOne::RA_Triangle:
-	glBegin(GL_TRIANGLES);
-	for(int i=0; i<T.mNSteps; ++i, x+=step) {
-	  glVertex2f(x, T.mTringV);
-	  glVertex2f(x, -T.mTringV);
-	  glVertex2f(x + T.mTringU, 0);
-	}
-	glEnd();
-	break;
+        glBegin(GL_TRIANGLES);
+        for(int i=0; i<T.mNSteps; ++i, x+=step) {
+          glVertex2f(x, T.mTringV);
+          glVertex2f(x, -T.mTringV);
+          glVertex2f(x + T.mTringU, 0);
+        }
+        glEnd();
+        break;
       }
 
       break;
@@ -76,31 +76,31 @@ void GLTesterOne_GL_Rnr::Render(RnrDriver* rd)
 
       switch (T.mRAtom) {
       case GLTesterOne::RA_Point:
-	for(int i=0; i<T.mNSteps; ++i) {
-	  glBegin(GL_POINTS);
-	  glVertex2f(0, 0);
-	  glEnd();
-	  glTranslatef(step, 0, 0);
-	}
-	break;
+        for(int i=0; i<T.mNSteps; ++i) {
+          glBegin(GL_POINTS);
+          glVertex2f(0, 0);
+          glEnd();
+          glTranslatef(step, 0, 0);
+        }
+        break;
       case GLTesterOne::RA_Line:
-	for(int i=0; i<T.mNSteps; ++i) {
-	  glBegin(GL_LINES);
-	  glVertex2f(0, 0); glVertex2f(step, 0);
-	  glEnd();
-	  glTranslatef(step, 0, 0);
-	}
-	break;
+        for(int i=0; i<T.mNSteps; ++i) {
+          glBegin(GL_LINES);
+          glVertex2f(0, 0); glVertex2f(step, 0);
+          glEnd();
+          glTranslatef(step, 0, 0);
+        }
+        break;
       case GLTesterOne::RA_Triangle:
-	for(int i=0; i<T.mNSteps; ++i) {
-	  glBegin(GL_TRIANGLES);
-	  glVertex2f(0, T.mTringV);
-	  glVertex2f(0, -T.mTringV);
-	  glVertex2f(0 + T.mTringU, 0);
-	  glEnd();
-	  glTranslatef(step, 0, 0);
-	}
-	break;
+        for(int i=0; i<T.mNSteps; ++i) {
+          glBegin(GL_TRIANGLES);
+          glVertex2f(0, T.mTringV);
+          glVertex2f(0, -T.mTringV);
+          glVertex2f(0 + T.mTringU, 0);
+          glEnd();
+          glTranslatef(step, 0, 0);
+        }
+        break;
       }
 
       break;
@@ -110,37 +110,37 @@ void GLTesterOne_GL_Rnr::Render(RnrDriver* rd)
 
       switch (T.mRAtom) {
       case GLTesterOne::RA_Point:
-	for(int i=0; i<T.mNSteps; ++i, x+=step) {
-	  glPushMatrix();
-	  glTranslatef(x, 0, 0);
-	  glBegin(GL_POINTS);
-	  glVertex2f(0, 0);
-	  glEnd();
-	  glPopMatrix();
-	}
-	break;
+        for(int i=0; i<T.mNSteps; ++i, x+=step) {
+          glPushMatrix();
+          glTranslatef(x, 0, 0);
+          glBegin(GL_POINTS);
+          glVertex2f(0, 0);
+          glEnd();
+          glPopMatrix();
+        }
+        break;
       case GLTesterOne::RA_Line:
-	for(int i=0; i<T.mNSteps; ++i, x+=step) {
-	  glPushMatrix();
-	  glTranslatef(x, 0, 0);
-	  glBegin(GL_LINES);
-	  glVertex2f(0, 0); glVertex2f(step, 0);
-	  glEnd();
-	  glPopMatrix();
-	}
-	break;
+        for(int i=0; i<T.mNSteps; ++i, x+=step) {
+          glPushMatrix();
+          glTranslatef(x, 0, 0);
+          glBegin(GL_LINES);
+          glVertex2f(0, 0); glVertex2f(step, 0);
+          glEnd();
+          glPopMatrix();
+        }
+        break;
       case GLTesterOne::RA_Triangle:
-	for(int i=0; i<T.mNSteps; ++i, x+=step) {
-	  glPushMatrix();
-	  glTranslatef(x, 0, 0);
-	  glBegin(GL_TRIANGLES);
-	  glVertex2f(0, T.mTringV);
-	  glVertex2f(0, -T.mTringV);
-	  glVertex2f(0 + T.mTringU, 0);
-	  glEnd();
-	  glPopMatrix();
-	}
-	break;
+        for(int i=0; i<T.mNSteps; ++i, x+=step) {
+          glPushMatrix();
+          glTranslatef(x, 0, 0);
+          glBegin(GL_TRIANGLES);
+          glVertex2f(0, T.mTringV);
+          glVertex2f(0, -T.mTringV);
+          glVertex2f(0 + T.mTringU, 0);
+          glEnd();
+          glPopMatrix();
+        }
+        break;
       }
 
       break;
@@ -157,7 +157,7 @@ void GLTesterOne_GL_Rnr::Render(RnrDriver* rd)
     case GLTesterOne::MO_GetFloat: {
       GLfloat m[16];
       for(int i=0; i<T.mNSteps; ++i) {
-	glGetFloatv(GL_MODELVIEW_MATRIX, m);
+        glGetFloatv(GL_MODELVIEW_MATRIX, m);
       }
       break;
     }
@@ -165,7 +165,7 @@ void GLTesterOne_GL_Rnr::Render(RnrDriver* rd)
     case GLTesterOne::MO_GetDouble: {
       GLdouble m[16];
       for(int i=0; i<T.mNSteps; ++i) {
-	glGetDoublev(GL_MODELVIEW_MATRIX, m);
+        glGetDoublev(GL_MODELVIEW_MATRIX, m);
       }
       break;
     }

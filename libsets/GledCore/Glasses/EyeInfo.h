@@ -28,7 +28,7 @@ class EyeInfo : public ZMirEmittingEntity
   friend class Eye;
 
 public:
-  typedef Eye*	(*EyeCreator_foo)(TSocket*, EyeInfo*, ZGlass*);
+  typedef Eye*  (*EyeCreator_foo)(TSocket*, EyeInfo*, ZGlass*);
 
   enum PrivRayQN_e
   {

@@ -86,7 +86,7 @@ void UdpPacketListener::Suck()
   while (true)
   {
     ssize_t len = recvfrom(mSocket, buf, buf_size, flags,
-			   (sockaddr*) &addr, &slen);
+                           (sockaddr*) &addr, &slen);
     if (len == -1)
     {
       ISwarn(_eh + "recvfrom failed: " + strerror(errno));

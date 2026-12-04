@@ -130,10 +130,10 @@ FTW_Branch::lpFTW_Leaf_i FTW_Branch::leaf_pos(AList::ElRep elrep)
   switch(type) {
   case AList::ET_Lens:
     return std::find_if(mLeaves.begin(), mLeaves.end(),
-		   FTW_Leaf::leaf_eq_lens(elrep.get_lens()));
+                   FTW_Leaf::leaf_eq_lens(elrep.get_lens()));
   case AList::ET_Id:
     return std::find_if(mLeaves.begin(), mLeaves.end(),
-		   FTW_Leaf::leaf_eq_id(elrep.get_id()));
+                   FTW_Leaf::leaf_eq_id(elrep.get_id()));
   case AList::ET_Label:
     if(elrep.ref_label().IsNull())
       return mLeaves.end();
@@ -150,8 +150,8 @@ FTW_Branch::lpFTW_Leaf_i FTW_Branch::leaf_pos(AList::ElRep elrep)
 /**************************************************************************/
 
 FTW_Branch::FTW_Branch(FTW_Nest* nest, FTW_Leaf* parent,
-		       OS::ZGlassImg* img,
-		       bool is_list_member, bool is_link_desc) :
+                       OS::ZGlassImg* img,
+                       bool is_list_member, bool is_link_desc) :
   FTW_Leaf(nest, parent, img, is_list_member, is_link_desc),
   bLeavesCreated(false), bListExpanded(false),
   mLDShow(false), mLDEdit(false), mLDWidth(6), mLDNameMinWidth(8)
@@ -247,7 +247,7 @@ void FTW_Branch::ExpandList()
   if(!bLeavesCreated) {
     if(((AList*)fImg->fLens)->Size() > 128000) {
       mNest->GetShell()->Message
-	(_eh + "refusing to expand list longer than 128000 elements.", ISwarning);
+        (_eh + "refusing to expand list longer than 128000 elements.", ISwarning);
       return;
     }
     build_leaves( mNest->PackPosAfter(this) );

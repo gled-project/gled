@@ -193,7 +193,7 @@ void TabletStroke::Print()
   {
     STabletPoint &p = mPoints[i];
     printf("  %3d  %9.6f %9.6f %9.6f, %9.6f; %6.4f\n",
-	   i, p.x, p.y, p.z, p.t, p.p);
+           i, p.x, p.y, p.z, p.t, p.p);
   }
 }
 
@@ -222,8 +222,8 @@ void TabletStroke::MakeHisto(Int_t nbins, Float_t x_edge, Float_t y_edge)
   Float_t ye = y_edge * (max[1] - min[1]);
 
   TH2I *h = new TH2I("Points", "Points",
-		     nbins, min[0] - xe, max[0] + xe,
-		     nbins, min[1] - ye, max[1] + ye);
+                     nbins, min[0] - xe, max[0] + xe,
+                     nbins, min[1] - ye, max[1] + ye);
   for (Int_t i = 1; i < np; ++i)
   {
     h->Fill(mPoints[i].x, mPoints[i].y);

@@ -16,20 +16,20 @@ class ZRlFont : public ZRnrModBase
 
 public:
   enum FontMode_e { FM_Bitmap,  FM_Pixmap,  FM_Texture,
-		    FM_Outline, FM_Polygon, FM_Extrude };	
+                    FM_Outline, FM_Polygon, FM_Extrude };       
 
 private:
   enum PrivRayQN_e  { PRQN_offset = RayNS::RQN_user_0,
-		      PRQN_font_change,
-		      PRQN_size_change,
-		      PRQN_depth_change		      
+                      PRQN_font_change,
+                      PRQN_size_change,
+                      PRQN_depth_change               
   };
 
   void _init();
 
 protected:
   FontMode_e    mMode;        // X{GST} Ray{FontChange}  7 PhonyEnum()
-  TString	mFontFile;    // X{GET}                  7 Filor(-pat=>"*.ttf")
+  TString       mFontFile;    // X{GET}                  7 Filor(-pat=>"*.ttf")
   Int_t         mSize;        // X{GST} Ray{SizeChange}  7 Value(-range=>[4,512,1])
   Float_t       mDepthFac;    // X{GST} Ray{DepthChange} 7 Value(-range=>[0,10, 1,100])
 

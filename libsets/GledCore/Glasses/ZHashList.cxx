@@ -187,7 +187,7 @@ ZGlass* ZHashList::ElementAfter(ZGlass* lens)
     {
       ZList::iterator j(i->second);
       if(++j != end())
-	ret = j.lens();
+        ret = j.lens();
     }
   }
   ZMIR* mir = get_MIR();
@@ -208,7 +208,7 @@ ZGlass* ZHashList::ElementBefore(ZGlass* lens)
     if(i != mItHash.end()) {
       ZList::iterator j = i->second;
       if(j != begin())
-	ret = (--j).lens();
+        ret = (--j).lens();
     }
   }
   ZMIR* mir = get_MIR();

@@ -18,32 +18,32 @@ class SMorph : public ZNode
   MAC_RNR_FRIENDS(SMorph);
 
 private:
-  void		Messofy(Float_t ct, Float_t st, Float_t phi);
-  void		_init(Float_t r);
+  void          Messofy(Float_t ct, Float_t st, Float_t phi);
+  void          _init(Float_t r);
 
 protected:
-  Int_t		mTLevel;	// X{gST} 7 Value(-range=>[2,100, 1], -join=>1)
-  Int_t		mPLevel;	// X{gST} 7 Value(-range=>[3,100, 1])
+  Int_t         mTLevel;        // X{gST} 7 Value(-range=>[2,100, 1], -join=>1)
+  Int_t         mPLevel;        // X{gST} 7 Value(-range=>[3,100, 1])
 
-  Float_t	mTx;		// X{gST} 7 Value(-range=>[-10,10, 1,100], -join=>1)
-  Float_t	mCx;		// X{gST} 7 Value(-range=>[-10,10, 1,100], -join=>1)
-  Float_t	mRz;		// X{gST} 7 Value(-range=>[-10,10, 1,100])
+  Float_t       mTx;            // X{gST} 7 Value(-range=>[-10,10, 1,100], -join=>1)
+  Float_t       mCx;            // X{gST} 7 Value(-range=>[-10,10, 1,100], -join=>1)
+  Float_t       mRz;            // X{gST} 7 Value(-range=>[-10,10, 1,100])
   Float_t       mThetaMin;      // X{gST} 7 Value(-range=>[0,1, 1,1000], -join=>1)
   Float_t       mThetaMax;      // X{gST} 7 Value(-range=>[0,1, 1,1000])
   Float_t       mPhiMean;       // X{gST} 7 Value(-range=>[0,1, 1,1000], -join=>1)
   Float_t       mPhiRange;      // X{gST} 7 Value(-range=>[0,1, 1,1000])
-  Bool_t	bEquiSurf;	// X{gST} 7 Bool()
-  ZColor	mColor;		// X{PGST} 7 ColorButt()
+  Bool_t        bEquiSurf;      // X{gST} 7 Bool()
+  ZColor        mColor;         // X{PGST} 7 ColorButt()
 
-  ZLink<ZImage>	mTexture;	// X{gST} L{}
-  Float_t	mTexX0;         // X{gST} 7 Value(-range=>[-1e3,1e3,1,1000], -join=>1)
-  Float_t	mTexY0;         // X{gST} 7 Value(-range=>[-1e3,1e3,1,1000])
-  Float_t	mTexXC;         // X{gST} 7 Value(-range=>[-1e3,1e3,1,1000], -join=>1)
-  Float_t	mTexYC;         // X{gST} 7 Value(-range=>[-1e3,1e3,1,1000])
-  Float_t	mTexYOff;	// X{gST} 7 Value(-range=>[-10,10,1,1000])
+  ZLink<ZImage> mTexture;       // X{gST} L{}
+  Float_t       mTexX0;         // X{gST} 7 Value(-range=>[-1e3,1e3,1,1000], -join=>1)
+  Float_t       mTexY0;         // X{gST} 7 Value(-range=>[-1e3,1e3,1,1000])
+  Float_t       mTexXC;         // X{gST} 7 Value(-range=>[-1e3,1e3,1,1000], -join=>1)
+  Float_t       mTexYC;         // X{gST} 7 Value(-range=>[-1e3,1e3,1,1000])
+  Float_t       mTexYOff;       // X{gST} 7 Value(-range=>[-10,10,1,1000])
 
-  TubeTvor*	pTuber;		//!
-  Bool_t	bTextured;	//!
+  TubeTvor*     pTuber;         //!
+  Bool_t        bTextured;      //!
 
 public:
   SMorph(const Text_t* n="SMorph", const Text_t* t=0) : ZNode(n,t)

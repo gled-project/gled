@@ -30,9 +30,9 @@ protected:
  
   float mLateralAngle;          // X{GST} 7 Value(-range=>[0, 90, 1])
   
-  ZColor		mAColor;  // X{PGST} 7 ColorButt()
-  ZColor		mBColor;  // X{PGST} 7 ColorButt()
-  ZColor		mLColor;  // X{PGST} 7 ColorButt()
+  ZColor                mAColor;  // X{PGST} 7 ColorButt()
+  ZColor                mBColor;  // X{PGST} 7 ColorButt()
+  ZColor                mLColor;  // X{PGST} 7 ColorButt()
 
   
 public:

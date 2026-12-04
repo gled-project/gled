@@ -17,11 +17,11 @@ private:
   void _init();
 
 protected:
-  Char_t	mState;	// X{GS} Can be 'W'aiting, 'R'unning or 'F'inished
-  Int_t		mNAll;	// X{GS}
-  Int_t		mNOK;	// X{GS}
-  Int_t		mNFail;	// X{GS}
-  Int_t		mNProc;	// X{GS}
+  Char_t        mState; // X{GS} Can be 'W'aiting, 'R'unning or 'F'inished
+  Int_t         mNAll;  // X{GS}
+  Int_t         mNOK;   // X{GS}
+  Int_t         mNFail; // X{GS}
+  Int_t         mNProc; // X{GS}
 
 public:
   SEvTaskState() : TObject() { _init(); }

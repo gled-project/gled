@@ -25,7 +25,7 @@ class RectTerrain : public ZNode
   enum RnrMode_e { RM_Histo, RM_SmoothSquare, RM_SmoothTring, RM_FlatTring };
 
   enum BorderCond_e { BC_Zero,  BC_Const, BC_External,
-		      BC_Equal, BC_Sym, BC_ASym, BC_Wrap };
+                      BC_Equal, BC_Sym, BC_ASym, BC_Wrap };
 
   enum OriginMode_e { OM_Edge, OM_Border, OM_Center };
 
@@ -33,14 +33,14 @@ class RectTerrain : public ZNode
   void _init();
 
  protected:
-  Int_t		mNx;	// X{gS}  7 ValOut(-join=>1)
-  Int_t		mNy;	// X{gS}  7 ValOut()
-  Float_t	mDx;	// X{gST} 7 Value(-range=>[0,1000,1,1000],-join=>1)
-  Float_t	mDy;	// X{gST} 7 Value(-range=>[0,1000,1,1000])
-  TMatrixF	mP;
+  Int_t         mNx;    // X{gS}  7 ValOut(-join=>1)
+  Int_t         mNy;    // X{gS}  7 ValOut()
+  Float_t       mDx;    // X{gST} 7 Value(-range=>[0,1000,1,1000],-join=>1)
+  Float_t       mDy;    // X{gST} 7 Value(-range=>[0,1000,1,1000])
+  TMatrixF      mP;
 
-  Float_t	mMinZ;	 // X{gS} 7 ValOut(-join=>1)
-  Float_t	mMaxZ;	 // X{gS} 7 ValOut()
+  Float_t       mMinZ;   // X{gS} 7 ValOut(-join=>1)
+  Float_t       mMaxZ;   // X{gS} 7 ValOut()
 
   ZColor         mMinCol;  // X{PGST} 7 ColorButt(-join=>1)
   ZColor         mMaxCol;  // X{PGST} 7 ColorButt()
@@ -52,15 +52,15 @@ class RectTerrain : public ZNode
   UChar_t       mRnrMode;     // X{gST} 7 PhonyEnum(-type=>RnrMode_e)
   UChar_t       mBorderCond;  // X{gS}  7 PhonyEnum(-type=>BorderCond_e)
   UChar_t       mOriginMode;  // X{gS}  7 PhonyEnum(-type=>OriginMode_e)
-  Float_t	mBValue;      // X{gS}  7 Value(-range=>[-1000,1000,1,1000], -join=>1)
-  Bool_t	bBorder;      // X{gST} 7 Bool()
+  Float_t       mBValue;      // X{gS}  7 Value(-range=>[-1000,1000,1,1000], -join=>1)
+  Bool_t        bBorder;      // X{gST} 7 Bool()
 
-  Float_t	mSmoothFac;   // X{gS}  7 Value(-range=>[0,1,1,1000])
+  Float_t       mSmoothFac;   // X{gS}  7 Value(-range=>[0,1,1,1000])
 
-  Bool_t	bStudySize;   // X{gS} 7 Bool()
+  Bool_t        bStudySize;   // X{gS} 7 Bool()
 
   TringTvor*    pTTvor;          //! X{g}
-  TimeStamp_t	mTTvorStamp;     //!
+  TimeStamp_t   mTTvorStamp;     //!
   Bool_t        bUseTringStrips; //  X{GST} 7 Bool(-join=>1)
   Int_t         mMaxTSVerts;     //  X{GST} 7 Value(-range=>[3,32767,1])
   Bool_t        bRndColTringStrips; //  X{GST} 7 Bool()
@@ -105,7 +105,7 @@ class RectTerrain : public ZNode
 inline ZColor RectTerrain::make_color(Float_t z)
 {
   if(mColSep > 0) {
-    Float_t c = (z - mMinZ) * mColSep /	(mMaxZ - mMinZ);
+    Float_t c = (z - mMinZ) * mColSep / (mMaxZ - mMinZ);
     c -= (int)c;
     if(mRibbon != 0) {
       return mRibbon->MarkToCol(c);

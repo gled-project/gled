@@ -1,10 +1,10 @@
 //----------------------------------------------------------------------
 
 /**
- *	Contains source code from the article "Radix Sort Revisited".
- *	\file		IceRevisitedRadix.h
- *	\author		Pierre Terdiman
- *	\date		April, 4, 2000
+ *      Contains source code from the article "Radix Sort Revisited".
+ *      \file           IceRevisitedRadix.h
+ *      \author         Pierre Terdiman
+ *      \date           April, 4, 2000
  */
 //----------------------------------------------------------------------
 
@@ -18,8 +18,8 @@
 
 enum RadixHint
   {
-    RADIX_SIGNED,		//!< Input values are signed
-    RADIX_UNSIGNED,		//!< Input values are unsigned
+    RADIX_SIGNED,               //!< Input values are signed
+    RADIX_UNSIGNED,             //!< Input values are unsigned
 
     RADIX_FORCE_DWORD = 0x7fffffff
   };
@@ -36,7 +36,7 @@ public:
 
   //! Access to results. mRanks is a list of indices in sorted order,
   //i.e. in the order you may further process your data
-  const udword*	GetRanks() const { return mRanks; }
+  const udword* GetRanks() const { return mRanks; }
 
   //! mIndices2 gets trashed on calling the sort routine, but
   //otherwise you can recycle it the way you want.
@@ -51,19 +51,19 @@ public:
 
 private:
 #ifndef RADIX_LOCAL_RAM
-  udword*	mHistogram;	//!< Counters for each byte
-  udword*	mLink;  	//!< Offsets (nearly a cumulative distribution function)
+  udword*       mHistogram;     //!< Counters for each byte
+  udword*       mLink;          //!< Offsets (nearly a cumulative distribution function)
 #endif
-  udword	mCurrentSize;	//!< Current size of the indices list
-  udword*	mRanks;		//!< Two lists, swapped each pass
-  udword*	mRanks2;
+  udword        mCurrentSize;   //!< Current size of the indices list
+  udword*       mRanks;         //!< Two lists, swapped each pass
+  udword*       mRanks2;
   // Stats
-  udword	mTotalCalls;	//!< Total number of calls to the sort routine
-  udword	mNbHits;	//!< Number of early exits due to coherence
+  udword        mTotalCalls;    //!< Total number of calls to the sort routine
+  udword        mNbHits;        //!< Number of early exits due to coherence
 
   // Internal methods
-  void	CheckResize(udword nb);
-  bool	Resize(udword nb);
+  void  CheckResize(udword nb);
+  bool  Resize(udword nb);
 };
 
 

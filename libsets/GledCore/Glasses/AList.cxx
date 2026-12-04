@@ -197,7 +197,7 @@ void AList::DumpElements(Bool_t dump_zeros)
   while(s.step()) {
     ElRep elr = s.get_elrep();
     printf("%4d %10p <%s> %s\n", elr.fId, elr.fLens, elr.fLabel.Data(),
-	   elr.fLens ? elr.fLens->Identify().Data() : "<none>");
+           elr.fLens ? elr.fLens->Identify().Data() : "<none>");
   }
 }
 
@@ -443,7 +443,7 @@ TimeStamp_t AList::StampListPushBack(ZGlass* lens, Int_t id)
 {
   TimeStamp_t stamp = mListTimeStamp = ++mTimeStamp;
   IF_ZGLASS_RAY(this, RayNS::RQN_list_push_back, stamp,
-		Ray::EB_StructuralChange)
+                Ray::EB_StructuralChange)
   {
     ray->SetBeta(lens); ray->SetBeta(id);
     ZGLASS_SEND_RAY;
@@ -455,7 +455,7 @@ TimeStamp_t AList::StampListPopBack()
 {
   TimeStamp_t stamp = mListTimeStamp = ++mTimeStamp;
   IF_ZGLASS_RAY(this, RayNS::RQN_list_pop_back, stamp,
-		Ray::EB_StructuralChange)
+                Ray::EB_StructuralChange)
   {
     ZGLASS_SEND_RAY;
   }
@@ -466,7 +466,7 @@ TimeStamp_t AList::StampListPushFront(ZGlass* lens, Int_t id)
 {
   TimeStamp_t stamp = mListTimeStamp = ++mTimeStamp;
   IF_ZGLASS_RAY(this, RayNS::RQN_list_push_front, stamp,
-		Ray::EB_StructuralChange)
+                Ray::EB_StructuralChange)
   {
     ray->SetBeta(lens); ray->SetBeta(id);
     ZGLASS_SEND_RAY;
@@ -478,7 +478,7 @@ TimeStamp_t AList::StampListPopFront()
 {
   TimeStamp_t stamp = mListTimeStamp = ++mTimeStamp;
   IF_ZGLASS_RAY(this, RayNS::RQN_list_pop_front, stamp,
-		Ray::EB_StructuralChange)
+                Ray::EB_StructuralChange)
   {
     ZGLASS_SEND_RAY;
   }
@@ -491,7 +491,7 @@ TimeStamp_t AList::StampListInsert(ZGlass* lens, Int_t id, ZGlass* before)
 {
   TimeStamp_t stamp = mListTimeStamp = ++mTimeStamp;
   IF_ZGLASS_RAY(this, RayNS::RQN_list_insert, stamp,
-		Ray::EB_StructuralChange)
+                Ray::EB_StructuralChange)
   {
     ray->SetBeta(lens); ray->SetBeta(id);
     ray->SetGamma(before);
@@ -504,7 +504,7 @@ TimeStamp_t AList::StampListInsert(ZGlass* lens, Int_t id, Int_t before_id)
 {
   TimeStamp_t stamp = mListTimeStamp = ++mTimeStamp;
   IF_ZGLASS_RAY(this, RayNS::RQN_list_insert, stamp,
-		Ray::EB_StructuralChange)
+                Ray::EB_StructuralChange)
   {
     ray->SetBeta(lens); ray->SetBeta(id);
     ray->SetGamma(before_id);
@@ -517,7 +517,7 @@ TimeStamp_t AList::StampListRemove(ZGlass* lens)
 {
   TimeStamp_t stamp = mListTimeStamp = ++mTimeStamp;
   IF_ZGLASS_RAY(this, RayNS::RQN_list_remove, stamp,
-		Ray::EB_StructuralChange)
+                Ray::EB_StructuralChange)
   {
     ray->SetBeta(lens);
     ZGLASS_SEND_RAY;
@@ -529,7 +529,7 @@ TimeStamp_t AList::StampListRemove(ZGlass* lens, Int_t id)
 {
   TimeStamp_t stamp = mListTimeStamp = ++mTimeStamp;
   IF_ZGLASS_RAY(this, RayNS::RQN_list_remove, stamp,
-		Ray::EB_StructuralChange)
+                Ray::EB_StructuralChange)
   {
     ray->SetBeta(lens);
     ray->SetBeta(id);
@@ -542,7 +542,7 @@ TimeStamp_t AList::StampListElementSet(ZGlass* lens, Int_t id)
 {
   TimeStamp_t stamp = mListTimeStamp = ++mTimeStamp;
   IF_ZGLASS_RAY(this, RayNS::RQN_list_element_set, stamp,
-		Ray::EB_StructuralChange)
+                Ray::EB_StructuralChange)
   {
     ray->SetBeta(lens);
     ray->SetBeta(id);
@@ -555,7 +555,7 @@ TimeStamp_t AList::StampListElementSet(ZGlass* lens, const TString& label)
 {
   TimeStamp_t stamp = mListTimeStamp = ++mTimeStamp;
   IF_ZGLASS_RAY(this, RayNS::RQN_list_element_set, stamp,
-		Ray::EB_StructuralChange)
+                Ray::EB_StructuralChange)
   {
     ray->SetBeta(lens);
     ray->SetBeta(label);
@@ -568,7 +568,7 @@ TimeStamp_t AList::StampListInsertLabel(ZGlass* lens, const TString& label, cons
 {
   TimeStamp_t stamp = mListTimeStamp = ++mTimeStamp;
   IF_ZGLASS_RAY(this, RayNS::RQN_list_insert_label, stamp,
-		Ray::EB_StructuralChange)
+                Ray::EB_StructuralChange)
   {
     ray->SetBeta(lens);
     ray->SetBeta(label);
@@ -582,7 +582,7 @@ TimeStamp_t AList::StampListRemoveLabel(ZGlass* lens, const TString& label)
 {
   TimeStamp_t stamp = mListTimeStamp = ++mTimeStamp;
   IF_ZGLASS_RAY(this, RayNS::RQN_list_remove_label, stamp,
-		Ray::EB_StructuralChange)
+                Ray::EB_StructuralChange)
   {
     ray->SetBeta(lens);
     ray->SetBeta(label);
@@ -597,7 +597,7 @@ TimeStamp_t AList::StampListRebuild()
 {
   TimeStamp_t stamp = mListTimeStamp = ++mTimeStamp;
   IF_ZGLASS_RAY(this, RayNS::RQN_list_rebuild, stamp,
-		Ray::EB_StructuralChange)
+                Ray::EB_StructuralChange)
   {
     ZGLASS_SEND_RAY;
   }
@@ -608,7 +608,7 @@ TimeStamp_t AList::StampListClear()
 {
   TimeStamp_t stamp = mListTimeStamp = ++mTimeStamp;
   IF_ZGLASS_RAY(this, RayNS::RQN_list_clear, stamp,
-		Ray::EB_StructuralChange)
+                Ray::EB_StructuralChange)
   {
     ZGLASS_SEND_RAY;
   }
@@ -637,7 +637,7 @@ void AList::Streamer(TBuffer &b)
     ZGlass::Streamer(b);
     b >> mLid >> mCid >> mSize;
     ISdebug(D_STREAM, GForm("%sreading %d elements (%d,%d).",
-			    _eh.Data(), mSize, mLid, mCid));
+                            _eh.Data(), mSize, mLid, mCid));
    b.CheckByteCount(R__s, R__c, AList::IsA());
 
   } else {
@@ -646,7 +646,7 @@ void AList::Streamer(TBuffer &b)
     ZGlass::Streamer(b);
     b << mLid << mCid << mSize;
     ISdebug(D_STREAM, GForm("%swriting %d elements (%d,%d).",
-			    _eh.Data(), mSize, mLid, mCid));
+                            _eh.Data(), mSize, mLid, mCid));
     b.SetByteCount(R__c, kTRUE);
 
   }

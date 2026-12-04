@@ -18,7 +18,7 @@ private:
   void _init();
 
 protected:
-  Moonraker*	 mMoonraker;
+  Moonraker*     mMoonraker;
 
   GLUquadricObj* mQuadric;
 

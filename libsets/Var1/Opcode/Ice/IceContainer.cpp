@@ -1,23 +1,23 @@
 //----------------------------------------------------------------------
 /**
- *	Contains a simple container class.
- *	\file		IceContainer.cpp
- *	\author		Pierre Terdiman
- *	\date		February, 5, 2000
+ *      Contains a simple container class.
+ *      \file           IceContainer.cpp
+ *      \author         Pierre Terdiman
+ *      \date           February, 5, 2000
  */
 //----------------------------------------------------------------------
 
 //----------------------------------------------------------------------
 /**
- *	Contains a list of 32-bits values.
- *	Use this class when you need to store an unknown number of
- *	values. The list is automatically resized and can contains
- *	32-bits entities (dwords or floats)
+ *      Contains a list of 32-bits values.
+ *      Use this class when you need to store an unknown number of
+ *      values. The list is automatically resized and can contains
+ *      32-bits entities (dwords or floats)
  *
- *	\class		Container
- *	\author		Pierre Terdiman
- *	\version	1.0
- *	\date		08.15.98
+ *      \class          Container
+ *      \author         Pierre Terdiman
+ *      \version        1.0
+ *      \date           08.15.98
  */
 //----------------------------------------------------------------------
 
@@ -35,7 +35,7 @@ udword Container::mUsedRam = 0;
 
 //----------------------------------------------------------------------
 /**
- *	Constructor. No entries allocated there.
+ *      Constructor. No entries allocated there.
  */
 //----------------------------------------------------------------------
 Container::Container() :
@@ -49,7 +49,7 @@ Container::Container() :
 
 //----------------------------------------------------------------------
 /**
- *	Constructor. Also allocates a given number of entries.
+ *      Constructor. Also allocates a given number of entries.
  */
 //----------------------------------------------------------------------
 Container::Container(udword size, float growth_factor) :
@@ -64,7 +64,7 @@ Container::Container(udword size, float growth_factor) :
 
 //----------------------------------------------------------------------
 /**
- *	Copy constructor.
+ *      Copy constructor.
  */
 //----------------------------------------------------------------------
 Container::Container(const Container& object) :
@@ -79,7 +79,7 @@ Container::Container(const Container& object) :
 
 //----------------------------------------------------------------------
 /**
- *	Destructor.	Frees everything and leaves.
+ *      Destructor.     Frees everything and leaves.
  */
 //----------------------------------------------------------------------
 Container::~Container()
@@ -93,10 +93,10 @@ Container::~Container()
 
 //----------------------------------------------------------------------
 /**
- *	Clears the container. All stored values are deleted, and it
- *	frees used ram.
- *	\see		Reset()
- *	\return		Self-Reference
+ *      Clears the container. All stored values are deleted, and it
+ *      frees used ram.
+ *      \see            Reset()
+ *      \return         Self-Reference
  */
 //----------------------------------------------------------------------
 Container& Container::Empty()
@@ -111,10 +111,10 @@ Container& Container::Empty()
 
 //----------------------------------------------------------------------
 /**
- *	Resizes the container.
- *	\param needed [in] assume the container can be added at least
- *			   "needed" values
- *	\return		true if success.
+ *      Resizes the container.
+ *      \param needed [in] assume the container can be added at least
+ *                         "needed" values
+ *      \return         true if success.
  */
 //----------------------------------------------------------------------
 bool Container::Resize(udword needed)
@@ -130,7 +130,7 @@ bool Container::Resize(udword needed)
     mMaxNbEntries = mCurNbEntries + needed;
 
   // Get some bytes for new entries
-  udword*	NewEntries = new udword[mMaxNbEntries];
+  udword*       NewEntries = new udword[mMaxNbEntries];
   CHECKALLOC(NewEntries);
 
 #ifdef CONTAINER_STATS
@@ -153,10 +153,10 @@ bool Container::Resize(udword needed)
 
 //----------------------------------------------------------------------
 /**
- *	Sets the initial size of the container. If it already contains
- *	something, it's discarded.
- *	\param		nb		[in] Number of entries
- *	\return		true if success
+ *      Sets the initial size of the container. If it already contains
+ *      something, it's discarded.
+ *      \param          nb              [in] Number of entries
+ *      \return         true if success
  */
 //----------------------------------------------------------------------
 bool Container::SetSize(udword nb)
@@ -165,7 +165,7 @@ bool Container::SetSize(udword nb)
   Empty();
 
   // Checkings
-  if(!nb)	return false;
+  if(!nb)       return false;
 
   // Initialize for nb entries
   mMaxNbEntries = nb;
@@ -183,8 +183,8 @@ bool Container::SetSize(udword nb)
 
 //----------------------------------------------------------------------
 /**
- *	Refits the container and get rid of unused bytes.
- *	\return		true if success
+ *      Refits the container and get rid of unused bytes.
+ *      \return         true if success
  */
 //----------------------------------------------------------------------
 bool Container::Refit()
@@ -196,10 +196,10 @@ bool Container::Refit()
 
   // Get just enough entries
   mMaxNbEntries = mCurNbEntries;
-  if(!mMaxNbEntries)	return false;
+  if(!mMaxNbEntries)    return false;
 
   // Get just enough bytes
-  udword*	NewEntries = new udword[mMaxNbEntries];
+  udword*       NewEntries = new udword[mMaxNbEntries];
   CHECKALLOC(NewEntries);
 
 #ifdef CONTAINER_STATS
@@ -222,12 +222,12 @@ bool Container::Refit()
 //----------------------------------------------------------------------
 /**
  * Checks whether the container already contains a given value.
- * \param  entry	[in] the value to look for in the container
- * \param  location	[out] a possible pointer to store the entry location
- * \see		Add(udword entry)
- * \see		Add(float entry)
- * \see		Empty()
- * \return	true if the value has been found in the container, else false.
+ * \param  entry        [in] the value to look for in the container
+ * \param  location     [out] a possible pointer to store the entry location
+ * \see         Add(udword entry)
+ * \see         Add(float entry)
+ * \see         Empty()
+ * \return      true if the value has been found in the container, else false.
  */
 //----------------------------------------------------------------------
 bool Container::Contains(udword entry, udword* location) const
@@ -237,7 +237,7 @@ bool Container::Contains(udword entry, udword* location) const
     {
       if(mEntries[i]==entry)
         {
-          if(location)	*location = i;
+          if(location)  *location = i;
           return true;
         }
     }
@@ -247,10 +247,10 @@ bool Container::Contains(udword entry, udword* location) const
 //----------------------------------------------------------------------
 /**
  * Deletes an entry. If the container contains such an entry, it's removed.
- * \param	entry		[in] the value to delete.
- * \return	true if the value has been found in the container, else false.
+ * \param       entry           [in] the value to delete.
+ * \return      true if the value has been found in the container, else false.
  * \warning This method is arbitrary slow (O(n)) and should be used
- * 	    carefully. Insertion order is not preserved.
+ *          carefully. Insertion order is not preserved.
  */
 //----------------------------------------------------------------------
 bool Container::Delete(udword entry)
@@ -274,7 +274,7 @@ bool Container::Delete(udword entry)
 /**
  * Deletes an entry, preserving the insertion order. If the
  * container contains such an entry, it's removed.
- * \param    entry		[in] the value to delete.
+ * \param    entry              [in] the value to delete.
  * \return   true if the value has been found in the container, else false.
  * \warning  This method is arbitrary slow (O(n)) and should be used carefully.
  */
@@ -302,9 +302,9 @@ bool Container::DeleteKeepingOrder(udword entry)
 //----------------------------------------------------------------------
 /**
  * Gets the next entry, starting from input one.
- * \param  entry	[in/out] in: the entry to look for; out: the next entry
- * \param  find_mode	[in]     wrap/clamp
- * \return	Self-Reference
+ * \param  entry        [in/out] in: the entry to look for; out: the next entry
+ * \param  find_mode    [in]     wrap/clamp
+ * \return      Self-Reference
  */
 //----------------------------------------------------------------------
 Container& Container::FindNext(udword& entry, FindMode find_mode)
@@ -314,7 +314,7 @@ Container& Container::FindNext(udword& entry, FindMode find_mode)
     {
       Location++;
       if(Location==mCurNbEntries)
-	Location = find_mode==FIND_WRAP ? 0 : mCurNbEntries-1;
+        Location = find_mode==FIND_WRAP ? 0 : mCurNbEntries-1;
       entry = mEntries[Location];
     }
   return *this;
@@ -323,9 +323,9 @@ Container& Container::FindNext(udword& entry, FindMode find_mode)
 //----------------------------------------------------------------------
 /**
  * Gets the previous entry, starting from input one.
- * \param  entry	[in/out] in: the entry to look for; out: the prev entry
- * \param  find_mode	[in]     wrap/clamp
- * \return	Self-Reference
+ * \param  entry        [in/out] in: the entry to look for; out: the prev entry
+ * \param  find_mode    [in]     wrap/clamp
+ * \return      Self-Reference
  */
 //----------------------------------------------------------------------
 Container& Container::FindPrev(udword& entry, FindMode find_mode)
@@ -335,7 +335,7 @@ Container& Container::FindPrev(udword& entry, FindMode find_mode)
     {
       Location--;
       if(Location==0xffffffff)
-	Location = find_mode==FIND_WRAP ? mCurNbEntries-1 : 0;
+        Location = find_mode==FIND_WRAP ? mCurNbEntries-1 : 0;
       entry = mEntries[Location];
     }
   return *this;
@@ -343,8 +343,8 @@ Container& Container::FindPrev(udword& entry, FindMode find_mode)
 
 //----------------------------------------------------------------------
 /**
- *	Gets the ram used by the container.
- *	\return		the ram used in bytes.
+ *      Gets the ram used by the container.
+ *      \return         the ram used in bytes.
  */
 //----------------------------------------------------------------------
 udword Container::GetUsedRam() const

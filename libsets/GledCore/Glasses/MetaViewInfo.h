@@ -16,10 +16,10 @@ private:
   void _init();
 
 protected:
-  Int_t		mW;        // X{GS} 7 Value(-range=>[1,256,1], -join=>1)
-  Int_t		mH;        // X{GS} 7 Value(-range=>[1,256,1])
+  Int_t         mW;        // X{GS} 7 Value(-range=>[1,256,1], -join=>1)
+  Int_t         mH;        // X{GS} 7 Value(-range=>[1,256,1])
 
-  Bool_t	bExpertP;  // X{GS} 7 Bool()
+  Bool_t        bExpertP;  // X{GS} 7 Bool()
 
 public:
   MetaViewInfo(const Text_t* n="MetaViewInfo", const Text_t* t=0) :

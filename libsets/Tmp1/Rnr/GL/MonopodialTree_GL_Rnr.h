@@ -16,7 +16,7 @@ private:
   void _init();
 
 protected:
-  MonopodialTree*	mMonopodialTree;
+  MonopodialTree*       mMonopodialTree;
 
 public:
   MonopodialTree_GL_Rnr(MonopodialTree* idol);

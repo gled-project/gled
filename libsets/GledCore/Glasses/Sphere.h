@@ -16,7 +16,7 @@ class Sphere : public ZNode
 
 protected:
   Float_t       mRadius;        // X{GS}   7 Value(-range=>[0,1000,1,1000])
-  Int_t	        mLOD;           // X{GS}   7 Value(-range=>[1,100,1,1], -join=>1)
+  Int_t         mLOD;           // X{GS}   7 Value(-range=>[1,100,1,1], -join=>1)
   ZColor        mColor;         // X{PRGS} 7 ColorButt()
 
   void _init();

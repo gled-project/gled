@@ -67,7 +67,7 @@ Float_t Spheror::Foon(const TVectorF& x)
   for(Int_t f=0; f<mNV-1; f++, i+=3) {
     Int_t j = i+3;
     for(Int_t g=f+1; g<mNV; g++, j+=3) {
-#define SQR(a)	((a) * (a))
+#define SQR(a)  ((a) * (a))
       Float_t drs = SQR(v(i)-v(j)) + SQR(v(i+1u)-v(j+1u)) + SQR(v(i+2u)-v(j+2u));
 #undef SQR
       if(drs<1e-14) drs = 1e-14;

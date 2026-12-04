@@ -52,21 +52,21 @@ void std_auth()
   setup_guest_handling(sun_queen);
 
   CREATE_GLASS(eyed_saturns, ZHashList, sun_queen,
-	       "EyedSaturns", "Saturns that accept Eye connections");
+               "EyedSaturns", "Saturns that accept Eye connections");
   idlists->Add(eyed_saturns);
   eyed_saturns->Add(ids->FindLensByPath("sun.absolute"));
   eyed_saturns->Add(ids->FindLensByPath("saturn"));
   eyed_saturns->Add(ids->FindLensByPath("venus"));
 
   CREATE_GLASS(mooned_saturns, ZHashList, sun_queen,
-	       "MoonedSaturns", "Saturns that accept Moon connections");
+               "MoonedSaturns", "Saturns that accept Moon connections");
   idlists->Add(mooned_saturns);
   mooned_saturns->Add(ids->FindLensByPath("sun.absolute"));
   mooned_saturns->Add(ids->FindLensByPath("saturn"));
   mooned_saturns->Add(ids->FindLensByPath("neptune"));
 
   ZNameMap* filt = dynamic_cast<ZNameMap*>(
-	             sun_queen->FindLensByPath("Auth/Filters"));
+                     sun_queen->FindLensByPath("Auth/Filters"));
   if(filt == 0) {
     printf("std_auth: can not retrieve Auth/Filters directory\n");
     return;
@@ -78,13 +78,13 @@ void std_auth()
   sq_guard->SetFilters(sq_guard_filters);
   {
     CREATE_ADD_GLASS(f, ZMethodTagPreFilter, sq_guard_filters,
-		     "ID_Management", "Allow identity attachment/detachment");
+                     "ID_Management", "Allow identity attachment/detachment");
     f->SetMapNoneTo(ZMirFilter::R_Allow);
     f->SetTags("SunQueen::ID_Management");
   }
   {
     CREATE_ADD_GLASS(f, ZMethodTagPreFilter, sq_guard_filters,
-		     "SaturnConnections", "Allow Moon attachment/detachment");
+                     "SaturnConnections", "Allow Moon attachment/detachment");
     f->SetTags("SunQueen::SaturnConnections");
     CREATE_GLASS(ff, ZIdentityListFilter, sun_queen, "AllowMoonedSaturns", 0);
     f->SetFilter(ff);
@@ -92,7 +92,7 @@ void std_auth()
   }
   {
     CREATE_ADD_GLASS(f, ZMethodTagPreFilter, sq_guard_filters,
-		     "EyeConnections", "Allow Eye attachment/detachment");
+                     "EyeConnections", "Allow Eye attachment/detachment");
     f->SetTags("SunQueen::EyeConnections");
 
     CREATE_GLASS(ff, ZIdentityListFilter, sun_queen, "AllowEyedSaturns", 0);

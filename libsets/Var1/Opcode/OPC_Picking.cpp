@@ -1,17 +1,17 @@
 //----------------------------------------------------------------------
 /*
- *	OPCODE - Optimized Collision Detection
- *	Copyright (C) 2001 Pierre Terdiman
- *	Homepage: http://www.codercorner.com/Opcode.htm
+ *      OPCODE - Optimized Collision Detection
+ *      Copyright (C) 2001 Pierre Terdiman
+ *      Homepage: http://www.codercorner.com/Opcode.htm
  */
 //----------------------------------------------------------------------
 
 //----------------------------------------------------------------------
 /**
- *	Contains code to perform "picking".
- *	\file		OPC_Picking.cpp
- *	\author		Pierre Terdiman
- *	\date		March, 20, 2001
+ *      Contains code to perform "picking".
+ *      \file           OPC_Picking.cpp
+ *      \author         Pierre Terdiman
+ *      \date           March, 20, 2001
  */
 //----------------------------------------------------------------------
 
@@ -56,7 +56,7 @@ bool Opcode::SetupClosestHit(RayCollider& collider, CollisionFace& closest_conta
     static void ClosestContact(const CollisionFace& hit, void* user_data)
     {
       CollisionFace* CF = (CollisionFace*)user_data;
-      if(hit.mDistance<CF->mDistance)	*CF = hit;
+      if(hit.mDistance<CF->mDistance)   *CF = hit;
     }
   };
 
@@ -91,12 +91,12 @@ bool Opcode::Picking(CollisionFace& picked_face, const Ray& world_ray,
   {
     struct CullData
     {
-      CollisionFace*		Closest;
-      float			MinLimit;
-      CullModeCallback		Callback;
-      void*			UserData;
-      Point			ViewPoint;
-      const MeshInterface*	IMesh;
+      CollisionFace*            Closest;
+      float                     MinLimit;
+      CullModeCallback          Callback;
+      void*                     UserData;
+      Point                     ViewPoint;
+      const MeshInterface*      IMesh;
     };
 
     // Called for each stabbed face
@@ -112,7 +112,7 @@ bool Opcode::Picking(CollisionFace& picked_face, const Ray& world_ray,
       // plane (or straddles it). If we keep the face nonetheless, the
       // user can select an object that he may not even be able to
       // see, which is very annoying.
-      if(hit.mDistance<=Data->MinLimit)	return;
+      if(hit.mDistance<=Data->MinLimit) return;
 
       // This is the index of currently stabbed triangle.
       udword StabbedFaceIndex = hit.mFaceID;
@@ -131,11 +131,11 @@ bool Opcode::Picking(CollisionFace& picked_face, const Ray& world_ray,
           Data->IMesh->GetTriangle(VP, StabbedFaceIndex);
           if(VP.BackfaceCulling(Data->ViewPoint))
             {
-              if(CM==CULLMODE_CW)	KeepIt = false;
+              if(CM==CULLMODE_CW)       KeepIt = false;
             }
           else
             {
-              if(CM==CULLMODE_CCW)	KeepIt = false;
+              if(CM==CULLMODE_CCW)      KeepIt = false;
             }
         }
 
@@ -146,22 +146,22 @@ bool Opcode::Picking(CollisionFace& picked_face, const Ray& world_ray,
   RayCollider RC;
   RC.SetMaxDist(max_dist);
   RC.SetTemporalCoherence(false);
-  RC.SetCulling(false);		// We need all faces since some of them can be double-sided
+  RC.SetCulling(false);         // We need all faces since some of them can be double-sided
   RC.SetFirstContact(false);
   RC.SetHitCallback(Local::RenderCullingCallback);
 
-  picked_face.mFaceID	= OPC_INVALID_ID;
-  picked_face.mDistance	= MAX_FLOAT;
-  picked_face.mU	= 0.0f;
-  picked_face.mV	= 0.0f;
+  picked_face.mFaceID   = OPC_INVALID_ID;
+  picked_face.mDistance = MAX_FLOAT;
+  picked_face.mU        = 0.0f;
+  picked_face.mV        = 0.0f;
 
   Local::CullData Data;
-  Data.Closest		= &picked_face;
-  Data.MinLimit		= min_dist;
-  Data.Callback		= callback;
-  Data.UserData		= user_data;
-  Data.ViewPoint	= view_point;
-  Data.IMesh		= model.GetMeshInterface();
+  Data.Closest          = &picked_face;
+  Data.MinLimit         = min_dist;
+  Data.Callback         = callback;
+  Data.UserData         = user_data;
+  Data.ViewPoint        = view_point;
+  Data.IMesh            = model.GetMeshInterface();
 
   if(world)
     {

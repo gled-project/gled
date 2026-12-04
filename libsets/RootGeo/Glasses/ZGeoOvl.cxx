@@ -64,6 +64,6 @@ void ZGeoOvl::DumpOvl()
     nn2 = n2->GetName();
   }
   printf("Extr:%d IsShown:%d Node1:%s Node2:%s Mother:%s %f\n",
-	 mIsExtr ? 1:0, GetRnrSelf(), nn1, nn2, GetParent()->GetTitle(),
-	 mOverlap);
+         mIsExtr ? 1:0, GetRnrSelf(), nn1, nn2, GetParent()->GetTitle(),
+         mOverlap);
 }

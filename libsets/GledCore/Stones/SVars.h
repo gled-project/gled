@@ -298,8 +298,8 @@ public:
       IV::DeltaMaxPositive(dt);
       if (MMV::mVal > mDesire)
       {
-	MMV::mVal = mDesire;
-	bDesireSatisfied = true;
+        MMV::mVal = mDesire;
+        bDesireSatisfied = true;
       }
     }
     else if (MMV::mVal > mDesire)
@@ -307,8 +307,8 @@ public:
       IV::DeltaMaxNegative(dt);
       if (MMV::mVal < mDesire)
       {
-	MMV::mVal = mDesire;
-	bDesireSatisfied = true;
+        MMV::mVal = mDesire;
+        bDesireSatisfied = true;
       }
     }
     else
@@ -320,7 +320,7 @@ public:
   void Print() const
   {
     printf("%f -> %f [%f, %f; %f, %f]\n", MMV::mVal, mDesire,
-	   MMV::mMin, MMV::mMax, IV::mDeltaInc, IV::mDeltaDec); 
+           MMV::mMin, MMV::mMax, IV::mDeltaInc, IV::mDeltaDec); 
   }
 
   ClassDefNV(SDesireVar, 1);

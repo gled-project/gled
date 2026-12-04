@@ -16,7 +16,7 @@ private:
   void _init();
 
 protected:
-  @CLASS@*	m@CLASS@;
+  @CLASS@*      m@CLASS@;
 
 public:
   @CLASS@_GL_Rnr(@CLASS@* idol);

@@ -23,7 +23,7 @@ void ZGlBlending_GL_Rnr::PreDraw(RnrDriver* rd)
   PARENT::PreDraw(rd);
   glPushAttrib(GL_COLOR_BUFFER_BIT | GL_POINT_BIT |
                GL_LINE_BIT         | GL_FOG_BIT   |
-	       GL_DEPTH_BUFFER_BIT);
+               GL_DEPTH_BUFFER_BIT);
   SetupGL(rd);
 }
 

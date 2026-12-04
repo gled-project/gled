@@ -16,7 +16,7 @@ private:
   void _init();
 
 protected:
-  GrowingPanicle*	mGrowingPanicle;
+  GrowingPanicle*       mGrowingPanicle;
   virtual void DrawSymbol(Turtle& turtle, GrowingPlant::Segment& p);
   virtual void DrawStep(Turtle& turtle, GrowingPlant::Segment& p);
   

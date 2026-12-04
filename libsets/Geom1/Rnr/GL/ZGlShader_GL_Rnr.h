@@ -16,10 +16,10 @@ private:
   void _init();
 
 protected:
-  ZGlShader*	mZGlShader;
+  ZGlShader*    mZGlShader;
 
   Bool_t        bRecompile;
-  GLuint	mShaderID;
+  GLuint        mShaderID;
 
 public:
   ZGlShader_GL_Rnr(ZGlShader* idol);

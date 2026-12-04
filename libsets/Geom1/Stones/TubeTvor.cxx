@@ -8,7 +8,7 @@ using namespace gled;
 
 
 TubeTvor::TubeTvor() : mV(0), mN(0), mC(0), mT(0),
-		       bColP(false), bTexP(false)
+                       bColP(false), bTexP(false)
 {}
 
 TubeTvor::~TubeTvor()
@@ -17,7 +17,7 @@ TubeTvor::~TubeTvor()
 }
 
 void TubeTvor::Init(Int_t npoles, Int_t nrings, Int_t nphi,
-		    Bool_t colp, Bool_t texp)
+                    Bool_t colp, Bool_t texp)
 {
   delete [] mV; delete [] mN; delete [] mC; delete [] mT;
   bColP = colp;

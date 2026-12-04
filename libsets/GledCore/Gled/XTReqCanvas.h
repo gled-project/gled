@@ -28,8 +28,8 @@ public:
   TCanvas *fCanvas;
 
   XTReqCanvas(const char* name ="Gled Canvas",
-	      const char* title="Default Gled Canvas",
-	      int w=640, int h=480, int npx=1, int npy=1) :
+              const char* title="Default Gled Canvas",
+              int w=640, int h=480, int npx=1, int npy=1) :
     TRootXTReq("XTReqCanvas"),
     fName(name), fTitle(title),
     fW(w), fH(h), fNPx(npx), fNPy(npy),
@@ -38,8 +38,8 @@ public:
   virtual ~XTReqCanvas() {}
 
   static TCanvas* Request(const char* name ="Gled Canvas",
-			  const char* title="Default Gled Canvas",
-			  int w=640, int h=480, int npx=1, int npy=1);
+                          const char* title="Default Gled Canvas",
+                          int w=640, int h=480, int npx=1, int npy=1);
 };
 
 

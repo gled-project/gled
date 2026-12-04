@@ -252,7 +252,7 @@ FTW_Ant* FTW::NameButton::get_ant()
 }
 
 void FTW::NameButton::set_nests_info_bar(FTW_Leaf* leaf, FTW_Ant* ant,
-					 const char* prefix)
+                                         const char* prefix)
 {
   if(leaf->fImg == 0) {
     leaf->GetNest()->SetInfoBar("<null> (list element not set)");
@@ -262,9 +262,9 @@ void FTW::NameButton::set_nests_info_bar(FTW_Leaf* leaf, FTW_Ant* ant,
   ZGlass* lens = leaf->fImg->fLens;
   if(ant == 0) {
     leaf->GetNest()->SetInfoBar(GForm("%s%s (\"%s\",\"%s\")",
-				      prefix,
-				      ci->fName.Data(),
-				      lens->GetName(), lens->GetTitle()));
+                                      prefix,
+                                      ci->fName.Data(),
+                                      lens->GetName(), lens->GetTitle()));
   } else {
     const char *glass = "<null>", *name = "", *title = "";
     if (ant->IsSet()) {
@@ -273,12 +273,12 @@ void FTW::NameButton::set_nests_info_bar(FTW_Leaf* leaf, FTW_Ant* ant,
       title = ant->fToGlass->GetTitle();
     }
     leaf->GetNest()->SetInfoBar(GForm("%s%s (\"%s\") [%s %s] -> %s (\"%s\",\"%s\")",
-				      prefix,
-				      ci->fName.Data(),
-				      lens->GetName(),
-				      ant->GetLinkInfo()->fType.Data(),
-				      ant->GetLinkInfo()->fName.Data(),
-				      glass, name, title));
+                                      prefix,
+                                      ci->fName.Data(),
+                                      lens->GetName(),
+                                      ant->GetLinkInfo()->fType.Data(),
+                                      ant->GetLinkInfo()->fName.Data(),
+                                      glass, name, title));
   }
 
 }
@@ -324,7 +324,7 @@ int FTW::NameButton::handle(int ev)
       FTW_Shell *shell = leaf->GetNest()->GetShell();
       Locator loc(leaf->GetNest(), leaf, ant);
       if(loc.get_image() != 0)
-	shell->FullMenu(loc.get_image(), Fl::event_x(), Fl::event_y());
+        shell->FullMenu(loc.get_image(), Fl::event_x(), Fl::event_y());
       return 1;
     }
     } // end switch
@@ -337,18 +337,18 @@ int FTW::NameButton::handle(int ev)
     Locator loc(leaf->GetNest(), leaf, ant);
     if(Fl::event_state(FL_BUTTON1)) {
       if(Fl::event_inside(this)) {
-	dx = abs(Fl::event_x() - x); y = abs(Fl::event_y() - y);
-	if(dx > w()/7) labelcolor(fl_color_cube(0,0,2));
-	else	     labelcolor(fl_color_cube(2,0,0));
-	value(1);
+        dx = abs(Fl::event_x() - x); y = abs(Fl::event_y() - y);
+        if(dx > w()/7) labelcolor(fl_color_cube(0,0,2));
+        else         labelcolor(fl_color_cube(2,0,0));
+        value(1);
       } else {
-	// we have just left the widget ... initiate dnd
-	const char* text = GForm("%u", loc.get_contents());
+        // we have just left the widget ... initiate dnd
+        const char* text = GForm("%u", loc.get_contents());
         leaf->GetNest()->GetShell()->X_SetSource(loc.get_image());
         Fl::copy(text, strlen(text), 0);
         Fl::dnd();
-	labelcolor(loc.get_image() ? FL_BLACK : FL_DARK_RED);
-	value(0);
+        labelcolor(loc.get_image() ? FL_BLACK : FL_DARK_RED);
+        value(0);
       }
     } else {
       labelcolor(loc.get_image() ? FL_BLACK : FL_DARK_RED);
@@ -362,13 +362,13 @@ int FTW::NameButton::handle(int ev)
     Locator loc(leaf->GetNest(), leaf, ant);
     if(Fl::event_button() == 1 && Fl::event_inside(this)) {
       if(Fl::event_clicks() == 1 && loc.get_glass() != 0) {
-	FTW_Shell *shell = leaf->GetNest()->GetShell();
+        FTW_Shell *shell = leaf->GetNest()->GetShell();
         shell->SpawnMTW_View(loc.get_image(), true, true);
         leaf->GetNest()->RefPoint().revert();
         Fl::event_clicks(0);
       } else {
-	if(dx > w()/7) leaf->GetNest()->RefMark().set(leaf, ant);
-	else	       leaf->GetNest()->RefPoint().set(leaf, ant);
+        if(dx > w()/7) leaf->GetNest()->RefMark().set(leaf, ant);
+        else           leaf->GetNest()->RefPoint().set(leaf, ant);
       }
     }
     labelcolor(loc.get_image() ? FL_BLACK : FL_DARK_RED);
@@ -402,7 +402,7 @@ int FTW::NameButton::handle(int ev)
         shell->X_Add(me);
       } else {
         if(shell->GetSource()->has_contents())
-	  shell->X_SetLinkOrElement(me);
+          shell->X_SetLinkOrElement(me);
         else
           shell->X_ClearLinkOrElement(me);
       }
@@ -585,9 +585,9 @@ namespace {
 
     std::map<CID_t, TString> res;
     for(GNS::hCid2pCI_i j = lsi->Cid2CInfo.begin();
-	j != lsi->Cid2CInfo.end(); ++j)
+        j != lsi->Cid2CInfo.end(); ++j)
       {
-	res[j->second->fFid.fCid] = j->second->fName;
+        res[j->second->fFid.fCid] = j->second->fName;
       }
 
     Fl_Menu_Button menu(Fl::event_x(), Fl::event_y(), 0, 0, 0);
@@ -1021,7 +1021,7 @@ void FTW::Source_Selector::fix_MIR_beta(std::unique_ptr<ZMIR>& mir)
       throw(_eh + "target has no Queen");
 
     ZMIR *m = q->S_InstantiateWAttach(wInst_Sel->get_lid(),
-				      wInst_Sel->get_cid());
+                                      wInst_Sel->get_cid());
     m->ChainMIR(mir.get());
     mir.reset(m);
 

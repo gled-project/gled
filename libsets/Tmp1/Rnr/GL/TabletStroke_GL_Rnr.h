@@ -19,7 +19,7 @@ private:
   void _init();
 
 protected:
-  TabletStroke*	mTabletStroke;
+  TabletStroke* mTabletStroke;
 
   RnrModStoreT<TabletRnrMod> mTabletRMS;
 

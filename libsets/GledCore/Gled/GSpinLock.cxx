@@ -44,9 +44,9 @@ GSpinLock::Lock_e GSpinLock::Lock()
 #else
   int ret = pthread_spin_lock(&mSpinLock);
   switch (ret) {
-  case 0:	return ok;
-  case EDEADLK:	return deadlock;
-  default:	return bad_init;
+  case 0:       return ok;
+  case EDEADLK: return deadlock;
+  default:      return bad_init;
   }
 #endif
 }
@@ -58,9 +58,9 @@ GSpinLock::Lock_e GSpinLock::TryLock()
 #else
   int ret = pthread_spin_trylock(&mSpinLock);
   switch (ret) {
-  case 0:	return ok;
-  case EBUSY:	return busy;
-  default:	return bad_init;
+  case 0:       return ok;
+  case EBUSY:   return busy;
+  default:      return bad_init;
   }
 #endif
 }
@@ -73,9 +73,9 @@ GSpinLock::Lock_e GSpinLock::Unlock()
 #else
   int ret = pthread_spin_unlock(&mSpinLock);
   switch(ret) {
-  case 0:	return ok;
-  case EPERM:	return perm_fail;
-  default:	return bad_init;
+  case 0:       return ok;
+  case EPERM:   return perm_fail;
+  default:      return bad_init;
   }
 #endif
 }

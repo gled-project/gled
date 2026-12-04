@@ -19,7 +19,7 @@ class ZGlass;
 class GMutex
 {
 protected:
-  pthread_mutex_t	mMut;	// X{P}
+  pthread_mutex_t       mMut;   // X{P}
 
 public:
   enum Init_e { fast, recursive, error_checking };

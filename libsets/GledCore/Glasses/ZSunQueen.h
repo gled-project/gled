@@ -24,10 +24,10 @@ private:
   void _init();
 
 protected:
-  ZLink<SaturnInfo>		mSunInfo;       // X{gS} L{}
+  ZLink<SaturnInfo>             mSunInfo;       // X{gS} L{}
 
-  ZLink<ZIdentity>		mSaturnGuestId; // X{gS} L{}
-  ZLink<ZIdentity>		mEyeGuestId;    // X{gS} L{}
+  ZLink<ZIdentity>              mSaturnGuestId; // X{gS} L{}
+  ZLink<ZIdentity>              mEyeGuestId;    // X{gS} L{}
 
   virtual ID_t incarnate_moon(SaturnInfo* parent, SaturnInfo* moon);
   virtual ID_t incarnate_eye(SaturnInfo* parent, EyeInfo* eye);
@@ -52,7 +52,7 @@ public:
   virtual void IncarnateMoon(SaturnInfo* parent); // X{E} C{1}
   virtual void IncarnateEye(SaturnInfo* parent);  // X{E} C{1}
   virtual void CremateMoon(SaturnInfo* moon);     // X{E} C{1} T{SunQueen::SaturnConnections}
-  virtual void CremateEye(EyeInfo* eye);	  // X{E} C{1} T{SunQueen::EyeConnections}
+  virtual void CremateEye(EyeInfo* eye);          // X{E} C{1} T{SunQueen::EyeConnections}
 
 
   /****************************************/
@@ -64,25 +64,25 @@ public:
 private:
 
   struct NCMData { // New Connection Master
-    ZMirEmittingEntity*	fNewMEE;
-    SaturnInfo*		fRequestor;
+    ZMirEmittingEntity* fNewMEE;
+    SaturnInfo*         fRequestor;
 
     NCMData(ZMirEmittingEntity* nmee, SaturnInfo* req) :
       fNewMEE(nmee), fRequestor(req) {}
   };
 
   struct NCSData { // New Connection Slave
-    GCondition* 	fCond;
-    ConnReqResult_e	fState;
-    ID_t		fMeeID;
+    GCondition*         fCond;
+    ConnReqResult_e     fState;
+    ID_t                fMeeID;
 
     NCSData(GCondition* c, ConnReqResult_e s=CRR_ReqAuth) :
       fCond(c), fState(s), fMeeID(0) {}
 
   };
 
-  ZMES_map<NCMData>	mNCMasterData;	//! Only needed on SunAbsolute
-  ZMES_map<NCSData>	mNCSlaveData;	//! Needed on all Saturns
+  ZMES_map<NCMData>     mNCMasterData;  //! Only needed on SunAbsolute
+  ZMES_map<NCSData>     mNCSlaveData;   //! Needed on all Saturns
 
 protected:
 
@@ -107,7 +107,7 @@ protected:
 public:
   // Authentication protocol
   static void HandleClientSideAuthentication(TSocket* socket, UInt_t conn_id,
-					     TString& identity);
+                                             TString& identity);
 
 #include "ZSunQueen.h7"
   ClassDef(ZSunQueen, 1); // The first queen of the Sun Absolute; handles authentication, identities and MEEs

@@ -12,7 +12,7 @@ namespace gled {
 
 class Fl_PhonyEnum : public Fl_Choice {
 protected:
-  std::map<int,int>	mVal2Idx;
+  std::map<int,int>     mVal2Idx;
   bool bOwnMap;
   int  mTrueVal; // X{gs}
   int  mHiIdx;

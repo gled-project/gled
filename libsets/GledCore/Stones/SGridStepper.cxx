@@ -84,7 +84,7 @@ bool SGridStepper::Step()
     if(*ns[1] >= *ls[1]) {
       *ns[1] = 0; (*ns[2])++;
       if(*ns[2] >= *ls[2]) {
-	return false;
+        return false;
       }
     }
   }

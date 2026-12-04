@@ -44,8 +44,8 @@ public:
     const TString& ref_label() const { return fLabel; }
   };
 
-  typedef std::list<ElRep>		lElRep_t;
-  typedef std::list<ElRep>::iterator	lElRep_i;
+  typedef std::list<ElRep>              lElRep_t;
+  typedef std::list<ElRep>::iterator    lElRep_i;
 
   // Three types of *unique* element identification.
   // Each sub-class must support *exactly* one method.
@@ -84,9 +84,9 @@ public:
     virtual bool step() {
       if(m_iter == m_end) return false;
       if(m_first_p)
-	m_first_p = false;
+        m_first_p = false;
       else
-	++m_iter;
+        ++m_iter;
       return (m_iter != m_end);
     }
     virtual ZGlass* lens()  { return m_iter.lens();  }
@@ -125,7 +125,7 @@ public:
     }
     bool step() {
       do {
-	if(! m_stepper_imp->step()) return false;
+        if(! m_stepper_imp->step()) return false;
       } while(! is_ok());
       return true;
     }
@@ -143,12 +143,12 @@ private:
   void _init();
 
 protected:
-  LID_t			mLid;		//  X{GS} 7 Value(-width=>4, -join=>1)
-  CID_t			mCid;		//  X{GS} 7 Value(-width=>4, -join=>1)
-  Int_t			mSize;		//  X{G}  7 ValOut(-width=>5)
+  LID_t                 mLid;           //  X{GS} 7 Value(-width=>4, -join=>1)
+  CID_t                 mCid;           //  X{GS} 7 Value(-width=>4, -join=>1)
+  Int_t                 mSize;          //  X{G}  7 ValOut(-width=>5)
 
-  TimeStamp_t		mListTimeStamp; //! X{GS}
-  GMutex	 	mListMutex;   	//! X{r}
+  TimeStamp_t           mListTimeStamp; //! X{GS}
+  GMutex                mListMutex;     //! X{r}
 
   // ZGlass reference management, extensions for lists.
 

@@ -13,7 +13,7 @@ namespace gled {
 class WSSeed_GL_Rnr : public ZNode_GL_Rnr
 {
 protected:
-  WSSeed*	mWSSeed;
+  WSSeed*       mWSSeed;
 
   void vert(WSPoint* f, Float_t t);
 

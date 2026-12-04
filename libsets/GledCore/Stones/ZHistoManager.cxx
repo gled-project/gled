@@ -10,7 +10,7 @@ using namespace gled;
 
 
 ZHistoManager::ZHistoManager(const char* fname, Option_t* option,
-			     const char* ftitle, Int_t compress) :
+                             const char* ftitle, Int_t compress) :
   TFile(fname, option, ftitle, compress)
 {}
 

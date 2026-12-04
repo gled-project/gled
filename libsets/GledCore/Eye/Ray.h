@@ -63,26 +63,26 @@ public:
   };
 
 protected:
-  TBuffer*	mCustomBuffer;
+  TBuffer*      mCustomBuffer;
   GMutex        mLock;
   Int_t         mRefCnt;
 
 public:
-  UChar_t	fRQN;		// ray quantum number
-  UChar_t	fEyeBits;
-  UChar_t	fRayBits;	//
-  TimeStamp_t	fStamp;		// timestamp of alpaha
-  FID_t		fFID;		// libset/glass of origin
+  UChar_t       fRQN;           // ray quantum number
+  UChar_t       fEyeBits;
+  UChar_t       fRayBits;       //
+  TimeStamp_t   fStamp;         // timestamp of alpaha
+  FID_t         fFID;           // libset/glass of origin
 
-  ZGlass*	fAlpha;
+  ZGlass*       fAlpha;
 
   // Optional part
-  ZGlass*	fBeta;
-  ZGlass*	fGamma;
-  Int_t		fBetaId;
-  Int_t		fGammaId;
-  TString	fBetaLabel;
-  TString      	fGammaLabel;
+  ZGlass*       fBeta;
+  ZGlass*       fGamma;
+  Int_t         fBetaId;
+  Int_t         fGammaId;
+  TString       fBetaLabel;
+  TString       fGammaLabel;
 
   //----------------------------------------------------------------------
 

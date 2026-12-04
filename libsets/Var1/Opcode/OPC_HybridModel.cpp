@@ -1,100 +1,100 @@
 //----------------------------------------------------------------------
 /*
- *	OPCODE - Optimized Collision Detection
- *	Copyright (C) 2001 Pierre Terdiman
- *	Homepage: http://www.codercorner.com/Opcode.htm
+ *      OPCODE - Optimized Collision Detection
+ *      Copyright (C) 2001 Pierre Terdiman
+ *      Homepage: http://www.codercorner.com/Opcode.htm
  */
 //----------------------------------------------------------------------
 
 //----------------------------------------------------------------------
 /**
- *	Contains code for hybrid models.
- *	\file		OPC_HybridModel.cpp
- *	\author		Pierre Terdiman
- *	\date		May, 18, 2003
+ *      Contains code for hybrid models.
+ *      \file           OPC_HybridModel.cpp
+ *      \author         Pierre Terdiman
+ *      \date           May, 18, 2003
  */
 //----------------------------------------------------------------------
 
 //----------------------------------------------------------------------
 /**
- *	An hybrid collision model.
- *	
- *	The problem :
- *	
- *	Opcode really shines for mesh-mesh collision, especially when
- *	meshes are deeply overlapping (it typically outperforms RAPID
- *	in those cases).
- *	
- *	Unfortunately this is not the typical scenario in games.
- *	
- *	For close-proximity cases, especially for volume-mesh queries,
- *	it's relatively easy to run faster than Opcode, that suffers
- *	from a relatively high setup time.
- *	
- *	In particular, Opcode's "vanilla" trees in those cases -can-
- *	run faster. They can also use -less- memory than the optimized
- *	ones, when you let the system stop at ~10 triangles / leaf for
- *	example (i.e. when you don't use "complete" trees). However,
- *	those trees tend to fragment memory quite a lot, increasing
- *	cache misses : since they're not "complete", we can't predict
- *	the final number of nodes and we have to allocate nodes
- *	on-the-fly. For the same reasons we can't use Opcode's
- *	"optimized" trees here, since they rely on a known layout to
- *	perform the "optimization".
- *	
- *	Hybrid trees :
- *	
- *	Hybrid trees try to combine best of both worlds :
- *	
- *	- they use a maximum limit of 16 triangles/leaf. "16" is used
- *	so that we'll be able to save the number of triangles using 4
- *	bits only.
- *	
- *	- they're still "complete" trees thanks to a two-passes
- *	building phase. First we create a "vanilla" AABB-tree with
- *	Opcode, limited to 16 triangles/leaf. Then we create a
- *	*second* vanilla tree, this time using the leaves of the first
- *	one. The trick is : this second tree is now "complete"... so
- *	we can further transform it into an Opcode's optimized tree.
- *	
- *	- then we run the collision queries on that standard Opcode
- *	tree. The only difference is that leaf nodes contain indices
- *	to leaf nodes of another tree. Also, we have to skip all
- *	primitive tests in Opcode optimized trees, since our leaves
- *	don't contain triangles anymore.
- *	
- *	- finally, for each collided leaf, we simply loop through 16
- *	triangles max, and collide them with the bounding volume used
- *	in the query (we only support volume-vs-mesh queries here, not
- *	mesh-vs-mesh)
- *	
- *	All of that is wrapped in this "hybrid model" that contains
- *	the minimal data required for this to work.  It's a mix
- *	between old "vanilla" trees, and old "optimized" trees.
+ *      An hybrid collision model.
+ *      
+ *      The problem :
+ *      
+ *      Opcode really shines for mesh-mesh collision, especially when
+ *      meshes are deeply overlapping (it typically outperforms RAPID
+ *      in those cases).
+ *      
+ *      Unfortunately this is not the typical scenario in games.
+ *      
+ *      For close-proximity cases, especially for volume-mesh queries,
+ *      it's relatively easy to run faster than Opcode, that suffers
+ *      from a relatively high setup time.
+ *      
+ *      In particular, Opcode's "vanilla" trees in those cases -can-
+ *      run faster. They can also use -less- memory than the optimized
+ *      ones, when you let the system stop at ~10 triangles / leaf for
+ *      example (i.e. when you don't use "complete" trees). However,
+ *      those trees tend to fragment memory quite a lot, increasing
+ *      cache misses : since they're not "complete", we can't predict
+ *      the final number of nodes and we have to allocate nodes
+ *      on-the-fly. For the same reasons we can't use Opcode's
+ *      "optimized" trees here, since they rely on a known layout to
+ *      perform the "optimization".
+ *      
+ *      Hybrid trees :
+ *      
+ *      Hybrid trees try to combine best of both worlds :
+ *      
+ *      - they use a maximum limit of 16 triangles/leaf. "16" is used
+ *      so that we'll be able to save the number of triangles using 4
+ *      bits only.
+ *      
+ *      - they're still "complete" trees thanks to a two-passes
+ *      building phase. First we create a "vanilla" AABB-tree with
+ *      Opcode, limited to 16 triangles/leaf. Then we create a
+ *      *second* vanilla tree, this time using the leaves of the first
+ *      one. The trick is : this second tree is now "complete"... so
+ *      we can further transform it into an Opcode's optimized tree.
+ *      
+ *      - then we run the collision queries on that standard Opcode
+ *      tree. The only difference is that leaf nodes contain indices
+ *      to leaf nodes of another tree. Also, we have to skip all
+ *      primitive tests in Opcode optimized trees, since our leaves
+ *      don't contain triangles anymore.
+ *      
+ *      - finally, for each collided leaf, we simply loop through 16
+ *      triangles max, and collide them with the bounding volume used
+ *      in the query (we only support volume-vs-mesh queries here, not
+ *      mesh-vs-mesh)
+ *      
+ *      All of that is wrapped in this "hybrid model" that contains
+ *      the minimal data required for this to work.  It's a mix
+ *      between old "vanilla" trees, and old "optimized" trees.
  *
- *	Extra advantages:
+ *      Extra advantages:
  *
- *	- If we use them for dynamic models, we're left with a very
- *	small number of leaf nodes to refit. It might be a bit faster
- *	since we have less nodes to write back.
+ *      - If we use them for dynamic models, we're left with a very
+ *      small number of leaf nodes to refit. It might be a bit faster
+ *      since we have less nodes to write back.
  *
- *	- In rigid body simulation, using temporal coherence and
- *	sleeping objects greatly reduce the actual influence of one
- *	tree over another (i.e. the speed difference is often
- *	invisible). So memory is really the key element to consider,
- *	and in this regard hybrid trees are just better.
- *	
- *	Information to take home:
- *	- they use less ram
- *	- they're not slower (they're faster or slower depending on
- *	cases, overall there's no significant difference *as long as
- *	objects don't interpenetrate too much* - in which case
- *	Opcode's optimized trees are still notably faster)
+ *      - In rigid body simulation, using temporal coherence and
+ *      sleeping objects greatly reduce the actual influence of one
+ *      tree over another (i.e. the speed difference is often
+ *      invisible). So memory is really the key element to consider,
+ *      and in this regard hybrid trees are just better.
+ *      
+ *      Information to take home:
+ *      - they use less ram
+ *      - they're not slower (they're faster or slower depending on
+ *      cases, overall there's no significant difference *as long as
+ *      objects don't interpenetrate too much* - in which case
+ *      Opcode's optimized trees are still notably faster)
  *
- *	\class		HybridModel
- *	\author		Pierre Terdiman
- *	\version	1.3
- *	\date		May, 18, 2003
+ *      \class          HybridModel
+ *      \author         Pierre Terdiman
+ *      \version        1.3
+ *      \date           May, 18, 2003
 */
 //----------------------------------------------------------------------
 
@@ -106,19 +106,19 @@ using namespace Opcode;
 
 //----------------------------------------------------------------------
 /**
- *	Constructor.
+ *      Constructor.
  */
 //----------------------------------------------------------------------
 HybridModel::HybridModel() :
-	mNbLeaves	(0),
-	mNbPrimitives	(0),
-	mTriangles	(0),
-	mIndices	(0)
+        mNbLeaves       (0),
+        mNbPrimitives   (0),
+        mTriangles      (0),
+        mIndices        (0)
 {}
 
 //----------------------------------------------------------------------
 /**
- *	Destructor.
+ *      Destructor.
  */
 //----------------------------------------------------------------------
 HybridModel::~HybridModel()
@@ -128,7 +128,7 @@ HybridModel::~HybridModel()
 
 //----------------------------------------------------------------------
 /**
- *	Releases everything.
+ *      Releases everything.
  */
 //----------------------------------------------------------------------
 void HybridModel::Release()
@@ -136,35 +136,35 @@ void HybridModel::Release()
   ReleaseBase();
   DELETEARRAY(mIndices);
   DELETEARRAY(mTriangles);
-  mNbLeaves	= 0;
-  mNbPrimitives	= 0;
+  mNbLeaves     = 0;
+  mNbPrimitives = 0;
 }
 
 struct Internal
 {
   Internal()
   {
-    mNbLeaves	= 0;
-    mLeaves	= 0;
-    mTriangles	= 0;
-    mBase	= 0;
+    mNbLeaves   = 0;
+    mLeaves     = 0;
+    mTriangles  = 0;
+    mBase       = 0;
   }
   ~Internal()
   {
     DELETEARRAY(mLeaves);
   }
 
-  udword		mNbLeaves;
-  AABB*			mLeaves;
-  LeafTriangles*	mTriangles;
-  const udword*	        mBase;
+  udword                mNbLeaves;
+  AABB*                 mLeaves;
+  LeafTriangles*        mTriangles;
+  const udword*         mBase;
 };
 
 //----------------------------------------------------------------------
 /**
- *	Builds a collision model.
- *	\param		create		[in] model creation structure
- *	\return		true if success
+ *      Builds a collision model.
+ *      \param          create          [in] model creation structure
+ *      \return         true if success
  */
 //----------------------------------------------------------------------
 bool HybridModel::Build(const OPCODECREATE& create)
@@ -174,10 +174,10 @@ bool HybridModel::Build(const OPCODECREATE& create)
 
   // Look for degenerate faces.
   udword NbDegenerate = create.mIMesh->CheckTopology();
-  if(NbDegenerate)	printf("OPCODE WARNING: found %d degenerate faces in model! Collision might report wrong results!\n", NbDegenerate);
+  if(NbDegenerate)      printf("OPCODE WARNING: found %d degenerate faces in model! Collision might report wrong results!\n", NbDegenerate);
   // We continue nonetheless.... 
 
-  Release();	// Make sure previous tree has been discarded
+  Release();    // Make sure previous tree has been discarded
 
   // 1-1) Setup mesh interface automatically
   SetMeshInterface(create.mIMesh);
@@ -194,11 +194,11 @@ bool HybridModel::Build(const OPCODECREATE& create)
   // so we use an AABBTreeOfTrianglesBuilder.....
   {
     AABBTreeOfTrianglesBuilder TB;
-    TB.mIMesh			= create.mIMesh;
-    TB.mNbPrimitives	= create.mIMesh->GetNbTriangles();
-    TB.mSettings		= create.mSettings;
-    TB.mSettings.mLimit	= 16;	// ### Hardcoded, but maybe we could let the user choose 8 / 16 / 32 ...
-    if(!mSource->Build(&TB))	goto FreeAndExit;
+    TB.mIMesh                   = create.mIMesh;
+    TB.mNbPrimitives    = create.mIMesh->GetNbTriangles();
+    TB.mSettings                = create.mSettings;
+    TB.mSettings.mLimit = 16;   // ### Hardcoded, but maybe we could let the user choose 8 / 16 / 32 ...
+    if(!mSource->Build(&TB))    goto FreeAndExit;
   }
 
   // 2-2) Here's the trick : create *another* AABB tree using the leaves of the first one (which are boxes, this time)
@@ -238,7 +238,7 @@ bool HybridModel::Build(const OPCODECREATE& create)
   // Walk the tree & count number of leaves
   Data.mNbLeaves = 0;
   mSource->Walk(Local::CountLeaves, &Data);
-  mNbLeaves = Data.mNbLeaves;	// Keep track of it
+  mNbLeaves = Data.mNbLeaves;   // Keep track of it
 
   // Special case for 1-leaf meshes
   if(mNbLeaves==1)
@@ -249,13 +249,13 @@ bool HybridModel::Build(const OPCODECREATE& create)
     }
 
   // Allocate our structures
-  Data.mLeaves = new AABB[Data.mNbLeaves];	     CHECKALLOC(Data.mLeaves);
+  Data.mLeaves = new AABB[Data.mNbLeaves];           CHECKALLOC(Data.mLeaves);
   mTriangles   = new LeafTriangles[Data.mNbLeaves];  CHECKALLOC(mTriangles);
 
   // Walk the tree again & setup leaf data
-  Data.mTriangles	= mTriangles;
-  Data.mBase		= mSource->GetIndices();
-  Data.mNbLeaves	= 0;	// Reset for incoming walk
+  Data.mTriangles       = mTriangles;
+  Data.mBase            = mSource->GetIndices();
+  Data.mNbLeaves        = 0;    // Reset for incoming walk
   mSource->Walk(Local::SetupLeafData, &Data);
 
   // Handle source indices
@@ -286,11 +286,11 @@ bool HybridModel::Build(const OPCODECREATE& create)
   LeafTree = new AABBTree;
   CHECKALLOC(LeafTree);
   {
-    AABBTreeOfAABBsBuilder TB;	// Now using boxes !
-    TB.mSettings	= create.mSettings;
-    TB.mSettings.mLimit	= 1; // We now want a complete tree so that we can "optimize" it
-    TB.mNbPrimitives	= Data.mNbLeaves;
-    TB.mAABBArray	= Data.mLeaves;
+    AABBTreeOfAABBsBuilder TB;  // Now using boxes !
+    TB.mSettings        = create.mSettings;
+    TB.mSettings.mLimit = 1; // We now want a complete tree so that we can "optimize" it
+    TB.mNbPrimitives    = Data.mNbLeaves;
+    TB.mAABBArray       = Data.mLeaves;
     if(!LeafTree->Build(&TB)) goto FreeAndExit;
   }
 
@@ -303,7 +303,7 @@ bool HybridModel::Build(const OPCODECREATE& create)
   // Finally ok...
   Status = true;
 
-FreeAndExit:	// Allow me this one...
+FreeAndExit:    // Allow me this one...
   DELETESINGLE(LeafTree);
 
   // 3-3) Delete generic tree if needed
@@ -314,15 +314,15 @@ FreeAndExit:	// Allow me this one...
 
 //----------------------------------------------------------------------
 /**
- *	Gets the number of bytes used by the tree.
- *	\return		amount of bytes used
+ *      Gets the number of bytes used by the tree.
+ *      \return         amount of bytes used
  */
 //----------------------------------------------------------------------
 udword HybridModel::GetUsedBytes() const
 {
   udword UsedBytes = 0;
-  if(mTree)	  UsedBytes += mTree->GetUsedBytes();
-  if(mIndices)	  UsedBytes += mNbPrimitives * sizeof(udword);	  // mIndices
+  if(mTree)       UsedBytes += mTree->GetUsedBytes();
+  if(mIndices)    UsedBytes += mNbPrimitives * sizeof(udword);    // mIndices
   if(mTriangles)  UsedBytes += mNbLeaves * sizeof(LeafTriangles); // mTriangles
   return UsedBytes;
 }
@@ -330,7 +330,7 @@ udword HybridModel::GetUsedBytes() const
 inline_ void ComputeMinMaxVP(Point& min, Point& max, const VertexPointers& vp)
 {
   // Compute triangle's AABB = a leaf box
-#ifdef OPC_USE_FCOMI	// a 15% speedup on my machine, not much
+#ifdef OPC_USE_FCOMI    // a 15% speedup on my machine, not much
   min.x = FCMin3(vp.Vertex[0]->x, vp.Vertex[1]->x, vp.Vertex[2]->x);
   max.x = FCMax3(vp.Vertex[0]->x, vp.Vertex[1]->x, vp.Vertex[2]->x);
 
@@ -355,16 +355,16 @@ inline_ void ComputeMinMaxVP(Point& min, Point& max, const VertexPointers& vp)
  * Usage is:
  * 1. modify your mesh vertices (keep the topology constant!)
  * 2. refit the tree (call this method)
- * \return		true if success
+ * \return              true if success
  */
 //----------------------------------------------------------------------
 bool HybridModel::Refit()
 {
-  if(!mIMesh)	return false;
-  if(!mTree)	return false;
+  if(!mIMesh)   return false;
+  if(!mTree)    return false;
 
-  if(IsQuantized())	return false;
-  if(HasLeafNodes())	return false;
+  if(IsQuantized())     return false;
+  if(HasLeafNodes())    return false;
 
   const LeafTriangles* LT = GetLeafTriangles();
   const udword* Indices = GetIndices();
