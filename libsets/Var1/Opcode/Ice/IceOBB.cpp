@@ -169,12 +169,12 @@ bool OBB::ComputeVertexNormals(Point* pts)      const
   static float VertexNormals[] = 
     {
       -INVSQRT3, -INVSQRT3, -INVSQRT3,
-       INVSQRT3, -INVSQRT3, -INVSQRT3,
-       INVSQRT3,  INVSQRT3, -INVSQRT3,
+      INVSQRT3, -INVSQRT3, -INVSQRT3,
+      INVSQRT3,  INVSQRT3, -INVSQRT3,
       -INVSQRT3,  INVSQRT3, -INVSQRT3,
       -INVSQRT3, -INVSQRT3,  INVSQRT3,
-       INVSQRT3, -INVSQRT3,  INVSQRT3,
-       INVSQRT3,  INVSQRT3,  INVSQRT3,
+      INVSQRT3, -INVSQRT3,  INVSQRT3,
+      INVSQRT3,  INVSQRT3,  INVSQRT3,
       -INVSQRT3,  INVSQRT3,  INVSQRT3
     };
 
@@ -182,9 +182,9 @@ bool OBB::ComputeVertexNormals(Point* pts)      const
 
   const Point* VN = (const Point*)VertexNormals;
   for(udword i=0;i<8;i++)
-    {
-      pts[i] = VN[i] * mRot;
-    }
+  {
+    pts[i] = VN[i] * mRot;
+  }
 
   return true;
 }
@@ -219,17 +219,17 @@ const Point* OBB::GetLocalEdgeNormals() const
       0,        -INVSQRT2,     -INVSQRT2,       // 0-1
       INVSQRT2,         0,     -INVSQRT2,       // 1-2
       0,         INVSQRT2,     -INVSQRT2,       // 2-3
-     -INVSQRT2,         0,     -INVSQRT2,       // 3-0
+      -INVSQRT2,         0,     -INVSQRT2,       // 3-0
 
       0,         INVSQRT2,      INVSQRT2,       // 7-6
       INVSQRT2,         0,      INVSQRT2,       // 6-5
       0,        -INVSQRT2,      INVSQRT2,       // 5-4
-     -INVSQRT2,         0,      INVSQRT2,       // 4-7
+      -INVSQRT2,         0,      INVSQRT2,       // 4-7
 
       INVSQRT2, -INVSQRT2,      0,              // 1-5
       INVSQRT2,  INVSQRT2,      0,              // 6-2
-     -INVSQRT2,  INVSQRT2,      0,              // 3-7
-     -INVSQRT2, -INVSQRT2,      0               // 4-0
+      -INVSQRT2,  INVSQRT2,      0,              // 3-7
+      -INVSQRT2, -INVSQRT2,      0               // 4-0
     };
   return (const Point*)EdgeNormals;
 }
@@ -260,23 +260,23 @@ void OBB::ComputeLSS(LSS& lss) const
   Point Axis2 = mRot[2];
 
   switch(mExtents.LargestAxis())
-    {
-    case 0:
-      lss.mRadius = (mExtents.y + mExtents.z)*0.5f;
-      lss.mP0 = mCenter + Axis0 * (mExtents.x - lss.mRadius);
-      lss.mP1 = mCenter - Axis0 * (mExtents.x - lss.mRadius);
-      break;
-    case 1:
-      lss.mRadius = (mExtents.x + mExtents.z)*0.5f;
-      lss.mP0 = mCenter + Axis1 * (mExtents.y - lss.mRadius);
-      lss.mP1 = mCenter - Axis1 * (mExtents.y - lss.mRadius);
-      break;
-    case 2:
-      lss.mRadius = (mExtents.x + mExtents.y)*0.5f;
-      lss.mP0 = mCenter + Axis2 * (mExtents.z - lss.mRadius);
-      lss.mP1 = mCenter - Axis2 * (mExtents.z - lss.mRadius);
-      break;
-    }
+  {
+  case 0:
+    lss.mRadius = (mExtents.y + mExtents.z)*0.5f;
+    lss.mP0 = mCenter + Axis0 * (mExtents.x - lss.mRadius);
+    lss.mP1 = mCenter - Axis0 * (mExtents.x - lss.mRadius);
+    break;
+  case 1:
+    lss.mRadius = (mExtents.x + mExtents.z)*0.5f;
+    lss.mP0 = mCenter + Axis1 * (mExtents.y - lss.mRadius);
+    lss.mP1 = mCenter - Axis1 * (mExtents.y - lss.mRadius);
+    break;
+  case 2:
+    lss.mRadius = (mExtents.x + mExtents.y)*0.5f;
+    lss.mP0 = mCenter + Axis2 * (mExtents.z - lss.mRadius);
+    lss.mP1 = mCenter - Axis2 * (mExtents.z - lss.mRadius);
+    break;
+  }
 }
 
 //----------------------------------------------------------------------

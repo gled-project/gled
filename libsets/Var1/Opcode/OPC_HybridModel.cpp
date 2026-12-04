@@ -110,10 +110,10 @@ using namespace Opcode;
  */
 //----------------------------------------------------------------------
 HybridModel::HybridModel() :
-        mNbLeaves       (0),
-        mNbPrimitives   (0),
-        mTriangles      (0),
-        mIndices        (0)
+  mNbLeaves       (0),
+  mNbPrimitives   (0),
+  mTriangles      (0),
+  mIndices        (0)
 {}
 
 //----------------------------------------------------------------------
@@ -208,10 +208,10 @@ bool HybridModel::Build(const OPCODECREATE& create)
     static bool CountLeaves(const AABBTreeNode* current, udword depth, void* user_data)
     {
       if(current->IsLeaf())
-        {
-          Internal* Data = (Internal*)user_data;
-          Data->mNbLeaves++;
-        }
+      {
+        Internal* Data = (Internal*)user_data;
+        Data->mNbLeaves++;
+      }
       return true;
     }
 
@@ -219,18 +219,18 @@ bool HybridModel::Build(const OPCODECREATE& create)
     static bool SetupLeafData(const AABBTreeNode* current, udword depth, void* user_data)
     {
       if(current->IsLeaf())
-        {
-          Internal* Data = (Internal*)user_data;
+      {
+        Internal* Data = (Internal*)user_data;
 
-          // Get current leaf's box
-          Data->mLeaves[Data->mNbLeaves] = *current->GetAABB();
+        // Get current leaf's box
+        Data->mLeaves[Data->mNbLeaves] = *current->GetAABB();
 
-          // Setup leaf data
-          udword Index = (udword) (uxword(current->GetPrimitives()) - uxword(Data->mBase))/sizeof(uxword);
-          Data->mTriangles[Data->mNbLeaves].SetData(current->GetNbPrimitives(), Index);
+        // Setup leaf data
+        udword Index = (udword) (uxword(current->GetPrimitives()) - uxword(Data->mBase))/sizeof(uxword);
+        Data->mTriangles[Data->mNbLeaves].SetData(current->GetNbPrimitives(), Index);
 
-          Data->mNbLeaves++;
-        }
+        Data->mNbLeaves++;
+      }
       return true;
     }
   };
@@ -242,11 +242,11 @@ bool HybridModel::Build(const OPCODECREATE& create)
 
   // Special case for 1-leaf meshes
   if(mNbLeaves==1)
-    {
-      mModelCode |= OPC_SINGLE_NODE;
-      Status = true;
-      goto FreeAndExit;
-    }
+  {
+    mModelCode |= OPC_SINGLE_NODE;
+    Status = true;
+    goto FreeAndExit;
+  }
 
   // Allocate our structures
   Data.mLeaves = new AABB[Data.mNbLeaves];           CHECKALLOC(Data.mLeaves);
@@ -262,24 +262,24 @@ bool HybridModel::Build(const OPCODECREATE& create)
   {
     bool MustKeepIndices = true;
     if(create.mCanRemap)
+    {
+      // We try to get rid of source indices (saving more ram!) by
+      // reorganizing triangle arrays. Remap can fail when we use
+      // callbacks => keep track of indices in that case (it still
+      // works, only using more memory)
+      if(create.mIMesh->RemapClient(mSource->GetNbPrimitives(), mSource->GetIndices()))
       {
-        // We try to get rid of source indices (saving more ram!) by
-        // reorganizing triangle arrays. Remap can fail when we use
-        // callbacks => keep track of indices in that case (it still
-        // works, only using more memory)
-        if(create.mIMesh->RemapClient(mSource->GetNbPrimitives(), mSource->GetIndices()))
-          {
-            MustKeepIndices = false;
-          }
+        MustKeepIndices = false;
       }
+    }
 
     if(MustKeepIndices)
-      {
-        // Keep track of source indices (from vanilla tree)
-        mNbPrimitives = mSource->GetNbPrimitives();
-        mIndices = new udword[mNbPrimitives];
-        CopyMemory(mIndices, mSource->GetIndices(), mNbPrimitives*sizeof(udword));
-      }
+    {
+      // Keep track of source indices (from vanilla tree)
+      mNbPrimitives = mSource->GetNbPrimitives();
+      mIndices = new udword[mNbPrimitives];
+      CopyMemory(mIndices, mSource->GetIndices(), mNbPrimitives*sizeof(udword));
+    }
   }
 
   // Now, create our optimized tree using previous leaf nodes
@@ -376,110 +376,110 @@ bool HybridModel::Refit()
   udword Index = mTree->GetNbNodes();
   AABBNoLeafNode* Nodes = (AABBNoLeafNode*)((AABBNoLeafTree*)mTree)->GetNodes();
   while(Index--)
+  {
+    AABBNoLeafNode& Current = Nodes[Index];
+
+    if(Current.HasPosLeaf())
     {
-      AABBNoLeafNode& Current = Nodes[Index];
+      const LeafTriangles& CurrentLeaf = LT[Current.GetPosPrimitive()];
 
-      if(Current.HasPosLeaf())
+      Min.SetPlusInfinity();
+      Max.SetMinusInfinity();
+
+      Point TmpMin, TmpMax;
+
+      // Each leaf box has a set of triangles
+      udword NbTris = CurrentLeaf.GetNbTriangles();
+      if(Indices)
+      {
+        const udword* T = &Indices[CurrentLeaf.GetTriangleIndex()];
+
+        // Loop through triangles and test each of them
+        while(NbTris--)
         {
-          const LeafTriangles& CurrentLeaf = LT[Current.GetPosPrimitive()];
-
-          Min.SetPlusInfinity();
-          Max.SetMinusInfinity();
-
-          Point TmpMin, TmpMax;
-
-          // Each leaf box has a set of triangles
-          udword NbTris = CurrentLeaf.GetNbTriangles();
-          if(Indices)
-            {
-              const udword* T = &Indices[CurrentLeaf.GetTriangleIndex()];
-
-              // Loop through triangles and test each of them
-              while(NbTris--)
-                {
-                  mIMesh->GetTriangle(VP, *T++);
-                  ComputeMinMaxVP(TmpMin, TmpMax, VP);
-                  Min.Min(TmpMin);
-                  Max.Max(TmpMax);
-                }
-            }
-          else
-            {
-              udword BaseIndex = CurrentLeaf.GetTriangleIndex();
-
-              // Loop through triangles and test each of them
-              while(NbTris--)
-                {
-                  mIMesh->GetTriangle(VP, BaseIndex++);
-                  ComputeMinMaxVP(TmpMin, TmpMax, VP);
-                  Min.Min(TmpMin);
-                  Max.Max(TmpMax);
-                }
-            }
+          mIMesh->GetTriangle(VP, *T++);
+          ComputeMinMaxVP(TmpMin, TmpMax, VP);
+          Min.Min(TmpMin);
+          Max.Max(TmpMax);
         }
+      }
       else
+      {
+        udword BaseIndex = CurrentLeaf.GetTriangleIndex();
+
+        // Loop through triangles and test each of them
+        while(NbTris--)
         {
-          const CollisionAABB& CurrentBox = Current.GetPos()->mAABB;
-          CurrentBox.GetMin(Min);
-          CurrentBox.GetMax(Max);
+          mIMesh->GetTriangle(VP, BaseIndex++);
+          ComputeMinMaxVP(TmpMin, TmpMax, VP);
+          Min.Min(TmpMin);
+          Max.Max(TmpMax);
         }
-
-      if(Current.HasNegLeaf())
-        {
-          const LeafTriangles& CurrentLeaf = LT[Current.GetNegPrimitive()];
-
-          Min_.SetPlusInfinity();
-          Max_.SetMinusInfinity();
-
-          Point TmpMin, TmpMax;
-
-          // Each leaf box has a set of triangles
-          udword NbTris = CurrentLeaf.GetNbTriangles();
-          if(Indices)
-            {
-              const udword* T = &Indices[CurrentLeaf.GetTriangleIndex()];
-
-              // Loop through triangles and test each of them
-              while(NbTris--)
-                {
-                  mIMesh->GetTriangle(VP, *T++);
-                  ComputeMinMaxVP(TmpMin, TmpMax, VP);
-                  Min_.Min(TmpMin);
-                  Max_.Max(TmpMax);
-                }
-            }
-          else
-            {
-              udword BaseIndex = CurrentLeaf.GetTriangleIndex();
-
-              // Loop through triangles and test each of them
-              while(NbTris--)
-                {
-                  mIMesh->GetTriangle(VP, BaseIndex++);
-                  ComputeMinMaxVP(TmpMin, TmpMax, VP);
-                  Min_.Min(TmpMin);
-                  Max_.Max(TmpMax);
-                }
-            }
-        }
-      else
-        {
-          const CollisionAABB& CurrentBox = Current.GetNeg()->mAABB;
-          CurrentBox.GetMin(Min_);
-          CurrentBox.GetMax(Max_);
-        }
-#ifdef OPC_USE_FCOMI
-      Min.x = FCMin2(Min.x, Min_.x);
-      Max.x = FCMax2(Max.x, Max_.x);
-      Min.y = FCMin2(Min.y, Min_.y);
-      Max.y = FCMax2(Max.y, Max_.y);
-      Min.z = FCMin2(Min.z, Min_.z);
-      Max.z = FCMax2(Max.z, Max_.z);
-#else
-      Min.Min(Min_);
-      Max.Max(Max_);
-#endif
-      Current.mAABB.SetMinMax(Min, Max);
+      }
     }
+    else
+    {
+      const CollisionAABB& CurrentBox = Current.GetPos()->mAABB;
+      CurrentBox.GetMin(Min);
+      CurrentBox.GetMax(Max);
+    }
+
+    if(Current.HasNegLeaf())
+    {
+      const LeafTriangles& CurrentLeaf = LT[Current.GetNegPrimitive()];
+
+      Min_.SetPlusInfinity();
+      Max_.SetMinusInfinity();
+
+      Point TmpMin, TmpMax;
+
+      // Each leaf box has a set of triangles
+      udword NbTris = CurrentLeaf.GetNbTriangles();
+      if(Indices)
+      {
+        const udword* T = &Indices[CurrentLeaf.GetTriangleIndex()];
+
+        // Loop through triangles and test each of them
+        while(NbTris--)
+        {
+          mIMesh->GetTriangle(VP, *T++);
+          ComputeMinMaxVP(TmpMin, TmpMax, VP);
+          Min_.Min(TmpMin);
+          Max_.Max(TmpMax);
+        }
+      }
+      else
+      {
+        udword BaseIndex = CurrentLeaf.GetTriangleIndex();
+
+        // Loop through triangles and test each of them
+        while(NbTris--)
+        {
+          mIMesh->GetTriangle(VP, BaseIndex++);
+          ComputeMinMaxVP(TmpMin, TmpMax, VP);
+          Min_.Min(TmpMin);
+          Max_.Max(TmpMax);
+        }
+      }
+    }
+    else
+    {
+      const CollisionAABB& CurrentBox = Current.GetNeg()->mAABB;
+      CurrentBox.GetMin(Min_);
+      CurrentBox.GetMax(Max_);
+    }
+#ifdef OPC_USE_FCOMI
+    Min.x = FCMin2(Min.x, Min_.x);
+    Max.x = FCMax2(Max.x, Max_.x);
+    Min.y = FCMin2(Min.y, Min_.y);
+    Max.y = FCMax2(Max.y, Max_.y);
+    Min.z = FCMin2(Min.z, Min_.z);
+    Max.z = FCMax2(Max.z, Max_.z);
+#else
+    Min.Min(Min_);
+    Max.Max(Max_);
+#endif
+    Current.mAABB.SetMinMax(Min, Max);
+  }
   return true;
 }

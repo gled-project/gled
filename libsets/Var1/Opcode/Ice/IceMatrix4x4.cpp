@@ -89,9 +89,9 @@ float Matrix4x4::CoFactor(udword row, udword col) const
   return (( m[(row+1)&3][(col+1)&3]*m[(row+2)&3][(col+2)&3]*m[(row+3)&3][(col+3)&3] +
             m[(row+1)&3][(col+2)&3]*m[(row+2)&3][(col+3)&3]*m[(row+3)&3][(col+1)&3] +
             m[(row+1)&3][(col+3)&3]*m[(row+2)&3][(col+1)&3]*m[(row+3)&3][(col+2)&3])
-        - ( m[(row+3)&3][(col+1)&3]*m[(row+2)&3][(col+2)&3]*m[(row+1)&3][(col+3)&3] +
-            m[(row+3)&3][(col+2)&3]*m[(row+2)&3][(col+3)&3]*m[(row+1)&3][(col+1)&3] +
-            m[(row+3)&3][(col+3)&3]*m[(row+2)&3][(col+1)&3]*m[(row+1)&3][(col+2)&3])) * ((row + col) & 1 ? -1.0f : +1.0f);
+          - ( m[(row+3)&3][(col+1)&3]*m[(row+2)&3][(col+2)&3]*m[(row+1)&3][(col+3)&3] +
+              m[(row+3)&3][(col+2)&3]*m[(row+2)&3][(col+3)&3]*m[(row+1)&3][(col+1)&3] +
+              m[(row+3)&3][(col+3)&3]*m[(row+2)&3][(col+1)&3]*m[(row+1)&3][(col+2)&3])) * ((row + col) & 1 ? -1.0f : +1.0f);
 }
 
 //----------------------------------------------------------------------
@@ -100,7 +100,7 @@ float Matrix4x4::CoFactor(udword row, udword col) const
 float Matrix4x4::Determinant() const
 {
   return m[0][0] * CoFactor(0, 0) + m[0][1] * CoFactor(0, 1) +
-         m[0][2] * CoFactor(0, 2) + m[0][3] * CoFactor(0, 3);
+    m[0][2] * CoFactor(0, 2) + m[0][3] * CoFactor(0, 3);
 }
 
 //----------------------------------------------------------------------

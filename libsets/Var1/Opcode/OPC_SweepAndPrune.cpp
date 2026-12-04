@@ -60,35 +60,35 @@ public:
   inline_ void InsertAfter(SAP_EndPoint* element)
   {
     if(this!=element && this!=element->Next)
-      {
-        // Remove
-        if(Previous)    Previous->Next = Next;
-        if(Next)        Next->Previous = Previous;
+    {
+      // Remove
+      if(Previous)    Previous->Next = Next;
+      if(Next)        Next->Previous = Previous;
 
-        // Insert
-        Next = element->Next;
-        if(Next)        Next->Previous = this;
+      // Insert
+      Next = element->Next;
+      if(Next)        Next->Previous = this;
 
-        element->Next = this;
-        Previous = element;
-      }
+      element->Next = this;
+      Previous = element;
+    }
   }
 
   inline_ void InsertBefore(SAP_EndPoint* element)
   {
     if(this!=element && this!=element->Previous)
-      {
-        // Remove
-        if(Previous)    Previous->Next = Next;
-        if(Next)        Next->Previous = Previous;
+    {
+      // Remove
+      if(Previous)    Previous->Next = Next;
+      if(Next)        Next->Previous = Previous;
 
-        // Insert
-        Previous = element->Previous;
-        element->Previous = this;
+      // Insert
+      Previous = element->Previous;
+      element->Previous = this;
 
-        Next = element;
-        if(Previous)    Previous->Next = this;
-      }
+      Next = element;
+      if(Previous)    Previous->Next = this;
+    }
   }
 };
 
@@ -177,41 +177,41 @@ SAP_Element* SAP_PairData::GetFreeElem(udword id, SAP_Element* next, udword* rem
 
   SAP_Element* FreeElem;
   if(mFirstFree)
-    {
-      // Recycle
-      FreeElem = mFirstFree;
-      mFirstFree = mFirstFree->mNext;   // First free = next free (or 0)
-    }
+  {
+    // Recycle
+    FreeElem = mFirstFree;
+    mFirstFree = mFirstFree->mNext;   // First free = next free (or 0)
+  }
   else
+  {
+    if(mNbUsedElements==mNbElements)
     {
-      if(mNbUsedElements==mNbElements)
-        {
-          // Resize
-          mNbElements = mNbElements ? (mNbElements<<1) : 2;
+      // Resize
+      mNbElements = mNbElements ? (mNbElements<<1) : 2;
 
-          SAP_Element* NewElems = new SAP_Element[mNbElements];
+      SAP_Element* NewElems = new SAP_Element[mNbElements];
 
-          if(mNbUsedElements)   CopyMemory(NewElems, mElementPool, mNbUsedElements*sizeof(SAP_Element));
+      if(mNbUsedElements)   CopyMemory(NewElems, mElementPool, mNbUsedElements*sizeof(SAP_Element));
 
-          // Remap everything
-          {
-            uxword Delta = uxword(NewElems) - uxword(mElementPool);
+      // Remap everything
+      {
+        uxword Delta = uxword(NewElems) - uxword(mElementPool);
 
-            for(udword i=0;i<mNbUsedElements;i++) Remap(NewElems[i].mNext, Delta);
-            for(udword i=0;i<mNbObjects;i++)     Remap(mArray[i], Delta);
+        for(udword i=0;i<mNbUsedElements;i++) Remap(NewElems[i].mNext, Delta);
+        for(udword i=0;i<mNbObjects;i++)     Remap(mArray[i], Delta);
 
-            Remap(mFirstFree, Delta);
-            Remap(next, Delta);
+        Remap(mFirstFree, Delta);
+        Remap(next, Delta);
 
-            if(remap)   *remap = Delta;
-          }
+        if(remap)   *remap = Delta;
+      }
 
-          DELETEARRAY(mElementPool);
-          mElementPool = NewElems;
-        }
-
-      FreeElem = &mElementPool[mNbUsedElements++];
+      DELETEARRAY(mElementPool);
+      mElementPool = NewElems;
     }
+
+    FreeElem = &mElementPool[mNbUsedElements++];
+  }
 
   FreeElem->mID = id;
   FreeElem->mNext = next;
@@ -244,35 +244,35 @@ void SAP_PairData::AddPair(udword id1, udword id2)
   SAP_Element* Current = mArray[id1];
 
   if(!Current)
-    {
-      // Empty slot => create new element
-      mArray[id1] = GetFreeElem(id2, 0);
-    }
+  {
+    // Empty slot => create new element
+    mArray[id1] = GetFreeElem(id2, 0);
+  }
   else if(Current->mID>id2)
-    {
-      // The list is not empty but all elements are greater than id2
-      // => insert id2 in the front.
-      mArray[id1] = GetFreeElem(id2, mArray[id1]);
-    }
+  {
+    // The list is not empty but all elements are greater than id2
+    // => insert id2 in the front.
+    mArray[id1] = GetFreeElem(id2, mArray[id1]);
+  }
   else
+  {
+    // Else find the correct location in the sorted list (ascending
+    // order) and insert id2 there.
+    while(Current->mNext)
     {
-      // Else find the correct location in the sorted list (ascending
-      // order) and insert id2 there.
-      while(Current->mNext)
-        {
-          if(Current->mNext->mID > id2) break;
+      if(Current->mNext->mID > id2) break;
 
-          Current = Current->mNext;
-        }
-
-      if(Current->mID==id2)     return; // The pair already exists
-                
-      //                Current->mNext = GetFreeElem(id2, Current->mNext);
-      udword Delta;
-      SAP_Element* E = GetFreeElem(id2, Current->mNext, &Delta);
-      if(Delta) Remap(Current, Delta);
-      Current->mNext = E;
+      Current = Current->mNext;
     }
+
+    if(Current->mID==id2)     return; // The pair already exists
+                
+    //                Current->mNext = GetFreeElem(id2, Current->mNext);
+    udword Delta;
+    SAP_Element* E = GetFreeElem(id2, Current->mNext, &Delta);
+    if(Delta) Remap(Current, Delta);
+    Current->mNext = E;
+  }
 }
 
 // Delete a pair from the set.
@@ -292,45 +292,45 @@ void SAP_PairData::RemovePair(udword id1, udword id2)
 
   // Otherwise, if id2 is the first element, delete it.
   if(Current->mID==id2)
-    {
-      mArray[id1] = Current->mNext;
-      FreeElem(Current);
-    }
+  {
+    mArray[id1] = Current->mNext;
+    FreeElem(Current);
+  }
   else
+  {
+    // If id2 is not the first element, start traversing the sorted list.
+    while(Current->mNext)
     {
-      // If id2 is not the first element, start traversing the sorted list.
-      while(Current->mNext)
-        {
-          // If we have moved too far away without hitting id2, then the pair doesn't exist
-          if(Current->mNext->mID > id2) return;
+      // If we have moved too far away without hitting id2, then the pair doesn't exist
+      if(Current->mNext->mID > id2) return;
 
-          // Otherwise, delete id2.
-          if(Current->mNext->mID == id2)
-            {
-              SAP_Element* Temp = Current->mNext;
-              Current->mNext = Temp->mNext;
-              FreeElem(Temp);
-              return;
-            }
-          Current = Current->mNext;
-        }
+      // Otherwise, delete id2.
+      if(Current->mNext->mID == id2)
+      {
+        SAP_Element* Temp = Current->mNext;
+        Current->mNext = Temp->mNext;
+        FreeElem(Temp);
+        return;
+      }
+      Current = Current->mNext;
     }
+  }
 }
 
 void SAP_PairData::DumpPairs(Pairs& pairs) const
 {
   // ### Ugly and slow
   for(udword i=0;i<mNbObjects;i++)
+  {
+    SAP_Element* Current = mArray[i];
+    while(Current)
     {
-      SAP_Element* Current = mArray[i];
-      while(Current)
-        {
-          ASSERT(Current->mID<mNbObjects);
+      ASSERT(Current->mID<mNbObjects);
 
-          pairs.AddPair(i, Current->mID);
-          Current = Current->mNext;
-        }
+      pairs.AddPair(i, Current->mID);
+      Current = Current->mNext;
     }
+  }
 }
 
 void SAP_PairData::DumpPairs(PairCallback callback, void* user_data) const
@@ -339,16 +339,16 @@ void SAP_PairData::DumpPairs(PairCallback callback, void* user_data) const
 
   // ### Ugly and slow
   for(udword i=0;i<mNbObjects;i++)
+  {
+    SAP_Element* Current = mArray[i];
+    while(Current)
     {
-      SAP_Element* Current = mArray[i];
-      while(Current)
-        {
-          ASSERT(Current->mID<mNbObjects);
+      ASSERT(Current->mID<mNbObjects);
 
-          if(!(callback)(i, Current->mID, user_data))   return;
-          Current = Current->mNext;
-        }
+      if(!(callback)(i, Current->mID, user_data))   return;
+      Current = Current->mNext;
     }
+  }
 }
 
 
@@ -393,42 +393,42 @@ bool SweepAndPrune::Init(udword nb_objects, const AABB** boxes)
   float* Data = new float[nb_objects*2];
 
   for(udword Axis=0;Axis<3;Axis++)
+  {
+    mList[Axis] = new SAP_EndPoint[nb_objects*2];
+
+    for(udword i=0;i<nb_objects;i++)
     {
-      mList[Axis] = new SAP_EndPoint[nb_objects*2];
-
-      for(udword i=0;i<nb_objects;i++)
-        {
-          Data[i*2+0] = boxes[i]->GetMin(Axis);
-          Data[i*2+1] = boxes[i]->GetMax(Axis);
-        }
-      RadixSort RS;
-      const udword* Sorted = RS.Sort(Data, nb_objects*2).GetRanks();
-
-      SAP_EndPoint* PreviousEndPoint = 0;
-
-      for(udword i=0;i<nb_objects*2;i++)
-        {
-          udword SortedIndex    = *Sorted++;
-          float SortedCoord     = Data[SortedIndex];
-          udword BoxIndex               = SortedIndex>>1;
-
-          ASSERT(BoxIndex<nb_objects);
-
-          SAP_EndPoint* CurrentEndPoint = &mList[Axis][SortedIndex];
-          CurrentEndPoint->Value        = SortedCoord;
-          //    CurrentEndPoint->IsMax  = SortedIndex&1;        // ### could be implicit ?
-          //    CurrentEndPoint->ID     = BoxIndex;                             // ### could be implicit ?
-          CurrentEndPoint->SetData(BoxIndex, SortedIndex&1);    // ### could be implicit ?
-          CurrentEndPoint->Previous     = PreviousEndPoint;
-          CurrentEndPoint->Next         = 0;
-          if(PreviousEndPoint)  PreviousEndPoint->Next = CurrentEndPoint;
-
-          if(CurrentEndPoint->IsMax())  mBoxes[BoxIndex].Max[Axis] = CurrentEndPoint;
-          else                          mBoxes[BoxIndex].Min[Axis] = CurrentEndPoint;
-
-          PreviousEndPoint = CurrentEndPoint;
-        }
+      Data[i*2+0] = boxes[i]->GetMin(Axis);
+      Data[i*2+1] = boxes[i]->GetMax(Axis);
     }
+    RadixSort RS;
+    const udword* Sorted = RS.Sort(Data, nb_objects*2).GetRanks();
+
+    SAP_EndPoint* PreviousEndPoint = 0;
+
+    for(udword i=0;i<nb_objects*2;i++)
+    {
+      udword SortedIndex    = *Sorted++;
+      float SortedCoord     = Data[SortedIndex];
+      udword BoxIndex               = SortedIndex>>1;
+
+      ASSERT(BoxIndex<nb_objects);
+
+      SAP_EndPoint* CurrentEndPoint = &mList[Axis][SortedIndex];
+      CurrentEndPoint->Value        = SortedCoord;
+      //    CurrentEndPoint->IsMax  = SortedIndex&1;        // ### could be implicit ?
+      //    CurrentEndPoint->ID     = BoxIndex;                             // ### could be implicit ?
+      CurrentEndPoint->SetData(BoxIndex, SortedIndex&1);    // ### could be implicit ?
+      CurrentEndPoint->Previous     = PreviousEndPoint;
+      CurrentEndPoint->Next         = 0;
+      if(PreviousEndPoint)  PreviousEndPoint->Next = CurrentEndPoint;
+
+      if(CurrentEndPoint->IsMax())  mBoxes[BoxIndex].Max[Axis] = CurrentEndPoint;
+      else                          mBoxes[BoxIndex].Min[Axis] = CurrentEndPoint;
+
+      PreviousEndPoint = CurrentEndPoint;
+    }
+  }
 
   DELETEARRAY(Data);
 
@@ -442,18 +442,18 @@ bool SweepAndPrune::Init(udword nb_objects, const AABB** boxes)
     Pairs P;
     CompleteBoxPruning(nb_objects, boxes, P, Axes(AXES_XZY));
     for(udword i=0;i<P.GetNbPairs();i++)
+    {
+      const Pair* PP = P.GetPair(i);
+
+      udword id0 = PP->id0;
+      udword id1 = PP->id1;
+
+      if(id0!=id1 && boxes[id0]->Intersect(*boxes[id1]))
       {
-        const Pair* PP = P.GetPair(i);
-
-        udword id0 = PP->id0;
-        udword id1 = PP->id1;
-
-        if(id0!=id1 && boxes[id0]->Intersect(*boxes[id1]))
-          {
-            mPairs.AddPair(id0, id1);
-          }
-        else ASSERT(0);
+        mPairs.AddPair(id0, id1);
       }
+      else ASSERT(0);
+    }
   }
 
   return true;
@@ -462,33 +462,33 @@ bool SweepAndPrune::Init(udword nb_objects, const AABB** boxes)
 bool SweepAndPrune::CheckListsIntegrity()
 {
   for(udword Axis=0;Axis<3;Axis++)
+  {
+    // Find list head
+    SAP_EndPoint* Current = mList[Axis];
+    while(Current->Previous)  Current = Current->Previous;
+
+    udword Nb = 0;
+
+    SAP_EndPoint* Previous = 0;
+    while(Current)
     {
-      // Find list head
-      SAP_EndPoint* Current = mList[Axis];
-      while(Current->Previous)  Current = Current->Previous;
+      Nb++;
 
-      udword Nb = 0;
+      if(Previous)
+      {
+        ASSERT(Previous->Value <= Current->Value);
+        if(Previous->Value > Current->Value)      return false;
+      }
 
-      SAP_EndPoint* Previous = 0;
-      while(Current)
-        {
-          Nb++;
+      ASSERT(Current->Previous==Previous);
+      if(Current->Previous!=Previous)       return false;
 
-          if(Previous)
-            {
-              ASSERT(Previous->Value <= Current->Value);
-              if(Previous->Value > Current->Value)      return false;
-            }
-
-          ASSERT(Current->Previous==Previous);
-          if(Current->Previous!=Previous)       return false;
-
-          Previous = Current;
-          Current = Current->Next;
-        }
-
-      ASSERT(Nb==mNbObjects*2);
+      Previous = Current;
+      Current = Current->Next;
     }
+
+    ASSERT(Nb==mNbObjects*2);
+  }
   return true;
 }
 
@@ -507,132 +507,132 @@ inline_ bool Intersect(const AABB& a, const SAP_Box& b)
 bool SweepAndPrune::UpdateObject(udword i, const AABB& box)
 {
   for(udword Axis=0;Axis<3;Axis++)
+  {
+    //        udword Base = (udword)&mList[Axis][0];
+
+    // Update min
     {
-      //        udword Base = (udword)&mList[Axis][0];
+      SAP_EndPoint* const CurrentMin = mBoxes[i].Min[Axis];
+      ASSERT(!CurrentMin->IsMax());
 
-      // Update min
+      const float Limit = box.GetMin(Axis);
+      if(Limit == CurrentMin->Value)
       {
-        SAP_EndPoint* const CurrentMin = mBoxes[i].Min[Axis];
-        ASSERT(!CurrentMin->IsMax());
-
-        const float Limit = box.GetMin(Axis);
-        if(Limit == CurrentMin->Value)
-          {
-          }
-        else if(Limit < CurrentMin->Value)
-          {
-            CurrentMin->Value = Limit;
-
-            // Min is moving left:
-            SAP_EndPoint* NewPos = CurrentMin;
-            ASSERT(NewPos);
-
-            SAP_EndPoint* tmp;
-            while((tmp = NewPos->Previous) && tmp->Value > Limit)
-              {
-                NewPos = tmp;
-
-                if(NewPos->IsMax())
-                  {
-                    // Our min passed a max => start overlap
-                    //udword SortedIndex = (udword(CurrentMin) - Base)/sizeof(NS_EndPoint);
-                    const udword id0 = CurrentMin->GetBoxID();
-                    const udword id1 = NewPos->GetBoxID();
-
-                    if(id0!=id1 && Intersect(box, mBoxes[id1])) mPairs.AddPair(id0, id1);
-                  }
-              }
-
-            CurrentMin->InsertBefore(NewPos);
-          }
-        else// if(Limit > CurrentMin->Value)
-          {
-            CurrentMin->Value = Limit;
-
-            // Min is moving right:
-            SAP_EndPoint* NewPos = CurrentMin;
-            ASSERT(NewPos);
-
-            SAP_EndPoint* tmp;
-            while((tmp = NewPos->Next) && tmp->Value < Limit)
-              {
-                NewPos = tmp;
-
-                if(NewPos->IsMax())
-                  {
-                    // Our min passed a max => stop overlap
-                    const udword id0 = CurrentMin->GetBoxID();
-                    const udword id1 = NewPos->GetBoxID();
-
-                    if(id0!=id1)        mPairs.RemovePair(id0, id1);
-                  }
-              }
-
-            CurrentMin->InsertAfter(NewPos);
-          }
       }
-
-      // Update max
+      else if(Limit < CurrentMin->Value)
       {
-        SAP_EndPoint* const CurrentMax = mBoxes[i].Max[Axis];
-        ASSERT(CurrentMax->IsMax());
+        CurrentMin->Value = Limit;
 
-        const float Limit = box.GetMax(Axis);
-        if(Limit == CurrentMax->Value)
+        // Min is moving left:
+        SAP_EndPoint* NewPos = CurrentMin;
+        ASSERT(NewPos);
+
+        SAP_EndPoint* tmp;
+        while((tmp = NewPos->Previous) && tmp->Value > Limit)
+        {
+          NewPos = tmp;
+
+          if(NewPos->IsMax())
           {
+            // Our min passed a max => start overlap
+            //udword SortedIndex = (udword(CurrentMin) - Base)/sizeof(NS_EndPoint);
+            const udword id0 = CurrentMin->GetBoxID();
+            const udword id1 = NewPos->GetBoxID();
+
+            if(id0!=id1 && Intersect(box, mBoxes[id1])) mPairs.AddPair(id0, id1);
           }
-        else if(Limit > CurrentMax->Value)
+        }
+
+        CurrentMin->InsertBefore(NewPos);
+      }
+      else// if(Limit > CurrentMin->Value)
+      {
+        CurrentMin->Value = Limit;
+
+        // Min is moving right:
+        SAP_EndPoint* NewPos = CurrentMin;
+        ASSERT(NewPos);
+
+        SAP_EndPoint* tmp;
+        while((tmp = NewPos->Next) && tmp->Value < Limit)
+        {
+          NewPos = tmp;
+
+          if(NewPos->IsMax())
           {
-            CurrentMax->Value = Limit;
+            // Our min passed a max => stop overlap
+            const udword id0 = CurrentMin->GetBoxID();
+            const udword id1 = NewPos->GetBoxID();
 
-            // Max is moving right:
-            SAP_EndPoint* NewPos = CurrentMax;
-            ASSERT(NewPos);
-
-            SAP_EndPoint* tmp;
-            while((tmp = NewPos->Next) && tmp->Value < Limit)
-              {
-                NewPos = tmp;
-
-                if(!NewPos->IsMax())
-                  {
-                    // Our max passed a min => start overlap
-                    const udword id0 = CurrentMax->GetBoxID();
-                    const udword id1 = NewPos->GetBoxID();
-
-                    if(id0!=id1 && Intersect(box, mBoxes[id1])) mPairs.AddPair(id0, id1);
-                  }
-              }
-
-            CurrentMax->InsertAfter(NewPos);
+            if(id0!=id1)        mPairs.RemovePair(id0, id1);
           }
-        else// if(Limit < CurrentMax->Value)
-          {
-            CurrentMax->Value = Limit;
+        }
 
-            // Max is moving left:
-            SAP_EndPoint* NewPos = CurrentMax;
-            ASSERT(NewPos);
-
-            SAP_EndPoint* tmp;
-            while((tmp = NewPos->Previous) && tmp->Value > Limit)
-              {
-                NewPos = tmp;
-
-                if(!NewPos->IsMax())
-                  {
-                    // Our max passed a min => stop overlap
-                    const udword id0 = CurrentMax->GetBoxID();
-                    const udword id1 = NewPos->GetBoxID();
-
-                    if(id0!=id1)        mPairs.RemovePair(id0, id1);
-                  }
-              }
-
-            CurrentMax->InsertBefore(NewPos);
-          }
+        CurrentMin->InsertAfter(NewPos);
       }
     }
+
+    // Update max
+    {
+      SAP_EndPoint* const CurrentMax = mBoxes[i].Max[Axis];
+      ASSERT(CurrentMax->IsMax());
+
+      const float Limit = box.GetMax(Axis);
+      if(Limit == CurrentMax->Value)
+      {
+      }
+      else if(Limit > CurrentMax->Value)
+      {
+        CurrentMax->Value = Limit;
+
+        // Max is moving right:
+        SAP_EndPoint* NewPos = CurrentMax;
+        ASSERT(NewPos);
+
+        SAP_EndPoint* tmp;
+        while((tmp = NewPos->Next) && tmp->Value < Limit)
+        {
+          NewPos = tmp;
+
+          if(!NewPos->IsMax())
+          {
+            // Our max passed a min => start overlap
+            const udword id0 = CurrentMax->GetBoxID();
+            const udword id1 = NewPos->GetBoxID();
+
+            if(id0!=id1 && Intersect(box, mBoxes[id1])) mPairs.AddPair(id0, id1);
+          }
+        }
+
+        CurrentMax->InsertAfter(NewPos);
+      }
+      else// if(Limit < CurrentMax->Value)
+      {
+        CurrentMax->Value = Limit;
+
+        // Max is moving left:
+        SAP_EndPoint* NewPos = CurrentMax;
+        ASSERT(NewPos);
+
+        SAP_EndPoint* tmp;
+        while((tmp = NewPos->Previous) && tmp->Value > Limit)
+        {
+          NewPos = tmp;
+
+          if(!NewPos->IsMax())
+          {
+            // Our max passed a min => stop overlap
+            const udword id0 = CurrentMax->GetBoxID();
+            const udword id1 = NewPos->GetBoxID();
+
+            if(id0!=id1)        mPairs.RemovePair(id0, id1);
+          }
+        }
+
+        CurrentMax->InsertBefore(NewPos);
+      }
+    }
+  }
 
   return true;
 }

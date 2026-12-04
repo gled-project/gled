@@ -39,7 +39,7 @@ using namespace Opcode;
 #include "OPC_SphereAABBOverlap.h"
 #include "OPC_SphereTriOverlap.h"
 
-  /* Set contact status */
+/* Set contact status */
 #define SET_CONTACT(prim_index, flag)  \
   mFlags |= flag;                      \
   mTouchedPrimitives->Add((udword) prim_index);
@@ -99,51 +99,51 @@ bool SphereCollider::Collide(SphereCache& cache, const Sphere& sphere, const Mod
   if(InitQuery(cache, sphere, worlds, worldm))  return true;
 
   if(!model.HasLeafNodes())
+  {
+    if(model.IsQuantized())
     {
-      if(model.IsQuantized())
-        {
-          const AABBQuantizedNoLeafTree* Tree = (const AABBQuantizedNoLeafTree*)model.GetTree();
+      const AABBQuantizedNoLeafTree* Tree = (const AABBQuantizedNoLeafTree*)model.GetTree();
 
-          // Setup dequantization coeffs
-          mCenterCoeff  = Tree->mCenterCoeff;
-          mExtentsCoeff = Tree->mExtentsCoeff;
+      // Setup dequantization coeffs
+      mCenterCoeff  = Tree->mCenterCoeff;
+      mExtentsCoeff = Tree->mExtentsCoeff;
 
-          // Perform collision query
-          if(SkipPrimitiveTests())      _CollideNoPrimitiveTest(Tree->GetNodes());
-          else                          _Collide(Tree->GetNodes());
-        }
-      else
-        {
-          const AABBNoLeafTree* Tree = (const AABBNoLeafTree*)model.GetTree();
-
-          // Perform collision query
-          if(SkipPrimitiveTests())      _CollideNoPrimitiveTest(Tree->GetNodes());
-          else                          _Collide(Tree->GetNodes());
-        }
+      // Perform collision query
+      if(SkipPrimitiveTests())      _CollideNoPrimitiveTest(Tree->GetNodes());
+      else                          _Collide(Tree->GetNodes());
     }
+    else
+    {
+      const AABBNoLeafTree* Tree = (const AABBNoLeafTree*)model.GetTree();
+
+      // Perform collision query
+      if(SkipPrimitiveTests())      _CollideNoPrimitiveTest(Tree->GetNodes());
+      else                          _Collide(Tree->GetNodes());
+    }
+  }
   else
+  {
+    if(model.IsQuantized())
     {
-      if(model.IsQuantized())
-        {
-          const AABBQuantizedTree* Tree = (const AABBQuantizedTree*)model.GetTree();
+      const AABBQuantizedTree* Tree = (const AABBQuantizedTree*)model.GetTree();
 
-          // Setup dequantization coeffs
-          mCenterCoeff  = Tree->mCenterCoeff;
-          mExtentsCoeff = Tree->mExtentsCoeff;
+      // Setup dequantization coeffs
+      mCenterCoeff  = Tree->mCenterCoeff;
+      mExtentsCoeff = Tree->mExtentsCoeff;
 
-          // Perform collision query
-          if(SkipPrimitiveTests())      _CollideNoPrimitiveTest(Tree->GetNodes());
-          else                          _Collide(Tree->GetNodes());
-        }
-      else
-        {
-          const AABBCollisionTree* Tree = (const AABBCollisionTree*)model.GetTree();
-
-          // Perform collision query
-          if(SkipPrimitiveTests())      _CollideNoPrimitiveTest(Tree->GetNodes());
-          else                          _Collide(Tree->GetNodes());
-        }
+      // Perform collision query
+      if(SkipPrimitiveTests())      _CollideNoPrimitiveTest(Tree->GetNodes());
+      else                          _Collide(Tree->GetNodes());
     }
+    else
+    {
+      const AABBCollisionTree* Tree = (const AABBCollisionTree*)model.GetTree();
+
+      // Perform collision query
+      if(SkipPrimitiveTests())      _CollideNoPrimitiveTest(Tree->GetNodes());
+      else                          _Collide(Tree->GetNodes());
+    }
+  }
   return true;
 }
 
@@ -176,97 +176,97 @@ bool SphereCollider::InitQuery(SphereCache& cache, const Sphere& sphere, const M
   if(worlds)    mCenter *= *worlds;
   // -> to model space
   if(worldm)
-    {
-      // Invert model matrix
-      Matrix4x4 InvWorldM;
-      InvertPRMatrix(InvWorldM, *worldm);
+  {
+    // Invert model matrix
+    Matrix4x4 InvWorldM;
+    InvertPRMatrix(InvWorldM, *worldm);
 
-      mCenter *= InvWorldM;
-    }
+    mCenter *= InvWorldM;
+  }
 
   // 3) Setup destination pointer
   mTouchedPrimitives = &cache.TouchedPrimitives;
 
   // 4) Special case: 1-triangle meshes [Opcode 1.3]
   if(mCurrentModel && mCurrentModel->HasSingleNode())
+  {
+    if(!SkipPrimitiveTests())
     {
-      if(!SkipPrimitiveTests())
-        {
-          // We simply perform the BV-Prim overlap test each time. We assume single triangle has index 0.
-          mTouchedPrimitives->Reset();
+      // We simply perform the BV-Prim overlap test each time. We assume single triangle has index 0.
+      mTouchedPrimitives->Reset();
 
-          // Perform overlap test between the unique triangle and the sphere (and set contact status if needed)
-          SPHERE_PRIM(udword(0), OPC_CONTACT)
+      // Perform overlap test between the unique triangle and the sphere (and set contact status if needed)
+      SPHERE_PRIM(udword(0), OPC_CONTACT)
 
-          // Return immediately regardless of status
-          return true;
-        }
+      // Return immediately regardless of status
+      return true;
     }
+  }
 
   // 5) Check temporal coherence :
   if(TemporalCoherenceEnabled())
+  {
+    // Here we use temporal coherence
+    // => check results from previous frame before performing the collision query
+    if(FirstContactEnabled())
     {
-      // Here we use temporal coherence
-      // => check results from previous frame before performing the collision query
-      if(FirstContactEnabled())
-        {
-          // We're only interested in the first contact found => test the unique previously touched face
-          if(mTouchedPrimitives->GetNbEntries())
-            {
-              // Get index of previously touched face = the first entry in the array
-              udword PreviouslyTouchedFace = mTouchedPrimitives->GetEntry(0);
+      // We're only interested in the first contact found => test the unique previously touched face
+      if(mTouchedPrimitives->GetNbEntries())
+      {
+        // Get index of previously touched face = the first entry in the array
+        udword PreviouslyTouchedFace = mTouchedPrimitives->GetEntry(0);
 
-              // Then reset the array:
-              // - if the overlap test below is successful, the index we'll get added back anyway
-              // - if it isn't, then the array should be reset anyway for the normal query
-              mTouchedPrimitives->Reset();
+        // Then reset the array:
+        // - if the overlap test below is successful, the index we'll get added back anyway
+        // - if it isn't, then the array should be reset anyway for the normal query
+        mTouchedPrimitives->Reset();
 
-              // Perform overlap test between the cached triangle and the sphere (and set contact status if needed)
-              SPHERE_PRIM(PreviouslyTouchedFace, OPC_TEMPORAL_CONTACT)
+        // Perform overlap test between the cached triangle and the sphere (and set contact status if needed)
+        SPHERE_PRIM(PreviouslyTouchedFace, OPC_TEMPORAL_CONTACT)
 
-              // Return immediately if possible
-              if(GetContactStatus())    return true;
-            }
-          // else no face has been touched during previous query
-          // => we'll have to perform a normal query
-        }
+        // Return immediately if possible
+        if(GetContactStatus())    return true;
+      }
+      // else no face has been touched during previous query
+      // => we'll have to perform a normal query
+    }
+    else
+    {
+      // We're interested in all contacts =>test the new real sphere N(ew) against the previous fat sphere P(revious):
+      float r = sqrtf(cache.FatRadius2) - sphere.mRadius;
+      if(IsCacheValid(cache) && cache.Center.SquareDistance(mCenter) < r*r)
+      {
+        // - if N is included in P, return previous list
+        // => we simply leave the list (mTouchedFaces) unchanged
+
+        // Set contact status if needed
+        if(mTouchedPrimitives->GetNbEntries())    mFlags |= OPC_TEMPORAL_CONTACT;
+
+        // In any case we don't need to do a query
+        return true;
+      }
       else
-        {
-          // We're interested in all contacts =>test the new real sphere N(ew) against the previous fat sphere P(revious):
-          float r = sqrtf(cache.FatRadius2) - sphere.mRadius;
-          if(IsCacheValid(cache) && cache.Center.SquareDistance(mCenter) < r*r)
-            {
-              // - if N is included in P, return previous list
-              // => we simply leave the list (mTouchedFaces) unchanged
+      {
+        // - else do the query using a fat N
 
-              // Set contact status if needed
-              if(mTouchedPrimitives->GetNbEntries())    mFlags |= OPC_TEMPORAL_CONTACT;
+        // Reset cache since we'll about to perform a real query
+        mTouchedPrimitives->Reset();
 
-              // In any case we don't need to do a query
-              return true;
-            }
-          else
-            {
-              // - else do the query using a fat N
+        // Make a fat sphere so that coherence will work for subsequent frames
+        mRadius2 *= cache.FatCoeff;
+        //                                mRadius2 = (sphere.mRadius * cache.FatCoeff)*(sphere.mRadius * cache.FatCoeff);
 
-              // Reset cache since we'll about to perform a real query
-              mTouchedPrimitives->Reset();
-
-              // Make a fat sphere so that coherence will work for subsequent frames
-              mRadius2 *= cache.FatCoeff;
-              //                                mRadius2 = (sphere.mRadius * cache.FatCoeff)*(sphere.mRadius * cache.FatCoeff);
-
-              // Update cache with query data (signature for cached faces)
-              cache.Center = mCenter;
-              cache.FatRadius2 = mRadius2;
-            }
-        }
+        // Update cache with query data (signature for cached faces)
+        cache.Center = mCenter;
+        cache.FatRadius2 = mRadius2;
+      }
     }
+  }
   else
-    {
-      // Here we don't use temporal coherence => do a normal query
-      mTouchedPrimitives->Reset();
-    }
+  {
+    // Here we don't use temporal coherence => do a normal query
+    mTouchedPrimitives->Reset();
+  }
 
   return false;
 }
@@ -346,18 +346,18 @@ void SphereCollider::_Collide(const AABBCollisionNode* node)
 
   TEST_BOX_IN_SPHERE(node->mAABB.mCenter, node->mAABB.mExtents)
 
-    if(node->IsLeaf())
-      {
-        SPHERE_PRIM(node->GetPrimitive(), OPC_CONTACT)
-      }
-    else
-      {
-        _Collide(node->GetPos());
+  if(node->IsLeaf())
+  {
+    SPHERE_PRIM(node->GetPrimitive(), OPC_CONTACT)
+  }
+  else
+  {
+    _Collide(node->GetPos());
 
-        if(ContactFound()) return;
+    if(ContactFound()) return;
 
-        _Collide(node->GetNeg());
-      }
+    _Collide(node->GetNeg());
+  }
 }
 
 //----------------------------------------------------------------------
@@ -373,18 +373,18 @@ void SphereCollider::_CollideNoPrimitiveTest(const AABBCollisionNode* node)
 
   TEST_BOX_IN_SPHERE(node->mAABB.mCenter, node->mAABB.mExtents)
 
-    if(node->IsLeaf())
-      {
-        SET_CONTACT(node->GetPrimitive(), OPC_CONTACT)
-      }
-    else
-      {
-        _CollideNoPrimitiveTest(node->GetPos());
+  if(node->IsLeaf())
+  {
+    SET_CONTACT(node->GetPrimitive(), OPC_CONTACT)
+  }
+  else
+  {
+    _CollideNoPrimitiveTest(node->GetPos());
 
-        if(ContactFound()) return;
+    if(ContactFound()) return;
 
-        _CollideNoPrimitiveTest(node->GetNeg());
-      }
+    _CollideNoPrimitiveTest(node->GetNeg());
+  }
 }
 
 //----------------------------------------------------------------------
@@ -405,18 +405,18 @@ void SphereCollider::_Collide(const AABBQuantizedNode* node)
 
   TEST_BOX_IN_SPHERE(Center, Extents)
 
-    if(node->IsLeaf())
-      {
-        SPHERE_PRIM(node->GetPrimitive(), OPC_CONTACT)
-      }
-    else
-      {
-        _Collide(node->GetPos());
+  if(node->IsLeaf())
+  {
+    SPHERE_PRIM(node->GetPrimitive(), OPC_CONTACT)
+  }
+  else
+  {
+    _Collide(node->GetPos());
 
-        if(ContactFound()) return;
+    if(ContactFound()) return;
 
-        _Collide(node->GetNeg());
-      }
+    _Collide(node->GetNeg());
+  }
 }
 
 //----------------------------------------------------------------------
@@ -437,18 +437,18 @@ void SphereCollider::_CollideNoPrimitiveTest(const AABBQuantizedNode* node)
 
   TEST_BOX_IN_SPHERE(Center, Extents)
 
-    if(node->IsLeaf())
-      {
-        SET_CONTACT(node->GetPrimitive(), OPC_CONTACT)
-      }
-    else
-      {
-        _CollideNoPrimitiveTest(node->GetPos());
+  if(node->IsLeaf())
+  {
+    SET_CONTACT(node->GetPrimitive(), OPC_CONTACT)
+  }
+  else
+  {
+    _CollideNoPrimitiveTest(node->GetPos());
 
-        if(ContactFound()) return;
+    if(ContactFound()) return;
 
-        _CollideNoPrimitiveTest(node->GetNeg());
-      }
+    _CollideNoPrimitiveTest(node->GetNeg());
+  }
 }
 
 //----------------------------------------------------------------------
@@ -464,8 +464,8 @@ void SphereCollider::_Collide(const AABBNoLeafNode* node)
 
   TEST_BOX_IN_SPHERE(node->mAABB.mCenter, node->mAABB.mExtents)
 
-    if(node->HasPosLeaf())      { SPHERE_PRIM(node->GetPosPrimitive(), OPC_CONTACT) }
-    else                        _Collide(node->GetPos());
+  if(node->HasPosLeaf())      { SPHERE_PRIM(node->GetPosPrimitive(), OPC_CONTACT) }
+  else                        _Collide(node->GetPos());
 
   if(ContactFound()) return;
 
@@ -486,8 +486,8 @@ void SphereCollider::_CollideNoPrimitiveTest(const AABBNoLeafNode* node)
 
   TEST_BOX_IN_SPHERE(node->mAABB.mCenter, node->mAABB.mExtents)
 
-    if(node->HasPosLeaf())      { SET_CONTACT(node->GetPosPrimitive(), OPC_CONTACT) }
-    else                        _CollideNoPrimitiveTest(node->GetPos());
+  if(node->HasPosLeaf())      { SET_CONTACT(node->GetPosPrimitive(), OPC_CONTACT) }
+  else                        _CollideNoPrimitiveTest(node->GetPos());
 
   if(ContactFound()) return;
 
@@ -513,8 +513,8 @@ void SphereCollider::_Collide(const AABBQuantizedNoLeafNode* node)
 
   TEST_BOX_IN_SPHERE(Center, Extents)
 
-    if(node->HasPosLeaf())      { SPHERE_PRIM(node->GetPosPrimitive(), OPC_CONTACT) }
-    else                        _Collide(node->GetPos());
+  if(node->HasPosLeaf())      { SPHERE_PRIM(node->GetPosPrimitive(), OPC_CONTACT) }
+  else                        _Collide(node->GetPos());
 
   if(ContactFound()) return;
 
@@ -540,8 +540,8 @@ void SphereCollider::_CollideNoPrimitiveTest(const AABBQuantizedNoLeafNode* node
 
   TEST_BOX_IN_SPHERE(Center, Extents)
 
-    if(node->HasPosLeaf())      { SET_CONTACT(node->GetPosPrimitive(), OPC_CONTACT) }
-    else                        _CollideNoPrimitiveTest(node->GetPos());
+  if(node->HasPosLeaf())      { SET_CONTACT(node->GetPosPrimitive(), OPC_CONTACT) }
+  else                        _CollideNoPrimitiveTest(node->GetPos());
 
   if(ContactFound()) return;
 
@@ -564,15 +564,15 @@ void SphereCollider::_Collide(const AABBTreeNode* node)
   if(!SphereAABBOverlap(Center, Extents))       return;
 
   if(node->IsLeaf() || SphereContainsBox(Center, Extents))
-    {
-      mFlags |= OPC_CONTACT;
-      mTouchedPrimitives->Add(node->GetPrimitives(), node->GetNbPrimitives());
-    }
+  {
+    mFlags |= OPC_CONTACT;
+    mTouchedPrimitives->Add(node->GetPrimitives(), node->GetNbPrimitives());
+  }
   else
-    {
-      _Collide(node->GetPos());
-      _Collide(node->GetNeg());
-    }
+  {
+    _Collide(node->GetPos());
+    _Collide(node->GetNeg());
+  }
 }
 
 
@@ -612,17 +612,17 @@ bool HybridSphereCollider::Collide(SphereCache& cache, const Sphere& sphere, con
 
   // Special case for 1-leaf trees
   if(mCurrentModel && mCurrentModel->HasSingleNode())
-    {
-      // Here we're supposed to perform a normal query, except our tree has a single node, i.e. just a few triangles
-      udword Nb = mIMesh->GetNbTriangles();
+  {
+    // Here we're supposed to perform a normal query, except our tree has a single node, i.e. just a few triangles
+    udword Nb = mIMesh->GetNbTriangles();
 
-      // Loop through all triangles
-      for(udword i=0;i<Nb;i++)
-        {
-          SPHERE_PRIM(i, OPC_CONTACT)
-            }
-      return true;
+    // Loop through all triangles
+    for(udword i=0;i<Nb;i++)
+    {
+      SPHERE_PRIM(i, OPC_CONTACT)
     }
+    return true;
+  }
 
   // Override destination array since we're only going to get leaf boxes here
   mTouchedBoxes.Reset();
@@ -630,96 +630,96 @@ bool HybridSphereCollider::Collide(SphereCache& cache, const Sphere& sphere, con
 
   // Now, do the actual query against leaf boxes
   if(!model.HasLeafNodes())
+  {
+    if(model.IsQuantized())
     {
-      if(model.IsQuantized())
-        {
-          const AABBQuantizedNoLeafTree* Tree = (const AABBQuantizedNoLeafTree*)model.GetTree();
+      const AABBQuantizedNoLeafTree* Tree = (const AABBQuantizedNoLeafTree*)model.GetTree();
 
-          // Setup dequantization coeffs
-          mCenterCoeff  = Tree->mCenterCoeff;
-          mExtentsCoeff = Tree->mExtentsCoeff;
+      // Setup dequantization coeffs
+      mCenterCoeff  = Tree->mCenterCoeff;
+      mExtentsCoeff = Tree->mExtentsCoeff;
 
-          // Perform collision query - we don't want primitive tests here!
-          _CollideNoPrimitiveTest(Tree->GetNodes());
-        }
-      else
-        {
-          const AABBNoLeafTree* Tree = (const AABBNoLeafTree*)model.GetTree();
-
-          // Perform collision query - we don't want primitive tests here!
-          _CollideNoPrimitiveTest(Tree->GetNodes());
-        }
+      // Perform collision query - we don't want primitive tests here!
+      _CollideNoPrimitiveTest(Tree->GetNodes());
     }
+    else
+    {
+      const AABBNoLeafTree* Tree = (const AABBNoLeafTree*)model.GetTree();
+
+      // Perform collision query - we don't want primitive tests here!
+      _CollideNoPrimitiveTest(Tree->GetNodes());
+    }
+  }
   else
+  {
+    if(model.IsQuantized())
     {
-      if(model.IsQuantized())
-        {
-          const AABBQuantizedTree* Tree = (const AABBQuantizedTree*)model.GetTree();
+      const AABBQuantizedTree* Tree = (const AABBQuantizedTree*)model.GetTree();
 
-          // Setup dequantization coeffs
-          mCenterCoeff  = Tree->mCenterCoeff;
-          mExtentsCoeff = Tree->mExtentsCoeff;
+      // Setup dequantization coeffs
+      mCenterCoeff  = Tree->mCenterCoeff;
+      mExtentsCoeff = Tree->mExtentsCoeff;
 
-          // Perform collision query - we don't want primitive tests here!
-          _CollideNoPrimitiveTest(Tree->GetNodes());
-        }
-      else
-        {
-          const AABBCollisionTree* Tree = (const AABBCollisionTree*)model.GetTree();
-
-          // Perform collision query - we don't want primitive tests here!
-          _CollideNoPrimitiveTest(Tree->GetNodes());
-        }
+      // Perform collision query - we don't want primitive tests here!
+      _CollideNoPrimitiveTest(Tree->GetNodes());
     }
+    else
+    {
+      const AABBCollisionTree* Tree = (const AABBCollisionTree*)model.GetTree();
+
+      // Perform collision query - we don't want primitive tests here!
+      _CollideNoPrimitiveTest(Tree->GetNodes());
+    }
+  }
 
   // We only have a list of boxes so far
   if(GetContactStatus())
+  {
+    // Reset contact status, since it currently only reflects collisions with leaf boxes
+    Collider::InitQuery();
+
+    // Change dest container so that we can use built-in overlap tests and get collided primitives
+    cache.TouchedPrimitives.Reset();
+    mTouchedPrimitives = &cache.TouchedPrimitives;
+
+    // Read touched leaf boxes
+    udword Nb = mTouchedBoxes.GetNbEntries();
+    const udword* Touched = mTouchedBoxes.GetEntries();
+
+    const LeafTriangles* LT = model.GetLeafTriangles();
+    const udword* Indices = model.GetIndices();
+
+    // Loop through touched leaves
+    while(Nb--)
     {
-      // Reset contact status, since it currently only reflects collisions with leaf boxes
-      Collider::InitQuery();
+      const LeafTriangles& CurrentLeaf = LT[*Touched++];
 
-      // Change dest container so that we can use built-in overlap tests and get collided primitives
-      cache.TouchedPrimitives.Reset();
-      mTouchedPrimitives = &cache.TouchedPrimitives;
+      // Each leaf box has a set of triangles
+      udword NbTris = CurrentLeaf.GetNbTriangles();
+      if(Indices)
+      {
+        const udword* T = &Indices[CurrentLeaf.GetTriangleIndex()];
 
-      // Read touched leaf boxes
-      udword Nb = mTouchedBoxes.GetNbEntries();
-      const udword* Touched = mTouchedBoxes.GetEntries();
-
-      const LeafTriangles* LT = model.GetLeafTriangles();
-      const udword* Indices = model.GetIndices();
-
-      // Loop through touched leaves
-      while(Nb--)
+        // Loop through triangles and test each of them
+        while(NbTris--)
         {
-          const LeafTriangles& CurrentLeaf = LT[*Touched++];
-
-          // Each leaf box has a set of triangles
-          udword NbTris = CurrentLeaf.GetNbTriangles();
-          if(Indices)
-            {
-              const udword* T = &Indices[CurrentLeaf.GetTriangleIndex()];
-
-              // Loop through triangles and test each of them
-              while(NbTris--)
-                {
-                  udword TriangleIndex = *T++;
-                  SPHERE_PRIM(TriangleIndex, OPC_CONTACT)
-                    }
-            }
-          else
-            {
-              udword BaseIndex = CurrentLeaf.GetTriangleIndex();
-
-              // Loop through triangles and test each of them
-              while(NbTris--)
-                {
-                  udword TriangleIndex = BaseIndex++;
-                  SPHERE_PRIM(TriangleIndex, OPC_CONTACT)
-                    }
-            }
+          udword TriangleIndex = *T++;
+          SPHERE_PRIM(TriangleIndex, OPC_CONTACT)
         }
+      }
+      else
+      {
+        udword BaseIndex = CurrentLeaf.GetTriangleIndex();
+
+        // Loop through triangles and test each of them
+        while(NbTris--)
+        {
+          udword TriangleIndex = BaseIndex++;
+          SPHERE_PRIM(TriangleIndex, OPC_CONTACT)
+        }
+      }
     }
+  }
 
   return true;
 }

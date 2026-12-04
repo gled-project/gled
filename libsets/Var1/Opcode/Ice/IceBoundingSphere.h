@@ -14,13 +14,13 @@
 #define __ICEBOUNDINGSPHERE_H__
 
 enum BSphereMethod
-  {
-    BS_NONE,
-    BS_GEMS,
-    BS_MINIBALL,
+{
+  BS_NONE,
+  BS_GEMS,
+  BS_MINIBALL,
 
-    BS_FORCE_DWORD      = 0x7fffffff
-  };
+  BS_FORCE_DWORD      = 0x7fffffff
+};
 
 class ICEMATHS_API Sphere
 {

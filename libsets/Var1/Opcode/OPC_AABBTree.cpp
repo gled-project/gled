@@ -110,26 +110,26 @@ udword AABBTreeNode::Split(udword axis, AABBTreeBuilder* builder)
   // from mNodePrimitives[0] to mNodePrimitives[mNbPrimitives-1].
   // Those indices map the global list in the tree builder.
   for(udword i=0;i<mNbPrimitives;i++)
+  {
+    // Get index in global list
+    udword Index = mNodePrimitives[i];
+
+    // Test against the splitting value. The primitive value is
+    // tested against the enclosing-box center.
+    // [We only need an approximate partition of the enclosing box here.]
+    float PrimitiveValue = builder->GetSplittingValue(Index, axis);
+
+    // Reorganize the list of indices in this order: positive - negative.
+    if(PrimitiveValue > SplitValue)
     {
-      // Get index in global list
-      udword Index = mNodePrimitives[i];
-
-      // Test against the splitting value. The primitive value is
-      // tested against the enclosing-box center.
-      // [We only need an approximate partition of the enclosing box here.]
-      float PrimitiveValue = builder->GetSplittingValue(Index, axis);
-
-      // Reorganize the list of indices in this order: positive - negative.
-      if(PrimitiveValue > SplitValue)
-        {
-          // Swap entries
-          udword Tmp = mNodePrimitives[i];
-          mNodePrimitives[i] = mNodePrimitives[NbPos];
-          mNodePrimitives[NbPos] = Tmp;
-          // Count primitives assigned to positive space
-          NbPos++;
-        }
+      // Swap entries
+      udword Tmp = mNodePrimitives[i];
+      mNodePrimitives[i] = mNodePrimitives[NbPos];
+      mNodePrimitives[NbPos] = Tmp;
+      // Count primitives assigned to positive space
+      NbPos++;
     }
+  }
   return NbPos;
 }
 
@@ -170,154 +170,154 @@ bool AABBTreeNode::Subdivide(AABBTreeBuilder* builder)
   bool ValidSplit = true;       // Optimism...
   udword NbPos;
   if(builder->mSettings.mRules & SPLIT_LARGEST_AXIS)
-    {
-      // Find the largest axis to split along
-      Point Extents;    mBV.GetExtents(Extents);        // Box extents
-      udword Axis       = Extents.LargestAxis();        // Index of largest axis
+  {
+    // Find the largest axis to split along
+    Point Extents;    mBV.GetExtents(Extents);        // Box extents
+    udword Axis       = Extents.LargestAxis();        // Index of largest axis
 
-      // Split along the axis
-      NbPos = Split(Axis, builder);
+    // Split along the axis
+    NbPos = Split(Axis, builder);
 
-      // Check split validity
-      if(!NbPos || NbPos==mNbPrimitives)        ValidSplit = false;
-    }
+    // Check split validity
+    if(!NbPos || NbPos==mNbPrimitives)        ValidSplit = false;
+  }
   else if(builder->mSettings.mRules & SPLIT_SPLATTER_POINTS)
+  {
+    // Compute the means
+    Point Means(0.0f, 0.0f, 0.0f);
+    for(udword i=0;i<mNbPrimitives;i++)
     {
-      // Compute the means
-      Point Means(0.0f, 0.0f, 0.0f);
-      for(udword i=0;i<mNbPrimitives;i++)
-        {
-          udword Index = mNodePrimitives[i];
-          Means.x+=builder->GetSplittingValue(Index, 0);
-          Means.y+=builder->GetSplittingValue(Index, 1);
-          Means.z+=builder->GetSplittingValue(Index, 2);
-        }
-      Means/=float(mNbPrimitives);
-
-      // Compute variances
-      Point Vars(0.0f, 0.0f, 0.0f);
-      for(udword i=0;i<mNbPrimitives;i++)
-        {
-          udword Index = mNodePrimitives[i];
-          float Cx = builder->GetSplittingValue(Index, 0);
-          float Cy = builder->GetSplittingValue(Index, 1);
-          float Cz = builder->GetSplittingValue(Index, 2);
-          Vars.x += (Cx - Means.x)*(Cx - Means.x);
-          Vars.y += (Cy - Means.y)*(Cy - Means.y);
-          Vars.z += (Cz - Means.z)*(Cz - Means.z);
-        }
-      Vars/=float(mNbPrimitives-1);
-
-      // Choose axis with greatest variance
-      udword Axis = Vars.LargestAxis();
-
-      // Split along the axis
-      NbPos = Split(Axis, builder);
-
-      // Check split validity
-      if(!NbPos || NbPos==mNbPrimitives)        ValidSplit = false;
+      udword Index = mNodePrimitives[i];
+      Means.x+=builder->GetSplittingValue(Index, 0);
+      Means.y+=builder->GetSplittingValue(Index, 1);
+      Means.z+=builder->GetSplittingValue(Index, 2);
     }
+    Means/=float(mNbPrimitives);
+
+    // Compute variances
+    Point Vars(0.0f, 0.0f, 0.0f);
+    for(udword i=0;i<mNbPrimitives;i++)
+    {
+      udword Index = mNodePrimitives[i];
+      float Cx = builder->GetSplittingValue(Index, 0);
+      float Cy = builder->GetSplittingValue(Index, 1);
+      float Cz = builder->GetSplittingValue(Index, 2);
+      Vars.x += (Cx - Means.x)*(Cx - Means.x);
+      Vars.y += (Cy - Means.y)*(Cy - Means.y);
+      Vars.z += (Cz - Means.z)*(Cz - Means.z);
+    }
+    Vars/=float(mNbPrimitives-1);
+
+    // Choose axis with greatest variance
+    udword Axis = Vars.LargestAxis();
+
+    // Split along the axis
+    NbPos = Split(Axis, builder);
+
+    // Check split validity
+    if(!NbPos || NbPos==mNbPrimitives)        ValidSplit = false;
+  }
   else if(builder->mSettings.mRules & SPLIT_BALANCED)
-    {
-      // Test 3 axis, take the best
-      float Results[3];
-      NbPos = Split(0, builder);  Results[0] = float(NbPos)/float(mNbPrimitives);
-      NbPos = Split(1, builder);  Results[1] = float(NbPos)/float(mNbPrimitives);
-      NbPos = Split(2, builder);  Results[2] = float(NbPos)/float(mNbPrimitives);
-      Results[0]-=0.5f; Results[0]*=Results[0];
-      Results[1]-=0.5f; Results[1]*=Results[1];
-      Results[2]-=0.5f; Results[2]*=Results[2];
-      udword Min=0;
-      if(Results[1]<Results[Min])       Min = 1;
-      if(Results[2]<Results[Min])       Min = 2;
+  {
+    // Test 3 axis, take the best
+    float Results[3];
+    NbPos = Split(0, builder);  Results[0] = float(NbPos)/float(mNbPrimitives);
+    NbPos = Split(1, builder);  Results[1] = float(NbPos)/float(mNbPrimitives);
+    NbPos = Split(2, builder);  Results[2] = float(NbPos)/float(mNbPrimitives);
+    Results[0]-=0.5f; Results[0]*=Results[0];
+    Results[1]-=0.5f; Results[1]*=Results[1];
+    Results[2]-=0.5f; Results[2]*=Results[2];
+    udword Min=0;
+    if(Results[1]<Results[Min])       Min = 1;
+    if(Results[2]<Results[Min])       Min = 2;
                 
-      // Split along the axis
-      NbPos = Split(Min, builder);
+    // Split along the axis
+    NbPos = Split(Min, builder);
 
-      // Check split validity
-      if(!NbPos || NbPos==mNbPrimitives)        ValidSplit = false;
-    }
+    // Check split validity
+    if(!NbPos || NbPos==mNbPrimitives)        ValidSplit = false;
+  }
   else if(builder->mSettings.mRules & SPLIT_BEST_AXIS)
+  {
+    // Test largest, then middle, then smallest axis...
+
+    // Sort axis
+    Point Extents;    mBV.GetExtents(Extents);        // Box extents
+    udword SortedAxis[] = { 0, 1, 2 };
+    float* Keys = (float*)&Extents.x;
+    for(udword j=0;j<3;j++)
     {
-      // Test largest, then middle, then smallest axis...
-
-      // Sort axis
-      Point Extents;    mBV.GetExtents(Extents);        // Box extents
-      udword SortedAxis[] = { 0, 1, 2 };
-      float* Keys = (float*)&Extents.x;
-      for(udword j=0;j<3;j++)
+      for(udword i=0;i<2;i++)
+      {
+        if(Keys[SortedAxis[i]]<Keys[SortedAxis[i+1]])
         {
-          for(udword i=0;i<2;i++)
-            {
-              if(Keys[SortedAxis[i]]<Keys[SortedAxis[i+1]])
-                {
-                  udword Tmp = SortedAxis[i];
-                  SortedAxis[i] = SortedAxis[i+1];
-                  SortedAxis[i+1] = Tmp;
-                }
-            }
+          udword Tmp = SortedAxis[i];
+          SortedAxis[i] = SortedAxis[i+1];
+          SortedAxis[i+1] = Tmp;
         }
-
-      // Find the largest axis to split along
-      udword CurAxis = 0;
-      ValidSplit = false;
-      while(!ValidSplit && CurAxis!=3)
-        {
-          NbPos = Split(SortedAxis[CurAxis], builder);
-          // Check the subdivision has been successful
-          if(!NbPos || NbPos==mNbPrimitives)    CurAxis++;
-          else                                  ValidSplit = true;
-        }
+      }
     }
+
+    // Find the largest axis to split along
+    udword CurAxis = 0;
+    ValidSplit = false;
+    while(!ValidSplit && CurAxis!=3)
+    {
+      NbPos = Split(SortedAxis[CurAxis], builder);
+      // Check the subdivision has been successful
+      if(!NbPos || NbPos==mNbPrimitives)    CurAxis++;
+      else                                  ValidSplit = true;
+    }
+  }
   else if(builder->mSettings.mRules & SPLIT_FIFTY)
-    {
-      // Don't even bother splitting (mainly a performance test)
-      NbPos = mNbPrimitives>>1;
-    }
+  {
+    // Don't even bother splitting (mainly a performance test)
+    NbPos = mNbPrimitives>>1;
+  }
   else return false;    // Unknown splitting rules
 
   // Check the subdivision has been successful
   if(!ValidSplit)
+  {
+    // Here, all boxes lie in the same sub-space. Two strategies:
+    // - if the tree *must* be complete, make an arbitrary 50-50 split
+    // - else stop subdividing
+    //                if(builder->mSettings.mRules&SPLIT_COMPLETE)
+    if(builder->mSettings.mLimit==1)
     {
-      // Here, all boxes lie in the same sub-space. Two strategies:
-      // - if the tree *must* be complete, make an arbitrary 50-50 split
-      // - else stop subdividing
-      //                if(builder->mSettings.mRules&SPLIT_COMPLETE)
-      if(builder->mSettings.mLimit==1)
-        {
-          builder->IncreaseNbInvalidSplits();
-          NbPos = mNbPrimitives>>1;
-        }
-      else return true;
+      builder->IncreaseNbInvalidSplits();
+      NbPos = mNbPrimitives>>1;
     }
+    else return true;
+  }
 
   // Now create children and assign their pointers.
   if(builder->mNodeBase)
-    {
-      // We use a pre-allocated linear pool for complete trees [Opcode 1.3]
-      AABBTreeNode* Pool = (AABBTreeNode*)builder->mNodeBase;
-      udword Count = builder->GetCount() - 1;   // Count begins to 1...
-      // Set last bit to tell it shouldn't be freed ### pretty ugly,
-      // find a better way. Maybe one bit in mNbPrimitives
-      ASSERT(!(uxword(&Pool[Count+0]) & 1ul));
-      ASSERT(!(uxword(&Pool[Count+1]) & 1ul));
-      mPos = uxword(&Pool[Count+0]) | 1ul;
+  {
+    // We use a pre-allocated linear pool for complete trees [Opcode 1.3]
+    AABBTreeNode* Pool = (AABBTreeNode*)builder->mNodeBase;
+    udword Count = builder->GetCount() - 1;   // Count begins to 1...
+    // Set last bit to tell it shouldn't be freed ### pretty ugly,
+    // find a better way. Maybe one bit in mNbPrimitives
+    ASSERT(!(uxword(&Pool[Count+0]) & 1ul));
+    ASSERT(!(uxword(&Pool[Count+1]) & 1ul));
+    mPos = uxword(&Pool[Count+0]) | 1ul;
 #ifndef OPC_NO_NEG_VANILLA_TREE
-      mNeg = uxword(&Pool[Count+1]) | 1ul;
+    mNeg = uxword(&Pool[Count+1]) | 1ul;
 #endif
-    }
+  }
   else
-    {
-      // Non-complete trees and/or Opcode 1.2 allocate nodes on-the-fly
+  {
+    // Non-complete trees and/or Opcode 1.2 allocate nodes on-the-fly
 #ifndef OPC_NO_NEG_VANILLA_TREE
-      mPos = (uxword) new AABBTreeNode; CHECKALLOC(mPos);
-      mNeg = (uxword) new AABBTreeNode; CHECKALLOC(mNeg);
+    mPos = (uxword) new AABBTreeNode; CHECKALLOC(mPos);
+    mNeg = (uxword) new AABBTreeNode; CHECKALLOC(mNeg);
 #else
-      AABBTreeNode* PosNeg = new AABBTreeNode[2];
-      CHECKALLOC(PosNeg);
-      mPos = (uxword) PosNeg;
+    AABBTreeNode* PosNeg = new AABBTreeNode[2];
+    CHECKALLOC(PosNeg);
+    mPos = (uxword) PosNeg;
 #endif
-    }
+  }
 
   // Update stats
   builder->IncreaseCount(2);
@@ -434,12 +434,12 @@ bool AABBTree::Build(AABBTreeBuilder* builder)
   // Use a linear array for complete trees (since we can predict the final number of nodes) [Opcode 1.3]
   //    if(builder->mRules&SPLIT_COMPLETE)
   if(builder->mSettings.mLimit==1)
-    {
-      // Allocate a pool of nodes
-      mPool = new AABBTreeNode[builder->mNbPrimitives*2 - 1];
+  {
+    // Allocate a pool of nodes
+    mPool = new AABBTreeNode[builder->mNbPrimitives*2 - 1];
 
-      builder->mNodeBase = mPool;       // ### ugly !
-    }
+    builder->mNodeBase = mPool;       // ### ugly !
+  }
 
   // Build the hierarchy
   _BuildHierarchy(builder);
@@ -532,27 +532,27 @@ bool AABBTree::Refit2(AABBTreeBuilder* builder)
   Point Min_,Max_;
   udword Index = mTotalNbNodes;
   while(Index--)
+  {
+    AABBTreeNode& Current = mPool[Index];
+
+    if(Current.IsLeaf())
     {
-      AABBTreeNode& Current = mPool[Index];
-
-      if(Current.IsLeaf())
-        {
-          builder->ComputeGlobalBox(Current.GetPrimitives(), Current.GetNbPrimitives(), *(AABB*)Current.GetAABB());
-        }
-      else
-        {
-          Current.GetPos()->GetAABB()->GetMin(Min);
-          Current.GetPos()->GetAABB()->GetMax(Max);
-
-          Current.GetNeg()->GetAABB()->GetMin(Min_);
-          Current.GetNeg()->GetAABB()->GetMax(Max_);
-
-          Min.Min(Min_);
-          Max.Max(Max_);
-
-          ((AABB*)Current.GetAABB())->SetMinMax(Min, Max);
-        }
+      builder->ComputeGlobalBox(Current.GetPrimitives(), Current.GetNbPrimitives(), *(AABB*)Current.GetAABB());
     }
+    else
+    {
+      Current.GetPos()->GetAABB()->GetMin(Min);
+      Current.GetPos()->GetAABB()->GetMax(Max);
+
+      Current.GetNeg()->GetAABB()->GetMin(Min_);
+      Current.GetNeg()->GetAABB()->GetMax(Max_);
+
+      Min.Min(Min_);
+      Max.Max(Max_);
+
+      ((AABB*)Current.GetAABB())->SetMinMax(Min, Max);
+    }
+  }
   return true;
 }
 

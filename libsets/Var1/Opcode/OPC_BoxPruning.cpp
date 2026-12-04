@@ -43,12 +43,12 @@ inline_ void FindRunningIndex(udword& index, float* array, udword* sorted,
 {
   int First=index;
   while (First<=last)
-    {
-      index = (First+last)>>1;
+  {
+    index = (First+last)>>1;
 
-      if (max>array[sorted[index]])     First   = index+1;
-      else                              last    = index-1;
-    }
+    if (max>array[sorted[index]])     First   = index+1;
+    else                              last    = index-1;
+  }
 }
 // ### could be log(n) !
 // and maybe use cmp integers
@@ -469,7 +469,7 @@ void Opcode::BipartiteBoxPruner::CompletePruning(Pairs& pairs, int l)
 
   const   AABB** array   = mBoxList[l];
 
-         float*  PosList = mMinPosList[l];
+  float*  PosList = mMinPosList[l];
   const udword*  Sorted  = mSorter[l]->GetRanks();
 
   const udword* const LastSorted     = &Sorted[mN[l] + 1]; // Watch this, points one past extra MAX_FLOAT.
@@ -603,12 +603,12 @@ bool Opcode::BruteForceBipartiteBoxTest(udword nb0, const AABB** array0,
 
   // Brute-force nb0*nb1 overlap tests
   for (udword i=0;i<nb0;i++)
+  {
+    for (udword j=0;j<nb1;j++)
     {
-      for (udword j=0;j<nb1;j++)
-        {
-          if (array0[i]->Intersect(*array1[j])) pairs.AddPair(i, j);
-        }
+      if (array0[i]->Intersect(*array1[j])) pairs.AddPair(i, j);
     }
+  }
   return true;
 }
 
@@ -629,11 +629,11 @@ bool Opcode::BruteForceCompleteBoxTest(udword nb, const AABB** array, Pairs& pai
 
   // Brute-force n(n-1)/2 overlap tests
   for (udword i=0;i<nb;i++)
+  {
+    for (udword j=i+1;j<nb;j++)
     {
-      for (udword j=i+1;j<nb;j++)
-        {
-          if (array[i]->Intersect(*array[j]))   pairs.AddPair(i, j);
-        }
+      if (array[i]->Intersect(*array[j]))   pairs.AddPair(i, j);
     }
+  }
   return true;
 }

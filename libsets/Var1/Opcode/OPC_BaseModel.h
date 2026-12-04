@@ -42,11 +42,11 @@ struct OPCODE_API OPCODECREATE
 };
 
 enum ModelFlag
-  {
-    OPC_QUANTIZED       = (1<<0),       //!< Compressed/uncompressed tree
-    OPC_NO_LEAF         = (1<<1),       //!< Leaf/NoLeaf tree
-    OPC_SINGLE_NODE     = (1<<2)        //!< Special case for 1-node models
-  };
+{
+  OPC_QUANTIZED       = (1<<0),       //!< Compressed/uncompressed tree
+  OPC_NO_LEAF         = (1<<1),       //!< Leaf/NoLeaf tree
+  OPC_SINGLE_NODE     = (1<<2)        //!< Special case for 1-node models
+};
 
 class OPCODE_API BaseModel
 {

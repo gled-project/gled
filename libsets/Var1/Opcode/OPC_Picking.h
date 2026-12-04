@@ -24,11 +24,11 @@
 #ifdef OPC_RAYHIT_CALLBACK
 
 enum CullMode
-  {
-    CULLMODE_NONE = 0,
-    CULLMODE_CW   = 1,
-    CULLMODE_CCW  = 2
-  };
+{
+  CULLMODE_NONE = 0,
+  CULLMODE_CW   = 1,
+  CULLMODE_CCW  = 2
+};
 
 typedef CullMode (*CullModeCallback)(udword triangle_index, void* user_data);
 

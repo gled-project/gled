@@ -33,23 +33,23 @@ float Segment::SquareDistance(const Point& point, float* t) const
   float fT   = Diff | Dir;
 
   if(fT<=0.0f)
-    {
-      fT = 0.0f;
-    }
+  {
+    fT = 0.0f;
+  }
   else
+  {
+    float SqrLen= Dir.SquareMagnitude();
+    if(fT>=SqrLen)
     {
-      float SqrLen= Dir.SquareMagnitude();
-      if(fT>=SqrLen)
-        {
-          fT = 1.0f;
-          Diff -= Dir;
-        }
-      else
-        {
-          fT /= SqrLen;
-          Diff -= fT*Dir;
-        }
+      fT = 1.0f;
+      Diff -= Dir;
     }
+    else
+    {
+      fT /= SqrLen;
+      Diff -= fT*Dir;
+    }
+  }
 
   if(t) *t = fT;
 

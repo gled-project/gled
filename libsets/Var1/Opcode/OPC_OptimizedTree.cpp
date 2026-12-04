@@ -109,27 +109,27 @@ static void _BuildCollisionTree(AABBCollisionNode* linear, const udword box_id, 
   current_node->GetAABB()->GetExtents(linear[box_id].mAABB.mExtents);
   // Store remaining info
   if(current_node->IsLeaf())
-    {
-      // The input tree must be complete => i.e. one primitive/leaf
-      ASSERT(current_node->GetNbPrimitives()==1);
-      // Get the primitive index from the input tree
-      uxword PrimitiveIndex = current_node->GetPrimitives()[0];
-      // Setup box data as the primitive index, marked as leaf
-      linear[box_id].mData = (PrimitiveIndex << 1) | 1ul;
-    }
+  {
+    // The input tree must be complete => i.e. one primitive/leaf
+    ASSERT(current_node->GetNbPrimitives()==1);
+    // Get the primitive index from the input tree
+    uxword PrimitiveIndex = current_node->GetPrimitives()[0];
+    // Setup box data as the primitive index, marked as leaf
+    linear[box_id].mData = (PrimitiveIndex << 1) | 1ul;
+  }
   else
-    {
-      // To make the negative one implicit, we must store P and N in successive order
-      udword PosID = current_id++;      // Get a new id for positive child
-      udword NegID = current_id++;      // Get a new id for negative child
-      // Setup box data as the forthcoming new P pointer
-      linear[box_id].mData = (uxword) &linear[PosID];
-      // Make sure it's not marked as leaf
-      ASSERT(!(linear[box_id].mData & 1ul));
-      // Recurse with new IDs
-      _BuildCollisionTree(linear, PosID, current_id, current_node->GetPos());
-      _BuildCollisionTree(linear, NegID, current_id, current_node->GetNeg());
-    }
+  {
+    // To make the negative one implicit, we must store P and N in successive order
+    udword PosID = current_id++;      // Get a new id for positive child
+    udword NegID = current_id++;      // Get a new id for negative child
+    // Setup box data as the forthcoming new P pointer
+    linear[box_id].mData = (uxword) &linear[PosID];
+    // Make sure it's not marked as leaf
+    ASSERT(!(linear[box_id].mData & 1ul));
+    // Recurse with new IDs
+    _BuildCollisionTree(linear, PosID, current_id, current_node->GetPos());
+    _BuildCollisionTree(linear, NegID, current_id, current_node->GetNeg());
+  }
 }
 
 //----------------------------------------------------------------------
@@ -164,46 +164,46 @@ static void _BuildNoLeafTree(AABBNoLeafNode* linear, const udword box_id, udword
   current_node->GetAABB()->GetExtents(linear[box_id].mAABB.mExtents);
 
   if(P->IsLeaf())
-    {
-      // The input tree must be complete => i.e. one primitive/leaf
-      ASSERT(P->GetNbPrimitives()==1);
-      // Get the primitive index from the input tree
-      udword PrimitiveIndex = P->GetPrimitives()[0];
-      // Setup prev box data as the primitive index, marked as leaf
-      linear[box_id].mPosData = (PrimitiveIndex<<1)|1;
-    }
+  {
+    // The input tree must be complete => i.e. one primitive/leaf
+    ASSERT(P->GetNbPrimitives()==1);
+    // Get the primitive index from the input tree
+    udword PrimitiveIndex = P->GetPrimitives()[0];
+    // Setup prev box data as the primitive index, marked as leaf
+    linear[box_id].mPosData = (PrimitiveIndex<<1)|1;
+  }
   else
-    {
-      // Get a new id for positive child
-      udword PosID = current_id++;
-      // Setup box data
-      linear[box_id].mPosData = (uxword) &linear[PosID];
-      // Make sure it's not marked as leaf
-      ASSERT(!(linear[box_id].mPosData & 1ul));
-      // Recurse
-      _BuildNoLeafTree(linear, PosID, current_id, P);
-    }
+  {
+    // Get a new id for positive child
+    udword PosID = current_id++;
+    // Setup box data
+    linear[box_id].mPosData = (uxword) &linear[PosID];
+    // Make sure it's not marked as leaf
+    ASSERT(!(linear[box_id].mPosData & 1ul));
+    // Recurse
+    _BuildNoLeafTree(linear, PosID, current_id, P);
+  }
 
   if(N->IsLeaf())
-    {
-      // The input tree must be complete => i.e. one primitive/leaf
-      ASSERT(N->GetNbPrimitives()==1);
-      // Get the primitive index from the input tree
-      uxword PrimitiveIndex = N->GetPrimitives()[0];
-      // Setup prev box data as the primitive index, marked as leaf
-      linear[box_id].mNegData = (PrimitiveIndex << 1) | 1ul;
-    }
+  {
+    // The input tree must be complete => i.e. one primitive/leaf
+    ASSERT(N->GetNbPrimitives()==1);
+    // Get the primitive index from the input tree
+    uxword PrimitiveIndex = N->GetPrimitives()[0];
+    // Setup prev box data as the primitive index, marked as leaf
+    linear[box_id].mNegData = (PrimitiveIndex << 1) | 1ul;
+  }
   else
-    {
-      // Get a new id for negative child
-      udword NegID = current_id++;
-      // Setup box data
-      linear[box_id].mNegData = (uxword) &linear[NegID];
-      // Make sure it's not marked as leaf
-      ASSERT(!(linear[box_id].mNegData & 1ul));
-      // Recurse
-      _BuildNoLeafTree(linear, NegID, current_id, N);
-    }
+  {
+    // Get a new id for negative child
+    udword NegID = current_id++;
+    // Setup box data
+    linear[box_id].mNegData = (uxword) &linear[NegID];
+    // Make sure it's not marked as leaf
+    ASSERT(!(linear[box_id].mNegData & 1ul));
+    // Recurse
+    _BuildNoLeafTree(linear, NegID, current_id, N);
+  }
 }
 
 //----------------------------------------------------------------------
@@ -243,12 +243,12 @@ bool AABBCollisionTree::Build(AABBTree* tree)
 
   // Get nodes
   if(mNbNodes!=NbNodes) // Same number of nodes => keep moving
-    {
-      mNbNodes = NbNodes;
-      DELETEARRAY(mNodes);
-      mNodes = new AABBCollisionNode[mNbNodes];
-      CHECKALLOC(mNodes);
-    }
+  {
+    mNbNodes = NbNodes;
+    DELETEARRAY(mNodes);
+    mNodes = new AABBCollisionNode[mNbNodes];
+    CHECKALLOC(mNodes);
+  }
 
   // Build the tree
   udword CurID = 1;
@@ -290,10 +290,10 @@ bool AABBCollisionTree::Walk(GenericWalkingCallback callback, void* user_data) c
       if(!current_node || !(callback)(current_node, user_data)) return;
 
       if(!current_node->IsLeaf())
-        {
-          _Walk(current_node->GetPos(), callback, user_data);
-          _Walk(current_node->GetNeg(), callback, user_data);
-        }
+      {
+        _Walk(current_node->GetPos(), callback, user_data);
+        _Walk(current_node->GetNeg(), callback, user_data);
+      }
     }
   };
   Local::_Walk(mNodes, callback, user_data);
@@ -338,12 +338,12 @@ bool AABBNoLeafTree::Build(AABBTree* tree)
 
   // Get nodes
   if(mNbNodes!=NbTriangles-1)   // Same number of nodes => keep moving
-    {
-      mNbNodes = NbTriangles-1;
-      DELETEARRAY(mNodes);
-      mNodes = new AABBNoLeafNode[mNbNodes];
-      CHECKALLOC(mNodes);
-    }
+  {
+    mNbNodes = NbTriangles-1;
+    DELETEARRAY(mNodes);
+    mNodes = new AABBNoLeafNode[mNbNodes];
+    CHECKALLOC(mNodes);
+  }
 
   // Build the tree
   udword CurID = 1;
@@ -393,45 +393,45 @@ bool AABBNoLeafTree::Refit(const MeshInterface* mesh_interface)
   Point Min_,Max_;
   udword Index = mNbNodes;
   while(Index--)
+  {
+    AABBNoLeafNode& Current = mNodes[Index];
+
+    if(Current.HasPosLeaf())
     {
-      AABBNoLeafNode& Current = mNodes[Index];
-
-      if(Current.HasPosLeaf())
-        {
-          mesh_interface->GetTriangle(VP, Current.GetPosPrimitive());
-          ComputeMinMaxVP(Min, Max, VP);
-        }
-      else
-        {
-          const CollisionAABB& CurrentBox = Current.GetPos()->mAABB;
-          CurrentBox.GetMin(Min);
-          CurrentBox.GetMax(Max);
-        }
-
-      if(Current.HasNegLeaf())
-        {
-          mesh_interface->GetTriangle(VP, Current.GetNegPrimitive());
-          ComputeMinMaxVP(Min_, Max_, VP);
-        }
-      else
-        {
-          const CollisionAABB& CurrentBox = Current.GetNeg()->mAABB;
-          CurrentBox.GetMin(Min_);
-          CurrentBox.GetMax(Max_);
-        }
-#ifdef OPC_USE_FCOMI
-      Min.x = FCMin2(Min.x, Min_.x);
-      Max.x = FCMax2(Max.x, Max_.x);
-      Min.y = FCMin2(Min.y, Min_.y);
-      Max.y = FCMax2(Max.y, Max_.y);
-      Min.z = FCMin2(Min.z, Min_.z);
-      Max.z = FCMax2(Max.z, Max_.z);
-#else
-      Min.Min(Min_);
-      Max.Max(Max_);
-#endif
-      Current.mAABB.SetMinMax(Min, Max);
+      mesh_interface->GetTriangle(VP, Current.GetPosPrimitive());
+      ComputeMinMaxVP(Min, Max, VP);
     }
+    else
+    {
+      const CollisionAABB& CurrentBox = Current.GetPos()->mAABB;
+      CurrentBox.GetMin(Min);
+      CurrentBox.GetMax(Max);
+    }
+
+    if(Current.HasNegLeaf())
+    {
+      mesh_interface->GetTriangle(VP, Current.GetNegPrimitive());
+      ComputeMinMaxVP(Min_, Max_, VP);
+    }
+    else
+    {
+      const CollisionAABB& CurrentBox = Current.GetNeg()->mAABB;
+      CurrentBox.GetMin(Min_);
+      CurrentBox.GetMax(Max_);
+    }
+#ifdef OPC_USE_FCOMI
+    Min.x = FCMin2(Min.x, Min_.x);
+    Max.x = FCMax2(Max.x, Max_.x);
+    Min.y = FCMin2(Min.y, Min_.y);
+    Max.y = FCMax2(Max.y, Max_.y);
+    Min.z = FCMin2(Min.z, Min_.z);
+    Max.z = FCMax2(Max.z, Max_.z);
+#else
+    Min.Min(Min_);
+    Max.Max(Max_);
+#endif
+    Current.mAABB.SetMinMax(Min, Max);
+  }
   return true;
 }
 
@@ -628,10 +628,10 @@ bool AABBQuantizedTree::Build(AABBTree* tree)
     // Quantize
     uxword Data;
     for(udword i=0;i<mNbNodes;i++)
-      {
-        PERFORM_QUANTIZATION
-        REMAP_DATA(mData)
-      }
+    {
+      PERFORM_QUANTIZATION
+      REMAP_DATA(mData)
+    }
 
     DELETEARRAY(Nodes);
   }
@@ -671,10 +671,10 @@ bool AABBQuantizedTree::Walk(GenericWalkingCallback callback, void* user_data) c
       if(!current_node || !(callback)(current_node, user_data)) return;
 
       if(!current_node->IsLeaf())
-        {
-          _Walk(current_node->GetPos(), callback, user_data);
-          _Walk(current_node->GetNeg(), callback, user_data);
-        }
+      {
+        _Walk(current_node->GetPos(), callback, user_data);
+        _Walk(current_node->GetNeg(), callback, user_data);
+      }
     }
   };
   Local::_Walk(mNodes, callback, user_data);
@@ -742,11 +742,11 @@ bool AABBQuantizedNoLeafTree::Build(AABBTree* tree)
     // Quantize
     uxword Data;
     for(udword i=0;i<mNbNodes;i++)
-      {
-        PERFORM_QUANTIZATION
-        REMAP_DATA(mPosData)
-        REMAP_DATA(mNegData)
-      }
+    {
+      PERFORM_QUANTIZATION
+      REMAP_DATA(mPosData)
+      REMAP_DATA(mNegData)
+    }
 
     DELETEARRAY(Nodes);
   }

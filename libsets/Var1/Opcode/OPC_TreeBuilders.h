@@ -23,18 +23,18 @@
 
 //! Tree splitting rules
 enum SplittingRules
-  {
-    // Primitive split
-    SPLIT_LARGEST_AXIS    = (1<<0), //!< Split along the largest axis
-    SPLIT_SPLATTER_POINTS = (1<<1), //!< Splatter primitive centers (QuickCD-style)
-    SPLIT_BEST_AXIS       = (1<<2), //!< Try largest axis, then second, then last
-    SPLIT_BALANCED        = (1<<3), //!< Try to keep a well-balanced tree
-    SPLIT_FIFTY           = (1<<4), //!< Arbitrary 50-50 split
-    // Node split
-    SPLIT_GEOM_CENTER     = (1<<5), //!< Split at geometric center (else split in the middle)
-    //
-    SPLIT_FORCE_DWORD     = 0x7fffffff
-  };
+{
+  // Primitive split
+  SPLIT_LARGEST_AXIS    = (1<<0), //!< Split along the largest axis
+  SPLIT_SPLATTER_POINTS = (1<<1), //!< Splatter primitive centers (QuickCD-style)
+  SPLIT_BEST_AXIS       = (1<<2), //!< Try largest axis, then second, then last
+  SPLIT_BALANCED        = (1<<3), //!< Try to keep a well-balanced tree
+  SPLIT_FIFTY           = (1<<4), //!< Arbitrary 50-50 split
+  // Node split
+  SPLIT_GEOM_CENTER     = (1<<5), //!< Split at geometric center (else split in the middle)
+  //
+  SPLIT_FORCE_DWORD     = 0x7fffffff
+};
 
 //! Simple wrapper around build-related settings [Opcode 1.3]
 struct OPCODE_API BuildSettings

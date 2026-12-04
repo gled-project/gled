@@ -17,12 +17,12 @@
 #define RADIX_LOCAL_RAM
 
 enum RadixHint
-  {
-    RADIX_SIGNED,               //!< Input values are signed
-    RADIX_UNSIGNED,             //!< Input values are unsigned
+{
+  RADIX_SIGNED,               //!< Input values are signed
+  RADIX_UNSIGNED,             //!< Input values are unsigned
 
-    RADIX_FORCE_DWORD = 0x7fffffff
-  };
+  RADIX_FORCE_DWORD = 0x7fffffff
+};
 
 class ICECORE_API RadixSort
 {

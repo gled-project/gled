@@ -22,18 +22,18 @@
 #define __OPC_COLLIDER_H__
 
 enum CollisionFlag
-  {
-    OPC_FIRST_CONTACT      = (1<<0), //!< Report all contacts (false) or only first one (true)
-    OPC_TEMPORAL_COHERENCE = (1<<1), //!< Use temporal coherence or not
-    OPC_CONTACT            = (1<<2), //!< Final contact status after a collision query
-    OPC_TEMPORAL_HIT       = (1<<3), //!< There has been an early exit due to temporal coherence
-    OPC_NO_PRIMITIVE_TESTS = (1<<4), //!< Keep or discard primitive-bv tests in leaf nodes (volume-mesh queries)
+{
+  OPC_FIRST_CONTACT      = (1<<0), //!< Report all contacts (false) or only first one (true)
+  OPC_TEMPORAL_COHERENCE = (1<<1), //!< Use temporal coherence or not
+  OPC_CONTACT            = (1<<2), //!< Final contact status after a collision query
+  OPC_TEMPORAL_HIT       = (1<<3), //!< There has been an early exit due to temporal coherence
+  OPC_NO_PRIMITIVE_TESTS = (1<<4), //!< Keep or discard primitive-bv tests in leaf nodes (volume-mesh queries)
 
-    OPC_CONTACT_FOUND      = OPC_FIRST_CONTACT | OPC_CONTACT,
-    OPC_TEMPORAL_CONTACT   = OPC_TEMPORAL_HIT | OPC_CONTACT,
+  OPC_CONTACT_FOUND      = OPC_FIRST_CONTACT | OPC_CONTACT,
+  OPC_TEMPORAL_CONTACT   = OPC_TEMPORAL_HIT | OPC_CONTACT,
 
-    OPC_FORCE_DWORD        = 0x7fffffff
-  };
+  OPC_FORCE_DWORD        = 0x7fffffff
+};
 
 class OPCODE_API Collider
 {

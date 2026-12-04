@@ -124,20 +124,20 @@ bool Opcode::Picking(CollisionFace& picked_face, const Ray& world_ray,
       CullMode CM = (Data->Callback)(StabbedFaceIndex, Data->UserData);
 
       if(CM!=CULLMODE_NONE) // Don't even compute culling for double-sided triangles
-        {
-          // Compute backface culling for current face
+      {
+        // Compute backface culling for current face
 
-          VertexPointers VP;
-          Data->IMesh->GetTriangle(VP, StabbedFaceIndex);
-          if(VP.BackfaceCulling(Data->ViewPoint))
-            {
-              if(CM==CULLMODE_CW)       KeepIt = false;
-            }
-          else
-            {
-              if(CM==CULLMODE_CCW)      KeepIt = false;
-            }
+        VertexPointers VP;
+        Data->IMesh->GetTriangle(VP, StabbedFaceIndex);
+        if(VP.BackfaceCulling(Data->ViewPoint))
+        {
+          if(CM==CULLMODE_CW)       KeepIt = false;
         }
+        else
+        {
+          if(CM==CULLMODE_CCW)      KeepIt = false;
+        }
+      }
 
       if(KeepIt) *Data->Closest = hit;
     }
@@ -164,20 +164,20 @@ bool Opcode::Picking(CollisionFace& picked_face, const Ray& world_ray,
   Data.IMesh            = model.GetMeshInterface();
 
   if(world)
-    {
-      // Get matrices
-      Matrix4x4 InvWorld;
-      InvertPRMatrix(InvWorld, *world);
+  {
+    // Get matrices
+    Matrix4x4 InvWorld;
+    InvertPRMatrix(InvWorld, *world);
 
-      // Compute camera position in mesh space
-      Data.ViewPoint *= InvWorld;
-    }
+    // Compute camera position in mesh space
+    Data.ViewPoint *= InvWorld;
+  }
 
   RC.SetUserData(&Data);
   if(RC.Collide(world_ray, model, world))
-    {
-      return picked_face.mFaceID!=OPC_INVALID_ID;
-    }
+  {
+    return picked_face.mFaceID!=OPC_INVALID_ID;
+  }
   return false;
 }
 

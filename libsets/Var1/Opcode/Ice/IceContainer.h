@@ -16,12 +16,12 @@
 #define CONTAINER_STATS
 
 enum FindMode
-  {
-    FIND_CLAMP,
-    FIND_WRAP,
+{
+  FIND_CLAMP,
+  FIND_WRAP,
 
-    FIND_FORCE_DWORD = 0x7fffffff
-  };
+  FIND_FORCE_DWORD = 0x7fffffff
+};
 
 class ICECORE_API Container
 {

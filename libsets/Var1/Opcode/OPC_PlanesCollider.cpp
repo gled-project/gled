@@ -110,51 +110,51 @@ bool PlanesCollider::Collide(PlanesCache& cache, const Plane* planes, udword nb_
   udword PlaneMask = (1<<nb_planes)-1;
 
   if(!model.HasLeafNodes())
+  {
+    if(model.IsQuantized())
     {
-      if(model.IsQuantized())
-        {
-          const AABBQuantizedNoLeafTree* Tree = (const AABBQuantizedNoLeafTree*)model.GetTree();
+      const AABBQuantizedNoLeafTree* Tree = (const AABBQuantizedNoLeafTree*)model.GetTree();
 
-          // Setup dequantization coeffs
-          mCenterCoeff  = Tree->mCenterCoeff;
-          mExtentsCoeff = Tree->mExtentsCoeff;
+      // Setup dequantization coeffs
+      mCenterCoeff  = Tree->mCenterCoeff;
+      mExtentsCoeff = Tree->mExtentsCoeff;
 
-          // Perform collision query
-          if(SkipPrimitiveTests())      _CollideNoPrimitiveTest(Tree->GetNodes(), PlaneMask);
-          else                          _Collide(Tree->GetNodes(), PlaneMask);
-        }
-      else
-        {
-          const AABBNoLeafTree* Tree = (const AABBNoLeafTree*)model.GetTree();
-
-          // Perform collision query
-          if(SkipPrimitiveTests())      _CollideNoPrimitiveTest(Tree->GetNodes(), PlaneMask);
-          else                          _Collide(Tree->GetNodes(), PlaneMask);
-        }
+      // Perform collision query
+      if(SkipPrimitiveTests())      _CollideNoPrimitiveTest(Tree->GetNodes(), PlaneMask);
+      else                          _Collide(Tree->GetNodes(), PlaneMask);
     }
+    else
+    {
+      const AABBNoLeafTree* Tree = (const AABBNoLeafTree*)model.GetTree();
+
+      // Perform collision query
+      if(SkipPrimitiveTests())      _CollideNoPrimitiveTest(Tree->GetNodes(), PlaneMask);
+      else                          _Collide(Tree->GetNodes(), PlaneMask);
+    }
+  }
   else
+  {
+    if(model.IsQuantized())
     {
-      if(model.IsQuantized())
-        {
-          const AABBQuantizedTree* Tree = (const AABBQuantizedTree*)model.GetTree();
+      const AABBQuantizedTree* Tree = (const AABBQuantizedTree*)model.GetTree();
 
-          // Setup dequantization coeffs
-          mCenterCoeff  = Tree->mCenterCoeff;
-          mExtentsCoeff = Tree->mExtentsCoeff;
+      // Setup dequantization coeffs
+      mCenterCoeff  = Tree->mCenterCoeff;
+      mExtentsCoeff = Tree->mExtentsCoeff;
 
-          // Perform collision query
-          if(SkipPrimitiveTests())      _CollideNoPrimitiveTest(Tree->GetNodes(), PlaneMask);
-          else                          _Collide(Tree->GetNodes(), PlaneMask);
-        }
-      else
-        {
-          const AABBCollisionTree* Tree = (const AABBCollisionTree*)model.GetTree();
-
-          // Perform collision query
-          if(SkipPrimitiveTests())      _CollideNoPrimitiveTest(Tree->GetNodes(), PlaneMask);
-          else                          _Collide(Tree->GetNodes(), PlaneMask);
-        }
+      // Perform collision query
+      if(SkipPrimitiveTests())      _CollideNoPrimitiveTest(Tree->GetNodes(), PlaneMask);
+      else                          _Collide(Tree->GetNodes(), PlaneMask);
     }
+    else
+    {
+      const AABBCollisionTree* Tree = (const AABBCollisionTree*)model.GetTree();
+
+      // Perform collision query
+      if(SkipPrimitiveTests())      _CollideNoPrimitiveTest(Tree->GetNodes(), PlaneMask);
+      else                          _Collide(Tree->GetNodes(), PlaneMask);
+    }
+  }
   return true;
 }
 
@@ -180,20 +180,20 @@ bool PlanesCollider::InitQuery(PlanesCache& cache, const Plane* planes, udword n
 
   // 2) Compute planes in model space
   if(nb_planes>mNbPlanes)
-    {
-      DELETEARRAY(mPlanes);
-      mPlanes = new Plane[nb_planes];
-    }
+  {
+    DELETEARRAY(mPlanes);
+    mPlanes = new Plane[nb_planes];
+  }
   mNbPlanes = nb_planes;
 
   if(worldm)
-    {
-      Matrix4x4 InvWorldM;
-      InvertPRMatrix(InvWorldM, *worldm);
+  {
+    Matrix4x4 InvWorldM;
+    InvertPRMatrix(InvWorldM, *worldm);
 
-      //                for(udword i=0;i<nb_planes;i++) mPlanes[i] = planes[i] * InvWorldM;
-      for(udword i=0;i<nb_planes;i++)   TransformPlane(mPlanes[i], planes[i], InvWorldM);
-    }
+    //                for(udword i=0;i<nb_planes;i++) mPlanes[i] = planes[i] * InvWorldM;
+    for(udword i=0;i<nb_planes;i++)   TransformPlane(mPlanes[i], planes[i], InvWorldM);
+  }
   else CopyMemory(mPlanes, planes, nb_planes*sizeof(Plane));
 
   // 3) Setup destination pointer
@@ -201,56 +201,56 @@ bool PlanesCollider::InitQuery(PlanesCache& cache, const Plane* planes, udword n
 
   // 4) Special case: 1-triangle meshes [Opcode 1.3]
   if(mCurrentModel && mCurrentModel->HasSingleNode())
+  {
+    if(!SkipPrimitiveTests())
     {
-      if(!SkipPrimitiveTests())
-        {
-          // We simply perform the BV-Prim overlap test each time. We assume single triangle has index 0.
-          mTouchedPrimitives->Reset();
+      // We simply perform the BV-Prim overlap test each time. We assume single triangle has index 0.
+      mTouchedPrimitives->Reset();
 
-          // Perform overlap test between the unique triangle and the planes (and set contact status if needed)
-          udword clip_mask = (1<<mNbPlanes)-1;
-          PLANES_PRIM(udword(0), OPC_CONTACT)
+      // Perform overlap test between the unique triangle and the planes (and set contact status if needed)
+      udword clip_mask = (1<<mNbPlanes)-1;
+      PLANES_PRIM(udword(0), OPC_CONTACT)
 
-          // Return immediately regardless of status
-          return true;
-        }
+      // Return immediately regardless of status
+      return true;
     }
+  }
 
   // 4) Check temporal coherence:
   if(TemporalCoherenceEnabled())
+  {
+    // Here we use temporal coherence
+    // => check results from previous frame before performing the collision query
+    if(FirstContactEnabled())
     {
-      // Here we use temporal coherence
-      // => check results from previous frame before performing the collision query
-      if(FirstContactEnabled())
-        {
-          // We're only interested in the first contact found => test the unique previously touched face
-          if(mTouchedPrimitives->GetNbEntries())
-            {
-              // Get index of previously touched face = the first entry in the array
-              udword PreviouslyTouchedFace = mTouchedPrimitives->GetEntry(0);
+      // We're only interested in the first contact found => test the unique previously touched face
+      if(mTouchedPrimitives->GetNbEntries())
+      {
+        // Get index of previously touched face = the first entry in the array
+        udword PreviouslyTouchedFace = mTouchedPrimitives->GetEntry(0);
 
-              // Then reset the array:
-              // - if the overlap test below is successful, the index we'll get added back anyway
-              // - if it isn't, then the array should be reset anyway for the normal query
-              mTouchedPrimitives->Reset();
+        // Then reset the array:
+        // - if the overlap test below is successful, the index we'll get added back anyway
+        // - if it isn't, then the array should be reset anyway for the normal query
+        mTouchedPrimitives->Reset();
 
-              // Perform overlap test between the cached triangle and the planes (and set contact status if needed)
-              udword clip_mask = (1<<mNbPlanes)-1;
-              PLANES_PRIM(PreviouslyTouchedFace, OPC_TEMPORAL_CONTACT)
+        // Perform overlap test between the cached triangle and the planes (and set contact status if needed)
+        udword clip_mask = (1<<mNbPlanes)-1;
+        PLANES_PRIM(PreviouslyTouchedFace, OPC_TEMPORAL_CONTACT)
 
-              // Return immediately if possible
-              if(GetContactStatus())    return true;
-            }
-          // else no face has been touched during previous query
-          // => we'll have to perform a normal query
-        }
-      else mTouchedPrimitives->Reset();
+        // Return immediately if possible
+        if(GetContactStatus())    return true;
+      }
+      // else no face has been touched during previous query
+      // => we'll have to perform a normal query
     }
+    else mTouchedPrimitives->Reset();
+  }
   else
-    {
-      // Here we don't use temporal coherence => do a normal query
-      mTouchedPrimitives->Reset();
-    }
+  {
+    // Here we don't use temporal coherence => do a normal query
+    mTouchedPrimitives->Reset();
+  }
 
   return false;
 }
@@ -281,19 +281,19 @@ void PlanesCollider::_Collide(const AABBCollisionNode* node, udword clip_mask)
 
   TEST_CLIP_MASK
 
-    // Else the box straddles one or several planes, so we need to recurse down the tree.
-    if(node->IsLeaf())
-      {
-        PLANES_PRIM(node->GetPrimitive(), OPC_CONTACT)
-      }
-    else
-      {
-        _Collide(node->GetPos(), OutClipMask);
+  // Else the box straddles one or several planes, so we need to recurse down the tree.
+  if(node->IsLeaf())
+  {
+    PLANES_PRIM(node->GetPrimitive(), OPC_CONTACT)
+  }
+  else
+  {
+    _Collide(node->GetPos(), OutClipMask);
 
-        if(ContactFound()) return;
+    if(ContactFound()) return;
 
-        _Collide(node->GetNeg(), OutClipMask);
-      }
+    _Collide(node->GetNeg(), OutClipMask);
+  }
 }
 
 //----------------------------------------------------------------------
@@ -313,20 +313,20 @@ void PlanesCollider::_CollideNoPrimitiveTest(const AABBCollisionNode* node,
 
   TEST_CLIP_MASK
 
-    // Else the box straddles one or several planes, so we need to
-    // recurse down the tree.
-    if(node->IsLeaf())
-      {
-        SET_CONTACT(node->GetPrimitive(), OPC_CONTACT)
-      }
-    else
-      {
-        _CollideNoPrimitiveTest(node->GetPos(), OutClipMask);
+  // Else the box straddles one or several planes, so we need to
+  // recurse down the tree.
+  if(node->IsLeaf())
+  {
+    SET_CONTACT(node->GetPrimitive(), OPC_CONTACT)
+  }
+  else
+  {
+    _CollideNoPrimitiveTest(node->GetPos(), OutClipMask);
 
-        if(ContactFound()) return;
+    if(ContactFound()) return;
 
-        _CollideNoPrimitiveTest(node->GetNeg(), OutClipMask);
-      }
+    _CollideNoPrimitiveTest(node->GetNeg(), OutClipMask);
+  }
 }
 
 //----------------------------------------------------------------------
@@ -350,17 +350,17 @@ void PlanesCollider::_Collide(const AABBQuantizedNode* node, udword clip_mask)
 
   // Else the box straddles one or several planes, so we need to recurse down the tree.
   if(node->IsLeaf())
-    {
-      PLANES_PRIM(node->GetPrimitive(), OPC_CONTACT)
-    }
+  {
+    PLANES_PRIM(node->GetPrimitive(), OPC_CONTACT)
+  }
   else
-    {
-      _Collide(node->GetPos(), OutClipMask);
+  {
+    _Collide(node->GetPos(), OutClipMask);
 
-      if(ContactFound()) return;
+    if(ContactFound()) return;
 
-      _Collide(node->GetNeg(), OutClipMask);
-    }
+    _Collide(node->GetNeg(), OutClipMask);
+  }
 }
 
 //----------------------------------------------------------------------
@@ -384,17 +384,17 @@ void PlanesCollider::_CollideNoPrimitiveTest(const AABBQuantizedNode* node, udwo
 
   // Else the box straddles one or several planes, so we need to recurse down the tree.
   if(node->IsLeaf())
-    {
-      SET_CONTACT(node->GetPrimitive(), OPC_CONTACT)
-    }
+  {
+    SET_CONTACT(node->GetPrimitive(), OPC_CONTACT)
+  }
   else
-    {
-      _CollideNoPrimitiveTest(node->GetPos(), OutClipMask);
+  {
+    _CollideNoPrimitiveTest(node->GetPos(), OutClipMask);
 
-      if(ContactFound()) return;
+    if(ContactFound()) return;
 
-      _CollideNoPrimitiveTest(node->GetNeg(), OutClipMask);
-    }
+    _CollideNoPrimitiveTest(node->GetNeg(), OutClipMask);
+  }
 }
 
 //----------------------------------------------------------------------
@@ -534,18 +534,18 @@ bool HybridPlanesCollider::Collide(PlanesCache& cache, const Plane* planes, udwo
 
   // Special case for 1-leaf trees
   if(mCurrentModel && mCurrentModel->HasSingleNode())
-    {
-      // Here we're supposed to perform a normal query, except our tree has a single node, i.e. just a few triangles
-      udword Nb = mIMesh->GetNbTriangles();
+  {
+    // Here we're supposed to perform a normal query, except our tree has a single node, i.e. just a few triangles
+    udword Nb = mIMesh->GetNbTriangles();
 
-      // Loop through all triangles
-      udword clip_mask = (1<<mNbPlanes)-1;
-      for(udword i=0;i<Nb;i++)
-        {
-          PLANES_PRIM(i, OPC_CONTACT)
-        }
-      return true;
+    // Loop through all triangles
+    udword clip_mask = (1<<mNbPlanes)-1;
+    for(udword i=0;i<Nb;i++)
+    {
+      PLANES_PRIM(i, OPC_CONTACT)
     }
+    return true;
+  }
 
   // Override destination array since we're only going to get leaf boxes here
   mTouchedBoxes.Reset();
@@ -555,97 +555,97 @@ bool HybridPlanesCollider::Collide(PlanesCache& cache, const Plane* planes, udwo
 
   // Now, do the actual query against leaf boxes
   if(!model.HasLeafNodes())
+  {
+    if(model.IsQuantized())
     {
-      if(model.IsQuantized())
-        {
-          const AABBQuantizedNoLeafTree* Tree = (const AABBQuantizedNoLeafTree*)model.GetTree();
+      const AABBQuantizedNoLeafTree* Tree = (const AABBQuantizedNoLeafTree*)model.GetTree();
 
-          // Setup dequantization coeffs
-          mCenterCoeff  = Tree->mCenterCoeff;
-          mExtentsCoeff = Tree->mExtentsCoeff;
+      // Setup dequantization coeffs
+      mCenterCoeff  = Tree->mCenterCoeff;
+      mExtentsCoeff = Tree->mExtentsCoeff;
 
-          // Perform collision query - we don't want primitive tests here!
-          _CollideNoPrimitiveTest(Tree->GetNodes(), PlaneMask);
-        }
-      else
-        {
-          const AABBNoLeafTree* Tree = (const AABBNoLeafTree*)model.GetTree();
-
-          // Perform collision query - we don't want primitive tests here!
-          _CollideNoPrimitiveTest(Tree->GetNodes(), PlaneMask);
-        }
+      // Perform collision query - we don't want primitive tests here!
+      _CollideNoPrimitiveTest(Tree->GetNodes(), PlaneMask);
     }
+    else
+    {
+      const AABBNoLeafTree* Tree = (const AABBNoLeafTree*)model.GetTree();
+
+      // Perform collision query - we don't want primitive tests here!
+      _CollideNoPrimitiveTest(Tree->GetNodes(), PlaneMask);
+    }
+  }
   else
+  {
+    if(model.IsQuantized())
     {
-      if(model.IsQuantized())
-        {
-          const AABBQuantizedTree* Tree = (const AABBQuantizedTree*)model.GetTree();
+      const AABBQuantizedTree* Tree = (const AABBQuantizedTree*)model.GetTree();
 
-          // Setup dequantization coeffs
-          mCenterCoeff  = Tree->mCenterCoeff;
-          mExtentsCoeff = Tree->mExtentsCoeff;
+      // Setup dequantization coeffs
+      mCenterCoeff  = Tree->mCenterCoeff;
+      mExtentsCoeff = Tree->mExtentsCoeff;
 
-          // Perform collision query - we don't want primitive tests here!
-          _CollideNoPrimitiveTest(Tree->GetNodes(), PlaneMask);
-        }
-      else
-        {
-          const AABBCollisionTree* Tree = (const AABBCollisionTree*)model.GetTree();
-
-          // Perform collision query - we don't want primitive tests here!
-          _CollideNoPrimitiveTest(Tree->GetNodes(), PlaneMask);
-        }
+      // Perform collision query - we don't want primitive tests here!
+      _CollideNoPrimitiveTest(Tree->GetNodes(), PlaneMask);
     }
+    else
+    {
+      const AABBCollisionTree* Tree = (const AABBCollisionTree*)model.GetTree();
+
+      // Perform collision query - we don't want primitive tests here!
+      _CollideNoPrimitiveTest(Tree->GetNodes(), PlaneMask);
+    }
+  }
 
   // We only have a list of boxes so far
   if(GetContactStatus())
+  {
+    // Reset contact status, since it currently only reflects collisions with leaf boxes
+    Collider::InitQuery();
+
+    // Change dest container so that we can use built-in overlap tests and get collided primitives
+    cache.TouchedPrimitives.Reset();
+    mTouchedPrimitives = &cache.TouchedPrimitives;
+
+    // Read touched leaf boxes
+    udword Nb = mTouchedBoxes.GetNbEntries();
+    const udword* Touched = mTouchedBoxes.GetEntries();
+
+    const LeafTriangles* LT = model.GetLeafTriangles();
+    const udword* Indices = model.GetIndices();
+
+    // Loop through touched leaves
+    udword clip_mask = (1<<mNbPlanes)-1;
+    while(Nb--)
     {
-      // Reset contact status, since it currently only reflects collisions with leaf boxes
-      Collider::InitQuery();
+      const LeafTriangles& CurrentLeaf = LT[*Touched++];
 
-      // Change dest container so that we can use built-in overlap tests and get collided primitives
-      cache.TouchedPrimitives.Reset();
-      mTouchedPrimitives = &cache.TouchedPrimitives;
+      // Each leaf box has a set of triangles
+      udword NbTris = CurrentLeaf.GetNbTriangles();
+      if(Indices)
+      {
+        const udword* T = &Indices[CurrentLeaf.GetTriangleIndex()];
 
-      // Read touched leaf boxes
-      udword Nb = mTouchedBoxes.GetNbEntries();
-      const udword* Touched = mTouchedBoxes.GetEntries();
-
-      const LeafTriangles* LT = model.GetLeafTriangles();
-      const udword* Indices = model.GetIndices();
-
-      // Loop through touched leaves
-      udword clip_mask = (1<<mNbPlanes)-1;
-      while(Nb--)
+        // Loop through triangles and test each of them
+        while(NbTris--)
         {
-          const LeafTriangles& CurrentLeaf = LT[*Touched++];
-
-          // Each leaf box has a set of triangles
-          udword NbTris = CurrentLeaf.GetNbTriangles();
-          if(Indices)
-            {
-              const udword* T = &Indices[CurrentLeaf.GetTriangleIndex()];
-
-              // Loop through triangles and test each of them
-              while(NbTris--)
-                {
-                  udword TriangleIndex = *T++;
-                  PLANES_PRIM(TriangleIndex, OPC_CONTACT)
-                }
-            }
-          else
-            {
-              udword BaseIndex = CurrentLeaf.GetTriangleIndex();
-
-              // Loop through triangles and test each of them
-              while(NbTris--)
-                {
-                  udword TriangleIndex = BaseIndex++;
-                  PLANES_PRIM(TriangleIndex, OPC_CONTACT)
-                }
-            }
+          udword TriangleIndex = *T++;
+          PLANES_PRIM(TriangleIndex, OPC_CONTACT)
         }
+      }
+      else
+      {
+        udword BaseIndex = CurrentLeaf.GetTriangleIndex();
+
+        // Loop through triangles and test each of them
+        while(NbTris--)
+        {
+          udword TriangleIndex = BaseIndex++;
+          PLANES_PRIM(TriangleIndex, OPC_CONTACT)
+        }
+      }
     }
+  }
 
   return true;
 }

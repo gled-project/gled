@@ -1,0 +1,2 @@
+# Opcode keeps the layout its author aligned by hand; clang-format leaves this directory alone.
+DisableFormat: true

@@ -234,13 +234,13 @@ bool Container::Contains(udword entry, udword* location) const
 {
   // Look for the entry
   for(udword i=0;i<mCurNbEntries;i++)
+  {
+    if(mEntries[i]==entry)
     {
-      if(mEntries[i]==entry)
-        {
-          if(location)  *location = i;
-          return true;
-        }
+      if(location)  *location = i;
+      return true;
     }
+  }
   return false;
 }
 
@@ -257,16 +257,16 @@ bool Container::Delete(udword entry)
 {
   // Look for the entry
   for(udword i=0;i<mCurNbEntries;i++)
+  {
+    if(mEntries[i]==entry)
     {
-      if(mEntries[i]==entry)
-        {
-          // Entry has been found at index i. The strategy is to copy
-          // the last current entry at index i, and decrement the
-          // current number of entries.
-          DeleteIndex(i);
-          return true;
-        }
+      // Entry has been found at index i. The strategy is to copy
+      // the last current entry at index i, and decrement the
+      // current number of entries.
+      DeleteIndex(i);
+      return true;
     }
+  }
   return false;
 }
 
@@ -283,19 +283,19 @@ bool Container::DeleteKeepingOrder(udword entry)
 {
   // Look for the entry
   for(udword i=0;i<mCurNbEntries;i++)
+  {
+    if(mEntries[i]==entry)
     {
-      if(mEntries[i]==entry)
-        {
-          // Entry has been found at index i. Shift entries to
-          // preserve order. You really should use a linked list instead.
-          mCurNbEntries--;
-          for(udword j=i;j<mCurNbEntries;j++)
-            {
-              mEntries[j] = mEntries[j+1];
-            }
-          return true;
-        }
+      // Entry has been found at index i. Shift entries to
+      // preserve order. You really should use a linked list instead.
+      mCurNbEntries--;
+      for(udword j=i;j<mCurNbEntries;j++)
+      {
+        mEntries[j] = mEntries[j+1];
+      }
+      return true;
     }
+  }
   return false;
 }
 
@@ -311,12 +311,12 @@ Container& Container::FindNext(udword& entry, FindMode find_mode)
 {
   udword Location;
   if(Contains(entry, &Location))
-    {
-      Location++;
-      if(Location==mCurNbEntries)
-        Location = find_mode==FIND_WRAP ? 0 : mCurNbEntries-1;
-      entry = mEntries[Location];
-    }
+  {
+    Location++;
+    if(Location==mCurNbEntries)
+      Location = find_mode==FIND_WRAP ? 0 : mCurNbEntries-1;
+    entry = mEntries[Location];
+  }
   return *this;
 }
 
@@ -332,12 +332,12 @@ Container& Container::FindPrev(udword& entry, FindMode find_mode)
 {
   udword Location;
   if(Contains(entry, &Location))
-    {
-      Location--;
-      if(Location==0xffffffff)
-        Location = find_mode==FIND_WRAP ? mCurNbEntries-1 : 0;
-      entry = mEntries[Location];
-    }
+  {
+    Location--;
+    if(Location==0xffffffff)
+      Location = find_mode==FIND_WRAP ? mCurNbEntries-1 : 0;
+    entry = mEntries[Location];
+  }
   return *this;
 }
 

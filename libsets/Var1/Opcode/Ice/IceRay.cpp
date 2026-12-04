@@ -67,14 +67,14 @@ float Ray::SquareDistance(const Point& point, float* t) const
   float fT = Diff | mDir;
 
   if(fT<=0.0f)
-    {
-      fT = 0.0f;
-    }
+  {
+    fT = 0.0f;
+  }
   else
-    {
-      fT /= mDir.SquareMagnitude();
-      Diff -= fT*mDir;
-    }
+  {
+    fT /= mDir.SquareMagnitude();
+    Diff -= fT*mDir;
+  }
 
   if(t) *t = fT;
 

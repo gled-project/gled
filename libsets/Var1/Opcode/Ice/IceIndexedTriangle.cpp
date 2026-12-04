@@ -377,23 +377,23 @@ udword IndexedTriangle::OppositeVertex(udword vref0, udword vref1)      const
 void IndexedTriangle::GetVRefs(ubyte edgenb, udword& vref0, udword& vref1, udword& vref2) const
 {
   if(edgenb==0)
-    {
-      vref0 = mVRef[0];
-      vref1 = mVRef[1];
-      vref2 = mVRef[2];
-    }
+  {
+    vref0 = mVRef[0];
+    vref1 = mVRef[1];
+    vref2 = mVRef[2];
+  }
   else if(edgenb==1)
-    {
-      vref0 = mVRef[0];
-      vref1 = mVRef[2];
-      vref2 = mVRef[1];
-    }
+  {
+    vref0 = mVRef[0];
+    vref1 = mVRef[2];
+    vref2 = mVRef[1];
+  }
   else if(edgenb==2)
-    {
-      vref0 = mVRef[1];
-      vref1 = mVRef[2];
-      vref2 = mVRef[0];
-    }
+  {
+    vref0 = mVRef[1];
+    vref1 = mVRef[2];
+    vref2 = mVRef[0];
+  }
 }
 
 //----------------------------------------------------------------------
@@ -462,25 +462,25 @@ void IndexedTriangle::ComputePoint(const Point* verts, float u, float v, Point& 
 
   // Compute nearest vertex if needed
   if(nearvtx)
-    {
-      // Compute distance vector
-      Point d(p0.SquareDistance(pt),    // Distance^2 from vertex 0 to point on the face
-              p1.SquareDistance(pt),    // Distance^2 from vertex 1 to point on the face
-              p2.SquareDistance(pt));   // Distance^2 from vertex 2 to point on the face
+  {
+    // Compute distance vector
+    Point d(p0.SquareDistance(pt),    // Distance^2 from vertex 0 to point on the face
+            p1.SquareDistance(pt),    // Distance^2 from vertex 1 to point on the face
+            p2.SquareDistance(pt));   // Distance^2 from vertex 2 to point on the face
 
-      // Get smallest distance
-      *nearvtx = mVRef[d.SmallestAxis()];
-    }
+    // Get smallest distance
+    *nearvtx = mVRef[d.SmallestAxis()];
+  }
 }
 
 //**************************************
-  // Angle between two vectors (in radians)
-  // we use this formula
-  // uv = |u||v| cos(u,v)
-  // u  ^ v  = w
-  // |w| = |u||v| |sin(u,v)|
-  //**************************************
-  float Angle(const Point& u, const Point& v)
+// Angle between two vectors (in radians)
+// we use this formula
+// uv = |u||v| cos(u,v)
+// u  ^ v  = w
+// |w| = |u||v| |sin(u,v)|
+//**************************************
+float Angle(const Point& u, const Point& v)
 {
   float NormU = u.Magnitude();  // |u|
   float NormV = v.Magnitude();  // |v|

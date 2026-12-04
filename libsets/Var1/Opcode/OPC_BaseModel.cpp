@@ -100,15 +100,15 @@ bool BaseModel::CreateTree(bool no_leaf, bool quantized)
   else          mModelCode &= ~OPC_QUANTIZED;
   // Create the correct class
   if(mModelCode & OPC_NO_LEAF)
-    {
-      if(mModelCode & OPC_QUANTIZED)    mTree = new AABBQuantizedNoLeafTree;
-      else                              mTree = new AABBNoLeafTree;
-    }
+  {
+    if(mModelCode & OPC_QUANTIZED)    mTree = new AABBQuantizedNoLeafTree;
+    else                              mTree = new AABBNoLeafTree;
+  }
   else
-    {
-      if(mModelCode & OPC_QUANTIZED)    mTree = new AABBQuantizedTree;
-      else                              mTree = new AABBCollisionTree;
-    }
+  {
+    if(mModelCode & OPC_QUANTIZED)    mTree = new AABBQuantizedTree;
+    else                              mTree = new AABBCollisionTree;
+  }
   CHECKALLOC(mTree);
 
   return true;

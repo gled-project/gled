@@ -114,8 +114,8 @@ Matrix3x3& Matrix3x3::FromTo(const Point& from, const Point& to)
     for (int i = 0; i < 3; i++) {
       for (int j = 0; j < 3; j++) {
         m[j][i] =  - c1 * u[i] * u[j]
-                   - c2 * v[i] * v[j]
-                   + c3 * v[i] * u[j];
+          - c2 * v[i] * v[j]
+          + c3 * v[i] * u[j];
       }
       m[i][i] += 1.0;
     }

@@ -36,21 +36,21 @@ PlanesCollider::PlanesAABBOverlap(const Point& center, const Point& extents,
   udword TmpOutClipMask = 0;    // initialize output clip mask into empty.
 
   while(Mask <= in_clip_mask)   // keep looping while we have active planes left.
+  {
+    if(in_clip_mask & Mask)   // if clip plane is active, process it.
     {
-      if(in_clip_mask & Mask)   // if clip plane is active, process it.
-        {
-          // ### fabsf could be precomputed
-          float NP = extents.x*fabsf(p->n.x) + extents.y*fabsf(p->n.y) + extents.z*fabsf(p->n.z);
-          float MP = center.x*p->n.x + center.y*p->n.y + center.z*p->n.z + p->d;
+      // ### fabsf could be precomputed
+      float NP = extents.x*fabsf(p->n.x) + extents.y*fabsf(p->n.y) + extents.z*fabsf(p->n.z);
+      float MP = center.x*p->n.x + center.y*p->n.y + center.z*p->n.z + p->d;
 
-          if(NP < MP)           // near vertex behind the clip plane ...
-            return false;       // ... so there is no intersection.
-          if((-NP) < MP)        // near and far vertices on different sides of plane..
-            TmpOutClipMask |= Mask; // ... so update the clip mask.
-        }
-      Mask += Mask;             // mk = (1<<plane)
-      p++;                      // advance to next plane
+      if(NP < MP)           // near vertex behind the clip plane ...
+        return false;       // ... so there is no intersection.
+      if((-NP) < MP)        // near and far vertices on different sides of plane..
+        TmpOutClipMask |= Mask; // ... so update the clip mask.
     }
+    Mask += Mask;             // mk = (1<<plane)
+    p++;                      // advance to next plane
+  }
 
   out_clip_mask = TmpOutClipMask;// copy output value (temp used to resolve aliasing!)
   return true;                   // indicate that AABB intersects frustum

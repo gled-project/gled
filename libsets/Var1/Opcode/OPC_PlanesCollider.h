@@ -60,18 +60,18 @@ public:
     Plane PL[6];
 
     if(worldb)
-      {
-        // Create a new OBB in world space
-        OBB WorldBox;
-        box.Rotate(*worldb, WorldBox);
-        // Compute planes from the sides of the box
-        WorldBox.ComputePlanes(PL);
-      }
+    {
+      // Create a new OBB in world space
+      OBB WorldBox;
+      box.Rotate(*worldb, WorldBox);
+      // Compute planes from the sides of the box
+      WorldBox.ComputePlanes(PL);
+    }
     else
-      {
-        // Compute planes from the sides of the box
-        box.ComputePlanes(PL);
-      }
+    {
+      // Compute planes from the sides of the box
+      box.ComputePlanes(PL);
+    }
 
     // Collide with box planes
     return Collide(cache, PL, 6, model, worldm);

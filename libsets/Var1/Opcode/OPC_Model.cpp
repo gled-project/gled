@@ -159,13 +159,13 @@ bool Model::Build(const OPCODECREATE& create)
   // Special case for 1-triangle meshes [Opcode 1.3]
   udword NbTris = create.mIMesh->GetNbTriangles();
   if(NbTris == 1)
-    {
-      // We don't need to actually create a tree here, since we'll
-      // only have a single triangle to deal with anyway.
-      // It's a waste to use a "model" for this but at least it will work.
-      mModelCode |= OPC_SINGLE_NODE;
-      return true;
-    }
+  {
+    // We don't need to actually create a tree here, since we'll
+    // only have a single triangle to deal with anyway.
+    // It's a waste to use a "model" for this but at least it will work.
+    mModelCode |= OPC_SINGLE_NODE;
+    return true;
+  }
 
   // 2) Build a generic AABB Tree.
   mSource = new AABBTree;
@@ -193,20 +193,20 @@ bool Model::Build(const OPCODECREATE& create)
 #ifdef __MESHMERIZER_H__
   // 4) Convex hull
   if(create.mCollisionHull)
-    {
-      // Create hull
-      mHull = new CollisionHull;
-      CHECKALLOC(mHull);
+  {
+    // Create hull
+    mHull = new CollisionHull;
+    CHECKALLOC(mHull);
 
-      CONVEXHULLCREATE CHC;
-      // ### doesn't work with strides
-      CHC.NbVerts               = create.mIMesh->GetNbVertices();
-      CHC.Vertices              = create.mIMesh->GetVerts();
-      CHC.UnifyNormals          = true;
-      CHC.ReduceVertices        = true;
-      CHC.WordFaces             = false;
-      mHull->Compute(CHC);
-    }
+    CONVEXHULLCREATE CHC;
+    // ### doesn't work with strides
+    CHC.NbVerts               = create.mIMesh->GetNbVertices();
+    CHC.Vertices              = create.mIMesh->GetVerts();
+    CHC.UnifyNormals          = true;
+    CHC.ReduceVertices        = true;
+    CHC.WordFaces             = false;
+    mHull->Compute(CHC);
+  }
 #endif // __MESHMERIZER_H__
 
   return true;

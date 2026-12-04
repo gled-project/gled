@@ -187,13 +187,13 @@ udword MeshInterface::CheckTopology()   const
   // Using callbacks, we don't have access to vertex indices. Nevertheless we still can check for
   // redundant vertex pointers, which cover all possibilities (callbacks/pointers/strides).
   for(udword i=0;i<mNbTris;i++)
-    {
-      GetTriangle(VP, i);
+  {
+    GetTriangle(VP, i);
 
-      if(               (VP.Vertex[0]==VP.Vertex[1])
-                        ||      (VP.Vertex[1]==VP.Vertex[2])
-                        ||      (VP.Vertex[2]==VP.Vertex[0]))   NbDegenerate++;
-    }
+    if(               (VP.Vertex[0]==VP.Vertex[1])
+                      ||      (VP.Vertex[1]==VP.Vertex[2])
+                      ||      (VP.Vertex[2]==VP.Vertex[0]))   NbDegenerate++;
+  }
 
   return NbDegenerate;
 }
@@ -282,16 +282,16 @@ bool MeshInterface::RemapClient(udword nb_indices, const udword* permutation) co
 #endif
 
   for(udword i=0;i<mNbTris;i++)
-    {
-      const IndexedTriangle* T = (const IndexedTriangle*)(((ubyte*)mTris) + i * Stride);
-      Tmp[i] = *T;
-    }
+  {
+    const IndexedTriangle* T = (const IndexedTriangle*)(((ubyte*)mTris) + i * Stride);
+    Tmp[i] = *T;
+  }
 
   for(udword i=0;i<mNbTris;i++)
-    {
-      IndexedTriangle* T = (IndexedTriangle*)(((ubyte*)mTris) + i * Stride);
-      *T = Tmp[permutation[i]];
-    }
+  {
+    IndexedTriangle* T = (IndexedTriangle*)(((ubyte*)mTris) + i * Stride);
+    *T = Tmp[permutation[i]];
+  }
 
   DELETEARRAY(Tmp);
 #endif

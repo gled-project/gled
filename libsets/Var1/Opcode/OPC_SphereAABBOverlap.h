@@ -19,55 +19,55 @@ inline_ bool SphereCollider::SphereAABBOverlap(const Point& center, const Point&
   s   = tmp + extents.x;
 
   if(s<0.0f)
+  {
+    d += s*s;
+    if(d>mRadius2)  return false;
+  }
+  else
+  {
+    s = tmp - extents.x;
+    if(s>0.0f)
     {
       d += s*s;
       if(d>mRadius2)  return false;
     }
-  else
-    {
-      s = tmp - extents.x;
-      if(s>0.0f)
-        {
-          d += s*s;
-          if(d>mRadius2)  return false;
-        }
-    }
+  }
 
   tmp = mCenter.y - center.y;
   s   = tmp + extents.y;
 
   if(s<0.0f)
+  {
+    d += s*s;
+    if(d>mRadius2)  return false;
+  }
+  else
+  {
+    s = tmp - extents.y;
+    if(s>0.0f)
     {
       d += s*s;
       if(d>mRadius2)  return false;
     }
-  else
-    {
-      s = tmp - extents.y;
-      if(s>0.0f)
-        {
-          d += s*s;
-          if(d>mRadius2)  return false;
-        }
-    }
+  }
 
   tmp = mCenter.z - center.z;
   s   = tmp + extents.z;
 
   if(s<0.0f)
+  {
+    d += s*s;
+    if(d>mRadius2)  return false;
+  }
+  else
+  {
+    s = tmp - extents.z;
+    if(s>0.0f)
     {
       d += s*s;
       if(d>mRadius2)  return false;
     }
-  else
-    {
-      s = tmp - extents.z;
-      if(s>0.0f)
-        {
-          d += s*s;
-          if(d>mRadius2)  return false;
-        }
-    }
+  }
 
   return d <= mRadius2;
 }

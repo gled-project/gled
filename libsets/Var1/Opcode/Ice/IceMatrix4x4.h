@@ -203,12 +203,12 @@ public:
   bool  IsValid() const
   {
     for(udword j=0;j<4;j++)
+    {
+      for(udword i=0;i<4;i++)
       {
-        for(udword i=0;i<4;i++)
-          {
-            if(!IsValidFloat(m[j][i]))  return false;
-          }
+        if(!IsValidFloat(m[j][i]))  return false;
       }
+    }
     return true;
   }
 

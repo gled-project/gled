@@ -109,60 +109,60 @@ bool AABBTreeCollider::Collide(BVTCache& cache, const Matrix4x4* world0, const M
 #ifdef __MESHMERIZER_H__
   // Handle hulls
   if(cache.HullTest)
+  {
+    if(cache.Model0->GetHull() && cache.Model1->GetHull())
     {
-      if(cache.Model0->GetHull() && cache.Model1->GetHull())
+      struct Local
+      {
+        static Point* SVCallback(const Point& sv, udword& previndex, udword user_data)
         {
-          struct Local
-          {
-            static Point* SVCallback(const Point& sv, udword& previndex, udword user_data)
-            {
-              CollisionHull* Hull = (CollisionHull*)user_data;
-              previndex = Hull->ComputeSupportingVertex(sv, previndex);
-              return (Point*)&Hull->GetVerts()[previndex];
-            }
-          };
-
-          bool Collide;
-
-          if(0)
-            {
-              static GJKEngine GJK;
-              static bool GJKInitDone=false;
-              if(!GJKInitDone)
-                {
-                  GJK.Enable(GJK_BACKUP_PROCEDURE);
-                  GJK.Enable(GJK_DEGENERATE);
-                  GJK.Enable(GJK_HILLCLIMBING);
-                  GJKInitDone = true;
-                }
-              GJK.SetCallbackObj0(Local::SVCallback);
-              GJK.SetCallbackObj1(Local::SVCallback);
-              GJK.SetUserData0(udword(cache.Model0->GetHull()));
-              GJK.SetUserData1(udword(cache.Model1->GetHull()));
-              Collide = GJK.Collide(*world0, *world1, &cache.SepVector);
-            }
-          else
-            {
-              static SVEngine SVE;
-              SVE.SetCallbackObj0(Local::SVCallback);
-              SVE.SetCallbackObj1(Local::SVCallback);
-              SVE.SetUserData0(udword(cache.Model0->GetHull()));
-              SVE.SetUserData1(udword(cache.Model1->GetHull()));
-              Collide = SVE.Collide(*world0, *world1, &cache.SepVector);
-            }
-
-          if(!Collide)
-            {
-              // Reset stats & contact status
-              mFlags &= ~OPC_CONTACT;
-              mNbBVBVTests      = 0;
-              mNbPrimPrimTests  = 0;
-              mNbBVPrimTests    = 0;
-              mPairs.Reset();
-              return true;
-            }
+          CollisionHull* Hull = (CollisionHull*)user_data;
+          previndex = Hull->ComputeSupportingVertex(sv, previndex);
+          return (Point*)&Hull->GetVerts()[previndex];
         }
+      };
+
+      bool Collide;
+
+      if(0)
+      {
+        static GJKEngine GJK;
+        static bool GJKInitDone=false;
+        if(!GJKInitDone)
+        {
+          GJK.Enable(GJK_BACKUP_PROCEDURE);
+          GJK.Enable(GJK_DEGENERATE);
+          GJK.Enable(GJK_HILLCLIMBING);
+          GJKInitDone = true;
+        }
+        GJK.SetCallbackObj0(Local::SVCallback);
+        GJK.SetCallbackObj1(Local::SVCallback);
+        GJK.SetUserData0(udword(cache.Model0->GetHull()));
+        GJK.SetUserData1(udword(cache.Model1->GetHull()));
+        Collide = GJK.Collide(*world0, *world1, &cache.SepVector);
+      }
+      else
+      {
+        static SVEngine SVE;
+        SVE.SetCallbackObj0(Local::SVCallback);
+        SVE.SetCallbackObj1(Local::SVCallback);
+        SVE.SetUserData0(udword(cache.Model0->GetHull()));
+        SVE.SetUserData1(udword(cache.Model1->GetHull()));
+        Collide = SVE.Collide(*world0, *world1, &cache.SepVector);
+      }
+
+      if(!Collide)
+      {
+        // Reset stats & contact status
+        mFlags &= ~OPC_CONTACT;
+        mNbBVBVTests      = 0;
+        mNbPrimPrimTests  = 0;
+        mNbBVPrimTests    = 0;
+        mPairs.Reset();
+        return true;
+      }
     }
+  }
 
   // Here, hulls collide
   cache.HullTest = false;
@@ -174,50 +174,50 @@ bool AABBTreeCollider::Collide(BVTCache& cache, const Matrix4x4* world0, const M
   // Simple double-dispatch
   bool Status;
   if(!cache.Model0->HasLeafNodes())
+  {
+    if(cache.Model0->IsQuantized())
     {
-      if(cache.Model0->IsQuantized())
-        {
-          const AABBQuantizedNoLeafTree* T0 = (const AABBQuantizedNoLeafTree*)cache.Model0->GetTree();
-          const AABBQuantizedNoLeafTree* T1 = (const AABBQuantizedNoLeafTree*)cache.Model1->GetTree();
-          Status = Collide(T0, T1, world0, world1, &cache);
-        }
-      else
-        {
-          const AABBNoLeafTree* T0 = (const AABBNoLeafTree*)cache.Model0->GetTree();
-          const AABBNoLeafTree* T1 = (const AABBNoLeafTree*)cache.Model1->GetTree();
-          Status = Collide(T0, T1, world0, world1, &cache);
-        }
+      const AABBQuantizedNoLeafTree* T0 = (const AABBQuantizedNoLeafTree*)cache.Model0->GetTree();
+      const AABBQuantizedNoLeafTree* T1 = (const AABBQuantizedNoLeafTree*)cache.Model1->GetTree();
+      Status = Collide(T0, T1, world0, world1, &cache);
     }
+    else
+    {
+      const AABBNoLeafTree* T0 = (const AABBNoLeafTree*)cache.Model0->GetTree();
+      const AABBNoLeafTree* T1 = (const AABBNoLeafTree*)cache.Model1->GetTree();
+      Status = Collide(T0, T1, world0, world1, &cache);
+    }
+  }
   else
+  {
+    if(cache.Model0->IsQuantized())
     {
-      if(cache.Model0->IsQuantized())
-        {
-          const AABBQuantizedTree* T0 = (const AABBQuantizedTree*)cache.Model0->GetTree();
-          const AABBQuantizedTree* T1 = (const AABBQuantizedTree*)cache.Model1->GetTree();
-          Status = Collide(T0, T1, world0, world1, &cache);
-        }
-      else
-        {
-          const AABBCollisionTree* T0 = (const AABBCollisionTree*)cache.Model0->GetTree();
-          const AABBCollisionTree* T1 = (const AABBCollisionTree*)cache.Model1->GetTree();
-          Status = Collide(T0, T1, world0, world1, &cache);
-        }
+      const AABBQuantizedTree* T0 = (const AABBQuantizedTree*)cache.Model0->GetTree();
+      const AABBQuantizedTree* T1 = (const AABBQuantizedTree*)cache.Model1->GetTree();
+      Status = Collide(T0, T1, world0, world1, &cache);
     }
+    else
+    {
+      const AABBCollisionTree* T0 = (const AABBCollisionTree*)cache.Model0->GetTree();
+      const AABBCollisionTree* T1 = (const AABBCollisionTree*)cache.Model1->GetTree();
+      Status = Collide(T0, T1, world0, world1, &cache);
+    }
+  }
 
 #ifdef __MESHMERIZER_H__
   if(Status)
-    {
-      // Reset counter as long as overlap occurs
-      if(GetContactStatus())    cache.ResetCountDown();
+  {
+    // Reset counter as long as overlap occurs
+    if(GetContactStatus())    cache.ResetCountDown();
 
-      // Enable hull test again when counter reaches zero
-      cache.CountDown--;
-      if(!cache.CountDown)
-        {
-          cache.ResetCountDown();
-          cache.HullTest = true;
-        }
+    // Enable hull test again when counter reaches zero
+    cache.CountDown--;
+    if(!cache.CountDown)
+    {
+      cache.ResetCountDown();
+      cache.HullTest = true;
     }
+  }
 #endif
   return Status;
 }
@@ -258,14 +258,14 @@ void AABBTreeCollider::InitQuery(const Matrix4x4* world0, const Matrix4x4* world
 
   // Precompute absolute 1-to-0 rotation matrix
   for(udword i=0;i<3;i++)
+  {
+    for(udword j=0;j<3;j++)
     {
-      for(udword j=0;j<3;j++)
-        {
-          // Epsilon value prevents floating-point inaccuracies
-          // (strategy borrowed from RAPID)
-          mAR.m[i][j] = 1e-6f + fabsf(mR1to0.m[i][j]);
-        }
+      // Epsilon value prevents floating-point inaccuracies
+      // (strategy borrowed from RAPID)
+      mAR.m[i][j] = 1e-6f + fabsf(mR1to0.m[i][j]);
     }
+  }
 }
 
 //----------------------------------------------------------------------
@@ -283,10 +283,10 @@ bool AABBTreeCollider::CheckTemporalCoherence(Pair* cache)
 
   // Test previously colliding primitives first
   if(TemporalCoherenceEnabled() && FirstContactEnabled())
-    {
-      PrimTest(cache->id0, cache->id1);
-      if(GetContactStatus())    return true;
-    }
+  {
+    PrimTest(cache->id0, cache->id1);
+    if(GetContactStatus())    return true;
+  }
   return false;
 }
 
@@ -466,17 +466,17 @@ void AABBTreeCollider::_Collide(const AABBCollisionNode* b0, const AABBCollision
   if(b0->IsLeaf() && b1->IsLeaf()) { PrimTest(b0->GetPrimitive(), b1->GetPrimitive()); return; }
 
   if(b1->IsLeaf() || (!b0->IsLeaf() && (b0->GetSize() > b1->GetSize())))
-    {
-      _Collide(b0->GetNeg(), b1);
-      if(ContactFound()) return;
-      _Collide(b0->GetPos(), b1);
-    }
+  {
+    _Collide(b0->GetNeg(), b1);
+    if(ContactFound()) return;
+    _Collide(b0->GetPos(), b1);
+  }
   else
-    {
-      _Collide(b0, b1->GetNeg());
-      if(ContactFound()) return;
-      _Collide(b0, b1->GetPos());
-    }
+  {
+    _Collide(b0, b1->GetNeg());
+    if(ContactFound()) return;
+    _Collide(b0, b1->GetPos());
+  }
 }
 #endif
 
@@ -492,39 +492,39 @@ void AABBTreeCollider::_Collide(const AABBCollisionNode* b0, const AABBCollision
 {
   // Perform BV-BV overlap test
   if(!BoxBoxOverlap(b0->mAABB.mExtents, b0->mAABB.mCenter, b1->mAABB.mExtents, b1->mAABB.mCenter))
-    {
-      return;
-    }
+  {
+    return;
+  }
 
   if(b0->IsLeaf())
+  {
+    if(b1->IsLeaf())
     {
-      if(b1->IsLeaf())
-        {
-          PrimTest(b0->GetPrimitive(), b1->GetPrimitive());
-        }
-      else
-        {
-          _Collide(b0, b1->GetNeg());
-          if(ContactFound()) return;
-          _Collide(b0, b1->GetPos());
-        }
+      PrimTest(b0->GetPrimitive(), b1->GetPrimitive());
     }
+    else
+    {
+      _Collide(b0, b1->GetNeg());
+      if(ContactFound()) return;
+      _Collide(b0, b1->GetPos());
+    }
+  }
   else if(b1->IsLeaf())
-    {
-      _Collide(b0->GetNeg(), b1);
-      if(ContactFound()) return;
-      _Collide(b0->GetPos(), b1);
-    }
+  {
+    _Collide(b0->GetNeg(), b1);
+    if(ContactFound()) return;
+    _Collide(b0->GetPos(), b1);
+  }
   else
-    {
-      _Collide(b0->GetNeg(), b1->GetNeg());
-      if(ContactFound()) return;
-      _Collide(b0->GetNeg(), b1->GetPos());
-      if(ContactFound()) return;
-      _Collide(b0->GetPos(), b1->GetNeg());
-      if(ContactFound()) return;
-      _Collide(b0->GetPos(), b1->GetPos());
-    }
+  {
+    _Collide(b0->GetNeg(), b1->GetNeg());
+    if(ContactFound()) return;
+    _Collide(b0->GetNeg(), b1->GetPos());
+    if(ContactFound()) return;
+    _Collide(b0->GetPos(), b1->GetNeg());
+    if(ContactFound()) return;
+    _Collide(b0->GetPos(), b1->GetPos());
+  }
 }
 #endif
 
@@ -555,12 +555,12 @@ void AABBTreeCollider::PrimTest(udword id0, udword id1)
 
   // Perform triangle-triangle overlap test
   if(TriTriOverlap(*VP0.Vertex[0], *VP0.Vertex[1], *VP0.Vertex[2], u0, u1, u2))
-    {
-      // Keep track of colliding pairs
-      mPairs.Add(id0).Add(id1);
-      // Set contact status
-      mFlags |= OPC_CONTACT;
-    }
+  {
+    // Keep track of colliding pairs
+    mPairs.Add(id0).Add(id1);
+    // Set contact status
+    mFlags |= OPC_CONTACT;
+  }
 }
 
 //----------------------------------------------------------------------
@@ -578,12 +578,12 @@ inline_ void AABBTreeCollider::PrimTestTriIndex(udword id1)
 
   // Perform triangle-triangle overlap test
   if(TriTriOverlap(mLeafVerts[0], mLeafVerts[1], mLeafVerts[2], *VP.Vertex[0], *VP.Vertex[1], *VP.Vertex[2]))
-    {
-      // Keep track of colliding pairs
-      mPairs.Add(mLeafIndex).Add(id1);
-      // Set contact status
-      mFlags |= OPC_CONTACT;
-    }
+  {
+    // Keep track of colliding pairs
+    mPairs.Add(mLeafIndex).Add(id1);
+    // Set contact status
+    mFlags |= OPC_CONTACT;
+  }
 }
 
 //----------------------------------------------------------------------
@@ -600,12 +600,12 @@ inline_ void AABBTreeCollider::PrimTestIndexTri(udword id0)
 
   // Perform triangle-triangle overlap test
   if(TriTriOverlap(mLeafVerts[0], mLeafVerts[1], mLeafVerts[2], *VP.Vertex[0], *VP.Vertex[1], *VP.Vertex[2]))
-    {
-      // Keep track of colliding pairs
-      mPairs.Add(id0).Add(mLeafIndex);
-      // Set contact status
-      mFlags |= OPC_CONTACT;
-    }
+  {
+    // Keep track of colliding pairs
+    mPairs.Add(id0).Add(mLeafIndex);
+    // Set contact status
+    mFlags |= OPC_CONTACT;
+  }
 }
 
 //----------------------------------------------------------------------
@@ -679,74 +679,74 @@ void AABBTreeCollider::_Collide(const AABBNoLeafNode* a, const AABBNoLeafNode* b
   bool BHasNegLeaf = b->HasNegLeaf();
 
   if(a->HasPosLeaf())
-    {
-      FETCH_LEAF(a->GetPosPrimitive(), mIMesh0, mR0to1, mT0to1)
+  {
+    FETCH_LEAF(a->GetPosPrimitive(), mIMesh0, mR0to1, mT0to1)
 
-      if(BHasPosLeaf)   PrimTestTriIndex(b->GetPosPrimitive());
-      else              _CollideTriBox(b->GetPos());
+    if(BHasPosLeaf)   PrimTestTriIndex(b->GetPosPrimitive());
+    else              _CollideTriBox(b->GetPos());
 
-      if(ContactFound()) return;
+    if(ContactFound()) return;
 
-      if(BHasNegLeaf)   PrimTestTriIndex(b->GetNegPrimitive());
-      else              _CollideTriBox(b->GetNeg());
-    }
+    if(BHasNegLeaf)   PrimTestTriIndex(b->GetNegPrimitive());
+    else              _CollideTriBox(b->GetNeg());
+  }
   else
+  {
+    if(BHasPosLeaf)
     {
-      if(BHasPosLeaf)
-        {
-          FETCH_LEAF(b->GetPosPrimitive(), mIMesh1, mR1to0, mT1to0)
+      FETCH_LEAF(b->GetPosPrimitive(), mIMesh1, mR1to0, mT1to0)
 
-          _CollideBoxTri(a->GetPos());
-        }
-      else _Collide(a->GetPos(), b->GetPos());
-
-      if(ContactFound()) return;
-
-      if(BHasNegLeaf)
-        {
-          FETCH_LEAF(b->GetNegPrimitive(), mIMesh1, mR1to0, mT1to0)
-
-          _CollideBoxTri(a->GetPos());
-        }
-      else _Collide(a->GetPos(), b->GetNeg());
+      _CollideBoxTri(a->GetPos());
     }
+    else _Collide(a->GetPos(), b->GetPos());
+
+    if(ContactFound()) return;
+
+    if(BHasNegLeaf)
+    {
+      FETCH_LEAF(b->GetNegPrimitive(), mIMesh1, mR1to0, mT1to0)
+
+      _CollideBoxTri(a->GetPos());
+    }
+    else _Collide(a->GetPos(), b->GetNeg());
+  }
 
   if(ContactFound()) return;
 
   if(a->HasNegLeaf())
-    {
-      FETCH_LEAF(a->GetNegPrimitive(), mIMesh0, mR0to1, mT0to1)
+  {
+    FETCH_LEAF(a->GetNegPrimitive(), mIMesh0, mR0to1, mT0to1)
 
-      if(BHasPosLeaf)   PrimTestTriIndex(b->GetPosPrimitive());
-      else              _CollideTriBox(b->GetPos());
+    if(BHasPosLeaf)   PrimTestTriIndex(b->GetPosPrimitive());
+    else              _CollideTriBox(b->GetPos());
 
-      if(ContactFound()) return;
+    if(ContactFound()) return;
 
-      if(BHasNegLeaf)   PrimTestTriIndex(b->GetNegPrimitive());
-      else              _CollideTriBox(b->GetNeg());
-    }
+    if(BHasNegLeaf)   PrimTestTriIndex(b->GetNegPrimitive());
+    else              _CollideTriBox(b->GetNeg());
+  }
   else
+  {
+    if(BHasPosLeaf)
     {
-      if(BHasPosLeaf)
-        {
-          // ### That leaf has possibly already been fetched
-          FETCH_LEAF(b->GetPosPrimitive(), mIMesh1, mR1to0, mT1to0)
+      // ### That leaf has possibly already been fetched
+      FETCH_LEAF(b->GetPosPrimitive(), mIMesh1, mR1to0, mT1to0)
 
-          _CollideBoxTri(a->GetNeg());
-        }
-      else _Collide(a->GetNeg(), b->GetPos());
-
-      if(ContactFound()) return;
-
-      if(BHasNegLeaf)
-        {
-          // ### That leaf has possibly already been fetched
-          FETCH_LEAF(b->GetNegPrimitive(), mIMesh1, mR1to0, mT1to0)
-
-          _CollideBoxTri(a->GetNeg());
-        }
-      else _Collide(a->GetNeg(), b->GetNeg());
+      _CollideBoxTri(a->GetNeg());
     }
+    else _Collide(a->GetNeg(), b->GetPos());
+
+    if(ContactFound()) return;
+
+    if(BHasNegLeaf)
+    {
+      // ### That leaf has possibly already been fetched
+      FETCH_LEAF(b->GetNegPrimitive(), mIMesh1, mR1to0, mT1to0)
+
+      _CollideBoxTri(a->GetNeg());
+    }
+    else _Collide(a->GetNeg(), b->GetNeg());
+  }
 }
 
 //----------------------------------------------------------------------
@@ -772,37 +772,37 @@ void AABBTreeCollider::_Collide(const AABBQuantizedNode* b0, const AABBQuantized
   if(b0->IsLeaf() && b1->IsLeaf()) { PrimTest(b0->GetPrimitive(), b1->GetPrimitive()); return; }
 
   if(b1->IsLeaf() || (!b0->IsLeaf() && (b0->GetSize() > b1->GetSize())))
-    {
-      // Dequantize box
-      const QuantizedAABB* Box = &b0->GetNeg()->mAABB;
-      const Point negPa(float(Box->mCenter[0]) * mCenterCoeff0.x, float(Box->mCenter[1]) * mCenterCoeff0.y, float(Box->mCenter[2]) * mCenterCoeff0.z);
-      const Point nega(float(Box->mExtents[0]) * mExtentsCoeff0.x, float(Box->mExtents[1]) * mExtentsCoeff0.y, float(Box->mExtents[2]) * mExtentsCoeff0.z);
-      _Collide(b0->GetNeg(), b1, nega, negPa, b, Pb);
+  {
+    // Dequantize box
+    const QuantizedAABB* Box = &b0->GetNeg()->mAABB;
+    const Point negPa(float(Box->mCenter[0]) * mCenterCoeff0.x, float(Box->mCenter[1]) * mCenterCoeff0.y, float(Box->mCenter[2]) * mCenterCoeff0.z);
+    const Point nega(float(Box->mExtents[0]) * mExtentsCoeff0.x, float(Box->mExtents[1]) * mExtentsCoeff0.y, float(Box->mExtents[2]) * mExtentsCoeff0.z);
+    _Collide(b0->GetNeg(), b1, nega, negPa, b, Pb);
 
-      if(ContactFound()) return;
+    if(ContactFound()) return;
 
-      // Dequantize box
-      Box = &b0->GetPos()->mAABB;
-      const Point posPa(float(Box->mCenter[0]) * mCenterCoeff0.x, float(Box->mCenter[1]) * mCenterCoeff0.y, float(Box->mCenter[2]) * mCenterCoeff0.z);
-      const Point posa(float(Box->mExtents[0]) * mExtentsCoeff0.x, float(Box->mExtents[1]) * mExtentsCoeff0.y, float(Box->mExtents[2]) * mExtentsCoeff0.z);
-      _Collide(b0->GetPos(), b1, posa, posPa, b, Pb);
-    }
+    // Dequantize box
+    Box = &b0->GetPos()->mAABB;
+    const Point posPa(float(Box->mCenter[0]) * mCenterCoeff0.x, float(Box->mCenter[1]) * mCenterCoeff0.y, float(Box->mCenter[2]) * mCenterCoeff0.z);
+    const Point posa(float(Box->mExtents[0]) * mExtentsCoeff0.x, float(Box->mExtents[1]) * mExtentsCoeff0.y, float(Box->mExtents[2]) * mExtentsCoeff0.z);
+    _Collide(b0->GetPos(), b1, posa, posPa, b, Pb);
+  }
   else
-    {
-      // Dequantize box
-      const QuantizedAABB* Box = &b1->GetNeg()->mAABB;
-      const Point negPb(float(Box->mCenter[0]) * mCenterCoeff1.x, float(Box->mCenter[1]) * mCenterCoeff1.y, float(Box->mCenter[2]) * mCenterCoeff1.z);
-      const Point negb(float(Box->mExtents[0]) * mExtentsCoeff1.x, float(Box->mExtents[1]) * mExtentsCoeff1.y, float(Box->mExtents[2]) * mExtentsCoeff1.z);
-      _Collide(b0, b1->GetNeg(), a, Pa, negb, negPb);
+  {
+    // Dequantize box
+    const QuantizedAABB* Box = &b1->GetNeg()->mAABB;
+    const Point negPb(float(Box->mCenter[0]) * mCenterCoeff1.x, float(Box->mCenter[1]) * mCenterCoeff1.y, float(Box->mCenter[2]) * mCenterCoeff1.z);
+    const Point negb(float(Box->mExtents[0]) * mExtentsCoeff1.x, float(Box->mExtents[1]) * mExtentsCoeff1.y, float(Box->mExtents[2]) * mExtentsCoeff1.z);
+    _Collide(b0, b1->GetNeg(), a, Pa, negb, negPb);
 
-      if(ContactFound()) return;
+    if(ContactFound()) return;
 
-      // Dequantize box
-      Box = &b1->GetPos()->mAABB;
-      const Point posPb(float(Box->mCenter[0]) * mCenterCoeff1.x, float(Box->mCenter[1]) * mCenterCoeff1.y, float(Box->mCenter[2]) * mCenterCoeff1.z);
-      const Point posb(float(Box->mExtents[0]) * mExtentsCoeff1.x, float(Box->mExtents[1]) * mExtentsCoeff1.y, float(Box->mExtents[2]) * mExtentsCoeff1.z);
-      _Collide(b0, b1->GetPos(), a, Pa, posb, posPb);
-    }
+    // Dequantize box
+    Box = &b1->GetPos()->mAABB;
+    const Point posPb(float(Box->mCenter[0]) * mCenterCoeff1.x, float(Box->mCenter[1]) * mCenterCoeff1.y, float(Box->mCenter[2]) * mCenterCoeff1.z);
+    const Point posb(float(Box->mExtents[0]) * mExtentsCoeff1.x, float(Box->mExtents[1]) * mExtentsCoeff1.y, float(Box->mExtents[2]) * mExtentsCoeff1.z);
+    _Collide(b0, b1->GetPos(), a, Pa, posb, posPb);
+  }
 }
 
 //----------------------------------------------------------------------
@@ -887,72 +887,72 @@ void AABBTreeCollider::_Collide(const AABBQuantizedNoLeafNode* a, const AABBQuan
   bool BHasNegLeaf = b->HasNegLeaf();
 
   if(a->HasPosLeaf())
-    {
-      FETCH_LEAF(a->GetPosPrimitive(), mIMesh0, mR0to1, mT0to1)
+  {
+    FETCH_LEAF(a->GetPosPrimitive(), mIMesh0, mR0to1, mT0to1)
 
-      if(BHasPosLeaf)   PrimTestTriIndex(b->GetPosPrimitive());
-      else              _CollideTriBox(b->GetPos());
+    if(BHasPosLeaf)   PrimTestTriIndex(b->GetPosPrimitive());
+    else              _CollideTriBox(b->GetPos());
 
-      if(ContactFound()) return;
+    if(ContactFound()) return;
 
-      if(BHasNegLeaf)   PrimTestTriIndex(b->GetNegPrimitive());
-      else              _CollideTriBox(b->GetNeg());
-    }
+    if(BHasNegLeaf)   PrimTestTriIndex(b->GetNegPrimitive());
+    else              _CollideTriBox(b->GetNeg());
+  }
   else
+  {
+    if(BHasPosLeaf)
     {
-      if(BHasPosLeaf)
-        {
-          FETCH_LEAF(b->GetPosPrimitive(), mIMesh1, mR1to0, mT1to0)
+      FETCH_LEAF(b->GetPosPrimitive(), mIMesh1, mR1to0, mT1to0)
 
-          _CollideBoxTri(a->GetPos());
-        }
-      else _Collide(a->GetPos(), b->GetPos());
-
-      if(ContactFound()) return;
-
-      if(BHasNegLeaf)
-        {
-          FETCH_LEAF(b->GetNegPrimitive(), mIMesh1, mR1to0, mT1to0)
-
-          _CollideBoxTri(a->GetPos());
-        }
-      else _Collide(a->GetPos(), b->GetNeg());
+      _CollideBoxTri(a->GetPos());
     }
+    else _Collide(a->GetPos(), b->GetPos());
+
+    if(ContactFound()) return;
+
+    if(BHasNegLeaf)
+    {
+      FETCH_LEAF(b->GetNegPrimitive(), mIMesh1, mR1to0, mT1to0)
+
+      _CollideBoxTri(a->GetPos());
+    }
+    else _Collide(a->GetPos(), b->GetNeg());
+  }
 
   if(ContactFound()) return;
 
   if(a->HasNegLeaf())
-    {
-      FETCH_LEAF(a->GetNegPrimitive(), mIMesh0, mR0to1, mT0to1)
+  {
+    FETCH_LEAF(a->GetNegPrimitive(), mIMesh0, mR0to1, mT0to1)
 
-      if(BHasPosLeaf)   PrimTestTriIndex(b->GetPosPrimitive());
-      else              _CollideTriBox(b->GetPos());
+    if(BHasPosLeaf)   PrimTestTriIndex(b->GetPosPrimitive());
+    else              _CollideTriBox(b->GetPos());
 
-      if(ContactFound()) return;
+    if(ContactFound()) return;
 
-      if(BHasNegLeaf)   PrimTestTriIndex(b->GetNegPrimitive());
-      else              _CollideTriBox(b->GetNeg());
-    }
+    if(BHasNegLeaf)   PrimTestTriIndex(b->GetNegPrimitive());
+    else              _CollideTriBox(b->GetNeg());
+  }
   else
+  {
+    if(BHasPosLeaf)
     {
-      if(BHasPosLeaf)
-        {
-          // ### That leaf has possibly already been fetched
-          FETCH_LEAF(b->GetPosPrimitive(), mIMesh1, mR1to0, mT1to0)
+      // ### That leaf has possibly already been fetched
+      FETCH_LEAF(b->GetPosPrimitive(), mIMesh1, mR1to0, mT1to0)
 
-          _CollideBoxTri(a->GetNeg());
-        }
-      else _Collide(a->GetNeg(), b->GetPos());
-
-      if(ContactFound()) return;
-
-      if(BHasNegLeaf)
-        {
-          // ### That leaf has possibly already been fetched
-          FETCH_LEAF(b->GetNegPrimitive(), mIMesh1, mR1to0, mT1to0)
-
-          _CollideBoxTri(a->GetNeg());
-        }
-      else _Collide(a->GetNeg(), b->GetNeg());
+      _CollideBoxTri(a->GetNeg());
     }
+    else _Collide(a->GetNeg(), b->GetPos());
+
+    if(ContactFound()) return;
+
+    if(BHasNegLeaf)
+    {
+      // ### That leaf has possibly already been fetched
+      FETCH_LEAF(b->GetNegPrimitive(), mIMesh1, mR1to0, mT1to0)
+
+      _CollideBoxTri(a->GetNeg());
+    }
+    else _Collide(a->GetNeg(), b->GetNeg());
+  }
 }

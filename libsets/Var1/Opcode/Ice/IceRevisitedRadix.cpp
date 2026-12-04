@@ -218,11 +218,11 @@ inline_ void RadixSort::CheckResize(udword nb)
 {
   udword CurSize = CURRENT_SIZE;
   if(nb!=CurSize)
-    {
-      if(nb>CurSize)    Resize(nb);
-      mCurrentSize = nb;
-      INVALIDATE_RANKS;
-    }
+  {
+    if(nb>CurSize)    Resize(nb);
+    mCurrentSize = nb;
+    INVALIDATE_RANKS;
+  }
 }
 
 //----------------------------------------------------------------------
@@ -267,77 +267,77 @@ RadixSort& RadixSort::Sort(const udword* input, udword nb, RadixHint hint)
   // Compute #negative values involved if needed
   udword NbNegativeValues = 0;
   if(hint==RADIX_SIGNED)
-    {
-      // An efficient way to compute the number of negatives values
-      // we'll have to deal with is simply to sum the 128 last values
-      // of the last histogram. Last histogram because that's the one
-      // for the Most Significant Byte, responsible for the sign. 128
-      // last values because the 128 first ones are related to
-      // positive numbers.
-      udword* h3= &mHistogram[768];
-      for(udword i=128;i<256;i++) NbNegativeValues += h3[i]; // 768 for last histogram, 128 for negative part
-    }
+  {
+    // An efficient way to compute the number of negatives values
+    // we'll have to deal with is simply to sum the 128 last values
+    // of the last histogram. Last histogram because that's the one
+    // for the Most Significant Byte, responsible for the sign. 128
+    // last values because the 128 first ones are related to
+    // positive numbers.
+    udword* h3= &mHistogram[768];
+    for(udword i=128;i<256;i++) NbNegativeValues += h3[i]; // 768 for last histogram, 128 for negative part
+  }
 
   // Radix sort, j is the pass number (0=LSB, 3=MSB)
   for(udword j=0;j<4;j++)
+  {
+    CHECK_PASS_VALIDITY(j);
+
+    // Sometimes the fourth (negative) pass is skipped because all
+    // numbers are negative and the MSB is 0xFF (for example). This
+    // is not a problem, numbers are correctly sorted anyway.
+    if(PerformPass)
     {
-      CHECK_PASS_VALIDITY(j);
+      // Should we care about negative values?
+      if(j!=3 || hint==RADIX_UNSIGNED)
+      {
+        // Here we deal with positive values only
 
-      // Sometimes the fourth (negative) pass is skipped because all
-      // numbers are negative and the MSB is 0xFF (for example). This
-      // is not a problem, numbers are correctly sorted anyway.
-      if(PerformPass)
+        // Create offsets
+        mLink[0] = mRanks2;
+        for(udword i=1;i<256;i++) mLink[i] = mLink[i-1] + CurCount[i-1];
+      }
+      else
+      {
+        // This is a special case to correctly handle negative
+        // integers. They're sorted in the right order but at
+        // the wrong place.
+
+        // Create biased offsets, in order for negative numbers to be sorted as well
+        mLink[0] = &mRanks2[NbNegativeValues];                                                                            // First positive number takes place after the negative ones
+        for(udword i=1;i<128;i++)
+          mLink[i] = mLink[i-1] + CurCount[i-1]; // 1 to 128 for positive numbers
+
+        // Fixing the wrong place for negative values
+        mLink[128] = mRanks2;
+        for(udword i=129;i<256;i++)
+          mLink[i] = mLink[i-1] + CurCount[i-1];
+      }
+
+      // Perform Radix Sort
+      ubyte* InputBytes     = (ubyte*)input;
+      InputBytes += j;
+      if(INVALID_RANKS)
+      {
+        for(udword i=0;i<nb;i++)  *mLink[InputBytes[i<<2]]++ = i;
+        VALIDATE_RANKS;
+      }
+      else
+      {
+        udword* Indices           = mRanks;
+        udword* IndicesEnd        = &mRanks[nb];
+        while(Indices!=IndicesEnd)
         {
-          // Should we care about negative values?
-          if(j!=3 || hint==RADIX_UNSIGNED)
-            {
-              // Here we deal with positive values only
-
-              // Create offsets
-              mLink[0] = mRanks2;
-              for(udword i=1;i<256;i++) mLink[i] = mLink[i-1] + CurCount[i-1];
-            }
-          else
-            {
-              // This is a special case to correctly handle negative
-              // integers. They're sorted in the right order but at
-              // the wrong place.
-
-              // Create biased offsets, in order for negative numbers to be sorted as well
-              mLink[0] = &mRanks2[NbNegativeValues];                                                                            // First positive number takes place after the negative ones
-              for(udword i=1;i<128;i++)
-                mLink[i] = mLink[i-1] + CurCount[i-1]; // 1 to 128 for positive numbers
-
-              // Fixing the wrong place for negative values
-              mLink[128] = mRanks2;
-              for(udword i=129;i<256;i++)
-                mLink[i] = mLink[i-1] + CurCount[i-1];
-            }
-
-          // Perform Radix Sort
-          ubyte* InputBytes     = (ubyte*)input;
-          InputBytes += j;
-          if(INVALID_RANKS)
-            {
-              for(udword i=0;i<nb;i++)  *mLink[InputBytes[i<<2]]++ = i;
-              VALIDATE_RANKS;
-            }
-          else
-            {
-              udword* Indices           = mRanks;
-              udword* IndicesEnd        = &mRanks[nb];
-              while(Indices!=IndicesEnd)
-                {
-                  udword id = *Indices++;
-                  *mLink[InputBytes[id<<2]]++ = id;
-                }
-            }
-
-          // Swap pointers for next pass. Valid indices - the most
-          // recent ones - are in mRanks after the swap.
-          udword* Tmp = mRanks; mRanks = mRanks2; mRanks2 = Tmp;
+          udword id = *Indices++;
+          *mLink[InputBytes[id<<2]]++ = id;
         }
+      }
+
+      // Swap pointers for next pass. Valid indices - the most
+      // recent ones - are in mRanks after the swap.
+      udword* Tmp = mRanks; mRanks = mRanks2; mRanks2 = Tmp;
     }
+  }
   return *this;
 }
 
@@ -400,111 +400,111 @@ RadixSort& RadixSort::Sort(const float* input2, udword nb)
 
   // Radix sort, j is the pass number (0=LSB, 3=MSB)
   for(udword j=0;j<4;j++)
+  {
+    // Should we care about negative values?
+    if(j!=3)
     {
-      // Should we care about negative values?
-      if(j!=3)
+      // Here we deal with positive values only
+      CHECK_PASS_VALIDITY(j);
+
+      if(PerformPass)
+      {
+        // Create offsets
+        mLink[0] = mRanks2;
+        for(udword i=1;i<256;i++)         mLink[i] = mLink[i-1] + CurCount[i-1];
+
+        // Perform Radix Sort
+        ubyte* InputBytes = (ubyte*)input;
+        InputBytes += j;
+        if(INVALID_RANKS)
         {
-          // Here we deal with positive values only
-          CHECK_PASS_VALIDITY(j);
-
-          if(PerformPass)
-            {
-              // Create offsets
-              mLink[0] = mRanks2;
-              for(udword i=1;i<256;i++)         mLink[i] = mLink[i-1] + CurCount[i-1];
-
-              // Perform Radix Sort
-              ubyte* InputBytes = (ubyte*)input;
-              InputBytes += j;
-              if(INVALID_RANKS)
-                {
-                  for(udword i=0;i<nb;i++)      *mLink[InputBytes[i<<2]]++ = i;
-                  VALIDATE_RANKS;
-                }
-              else
-                {
-                  udword* Indices       = mRanks;
-                  udword* IndicesEnd    = &mRanks[nb];
-                  while(Indices!=IndicesEnd)
-                    {
-                      udword id = *Indices++;
-                      *mLink[InputBytes[id<<2]]++ = id;
-                    }
-                }
-
-              // Swap pointers for next pass. Valid indices - the most
-              // recent ones - are in mRanks after the swap.
-              udword* Tmp = mRanks; mRanks = mRanks2; mRanks2 = Tmp;
-            }
+          for(udword i=0;i<nb;i++)      *mLink[InputBytes[i<<2]]++ = i;
+          VALIDATE_RANKS;
         }
-      else
+        else
         {
-          // This is a special case to correctly handle negative values
-          CHECK_PASS_VALIDITY(j);
-
-          if(PerformPass)
-            {
-              // Create biased offsets, in order for negative numbers
-              // to be sorted as well
-              mLink[0] = &mRanks2[NbNegativeValues];   // First positive number takes place after the negative ones
-              for(udword i=1;i<128;i++)
-                mLink[i] = mLink[i-1] + CurCount[i-1]; // 1 to 128 for positive numbers
-
-              // We must reverse the sorting order for negative numbers!
-              mLink[255] = mRanks2;
-              for(udword i=0;i<127;i++) mLink[254-i] = mLink[255-i] + CurCount[255-i];          // Fixing the wrong order for negative values
-              for(udword i=128;i<256;i++)
-                mLink[i] += CurCount[i]; // Fixing the wrong place for negative values
-
-              // Perform Radix Sort
-              if(INVALID_RANKS)
-                {
-                  for(udword i=0;i<nb;i++)
-                    {
-                      udword Radix = input[i]>>24; // Radix byte, same as above. AND is useless here (udword).
-                      // ### cmp to be killed. Not good. Later.
-                      if(Radix<128) *mLink[Radix]++   = i; // Number is positive, same as above
-                      else          *(--mLink[Radix]) = i; // Number is negative, flip the sorting order
-                    }
-                  VALIDATE_RANKS;
-                }
-              else
-                {
-                  for(udword i=0;i<nb;i++)
-                    {
-                      udword Radix = input[mRanks[i]]>>24;                                                      // Radix byte, same as above. AND is useless here (udword).
-                      // ### cmp to be killed. Not good. Later.
-                      if(Radix<128) *mLink[Radix]++   = mRanks[i]; // Number is positive, same as above
-                      else          *(--mLink[Radix]) = mRanks[i]; // Number is negative, flip the sorting order
-                    }
-                }
-              // Swap pointers for next pass. Valid indices - the most
-              // recent ones - are in mRanks after the swap.
-              udword* Tmp = mRanks; mRanks = mRanks2; mRanks2 = Tmp;
-            }
-          else
-            {
-              // The pass is useless, yet we still have to reverse the order of current list if all values are negative.
-              if(UniqueVal>=128)
-                {
-                  if(INVALID_RANKS)
-                    {
-                      // ###Possible?
-                      for(udword i=0;i<nb;i++)  mRanks2[i] = nb-i-1;
-                      VALIDATE_RANKS;
-                    }
-                  else
-                    {
-                      for(udword i=0;i<nb;i++)  mRanks2[i] = mRanks[nb-i-1];
-                    }
-
-                  // Swap pointers for next pass. Valid indices - the
-                  // most recent ones - are in mRanks after the swap.
-                  udword* Tmp = mRanks; mRanks = mRanks2; mRanks2 = Tmp;
-                }
-            }
+          udword* Indices       = mRanks;
+          udword* IndicesEnd    = &mRanks[nb];
+          while(Indices!=IndicesEnd)
+          {
+            udword id = *Indices++;
+            *mLink[InputBytes[id<<2]]++ = id;
+          }
         }
+
+        // Swap pointers for next pass. Valid indices - the most
+        // recent ones - are in mRanks after the swap.
+        udword* Tmp = mRanks; mRanks = mRanks2; mRanks2 = Tmp;
+      }
     }
+    else
+    {
+      // This is a special case to correctly handle negative values
+      CHECK_PASS_VALIDITY(j);
+
+      if(PerformPass)
+      {
+        // Create biased offsets, in order for negative numbers
+        // to be sorted as well
+        mLink[0] = &mRanks2[NbNegativeValues];   // First positive number takes place after the negative ones
+        for(udword i=1;i<128;i++)
+          mLink[i] = mLink[i-1] + CurCount[i-1]; // 1 to 128 for positive numbers
+
+        // We must reverse the sorting order for negative numbers!
+        mLink[255] = mRanks2;
+        for(udword i=0;i<127;i++) mLink[254-i] = mLink[255-i] + CurCount[255-i];          // Fixing the wrong order for negative values
+        for(udword i=128;i<256;i++)
+          mLink[i] += CurCount[i]; // Fixing the wrong place for negative values
+
+        // Perform Radix Sort
+        if(INVALID_RANKS)
+        {
+          for(udword i=0;i<nb;i++)
+          {
+            udword Radix = input[i]>>24; // Radix byte, same as above. AND is useless here (udword).
+            // ### cmp to be killed. Not good. Later.
+            if(Radix<128) *mLink[Radix]++   = i; // Number is positive, same as above
+            else          *(--mLink[Radix]) = i; // Number is negative, flip the sorting order
+          }
+          VALIDATE_RANKS;
+        }
+        else
+        {
+          for(udword i=0;i<nb;i++)
+          {
+            udword Radix = input[mRanks[i]]>>24;                                                      // Radix byte, same as above. AND is useless here (udword).
+            // ### cmp to be killed. Not good. Later.
+            if(Radix<128) *mLink[Radix]++   = mRanks[i]; // Number is positive, same as above
+            else          *(--mLink[Radix]) = mRanks[i]; // Number is negative, flip the sorting order
+          }
+        }
+        // Swap pointers for next pass. Valid indices - the most
+        // recent ones - are in mRanks after the swap.
+        udword* Tmp = mRanks; mRanks = mRanks2; mRanks2 = Tmp;
+      }
+      else
+      {
+        // The pass is useless, yet we still have to reverse the order of current list if all values are negative.
+        if(UniqueVal>=128)
+        {
+          if(INVALID_RANKS)
+          {
+            // ###Possible?
+            for(udword i=0;i<nb;i++)  mRanks2[i] = nb-i-1;
+            VALIDATE_RANKS;
+          }
+          else
+          {
+            for(udword i=0;i<nb;i++)  mRanks2[i] = mRanks[nb-i-1];
+          }
+
+          // Swap pointers for next pass. Valid indices - the
+          // most recent ones - are in mRanks after the swap.
+          udword* Tmp = mRanks; mRanks = mRanks2; mRanks2 = Tmp;
+        }
+      }
+    }
+  }
   return *this;
 }
 

@@ -168,9 +168,9 @@ inline_ float   FeedbackFilter(float val, float& memory, float sharpness)
   return memory = val * sharpness + memory * (1.0f - sharpness);
 }
 
-        //! If you can guarantee that your input domain (i.e. value of x) is slightly
-        //! limited (abs(x) must be < ((1<<31u)-32767)), then you can use the
-        //! following code to clamp the resulting value into [-32768,+32767] range:
+//! If you can guarantee that your input domain (i.e. value of x) is slightly
+//! limited (abs(x) must be < ((1<<31u)-32767)), then you can use the
+//! following code to clamp the resulting value into [-32768,+32767] range:
 inline_ int     ClampToInt16(int x)
 {
   //            ASSERT(abs(x) < (int)((1<<31u)-32767));

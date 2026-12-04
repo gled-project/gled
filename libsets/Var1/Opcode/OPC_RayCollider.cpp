@@ -222,7 +222,7 @@ using namespace Opcode;
  */
 //----------------------------------------------------------------------
 RayCollider::RayCollider() :
-  mNbRayBVTests         (0),
+mNbRayBVTests         (0),
   mNbRayPrimTests       (0),
   mNbIntersections      (0),
   mCulling              (true),

@@ -18,14 +18,14 @@ class Moment;
 
 // Partitioning values
 enum PartVal
-  {
-    TRI_MINUS_SPACE     = 0,    //!< Triangle is in the negative space
-    TRI_PLUS_SPACE      = 1,    //!< Triangle is in the positive space
-    TRI_INTERSECT       = 2,    //!< Triangle intersects plane
-    TRI_ON_PLANE        = 3,    //!< Triangle and plane are coplanar
+{
+  TRI_MINUS_SPACE     = 0,    //!< Triangle is in the negative space
+  TRI_PLUS_SPACE      = 1,    //!< Triangle is in the positive space
+  TRI_INTERSECT       = 2,    //!< Triangle intersects plane
+  TRI_ON_PLANE        = 3,    //!< Triangle and plane are coplanar
 
-    TRI_FORCEDWORD      = 0x7fffffff
-  };
+  TRI_FORCEDWORD      = 0x7fffffff
+};
 
 // A triangle class.
 class ICEMATHS_API Triangle

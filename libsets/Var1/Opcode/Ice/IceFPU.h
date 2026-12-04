@@ -46,12 +46,12 @@ inline_ float FastSqrt(float square)
   float retval;
 
   __asm {
-      mov             eax, square
-      sub             eax, 0x3F800000
-      sar             eax, 1
-      add             eax, 0x3F800000
-      mov             [retval], eax
-      }
+    mov             eax, square
+    sub             eax, 0x3F800000
+    sar             eax, 1
+    add             eax, 0x3F800000
+    mov             [retval], eax
+  }
   return retval;
 }
 #endif
@@ -168,7 +168,7 @@ fldcw   wTemp
 }
 }
 */
- //! This function computes the slowest possible floating-point value (you can also directly use FLT_EPSILON)
+//! This function computes the slowest possible floating-point value (you can also directly use FLT_EPSILON)
 inline_ float ComputeFloatEpsilon()
 {
   float f = 1.0f;
@@ -292,13 +292,13 @@ inline_ int ConvertToSortable(float f)
 }
 
 enum FPUMode
-  {
-    FPU_FLOOR           = 0,
-    FPU_CEIL            = 1,
-    FPU_BEST            = 2,
+{
+  FPU_FLOOR           = 0,
+  FPU_CEIL            = 1,
+  FPU_BEST            = 2,
 
-    FPU_FORCE_DWORD     = 0x7fffffff
-  };
+  FPU_FORCE_DWORD     = 0x7fffffff
+};
 
 #ifdef WIN32
 FUNCTION ICECORE_API FPUMode    GetFPUMode();

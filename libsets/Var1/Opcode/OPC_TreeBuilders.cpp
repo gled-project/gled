@@ -73,10 +73,10 @@ bool AABBTreeOfAABBsBuilder::ComputeGlobalBox(const udword* primitives, udword n
 
   // Loop through boxes
   for(udword i=1;i<nb_prims;i++)
-    {
-      // Update global box
-      global_box.Add(mAABBArray[primitives[i]]);
-    }
+  {
+    // Update global box
+    global_box.Add(mAABBArray[primitives[i]]);
+  }
   return true;
 }
 
@@ -116,13 +116,13 @@ bool AABBTreeOfTrianglesBuilder::ComputeGlobalBox(const udword* primitives, udwo
   // Loop through triangles
   VertexPointers VP;
   while(nb_prims--)
-    {
-      // Get current triangle-vertices
-      mIMesh->GetTriangle(VP, *primitives++);
-      // Update global box
-      Min.Min(*VP.Vertex[0]).Min(*VP.Vertex[1]).Min(*VP.Vertex[2]);
-      Max.Max(*VP.Vertex[0]).Max(*VP.Vertex[1]).Max(*VP.Vertex[2]);
-    }
+  {
+    // Get current triangle-vertices
+    mIMesh->GetTriangle(VP, *primitives++);
+    // Update global box
+    Min.Min(*VP.Vertex[0]).Min(*VP.Vertex[1]).Min(*VP.Vertex[2]);
+    Max.Max(*VP.Vertex[0]).Max(*VP.Vertex[1]).Max(*VP.Vertex[2]);
+  }
   global_box.SetMinMax(Min, Max);
   return true;
 }
@@ -164,21 +164,21 @@ float AABBTreeOfTrianglesBuilder::GetSplittingValue(udword index, udword axis) c
 float AABBTreeOfTrianglesBuilder::GetSplittingValue(const udword* primitives, udword nb_prims, const AABB& global_box, udword axis)     const
 {
   if(mSettings.mRules&SPLIT_GEOM_CENTER)
+  {
+    // Loop through triangles
+    float SplitValue = 0.0f;
+    VertexPointers VP;
+    for(udword i=0;i<nb_prims;i++)
     {
-      // Loop through triangles
-      float SplitValue = 0.0f;
-      VertexPointers VP;
-      for(udword i=0;i<nb_prims;i++)
-        {
-          // Get current triangle-vertices
-          mIMesh->GetTriangle(VP, primitives[i]);
-          // Update split value
-          SplitValue += (*VP.Vertex[0])[axis];
-          SplitValue += (*VP.Vertex[1])[axis];
-          SplitValue += (*VP.Vertex[2])[axis];
-        }
-      return SplitValue / float(nb_prims*3);
+      // Get current triangle-vertices
+      mIMesh->GetTriangle(VP, primitives[i]);
+      // Update split value
+      SplitValue += (*VP.Vertex[0])[axis];
+      SplitValue += (*VP.Vertex[1])[axis];
+      SplitValue += (*VP.Vertex[2])[axis];
     }
+    return SplitValue / float(nb_prims*3);
+  }
   else return AABBTreeBuilder::GetSplittingValue(primitives, nb_prims, global_box, axis);
 }
 
@@ -201,10 +201,10 @@ bool AABBTreeOfVerticesBuilder::ComputeGlobalBox(const udword* primitives, udwor
 
   // Loop through vertices
   for(udword i=0;i<nb_prims;i++)
-    {
-      // Update global box
-      global_box.Extend(mVertexArray[primitives[i]]);
-    }
+  {
+    // Update global box
+    global_box.Extend(mVertexArray[primitives[i]]);
+  }
   return true;
 }
 
@@ -235,15 +235,15 @@ float AABBTreeOfVerticesBuilder::GetSplittingValue(udword index, udword axis) co
 float AABBTreeOfVerticesBuilder::GetSplittingValue(const udword* primitives, udword nb_prims, const AABB& global_box, udword axis) const
 {
   if(mSettings.mRules&SPLIT_GEOM_CENTER)
+  {
+    // Loop through vertices
+    float SplitValue = 0.0f;
+    for(udword i=0;i<nb_prims;i++)
     {
-      // Loop through vertices
-      float SplitValue = 0.0f;
-      for(udword i=0;i<nb_prims;i++)
-        {
-          // Update split value
-          SplitValue += mVertexArray[primitives[i]][axis];
-        }
-      return SplitValue / float(nb_prims);
+      // Update split value
+      SplitValue += mVertexArray[primitives[i]][axis];
     }
+    return SplitValue / float(nb_prims);
+  }
   else return AABBTreeBuilder::GetSplittingValue(primitives, nb_prims, global_box, axis);
 }

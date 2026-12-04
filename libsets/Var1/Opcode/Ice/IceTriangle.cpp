@@ -138,13 +138,13 @@ PartVal Triangle::TestAgainstPlane(const Plane& plane, float epsilon) const
 
   // Loop through all vertices
   for(udword i=0;i<3;i++)
-    {
-      // Compute side:
-      sdword Side = VPlaneSideEps(mVerts[i], plane, epsilon);
+  {
+    // Compute side:
+    sdword Side = VPlaneSideEps(mVerts[i], plane, epsilon);
 
-      if (Side < 0)     Neg = true;
-      else      if (Side > 0)   Pos = true;
-    }
+    if (Side < 0)     Neg = true;
+    else      if (Side > 0)   Pos = true;
+  }
 
   if (!Pos && !Neg)     return TRI_ON_PLANE;
   else  if (Pos && Neg)         return TRI_INTERSECT;
@@ -255,15 +255,15 @@ void Triangle::ComputePoint(float u, float v, Point& pt, udword* nearvtx)       
 
   // Compute nearest vertex if needed
   if(nearvtx)
-    {
-      // Compute distance vector
-      Point d(mVerts[0].SquareDistance(pt),     // Distance^2 from vertex 0 to point on the face
-              mVerts[1].SquareDistance(pt),     // Distance^2 from vertex 1 to point on the face
-              mVerts[2].SquareDistance(pt));    // Distance^2 from vertex 2 to point on the face
+  {
+    // Compute distance vector
+    Point d(mVerts[0].SquareDistance(pt),     // Distance^2 from vertex 0 to point on the face
+            mVerts[1].SquareDistance(pt),     // Distance^2 from vertex 1 to point on the face
+            mVerts[2].SquareDistance(pt));    // Distance^2 from vertex 2 to point on the face
 
-      // Get smallest distance
-      *nearvtx = d.SmallestAxis();
-    }
+    // Get smallest distance
+    *nearvtx = d.SmallestAxis();
+  }
 }
 
 void Triangle::Inflate(float fat_coeff, bool constant_border)
@@ -276,11 +276,11 @@ void Triangle::Inflate(float fat_coeff, bool constant_border)
   // Normalize => add a constant border, regardless of triangle size
   // Don't => add more to big triangles
   for(udword i=0;i<3;i++)
-    {
-      Point v = mVerts[i] - TriangleCenter;
+  {
+    Point v = mVerts[i] - TriangleCenter;
 
-      if(constant_border)       v.Normalize();
+    if(constant_border)       v.Normalize();
 
-      mVerts[i] += v * fat_coeff;
-    }
+    mVerts[i] += v * fat_coeff;
+  }
 }

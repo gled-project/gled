@@ -38,12 +38,12 @@ class Sphere;
   }
 
 enum AABBType
-  {
-    AABB_RENDER         = 0,    //!< AABB used for rendering. Not visible == not rendered.
-    AABB_UPDATE         = 1,    //!< AABB used for dynamic updates. Not visible == not updated.
+{
+  AABB_RENDER         = 0,    //!< AABB used for rendering. Not visible == not rendered.
+  AABB_UPDATE         = 1,    //!< AABB used for dynamic updates. Not visible == not updated.
 
-    AABB_FORCE_DWORD    = 0x7fffffff,
-  };
+  AABB_FORCE_DWORD    = 0x7fffffff,
+};
 
 #ifdef USE_MINMAX
 
@@ -500,19 +500,19 @@ inline_ void ComputeMinMax(const Point& p, Point& min, Point& max)
 inline_ void ComputeAABB(AABB& aabb, const Point* list, udword nb_pts)
 {
   if(list && nb_pts>0)
+  {
+    Point max(list->x, list->y, list->z);
+    Point min(list->x, list->y, list->z);
+    ++list;
+    while(--nb_pts)
     {
-      Point max(list->x, list->y, list->z);
-      Point min(list->x, list->y, list->z);
-      ++list;
-      while(--nb_pts)
-        {
-          const Point& p = *list++;
-          if(p.x > max.x) max.x = p.x; else if(p.x < min.x) min.x = p.x;
-          if(p.y > max.y) max.y = p.y; else if(p.y < min.y) min.y = p.y;
-          if(p.z > max.z) max.z = p.z; else if(p.z < min.z) min.z = p.z;
-        }
-      aabb.SetMinMax(min, max);
+      const Point& p = *list++;
+      if(p.x > max.x) max.x = p.x; else if(p.x < min.x) min.x = p.x;
+      if(p.y > max.y) max.y = p.y; else if(p.y < min.y) min.y = p.y;
+      if(p.z > max.z) max.z = p.z; else if(p.z < min.z) min.z = p.z;
     }
+    aabb.SetMinMax(min, max);
+  }
 }
 
 

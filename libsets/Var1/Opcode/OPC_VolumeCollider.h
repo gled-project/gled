@@ -124,17 +124,17 @@ protected:
   {
     // We're going to do a volume-vs-model query.
     if(cache.Model!=mCurrentModel)
-      {
-        // Cached list was for another model so we can't keep it
-        // Keep track of new owner and reset cache
-        cache.Model = mCurrentModel;
-        return false;
-      }
+    {
+      // Cached list was for another model so we can't keep it
+      // Keep track of new owner and reset cache
+      cache.Model = mCurrentModel;
+      return false;
+    }
     else
-      {
-        // Same models, no problem
-        return true;
-      }
+    {
+      // Same models, no problem
+      return true;
+    }
   }
 };
 

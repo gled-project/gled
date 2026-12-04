@@ -83,31 +83,31 @@ bool CoplanarTriTri(const Point& n, const Point& v0, const Point& v1, const Poin
   A[1] = fabsf(n[1]);
   A[2] = fabsf(n[2]);
   if(A[0]>A[1])
+  {
+    if(A[0]>A[2])
     {
-      if(A[0]>A[2])
-        {
-          i0=1;      /* A[0] is greatest */
-          i1=2;
-        }
-      else
-        {
-          i0=0;      /* A[2] is greatest */
-          i1=1;
-        }
+      i0=1;      /* A[0] is greatest */
+      i1=2;
     }
+    else
+    {
+      i0=0;      /* A[2] is greatest */
+      i1=1;
+    }
+  }
   else   /* A[0]<=A[1] */
+  {
+    if(A[2]>A[1])
     {
-      if(A[2]>A[1])
-        {
-          i0=0;      /* A[2] is greatest */
-          i1=1;
-        }
-      else
-        {
-          i0=0;      /* A[1] is greatest */
-          i1=2;
-        }
+      i0=0;      /* A[2] is greatest */
+      i1=1;
     }
+    else
+    {
+      i0=0;      /* A[1] is greatest */
+      i1=2;
+    }
+  }
 
   /* test all edges of triangle 1 against the edges of triangle 2 */
   EDGE_AGAINST_TRI_EDGES(v0, v1, u0, u1, u2);

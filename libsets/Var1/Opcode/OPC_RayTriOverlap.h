@@ -33,70 +33,70 @@ inline_ bool RayCollider::RayTriOverlap(const Point& vert0, const Point& vert1,
   float det = edge1|pvec;
 
   if(mCulling)
-    {
-      if(det<LOCAL_EPSILON)     return false;
-      // From here, det is > 0. So we can use integer cmp.
+  {
+    if(det<LOCAL_EPSILON)     return false;
+    // From here, det is > 0. So we can use integer cmp.
 
-      // Calculate distance from vert0 to ray origin
-      Point tvec = mOrigin - vert0;
+    // Calculate distance from vert0 to ray origin
+    Point tvec = mOrigin - vert0;
 
-      // Calculate U parameter and test bounds
-      mStabbedFace.mU = tvec|pvec;
-      // if(IR(u)&0x80000000 || u>det)  return false;
-      if(IS_NEGATIVE_FLOAT(mStabbedFace.mU) || IR(mStabbedFace.mU)>IR(det))
-        return false;
+    // Calculate U parameter and test bounds
+    mStabbedFace.mU = tvec|pvec;
+    // if(IR(u)&0x80000000 || u>det)  return false;
+    if(IS_NEGATIVE_FLOAT(mStabbedFace.mU) || IR(mStabbedFace.mU)>IR(det))
+      return false;
 
-      // Prepare to test V parameter
-      Point qvec = tvec^edge1;
+    // Prepare to test V parameter
+    Point qvec = tvec^edge1;
 
-      // Calculate V parameter and test bounds
-      mStabbedFace.mV = mDir|qvec;
-      if(IS_NEGATIVE_FLOAT(mStabbedFace.mV) || mStabbedFace.mU+mStabbedFace.mV>det)
-        return false;
+    // Calculate V parameter and test bounds
+    mStabbedFace.mV = mDir|qvec;
+    if(IS_NEGATIVE_FLOAT(mStabbedFace.mV) || mStabbedFace.mU+mStabbedFace.mV>det)
+      return false;
 
-      // Calculate t, scale parameters, ray intersects triangle
-      mStabbedFace.mDistance = edge2|qvec;
-      // Det > 0 so we can early exit here
-      // Intersection point is valid if distance is positive (else it can just
-      // be a face behind the orig point)
-      if(IS_NEGATIVE_FLOAT(mStabbedFace.mDistance))
-        return false;
-      // Else go on
-      float OneOverDet = 1.0f / det;
-      mStabbedFace.mDistance *= OneOverDet;
-      mStabbedFace.mU *= OneOverDet;
-      mStabbedFace.mV *= OneOverDet;
-    }
+    // Calculate t, scale parameters, ray intersects triangle
+    mStabbedFace.mDistance = edge2|qvec;
+    // Det > 0 so we can early exit here
+    // Intersection point is valid if distance is positive (else it can just
+    // be a face behind the orig point)
+    if(IS_NEGATIVE_FLOAT(mStabbedFace.mDistance))
+      return false;
+    // Else go on
+    float OneOverDet = 1.0f / det;
+    mStabbedFace.mDistance *= OneOverDet;
+    mStabbedFace.mU *= OneOverDet;
+    mStabbedFace.mV *= OneOverDet;
+  }
   else
-    {
-      // the non-culling branch
-      if(det>-LOCAL_EPSILON && det<LOCAL_EPSILON)
-        return false;
-      float OneOverDet = 1.0f / det;
+  {
+    // the non-culling branch
+    if(det>-LOCAL_EPSILON && det<LOCAL_EPSILON)
+      return false;
+    float OneOverDet = 1.0f / det;
 
-      // Calculate distance from vert0 to ray origin
-      Point tvec = mOrigin - vert0;
+    // Calculate distance from vert0 to ray origin
+    Point tvec = mOrigin - vert0;
 
-      // Calculate U parameter and test bounds
-      mStabbedFace.mU = (tvec|pvec) * OneOverDet;
-      // if(IR(u)&0x80000000 || u>1.0f) return false;
-      if(IS_NEGATIVE_FLOAT(mStabbedFace.mU) || IR(mStabbedFace.mU)>IEEE_1_0)
-        return false;
+    // Calculate U parameter and test bounds
+    mStabbedFace.mU = (tvec|pvec) * OneOverDet;
+    // if(IR(u)&0x80000000 || u>1.0f) return false;
+    if(IS_NEGATIVE_FLOAT(mStabbedFace.mU) || IR(mStabbedFace.mU)>IEEE_1_0)
+      return false;
 
-      // prepare to test V parameter
-      Point qvec = tvec^edge1;
+    // prepare to test V parameter
+    Point qvec = tvec^edge1;
 
-      // Calculate V parameter and test bounds
-      mStabbedFace.mV = (mDir|qvec) * OneOverDet;
-      if(IS_NEGATIVE_FLOAT(mStabbedFace.mV) || mStabbedFace.mU+mStabbedFace.mV>1.0f)
-        return false;
+    // Calculate V parameter and test bounds
+    mStabbedFace.mV = (mDir|qvec) * OneOverDet;
+    if(IS_NEGATIVE_FLOAT(mStabbedFace.mV) || mStabbedFace.mU+mStabbedFace.mV>1.0f)
+      return false;
 
-      // Calculate t, ray intersects triangle
-      mStabbedFace.mDistance = (edge2|qvec) * OneOverDet;
-      // Intersection point is valid if distance is positive (else it can just
-      // be a face behind the orig point)
-      if(IS_NEGATIVE_FLOAT(mStabbedFace.mDistance))
-        return false;
-    }
+    // Calculate t, ray intersects triangle
+    mStabbedFace.mDistance = (edge2|qvec) * OneOverDet;
+    // Intersection point is valid if distance is positive (else it can just
+    // be a face behind the orig point)
+    if(IS_NEGATIVE_FLOAT(mStabbedFace.mDistance))
+      return false;
+  }
   return true;
 }
