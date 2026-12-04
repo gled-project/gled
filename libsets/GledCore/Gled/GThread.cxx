@@ -290,13 +290,9 @@ int GThread::Spawn()
 
   // Start with the main thread's mask, whichever thread spawns: the root-app
   // thread has the system signals unblocked.
-  sigset_t child_set, old_set;
-  sigfillset(&child_set);
-  sigdelset(&child_set, SIGILL);
-  sigdelset(&child_set, SIGSEGV);
-  sigdelset(&child_set, SIGBUS);
-  sigdelset(&child_set, SIGFPE);
-  pthread_sigmask(SIG_SETMASK, &child_set, &old_set);
+  sigset_t old_set;
+  pthread_sigmask(SIG_SETMASK, 0, &old_set);
+  BlockAsyncSignals();
 
   int ret = pthread_create(&mId, &attr, thread_spawner, this);
 
@@ -455,6 +451,20 @@ void GThread::BlockAllSignals()
   sigset_t set;
   sigfillset(&set);
   pthread_sigmask(SIG_BLOCK, &set, 0);
+}
+
+void GThread::BlockAsyncSignals()
+{
+  // Block all signals but the CPU exceptions ILL, SEGV, BUS and FPE.
+  // Sets the mask only and installs no handler, so it is safe before InitMain().
+
+  sigset_t set;
+  sigfillset(&set);
+  sigdelset(&set, SIGILL);
+  sigdelset(&set, SIGSEGV);
+  sigdelset(&set, SIGBUS);
+  sigdelset(&set, SIGFPE);
+  pthread_sigmask(SIG_SETMASK, &set, 0);
 }
 
 void GThread::UnblockCpuExceptionSignals(bool unblock_fpe)

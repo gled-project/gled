@@ -26,6 +26,9 @@ using namespace gled;
 
 int main(int argc, char **argv)
 {
+  // Block signals before any library can spawn a thread that inherits the mask.
+  GThread::BlockAsyncSignals();
+
   Gled* gled = new Gled();
   gled->ReadArguments(argc, argv);
   gled->ParseArguments(true);

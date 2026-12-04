@@ -45,6 +45,10 @@ int main(int argc, char **argv)
   }
 #endif
 
+  // Threads inherit the creator's signal mask, and FLTK's font setup spawns
+  // Pango's fontconfig thread before Initialize(); block the signals first.
+  GThread::BlockAsyncSignals();
+
   GledGUI* gled = new GledGUI();
   gled->ReadArguments(argc, argv);
   gled->ParseArguments(false);

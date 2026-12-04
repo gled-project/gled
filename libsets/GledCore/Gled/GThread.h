@@ -190,6 +190,7 @@ public:
   static ZMIR*               MIR();
 
   static void BlockAllSignals();
+  static void BlockAsyncSignals();
   static void UnblockCpuExceptionSignals(bool unblock_fpe);
   static void BlockSignal(Signal sig);
   static void UnblockSignal(Signal sig);
