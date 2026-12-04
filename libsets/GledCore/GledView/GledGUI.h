@@ -37,7 +37,6 @@ protected:
   Fl_OutputPack*  wOutPack;
 
   Bool_t	  bGuiUp;
-  Bool_t	  bHasInputMethod;
 
   Fl_Button	     *wSwmResizer;
   Fl_Value_Input *wDebugLevel;	// X{g}

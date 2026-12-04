@@ -36,6 +36,9 @@ int main(int argc, char **argv)
   // Also - GledGUI should NOT inherit from Fl_Window.
   // !!!!
 #ifndef __APPLE__
+  // Gled draws with GLX on X11 windows; FLTK 1.4 would pick Wayland when it
+  // can. XWayland serves X11. FLTK_BACKEND in the environment overrides.
+  setenv("FLTK_BACKEND", "x11", 0);
   if (XInitThreads() == 0)
   {
     fprintf(stderr, "XThreads not enabled ... might get into a mess.\n");

@@ -27,9 +27,18 @@
 #include <FL/Fl_Image.H>
 #ifndef __APPLE__
 #include <FL/x.H>
+#include <dlfcn.h>
 
-// FLTK's input context, null when no input method could be opened.
-extern XIC fl_xim_ic;
+namespace
+{
+  // FLTK's input context, null when no input method could be opened. FLTK
+  // 1.4 keeps it in its X11 driver, Fl_X11_Screen_Driver::xim_ic, with no header.
+  bool has_input_method()
+  {
+    XIC *ic = (XIC*) dlsym(RTLD_DEFAULT, "_ZN20Fl_X11_Screen_Driver6xim_icE");
+    return ic && *ic;
+  }
+}
 #endif
 
 using namespace gled;
@@ -197,12 +206,6 @@ GledGUI::GledGUI() :
 
   // Call this early on, should be before first show().
   Fl::visual(FL_DOUBLE|FL_RGB);
-
-#ifndef __APPLE__
-  bHasInputMethod = (fl_xim_ic != 0);
-#else
-  bHasInputMethod = false;
-#endif
 }
 
 void GledGUI::ParseArguments(Bool_t allow_daemon)
@@ -590,8 +593,10 @@ void GledGUI::SetInputMethod(Bool_t on)
   Fl::lock();
   if ( ! on)
     Fl::disable_im();
-  else if (bHasInputMethod)
+#ifndef __APPLE__
+  else if (has_input_method())
     Fl::enable_im();
+#endif
   Fl::awake();
   Fl::unlock();
 }
