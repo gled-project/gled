@@ -1,0 +1,5 @@
+# Whitespace-only commits, skipped by git blame (blame.ignoreRevsFile) and by GitHub.
+# 2026-12-04 Expand tabs to spaces in the C++ sources
+c2c150f10b0cff59517f96b0156541dba3f62cf6
+# 2026-12-04 Re-indent Opcode with each brace under its statement
+600de838bd902633f966574c6197ad54c2610982
