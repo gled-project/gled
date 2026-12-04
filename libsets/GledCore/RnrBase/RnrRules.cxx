@@ -14,12 +14,17 @@
 
 using namespace gled;
 
+// Reads the rules file of a libset (syntax in docs/render-rules.md) and
+// resolves its names against the glass catalog, once, at libset setup.
+
 namespace
 {
+  // Registration runs at libset setup while a driver may be assembling programs.
   std::mutex& rules_mutex() { static std::mutex m; return m; }
 
   std::map<TString, RnrRules*>& registry() { static std::map<TString, RnrRules*> r; return r; }
 
+  // Indexed by SelfKind_e and LinkKind_e; the empty link entry is LK_None.
   const char* const s_self_kinds[] = { "default", "children-first", "mod", "none", "frame-only", 0 };
   const char* const s_link_kinds[] = { "", "wrap-self", "wrap-all", "draw-here", "draw-elements", "instance", 0 };
 
@@ -100,6 +105,7 @@ namespace
 
     if (words.size() != 1) throw fail("expected one kind right of '='");
 
+    // Expands every {name} in lhs; several give the cross product.
     std::vector<std::string> out(1);
     for (size_t p = 0; p < lhs.size(); )
     {
@@ -140,6 +146,7 @@ void RnrRules::Parse(const char* text, vEntry_t& entries)
   std::string phys, line;
   int         lno = 0, first = 0;
   bool        cont = false;
+  // Joins '\'-continued lines; an error names the first physical line.
   while (std::getline(in, phys))
   {
     ++lno;
@@ -200,8 +207,8 @@ void RnrRules::Register(const TString& libset, const TString& rnr, const char* t
     }
     else
     {
-      GledNS::LinkMemberInfo *lmi = 0;
-      try { lmi = ci->FindLinkMemberInfo(e.fMember, true, false); } catch (Exc_t&) {}
+      // Also the links a parent declares, so a rule may name them through the subclass.
+      GledNS::LinkMemberInfo *lmi = ci->FindLinkMemberInfo(e.fMember, true, false);
       if (lmi == 0)
         throw fail("glass '" + e.fGlass + "' has no link '" + e.fMember + "'");
       if (lk <= 0)
@@ -220,7 +227,7 @@ void RnrRules::Register(const TString& libset, const TString& rnr, const char* t
     return;
   }
 
-  // Rules of this file and the earlier ones must agree.
+  // One table per backend: the files of all libsets must agree on a class or a link.
   auto conflict = [&](const Entry* e)
   {
     return _eh + where + TString::Format("line %d: conflicts with an earlier rule on '%s.%s': '%s'",
@@ -247,7 +254,7 @@ void RnrRules::Register(const TString& libset, const TString& rnr, const char* t
 
   rr->mSelfRules.insert(new_selfs.begin(), new_selfs.end());
   rr->mLinkRules.insert(new_links.begin(), new_links.end());
-  rr->mSelfCache.clear();
+  rr->mSelfCache.clear(); // A new rule may change what a subclass inherits.
   rr->mLibSets.push_back(libset);
 }
 

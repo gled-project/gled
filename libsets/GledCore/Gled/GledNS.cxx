@@ -772,7 +772,7 @@ GledNS::ClassInfo::FindMethodInfo(const TString& name, bool recurse, bool throwp
   if(i != fMethodList.end()) return *i;
   if(recurse) {
     ClassInfo* p = GetParentCI();
-    if(p) return p->FindMethodInfo(name, recurse);
+    if(p) return p->FindMethodInfo(name, recurse, throwp);
   }
   if(throwp)
     throw(_eh + GForm("'%s' not found in glass %s (recurse=%d).",
@@ -791,7 +791,7 @@ GledNS::ClassInfo::FindDataMemberInfo(const TString& name, bool recurse, bool th
   if(i != fDataMemberList.end()) return *i;
   if(recurse) {
     ClassInfo* p = GetParentCI();
-    if(p) return p->FindDataMemberInfo(name, recurse);
+    if(p) return p->FindDataMemberInfo(name, recurse, throwp);
   }
   if(throwp)
     throw(_eh + GForm("'%s' not found in glass %s (recurse=%d).",
@@ -810,7 +810,7 @@ GledNS::ClassInfo::FindLinkMemberInfo(const TString& name, bool recurse, bool th
   if(i != fLinkMemberList.end()) return *i;
   if(recurse) {
     ClassInfo* p = GetParentCI();
-    if(p) return p->FindLinkMemberInfo(name, recurse);
+    if(p) return p->FindLinkMemberInfo(name, recurse, throwp);
   }
   if(throwp)
     throw(_eh + GForm("'%s' not found in glass %s (recurse=%d).",
@@ -829,7 +829,7 @@ GledNS::ClassInfo::FindEnumInfo(const TString& name, bool recurse, bool throwp)
   if(i != fEnumList.end()) return *i;
   if(recurse) {
     ClassInfo* p = GetParentCI();
-    if(p) return p->FindEnumInfo(name, recurse);
+    if(p) return p->FindEnumInfo(name, recurse, throwp);
   }
   if(throwp)
     throw(_eh + GForm("'%s' not found in glass %s (recurse=%d).",

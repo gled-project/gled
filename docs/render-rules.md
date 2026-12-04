@@ -90,7 +90,7 @@ nothing.
 | `wrap-all` | its pre after the lens's own pre, its post before the lens's own post, so it applies to the draw and to the children. The lamps of `Scene`. |
 | `draw-here` | drawn whole, with its own program, among the children. |
 | `draw-elements` | the target is a list, and each of its elements is drawn whole among the children. The list itself is not drawn. The balls of `SolarSystem`. |
-| `instance` | drawn as if it were the lens: its draw at the lens's draw, its elements among the lens's children, and its links that have rules work as the lens's own. Its pre and post are not called. The lens of `ZNodeLink`. |
+| `instance` | drawn as if it were the lens: its draw at the lens's draw, its elements among the lens's children, and its links that have rules work as the lens's own. Its own pre and post are not in the program; ZNodeLink's pre and post run the target's name push and triangulation in its place, so the instance draws in the link's frame. The lens of `ZNodeLink`. |
 
 All together, a lens with the default kind draws in this order:
 
