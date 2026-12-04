@@ -38,6 +38,7 @@ using namespace gled;
 // ROOT application thread handles some more signals.
 
 GThread*                      GThread::sMainThread   = 0;
+GThread*                      GThread::sForeignSignalSink = 0;
 int                           GThread::sThreadCount  = 0;
 std::map<pthread_t, GThread*> GThread::sThreadMap;
 std::list<GThread*>           GThread::sThreadList;
@@ -528,11 +529,16 @@ void GThread::TheSignalHandler(GSignal* sig)
 
   if (self == 0)
   {
-    // Not one of our threads -- ROOT's http server (civetweb) and other
-    // libraries spawn their own.  Self() only knows about GThreads, and every
-    // branch below dereferences it, so there is nothing sensible to do here.
+    // Not one of our threads: one started from the ROOT app thread inherits
+    // its open signals, eg civetweb under --root-web. Pass asynchronous ones on to it.
+    const int s = sig->fSysSignal;
+    if (sForeignSignalSink && s != SIGILL && s != SIGSEGV && s != SIGBUS && s != SIGFPE)
+    {
+      pthread_kill(sForeignSignalSink->mId, s);
+      return;
+    }
     fprintf(stderr, "%ssignal %d in a foreign (non-GThread) thread, ignoring.\n",
-            _eh.Data(), sig->fSysSignal);
+            _eh.Data(), s);
     return;
   }
 

@@ -1475,6 +1475,7 @@ void* Gled::RootApp_runner_tl(void*)
   self->set_owner(Gled::theOne->mSaturnInfo);
 
   Gled::theOne->mRootAppThread = self;
+  GThread::SetForeignSignalSink(self);
 
   // Activate some signals -- this thread handles most system signals.
   // Handler for those (and for CPU exceptions) is installed in

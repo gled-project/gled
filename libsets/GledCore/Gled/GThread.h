@@ -107,6 +107,8 @@ private:
   typedef std::vector<GThread_sh_foo>   vSigHandlers_t;
 
   static GThread      *sMainThread;
+  static GThread      *sForeignSignalSink;
+
   static int           sThreadCount;
   static mPThr2GThr_t  sThreadMap;
   static lpGThread_t   sThreadList;
@@ -199,6 +201,8 @@ public:
   static GThread_sh_foo SetSignalHandler(Signal sig, GThread_sh_foo foo, bool unblock=false);
 
   static void TheSignalHandler(GSignal* sig);
+  // Takes the asynchronous signals that land in threads Gled did not start.
+  static void SetForeignSignalSink(GThread* thr) { sForeignSignalSink = thr; }
   static void ToRootsSignalHandler(GSignal* sig);
   static void SetPrintNonHandledSignals(bool printp);
 
