@@ -56,6 +56,12 @@ void ZNode_GL_Rnr::SetImg(OS::ZGlassImg* newimg)
 
 void ZNode_GL_Rnr::CreateRnrScheme(RnrDriver* rd, RnrScheme* sch)
 {
+  if (sch->bFromRules)
+  {
+    PARENT::CreateRnrScheme(rd, sch);
+    return;
+  }
+
   ZNode& N = *mNode;
   GNS::RnrBits& rb = fImg->GetCI()->fDefRnrCtrl.fRnrBits;
 

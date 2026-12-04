@@ -103,6 +103,7 @@ protected:
   bool          bCheckPrograms;
 
   void assert_program(A_Rnr* rnr);
+  void check_rules(A_Rnr* rnr, const RnrScheme& bits, const RnrScheme& rules);
   bool subtree_clean(A_Rnr* rnr);
 
   //----------------------------------------------------------------

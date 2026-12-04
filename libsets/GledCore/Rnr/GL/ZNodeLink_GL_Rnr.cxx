@@ -48,6 +48,12 @@ void ZNodeLink_GL_Rnr::SetImg(OS::ZGlassImg* newimg)
 
 void ZNodeLink_GL_Rnr::CreateRnrScheme(RnrDriver* rd, RnrScheme* sch)
 {
+  if (sch->bFromRules)
+  {
+    PARENT::CreateRnrScheme(rd, sch);
+    return;
+  }
+
   if(mLensLD && mLensLD->GetToGlass()) {
     sch->AddDep(mLensLD->GetToImg());
     A_Rnr* lens_rnr = rd->GetRnr(mLensLD->GetToImg());

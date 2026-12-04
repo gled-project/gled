@@ -177,21 +177,68 @@ void RnrDriver::assert_program(A_Rnr* rnr)
 
   if (prog.bDirty || bCheckPrograms)
   {
-    RnrScheme sch;
+    RnrScheme sch, rules_sch;
+    rules_sch.bFromRules = true;
     {
       GLensReadHolder _lck(rnr->fImg->fLens);
       rnr->CreateRnrScheme(this, &sch);
+      if (bCheckPrograms)
+        rnr->CreateRnrScheme(this, &rules_sch);
     }
     if (prog.bDirty)
     {
       prog.Set(this, sch);
+      if (bCheckPrograms) check_rules(rnr, sch, rules_sch);
     }
     else if ( ! prog.Matches(sch))
     {
       printf("%sstale program of %s.\n", _eh.Data(), rnr->fImg->fLens->Identify().Data());
       prog.Set(this, sch);
+      check_rules(rnr, sch, rules_sch);
     }
   }
+}
+
+namespace
+{
+  TString describe_op(const vRnrOp_t& ops, size_t i)
+  {
+    if (i >= ops.size()) return "end";
+    static const char* const kinds[] = { "pre", "draw", "post", "call" };
+    ZGlass *lens = ops[i].fRnr->fImg->fLens;
+    return TString::Format("%s %s '%s'", kinds[ops[i].fKind], lens->VGlassInfo()->fName.Data(), lens->GetName());
+  }
+}
+
+void RnrDriver::check_rules(A_Rnr* rnr, const RnrScheme& bits, const RnrScheme& rules)
+{
+  // Prints the first difference between the program from the bits and the one from the rules.
+  vRnrOp_t bops, rops;
+  bits.Flatten(bops);
+  rules.Flatten(rops);
+
+  TString diff;
+  const size_t n = std::max(bops.size(), rops.size());
+  for (size_t i = 0; i < n && diff.IsNull(); ++i)
+  {
+    if (i >= bops.size() || i >= rops.size() || ! (bops[i] == rops[i]))
+      diff = TString::Format("op %zu %s vs %s (ops %zu vs %zu)", i, describe_op(rops, i).Data(),
+                             describe_op(bops, i).Data(), rops.size(), bops.size());
+  }
+  for (size_t i = 0; i < rules.fDeps.size() && diff.IsNull(); ++i)
+  {
+    if (std::find(bits.fDeps.begin(), bits.fDeps.end(), rules.fDeps[i]) == bits.fDeps.end())
+      diff = "dep " + rules.fDeps[i]->fLens->Identify() + " only in rules";
+  }
+  for (size_t i = 0; i < bits.fDeps.size() && diff.IsNull(); ++i)
+  {
+    if (std::find(rules.fDeps.begin(), rules.fDeps.end(), bits.fDeps[i]) == rules.fDeps.end())
+      diff = "dep " + bits.fDeps[i]->fLens->Identify() + " only in bits";
+  }
+
+  if ( ! diff.IsNull())
+    printf("RnrDriver::assert_program rules differ from bits at %s: %s\n",
+           rnr->fImg->fLens->Identify().Data(), diff.Data());
 }
 
 bool RnrDriver::subtree_clean(A_Rnr* rnr)

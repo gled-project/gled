@@ -4,8 +4,10 @@
 
 #include "A_Rnr.h"
 #include "RnrDriver.h"
+#include "RnrRules.h"
 
 #include <Eye/Ray.h>
+#include <Glasses/ZNode.h>
 
 #include <algorithm>
 
@@ -96,9 +98,144 @@ void A_Rnr::crs_elements(RnrDriver* rd, RnrScheme* sch)
 
 void A_Rnr::CreateRnrScheme(RnrDriver* rd, RnrScheme* sch)
 {
+  if (sch->bFromRules)
+  {
+    CreateRnrSchemeFromRules(rd, sch);
+    return;
+  }
   crs_links(rd, sch);
   crs_self(rd, sch);
   crs_elements(rd, sch);
+}
+
+//------------------------------------------------------------------------------
+
+namespace
+{
+  // Levels of a lens's own pre, draw and post ops and of its elements.
+  struct SelfLevels { int fPre, fDraw, fPost, fElements; };
+
+  SelfLevels self_levels(RnrRules::SelfKind_e kind)
+  {
+    switch (kind)
+    {
+      case RnrRules::SK_ChildrenFirst: return { 2, 4, 6, 3 };
+      case RnrRules::SK_Mod:           return { 0, 4, 0, 0 };
+      case RnrRules::SK_None:          return { 0, 0, 0, 0 };
+      case RnrRules::SK_FrameOnly:     return { 2, 0, 6, 5 };
+      default:                         return { 2, 4, 6, 5 };
+    }
+  }
+
+  void add_elements(RnrDriver* rd, RnrScheme* sch, OS::ZGlassImg* img, int level)
+  {
+    for (OS::ZGlassImg *e : *img->GetElementImgs())
+      sch->Add(level, rd->GetRnr(e), RnrOp::K_Call);
+  }
+
+  void add_link(RnrDriver* rd, RnrScheme* sch, RnrRules* rules, OS::ZLinkDatum& ld, int children)
+  {
+    if (rules == 0 || ld.GetToGlass() == 0) return;
+    const RnrRules::LinkKind_e kind = rules->GetLinkKind(ld.GetLinkInfo());
+    if (kind == RnrRules::LK_None) return;
+
+    OS::ZGlassImg *limg = ld.GetToImg();
+    switch (kind)
+    {
+      case RnrRules::LK_WrapSelf:
+        sch->Add(4, rd->GetRnr(limg), RnrOp::K_PreDraw);
+        sch->Add(5, rd->GetRnr(limg), RnrOp::K_PostDraw);
+        break;
+      case RnrRules::LK_WrapAll:
+        sch->Add(3, rd->GetRnr(limg), RnrOp::K_PreDraw);
+        sch->Add(6, rd->GetRnr(limg), RnrOp::K_PostDraw);
+        break;
+      case RnrRules::LK_DrawHere:
+        sch->Add(children, rd->GetRnr(limg), RnrOp::K_Call);
+        break;
+      case RnrRules::LK_Instance:
+        sch->Add(4, rd->GetRnr(limg), RnrOp::K_Draw);
+        [[fallthrough]];
+      case RnrRules::LK_DrawElements:
+        if (limg->IsList())
+        {
+          sch->AddDep(limg);
+          add_elements(rd, sch, limg, children);
+        }
+        break;
+      default:
+        break;
+    }
+  }
+}
+
+void A_Rnr::CreateRnrSchemeFromRules(RnrDriver* rd, RnrScheme* sch)
+{
+  RnrRules *rules = RnrRules::Find(rd->RefRnrName());
+
+  const SelfLevels sl = self_levels(rules ? rules->GetSelfKind(fImg->GetCI()) : RnrRules::SK_Default);
+  const int  children = sl.fElements == 3 ? 3 : 5;
+  ZNode     *node     = dynamic_cast<ZNode*>(fImg->fLens);
+
+  // The links of an instanced lens act as this lens's own.
+  if (rules)
+  {
+    for (OS::ZLinkDatum &ld : fImg->fLinkData)
+    {
+      if (ld.GetToGlass() == 0 || rules->GetLinkKind(ld.GetLinkInfo()) != RnrRules::LK_Instance)
+        continue;
+      OS::ZGlassImg *timg = ld.GetToImg();
+      sch->AddDep(timg);
+      for (OS::ZLinkDatum &tld : timg->fLinkData)
+        add_link(rd, sch, rules, tld, children);
+    }
+  }
+
+  // A ZNode's rnr-mod around its draw, its elements or both.
+  if (node)
+  {
+    static GNS::LinkMemberInfo *s_rnr_mod = ZNode::GlassInfo()->FindLinkMemberInfo("RnrMod", false);
+    for (OS::ZLinkDatum &ld : fImg->fLinkData)
+    {
+      if (ld.GetLinkInfo() != s_rnr_mod || ld.GetToGlass() == 0) continue;
+      int pre = 0, post = 0;
+      if (node->GetModSelf())
+      {
+        pre  = sl.fDraw ? sl.fDraw : 4;
+        post = pre + 1;
+      }
+      if (node->GetModElements())
+      {
+        if (pre)
+        {
+          pre  = std::min(pre,  sl.fElements);
+          post = std::max(post, sl.fElements + 1);
+        }
+        else
+        {
+          pre  = sl.fElements;
+          post = pre + 1;
+        }
+      }
+      if (pre)
+      {
+        A_Rnr *rm_rnr = rd->GetRnr(ld.GetToImg());
+        sch->Add(pre,  rm_rnr, RnrOp::K_PreDraw);
+        sch->Add(post, rm_rnr, RnrOp::K_PostDraw);
+      }
+    }
+  }
+
+  for (OS::ZLinkDatum &ld : fImg->fLinkData)
+    add_link(rd, sch, rules, ld, children);
+
+  sch->Add(sl.fPre, this, RnrOp::K_PreDraw);
+  if (node == 0 || node->GetRnrSelf())
+    sch->Add(sl.fDraw, this, RnrOp::K_Draw);
+  sch->Add(sl.fPost, this, RnrOp::K_PostDraw);
+
+  if (sl.fElements && (node == 0 || node->GetRnrElements()) && fImg->IsList())
+    add_elements(rd, sch, fImg, sl.fElements);
 }
 
 /**************************************************************************/

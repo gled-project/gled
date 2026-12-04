@@ -1,0 +1,6 @@
+# Render rules of RootGeo for the GL backend.
+
+ZGeoNode.self    = children-first
+ZGeoOvl.self     = children-first
+# Its RnrBits were the default; class bits were not inherited.
+ZGeoOvlMgr.self  = default

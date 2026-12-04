@@ -1,0 +1,7 @@
+# Render rules of Var1 for the GL backend.
+
+lists = Statos Dynos Flyers LandMarks Tubes Explodios Explosions
+
+Extendio.Texture   = wrap-self
+SolarSystem.Balls  = draw-elements
+Tringula.{lists}   = draw-here

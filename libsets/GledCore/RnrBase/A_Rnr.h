@@ -81,6 +81,8 @@ public:
   virtual void AbsorbRay(Ray& ray);
 
   virtual void CreateRnrScheme(RnrDriver* rd, RnrScheme* sch);
+  // The same scheme from the backend's rules and the ZNode flags; compared with the bits in check mode.
+  void         CreateRnrSchemeFromRules(RnrDriver* rd, RnrScheme* sch);
   void         MarkProgramDirty();
 
   // Box as centre and half-extents, in the frame current at the lens's entry.
@@ -125,15 +127,16 @@ struct RnrOp
 
 typedef std::vector<RnrOp>  vRnrOp_t;
 
-// Seven levels of ops, filled from RnrBits while a program is assembled, and
+// Seven levels of ops, filled from RnrBits or the rules while a program is assembled, and
 // the images other than the lens's own that the assembly read.
 class RnrScheme
 {
 public:
   std::vector<vRnrOp_t>              fLevels;
   std::vector<OptoStructs::ZGlassImg*> fDeps;
+  bool                               bFromRules; // Built by CreateRnrSchemeFromRules.
 
-  RnrScheme() : fLevels(A_Rnr::sMaxRnrLevel + 1) {}
+  RnrScheme() : fLevels(A_Rnr::sMaxRnrLevel + 1), bFromRules(false) {}
 
   void Add(int level, A_Rnr* rnr, UChar_t kind)
   { if (level > 0) fLevels[level].push_back(RnrOp(rnr, kind)); }

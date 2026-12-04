@@ -233,6 +233,17 @@ for $c (@{$CATALOG->{ClassList}})
 
 for $rnr (@Rnrs)
 {
+  # The render rules of the libset for this renderer, embedded as text.
+  my $rules_file = "Rnr/${rnr}/rules";
+  my $rules;
+  if (-f $rules_file)
+  {
+    open R, $rules_file or die "gled_glue_gen.pl: can not read $rules_file: $!";
+    $rules = do { local $/; <R> };
+    close R;
+    die "gled_glue_gen.pl: $rules_file contains the raw string delimiter" if $rules =~ /\)gled_rules"/;
+  }
+
   open H, ">$config->{GLUE_DIR}/${libname}_Rnr_${rnr}_LibSet.h";
   print H $banner;
   print H <<"fnord";
@@ -252,8 +263,9 @@ fnord
 #include "${libname}_Rnr_${rnr}_LibSet.h"
 #include <Gled/GledNS.h>
 #include <Glasses/ZGlass.h>
-
 fnord
+  print C "#include <RnrBase/RnrRules.h>\n" if defined $rules;
+  print C "\n";
 
   for $c (@class_rnrs)
   {
@@ -284,10 +296,19 @@ fnord
   } // switch
   return v;
 }
+fnord
+
+  print C "\n// ${rules_file} of ${libname}.\nstatic const char s_rnr_rules[] = R\"gled_rules(${rules})gled_rules\";\n"
+    if defined $rules;
+
+  print C <<"fnord";
 
 void lib${libname}_GLED_init_Rnr_${rnr}()
 {
   GledNS::BootstrapRnrSet("$libname", $libid, "$rnr", lib${libname}_Rnr_${rnr}_Construct);
+fnord
+  print C "  GledNS::RegisterRnrRules(\"$libname\", \"$rnr\", s_rnr_rules);\n" if defined $rules;
+  print C <<"fnord";
 }
 
 void *${libname}_GLED_init_Rnr_${rnr} = (void*)lib${libname}_GLED_init_Rnr_${rnr};

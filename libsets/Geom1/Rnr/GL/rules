@@ -1,0 +1,10 @@
+# Render rules of Geom1 for the GL backend.
+
+ZImage.self          = mod
+ZGlProgram.self      = mod
+ZGlShader.self       = none
+Board.Texture        = wrap-self
+RectTerrain.Texture  = wrap-self
+SMorph.Texture       = wrap-self
+WSSeed.Texture       = wrap-self
+WSTube.Travelers     = draw-elements

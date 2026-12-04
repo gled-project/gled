@@ -37,12 +37,14 @@ ${P7_AUTO_HDRS}: %.h7: %.h
 $(P7_AUTO_HDRS:.h7=.o): %.o: %.h7
 
 # Glue: registration of the libset, its glasses, views and renderers, from
-# glass.list, REQUIRES_LIB_SETS in the Makefile and RENDERERS.
+# glass.list, REQUIRES_LIB_SETS in the Makefile and RENDERERS; the renderer
+# glue embeds the render rules of the libset, Rnr/<Renderer>/rules.
 
 GLUE_FILES := $(foreach x,LibSet View_LibSet $(patsubst %,Rnr_%_LibSet,${RENDERERS}), \
                 ${GLUE_DIR}/${LIB_SET_NAME}_${x}.h ${GLUE_DIR}/${LIB_SET_NAME}_${x}.cxx)
+RNR_RULES  := $(wildcard $(patsubst %,Rnr/%/rules,${RENDERERS}))
 
-${GLUE_FILES} &: glass.list Makefile ${GLEDSYS}/make/make_rnr.inc
+${GLUE_FILES} &: glass.list Makefile ${GLEDSYS}/make/make_rnr.inc ${GLEDGLUEGEN} ${RNR_RULES}
 	${ECHO} -G- Generating glass glue
 	${MUTE} mkdir -p ${GLUE_DIR}
 	${MUTE} ${GLEDGLUEGEN} ${REQUIRES_LIB_SETS} :: ${RENDERERS}
