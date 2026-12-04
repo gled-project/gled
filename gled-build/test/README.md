@@ -97,9 +97,9 @@ GLED_RNR_CHECK=1 GLED_RNR_TRACE=/tmp/deps timeout 22 gled --noprompt $GLEDSYS/te
 
 There must be no `stale program` line, and the trace must hold a frame with
 the font's pre and post calls around the Text's draw under each link.
-Check mode also builds each program from the render rules of the libsets,
-`Rnr/<Renderer>/rules`, and prints `rules differ from bits` with the first
-op that differs from the program built from the RnrBits.
+The programs are built from the render rules of the libsets,
+`Rnr/<Renderer>/rules`, which the renderer libraries embed when they are
+built.
 
 Each pre op of a program is paired with the next post op of the same renderer.
 Check mode prints `unpaired pre` or `unpaired post` when one has no partner;

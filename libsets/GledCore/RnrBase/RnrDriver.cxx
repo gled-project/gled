@@ -10,6 +10,7 @@
 // yet prepared.
 
 #include "RnrDriver.h"
+#include "RnrRules.h"
 #include <Eye/Eye.h>
 #include <Glasses/ZGlass.h>
 #include <Glasses/ZNode.h>
@@ -109,28 +110,6 @@ void RnrDriver::ImageDeath(OS::ZGlassImg* img)
 
 /**************************************************************************/
 
-void RnrDriver::FillRnrScheme(RnrScheme* rs, A_Rnr* rnr,
-		   const GledNS::RnrBits& bits)
-{
-  rs->Add(bits.fSelf[0], rnr, RnrOp::K_PreDraw);
-  rs->Add(bits.fSelf[1], rnr, RnrOp::K_Draw);
-  rs->Add(bits.fSelf[2], rnr, RnrOp::K_PostDraw);
-  rs->Add(bits.fSelf[3], rnr, RnrOp::K_Call);
-}
-
-void RnrDriver::FillRnrScheme(RnrScheme* rs, OS::lpZGlassImg_t* imgs,
-		   const GledNS::RnrBits& bits)
-{
-  static const UChar_t kinds[4] = { RnrOp::K_PreDraw, RnrOp::K_Draw, RnrOp::K_PostDraw, RnrOp::K_Call };
-  for (int k = 0; k < 4; ++k)
-  {
-    if (bits.fList[k])
-      for (OS::lpZGlassImg_i img=imgs->begin(); img!=imgs->end(); ++img)
-        rs->Add(bits.fList[k], GetRnr(*img), kinds[k]);
-  }
-}
-
-/**************************************************************************/
 /**************************************************************************/
 
 A_Rnr* RnrDriver::GetLensRnr(ZGlass* lens)
@@ -156,6 +135,9 @@ A_Rnr* RnrDriver::AssertDefRnr(OS::ZGlassImg* img)
   A_Rnr* rnr = img->GetCI()->SpawnRnr(mRnrName, img->fLens);
   assert(rnr != 0);
   rnr->SetImg(img);
+  // Resolved once: Render asks it for each draw op in every frame.
+  RnrRules* rules = RnrRules::Find(mRnrName);
+  rnr->bOutsideEffects = rules && rules->GetSelfKind(img->GetCI()) == RnrRules::SK_Mod;
 
   if (rnr->bOnePerRnrDriver)
     mOwnRnrs[img] = rnr;
@@ -177,68 +159,21 @@ void RnrDriver::assert_program(A_Rnr* rnr)
 
   if (prog.bDirty || bCheckPrograms)
   {
-    RnrScheme sch, rules_sch;
-    rules_sch.bFromRules = true;
+    RnrScheme sch;
     {
       GLensReadHolder _lck(rnr->fImg->fLens);
       rnr->CreateRnrScheme(this, &sch);
-      if (bCheckPrograms)
-        rnr->CreateRnrScheme(this, &rules_sch);
     }
     if (prog.bDirty)
     {
       prog.Set(this, sch);
-      if (bCheckPrograms) check_rules(rnr, sch, rules_sch);
     }
     else if ( ! prog.Matches(sch))
     {
       printf("%sstale program of %s.\n", _eh.Data(), rnr->fImg->fLens->Identify().Data());
       prog.Set(this, sch);
-      check_rules(rnr, sch, rules_sch);
     }
   }
-}
-
-namespace
-{
-  TString describe_op(const vRnrOp_t& ops, size_t i)
-  {
-    if (i >= ops.size()) return "end";
-    static const char* const kinds[] = { "pre", "draw", "post", "call" };
-    ZGlass *lens = ops[i].fRnr->fImg->fLens;
-    return TString::Format("%s %s '%s'", kinds[ops[i].fKind], lens->VGlassInfo()->fName.Data(), lens->GetName());
-  }
-}
-
-void RnrDriver::check_rules(A_Rnr* rnr, const RnrScheme& bits, const RnrScheme& rules)
-{
-  // Prints the first difference between the program from the bits and the one from the rules.
-  vRnrOp_t bops, rops;
-  bits.Flatten(bops);
-  rules.Flatten(rops);
-
-  TString diff;
-  const size_t n = std::max(bops.size(), rops.size());
-  for (size_t i = 0; i < n && diff.IsNull(); ++i)
-  {
-    if (i >= bops.size() || i >= rops.size() || ! (bops[i] == rops[i]))
-      diff = TString::Format("op %zu %s vs %s (ops %zu vs %zu)", i, describe_op(rops, i).Data(),
-                             describe_op(bops, i).Data(), rops.size(), bops.size());
-  }
-  for (size_t i = 0; i < rules.fDeps.size() && diff.IsNull(); ++i)
-  {
-    if (std::find(bits.fDeps.begin(), bits.fDeps.end(), rules.fDeps[i]) == bits.fDeps.end())
-      diff = "dep " + rules.fDeps[i]->fLens->Identify() + " only in rules";
-  }
-  for (size_t i = 0; i < bits.fDeps.size() && diff.IsNull(); ++i)
-  {
-    if (std::find(rules.fDeps.begin(), rules.fDeps.end(), bits.fDeps[i]) == rules.fDeps.end())
-      diff = "dep " + bits.fDeps[i]->fLens->Identify() + " only in bits";
-  }
-
-  if ( ! diff.IsNull())
-    printf("RnrDriver::assert_program rules differ from bits at %s: %s\n",
-           rnr->fImg->fLens->Identify().Data(), diff.Data());
 }
 
 bool RnrDriver::subtree_clean(A_Rnr* rnr)

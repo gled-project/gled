@@ -14,88 +14,14 @@
 
 using namespace gled;
 
-
-namespace GNS = GledNS;
-namespace OS  = OptoStructs;
-
 #define PARENT ZGlass_GL_Rnr
 
 /**************************************************************************/
 
 void ZNode_GL_Rnr::_init()
 {
-  _setup_rnrmod();
   mPMSE.fNode = mNode;
   mExDOM = 0;
-}
-
-void ZNode_GL_Rnr::_setup_rnrmod()
-{
-  if(fImg) {
-    OS::lZLinkDatum_i ld = fImg->fLinkData.begin();
-    while(ld != fImg->fLinkData.end()) {
-      if(&ld->GetLinkRef() == mNode->mRnrMod.ptr_link()) {
-	mRnrModLD = &(*ld);
-	return;
-      }
-      ++ld;
-    }
-  }
-  mRnrModLD = 0;
-}
-
-/**************************************************************************/
-
-void ZNode_GL_Rnr::SetImg(OS::ZGlassImg* newimg)
-{
-  PARENT::SetImg(newimg);
-  _setup_rnrmod();
-}
-
-/**************************************************************************/
-
-void ZNode_GL_Rnr::CreateRnrScheme(RnrDriver* rd, RnrScheme* sch)
-{
-  if (sch->bFromRules)
-  {
-    PARENT::CreateRnrScheme(rd, sch);
-    return;
-  }
-
-  ZNode& N = *mNode;
-  GNS::RnrBits& rb = fImg->GetCI()->fDefRnrCtrl.fRnrBits;
-
-  if(mRnrModLD && mRnrModLD->GetToGlass()) {
-    int pre = 0, post = 0;
-    if(N.bModSelf) {
-      pre = rb.fSelf[1] ? rb.fSelf[1] : 4; // This should almost always be 4.
-      post = pre + 1;
-    }
-    if(N.bModElements) {
-      if(pre) {
-	pre  = TMath::Min(pre,  int(rb.fList[3]));
-	post = TMath::Max(post, int(rb.fList[3] + 1));
-      } else {
-	pre = rb.fList[3];
-	post = pre + 1;
-      }
-    }
-    // printf("Calculated %d %d for '%s'.\n", pre, post, mRnrModLD->GetToGlass()->GetName());
-    if(pre) {
-      A_Rnr* rm_rnr = rd->GetRnr(mRnrModLD->GetToImg());
-      sch->Add(pre,  rm_rnr, RnrOp::K_PreDraw);
-      sch->Add(post, rm_rnr, RnrOp::K_PostDraw);
-    }
-  }
-
-  crs_links(rd, sch);
-  if(N.bRnrSelf) {
-    crs_self(rd, sch);
-  } else {
-    sch->Add(rb.fSelf[0], this, RnrOp::K_PreDraw);
-    sch->Add(rb.fSelf[2], this, RnrOp::K_PostDraw);
-  }
-  if(N.bRnrElements) crs_elements(rd, sch);
 }
 
 /**************************************************************************/

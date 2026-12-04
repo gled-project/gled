@@ -38,77 +38,12 @@ void A_Rnr::MarkProgramDirty()
   if (mProgram) mProgram->bDirty = true;
 }
 
-bool A_Rnr::HasOutsideEffects()
-{
-  // Draw-only classes are rnr-mods; as list elements they set state with no restore.
-  const GNS::RnrBits& rb = fImg->GetCI()->fDefRnrCtrl.fRnrBits;
-  return rb.fSelf[1] && ! rb.fSelf[0] && ! rb.fSelf[2];
-}
-
 bool A_Rnr::IsBlended(RnrDriver* rd)
 {
   return rd->BlendingOn();
 }
 
 /**************************************************************************/
-
-void A_Rnr::crs_links(RnrDriver* rd, RnrScheme* sch)
-{
-  // Fill links and links as lists.
-  OS::lZLinkDatum_i ldatum = fImg->fLinkData.begin();
-  OS::lZLinkDatum_i ldend  = fImg->fLinkData.end();
-  for (; ldatum != ldend; ++ldatum)
-  {
-    if (ldatum->fToGlass == 0) continue;
-    OS::ZGlassImg* limg = ldatum->GetToImg();
-    const GNS::RnrBits& rb = ldatum->GetLinkInfo()->fDefRnrBits;
-
-    if (rb.SelfOn())
-    {
-      rd->FillRnrScheme(sch, rd->GetRnr(limg), rb);
-    }
-
-    if (rb.ListOn() && limg->IsList())
-    {
-      sch->AddDep(limg);
-      rd->FillRnrScheme(sch, limg->GetElementImgs(), rb);
-    }
-  }
-}
-
-void A_Rnr::crs_self(RnrDriver* rd, RnrScheme* sch)
-{
-  // Fill self.
-  GNS::RnrBits& rb(fImg->GetCI()->fDefRnrCtrl.fRnrBits);
-  if (rb.SelfOn())
-  {
-    rd->FillRnrScheme(sch, this, rb);
-  }
-}
-
-void A_Rnr::crs_elements(RnrDriver* rd, RnrScheme* sch)
-{
-  // Fill self as list.
-  GNS::RnrBits& rb(fImg->GetCI()->fDefRnrCtrl.fRnrBits);
-  if (rb.ListOn() && fImg->IsList())
-  {
-    rd->FillRnrScheme(sch, fImg->GetElementImgs(), rb);
-  }
-}
-
-void A_Rnr::CreateRnrScheme(RnrDriver* rd, RnrScheme* sch)
-{
-  if (sch->bFromRules)
-  {
-    CreateRnrSchemeFromRules(rd, sch);
-    return;
-  }
-  crs_links(rd, sch);
-  crs_self(rd, sch);
-  crs_elements(rd, sch);
-}
-
-//------------------------------------------------------------------------------
 
 namespace
 {
@@ -169,7 +104,7 @@ namespace
   }
 }
 
-void A_Rnr::CreateRnrSchemeFromRules(RnrDriver* rd, RnrScheme* sch)
+void A_Rnr::CreateRnrScheme(RnrDriver* rd, RnrScheme* sch)
 {
   RnrRules *rules = RnrRules::Find(rd->RefRnrName());
 

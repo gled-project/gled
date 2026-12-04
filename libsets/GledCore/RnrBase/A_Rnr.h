@@ -66,29 +66,24 @@ protected:
   bool        bOnePerRnrDriver;
   bool        bInRender;      // Between entry and exit of RnrDriver::Render.
   bool        bCycleReported;
-
-public:
-  void crs_links(RnrDriver* rd, RnrScheme* sch);
-  void crs_self(RnrDriver* rd, RnrScheme* sch);
-  void crs_elements(RnrDriver* rd, RnrScheme* sch);
+  bool        bOutsideEffects; // The class's rule is mod; set by the driver that creates it.
 
 public:
   A_Rnr() : OptoStructs::A_View(0), mProgram(0), bOnePerRnrDriver(false),
-            bInRender(false), bCycleReported(false)
+            bInRender(false), bCycleReported(false), bOutsideEffects(false)
   {}
   virtual ~A_Rnr();
 
   virtual void AbsorbRay(Ray& ray);
 
+  // Fills the scheme from the backend's rules and the ZNode flags.
   virtual void CreateRnrScheme(RnrDriver* rd, RnrScheme* sch);
-  // The same scheme from the backend's rules and the ZNode flags; compared with the bits in check mode.
-  void         CreateRnrSchemeFromRules(RnrDriver* rd, RnrScheme* sch);
   void         MarkProgramDirty();
 
   // Box as centre and half-extents, in the frame current at the lens's entry.
   virtual bool GetCullBox(RnrDriver* rd, Float_t* ctr_ext) { return false; }
   // True when a draw changes state for what is drawn after the lens.
-  virtual bool HasOutsideEffects();
+  bool         HasOutsideEffects() const { return bOutsideEffects; }
   // True when the draw is blended, and so deferred where the driver allows;
   // by default when the active ZGlBlending blends.
   virtual bool IsBlended(RnrDriver* rd);
@@ -127,16 +122,15 @@ struct RnrOp
 
 typedef std::vector<RnrOp>  vRnrOp_t;
 
-// Seven levels of ops, filled from RnrBits or the rules while a program is assembled, and
-// the images other than the lens's own that the assembly read.
+// Seven levels of ops, filled from the render rules while a program is assembled,
+// and the images other than the lens's own that the assembly read.
 class RnrScheme
 {
 public:
   std::vector<vRnrOp_t>              fLevels;
   std::vector<OptoStructs::ZGlassImg*> fDeps;
-  bool                               bFromRules; // Built by CreateRnrSchemeFromRules.
 
-  RnrScheme() : fLevels(A_Rnr::sMaxRnrLevel + 1), bFromRules(false) {}
+  RnrScheme() : fLevels(A_Rnr::sMaxRnrLevel + 1) {}
 
   void Add(int level, A_Rnr* rnr, UChar_t kind)
   { if (level > 0) fLevels[level].push_back(RnrOp(rnr, kind)); }

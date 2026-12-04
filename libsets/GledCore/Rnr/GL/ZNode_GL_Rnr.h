@@ -15,7 +15,6 @@ class RnrDriver;
 class ZNode_GL_Rnr : public ZGlass_GL_Rnr
 {
   void _init();
-  void _setup_rnrmod();
 protected:
   ZNode*        mNode;
   TimeStamp_t   mStampTrans;
@@ -26,15 +25,9 @@ protected:
   bool          bNormWasOffP;
   Float_t       mExDOM;
 
-  OptoStructs::ZLinkDatum* mRnrModLD;
-
 public:
   ZNode_GL_Rnr(ZNode* n) : ZGlass_GL_Rnr(n), mNode(n), mStampTrans(0)
   { _init(); }
-
-  virtual void SetImg(OptoStructs::ZGlassImg* newimg);
-
-  virtual void CreateRnrScheme(RnrDriver* rd, RnrScheme* sch);
 
   virtual void PreDraw(RnrDriver* rd);
   virtual void PostDraw(RnrDriver* rd);

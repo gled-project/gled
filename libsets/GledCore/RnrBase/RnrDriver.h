@@ -103,7 +103,6 @@ protected:
   bool          bCheckPrograms;
 
   void assert_program(A_Rnr* rnr);
-  void check_rules(A_Rnr* rnr, const RnrScheme& bits, const RnrScheme& rules);
   bool subtree_clean(A_Rnr* rnr);
 
   //----------------------------------------------------------------
@@ -204,11 +203,6 @@ public:
 
   // ImageConsumer
   virtual void ImageDeath(OptoStructs::ZGlassImg* img);
-
-  void FillRnrScheme(RnrScheme* rs, A_Rnr* rnr,
-		     const GledNS::RnrBits& bits);
-  void FillRnrScheme(RnrScheme* rs, OptoStructs::lpZGlassImg_t* imgs,
-		     const GledNS::RnrBits& bits);
 
   void RetireView(OptoStructs::A_View* v) { mRetiredViews.push_back(v); }
 
