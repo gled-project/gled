@@ -834,9 +834,11 @@ appended to the same line.
 
 **Link example** (`GledCore/ZNodeLink`):
 
-    ZGlass*       mGlass;         // X{GS} L{} RnrBits{0,0,0,4}
+    ZLink<ZGlass> mLens;          // X{gS} L{}
 
-`X` as above, but this is a link: `L{}`. `RnrBits` are explained below.
+`X` as above; `L{}` marks a link. Whether the linked lens is drawn, and
+where, is not a directive. The render rules of the libset say it; see
+[render-rules.md](render-rules.md).
 
 **Method example** (`GledCore/Eventor`):
 
@@ -934,152 +936,26 @@ sometimes change of transformation matrix,
 
 `PostDraw`: clean-up after `PreDraw`.
 
-Further, `ZList` descendants contain any number of children and any
-`ZGlass` descendant possesses any number of _links_ to other
-glasses. `RnrDriver` is quite general and each glass can be
-configured to invoke `Draw` methods of self, of list members, of
-links and of list members of glasses pointed to by links in a definite
-order. This information is encoded in `GledViewNS::RnrCtrl` and
-`GledViewNS::RnrBits` structures.
+Further, a `ZList` descendant holds any number of elements, and any glass
+may hold _links_ to other glasses. The render driver runs the three
+functions for a lens, for its elements and for the lenses it links to.
+Which of them run, and in what order, the render rules of the libset say.
+The rules are a file per render backend, `Rnr/<Backend>/rules`, next to
+the renderers. An example from `Geom1`:
 
-`RnrDriver` performs rendering of a lens on seven (7) levels and on
-each level it executes the drawing functions specified by the
-render-bits (in fact a `rnr-bit` is just a specification of level at
-which the method should be called). At each level the execution is
-done in the following order:
+    Board.Texture = wrap-self
 
-1. links that are marked for rendering, in order of declaration,
-starting from base-classes;
-2. the lens itself;
-3. the list-members.
+The texture's `PreDraw` runs just before the `Draw` of `Board`, and its
+`PostDraw` just after. The texture is bound for that draw only. A rule of
+a class holds for its subclasses.
 
-This is the default behaviour ... it can be changed by re-implementing
-virtual method `CreateRnrScheme()` in the render-class. See `ZNode`
-and `ZNode_GL_Rnr` for an example. The logic for invoking link
-rendering before the lens rendering is that most often the links are
-used for two purposes in rendering.
+A renderer that needs more than the rules give overrides
+`CreateRnrScheme()` and adds calls of its own. `TringuRep_GL_Rnr` in
+`Var1` is the example. The syntax, the kinds of rules and the per-lens
+flags of `ZNode` are in [render-rules.md](render-rules.md).
 
-1. To temporarily setup some GL-state - in this case the the
-`PreDraw()` method of the link can be called on the same level as the
-`Draw()` method of the lens. The `PostDraw()` of link can be called
-on the next level.
-2.
-
-Each glass with its own renderer can have a `RnrCtrl` declaration in
-comments at the top of the glass declaration (or the default values
-are used, see the example below). It contains the overall `RnrBits`
-for the glass (self rendering and list rendering) and two rnr-steering
-flags: `fRnrSelf` and `fRnrLinks`. Each link has a separate
-collection of `RnrBits` which specify at which levels the links
-draw-methods will be called. This data is parsed by the `project7`
-parser/code generator and stored into the generated `.c7` file.
-
-Let's decode this data for `Geom1/Board` glass which
-renders a textured rectangle:
-
-    class Board : public ZNode
-    {
-      //                      render   render
-      //                      self     list members
-      // 7777 RnrCtrl(RnrBits(2,4,6,0, 0,0,0,5))
-      MAC_RNR_FRIENDS(Board);
-    protected:
-      ZImage*       mTexture;       // X{GS} L{} RnrBits{4,0,5,0, 0,0,0,0}
-                                    //                   self     list members
-      ...
-    };
-
-`RnrBits` constructor takes eight render levels, divided in two
-groups of four. The first group pertains to self-rendering (or
-rendering of object pointed to in case of a link) and the second group
-to list-member rendering.
-
-The first three numbers tell on which levels to invoke `PreDraw`,
-`Draw` and `PostDraw`. The last one is for full descent: here
-render driver calls for full render of the object in question
-according to its own render bits. It usually doesn't make much sense
-to use both explicit and full rendering for a given class/link.
-
-Rendering of `Board` will execute some code on four out of seven
-render-levels:
-
-- **lvl 2:**
-    1. Own `PreDraw` is called (in fact, by virtuality,
-    `ZNode_GL_Rnr::PreDraw`, which sets up transformation matrix).
-- **lvl 4:**
-    1. `PreDraw` of `mTexture` (bind texture/enable texturing).
-    2. Own `Draw` (just a rectangle with texture coordinates).
-- **lvl 5:**
-    1. `PostDraw` of `mTexture` (unbind texture / disable texturing).
-    2. Full render descent is made for all list members. Notice, that local
-    transformation matrix is still in order as required by the hierachical
-    model.
-- **lvl 6:**
-    1. Own `PostDraw` is called (in fact `ZNode_GL_Rnr::PostDraw`; pop
-    transformation matrix).
-
-As subclasses still render links of their descendants, it is important
-to inspect `RnrBits` of parent glasses before deciding on `RnrCtrl`
-for a new glass. This is the primary reason for fixing number of
-rendering levels to 7: it's almost certainly general enough to allow
-for almost anything.
-
-The declaration above:
-
-    // 7777 RnrCtrl(RnrBits(2,4,6,0, 0,0,0,5))
-
-is in fact a standard and can omitted.
-
-For details see `GledCore/GledView/GledViewNS.h` where `RnrCtrl` and
-`RnrBits` structures are declared.
-
-#### `RnrBits` details
-
-`RnrBits` consist of two groups of four numbers. The first group
-tells `RnrDriver` on which levels to invoke object's own rendering
-functions: the first number is for `PreDraw`, the second for `Draw`
-and the third one for `PostDraw`. The fourth number is only relevant
-for links and specifies on which render level to perform a _full
-renderer descent_, that is to recursively descent into the rendering
-of the object pointed to by the link.
-
-The second group specifies the same information for ALL list members
-of this object (if it is a `ZList` descendant, otherwise these bits
-are ignored). At a given level all corresponding methods (`PreDraw/Draw/PostDraw/<full-descent>`) will be invoked in list
-order. For links this information is relevant only if the link is
-referencing a `ZList` descendant. Then the link is dereferenced
-as a list and the corresponding methods are called for this list.
-
-This last option was intended for complex renderer state set-ups with
-pushing and popping of a collection of attributes stored in a
-list. For a GL example, imagine having a link to a list having
-elements for: a) setting render mode to wire-frame, b) changing
-lightning conditions, c) etc. Besides, this list could then easily be
-shared among several scene elements.
-
-#### Future of `RnrCtrl` and `RnrBits`
-
-`RnrCtrl` and `RnrBits` are now hard-coded in the class
-definition. The original idea was to allow setting of custom render
-bits for each object on GUI shell level. This is not yet implemented,
-although the base viewing classes (`OptoStructs::*View`) and whole
-rendering infrastructure is designed to allow for an easy
-implementation.
-
-This was to be combined with the option of adding _local links_ to
-object entries in the GUI shell (these links are only visible by shell user
-and renderers). By setting those links to render state modification
-objects/lists a full local control over renderer state could be achieved.
-
-Another option that seems reasonable is to store `RnrCtrl/RnrBits` on
-lens level (via auto-generated link partners (e.g. `ZNode* mParent;`
-implies also `RnrBits  mParentRnrBits;`) and a specialized GUI window
-for inspecting/setting rendering related information).
-
-Or even, one could traverse the render tree and render the tree itself
-with nodes displaying object properties and rendering control
-information. Clicking on that would then open the appropriate
-rnr-control window.
+Today the rules are per class. Rules per lens, which override the class
+rules for one lens or for the sub-tree under it, are planned.
 
 # Specification of `project7` directives
 
@@ -1190,7 +1066,7 @@ auto-generated:
     set in `_init()` method (or constructor). If `F` is given, the
     `fid`-variable is streamed and it should be set in `AdEnlightenment()`. This
     convention is not enforced by auto-generated code.
-- **`RnrBits`:** See section [Rendering classes](#rendering-classes) for explanation and syntax.
+- How a link is rendered is not a directive; see [render-rules.md](render-rules.md).
 
 ## Directives for function-members
 
