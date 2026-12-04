@@ -11,14 +11,13 @@
 namespace gled {
 
 class LampLink : public ZGlass {
-  // 7777 RnrCtrl(RnrBits(0,4,0,0))
   MAC_RNR_FRIENDS(LampLink);
 
 private:
   void _init();
 
 protected:
-  ZLink<Lamp>		mLamp;	  // X{gS} L{} RnrBits zero
+  ZLink<Lamp>		mLamp;	  // X{gS} L{}
   Bool_t	bTurnOn;  // X{gS} 7 Bool(-join=>1)
   Bool_t	bTurnOff; // X{gS} 7 Bool()
 

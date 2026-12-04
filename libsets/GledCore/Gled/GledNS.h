@@ -38,47 +38,6 @@ namespace GledNS
 {
 
   /**************************************************************************/
-  // Rnr Bits and Ctrl
-  /**************************************************************************/
-  // Or move them to RnrBase something ...
-
-  class RnrBits
-  {
-  public:
-    // At which RenderLevel to call a specific rendering
-    // Values of fX are RenderLevels at which to invoke the method
-    // 0 ~ PreDraw, 1 ~ Draw, 2 ~ PostDraw; 3 ~ FullDescent
-    UChar_t	fSelf[4];	// Self rendering
-    UChar_t	fList[4];	// List member rendering
-
-    RnrBits(UChar_t a=0, UChar_t b=0, UChar_t c=0, UChar_t d=0,
-	    UChar_t x=0, UChar_t y=0, UChar_t w=0, UChar_t z=0) {
-      fSelf[0] = a; fSelf[1] = b; fSelf[2] = c; fSelf[3] = d;
-      fList[0] = x; fList[1] = y; fList[2] = w; fList[3] = z;
-    }
-    void SetSelf(UChar_t a=0, UChar_t b=0, UChar_t c=0, UChar_t d=0) {
-      fSelf[0] = a; fSelf[1] = b; fSelf[2] = c; fSelf[3] = d;
-    }
-    void SetList(UChar_t x=0, UChar_t y=0, UChar_t w=0, UChar_t z=0) {
-      fList[0] = x; fList[1] = y; fList[2] = w; fList[3] = z;
-    }
-
-    bool SelfOn() const { return fSelf[0]!=0 || fSelf[1]!=0 || fSelf[2]!=0 || fSelf[3]!=0; }
-    bool SelfOnDirect() const { return fSelf[0]!=0 || fSelf[1]!=0 || fSelf[2]!=0; }
-    bool ListOn() const { return fList[0]!=0 || fList[1]!=0 || fList[2]!=0 || fList[3]!=0; }
-    bool ListOnDirect() const { return fList[0]!=0 || fList[1]!=0 || fList[2]!=0; }
-  };
-
-  struct RnrCtrl
-  {
-    RnrBits		fRnrBits;
-
-    RnrCtrl() : fRnrBits(2,4,6,0, 0,0,0,5) {}
-    RnrCtrl(const RnrBits& rb) : fRnrBits(rb) {}
-  };
-
-
-  /**************************************************************************/
   // Elements of ClassInfo: Method, DataMember & LinkMember Infos
   /**************************************************************************/
 
@@ -138,8 +97,6 @@ namespace GledNS
   class LinkMemberInfo : public DataMemberInfo
   {
   public:
-    RnrBits		fDefRnrBits;
-
     LinkMemberInfo(const TString& s) : DataMemberInfo(s) {}
   };
 
@@ -208,7 +165,6 @@ namespace GledNS
     hMid2pMethodInfo_t		fMethodHash;
 
     TString			fRendererGlass;
-    RnrCtrl			fDefRnrCtrl;
     ClassInfo*	                fRendererCI;
 
     GledViewNS::ClassInfo*	fViewPart;

@@ -7,17 +7,18 @@
 
 # Glasses: <Glass>.h -> <Glass>.h7, <Glass>.c7, Views/<Glass>View.{h,cxx}.
 # All glasses of a libset live in its single BLESSED_DIRS directory.
+# Everything project7.pl writes also depends on project7.pl.
 
 GLASS_DIR := ${BLESSED_DIRS}
 ifneq ($(words ${GLASS_DIR}),1)
   $(error BLESSED_DIRS must name exactly one directory, got '${GLASS_DIR}')
 endif
 
-${GLASS_DIR}/%.h7 ${GLASS_DIR}/%.c7: ${GLASS_DIR}/%.h
+${GLASS_DIR}/%.h7 ${GLASS_DIR}/%.c7: ${GLASS_DIR}/%.h ${P7}
 	${ECHO} -7- Project7 blessed base $<
 	${MUTE} ${P7} -c $* -i $< -1 ${GLASS_DIR}/$*.h7 -3 ${GLASS_DIR}/$*.c7
 
-${VIEW_DIR}/%View.h ${VIEW_DIR}/%View.cxx: ${GLASS_DIR}/%.h
+${VIEW_DIR}/%View.h ${VIEW_DIR}/%View.cxx: ${GLASS_DIR}/%.h ${P7}
 	${ECHO} -7- Project7 blessed view $<
 	${MUTE} mkdir -p ${VIEW_DIR}
 	${MUTE} ${P7} -c $* -i $< -5 ${VIEW_DIR}/$*View.h -7 ${VIEW_DIR}/$*View.cxx
@@ -30,7 +31,7 @@ ${BLESSED_OBJS}: %.o: %.h7 %.c7
 P7_AUTO_HDRS := $(patsubst %.h,%.h7,$(shell grep -lE '^\s*[#]include\s+"\w+\.h7"' ${ALL_HDRS} /dev/null 2>/dev/null))
 .SECONDARY: ${P7_AUTO_HDRS}
 
-${P7_AUTO_HDRS}: %.h7: %.h
+${P7_AUTO_HDRS}: %.h7: %.h ${P7}
 	${ECHO} -7- Project7 $<
 	${MUTE} ${P7} -c $(notdir $*) -i $< -1 $@
 

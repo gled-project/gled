@@ -36,7 +36,7 @@ public:
   enum CrawlMode_e { CM_ChunkedStorage, CM_DirectStep };
 
 protected:
-  ZLink<ZVector>     mBalls;      // X{GS} L{a} RnrBits{0,0,0,0, 0,0,0,5}
+  ZLink<ZVector>     mBalls;      // X{GS} L{a}
   ZLink<ODECrawler>  mODECrawler; // X{GS} L{a}
 
   CrawlMode_e        mCrawlMode;  // X{G}    7 PhonyEnum(-const=>1)

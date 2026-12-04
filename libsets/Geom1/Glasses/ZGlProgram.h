@@ -15,7 +15,6 @@ class SGlUniform;
 
 class ZGlProgram : public ZList
 {
-  // 7777 RnrCtrl(RnrBits(0,4,0,0, 0,0,0,0))
   MAC_RNR_FRIENDS(ZGlProgram);
 
 public:

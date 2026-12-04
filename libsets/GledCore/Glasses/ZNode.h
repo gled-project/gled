@@ -41,7 +41,7 @@ protected:
   ZLink<ZNode>	mParent;	// X{gS} L{} Structural parent
   Bool_t	bKeepParent;	// X{GS} 7 Bool()
 
-  // RnrBits of RnrMod calculated on the fly.
+  // Per-lens render flags, applied over the render rules (docs/render-rules.md).
   Bool_t	bRnrSelf;	// X{GSx} 7 Bool(-join=>1)
   Bool_t	bRnrElements;	// X{GSx} 7 Bool()
 public:

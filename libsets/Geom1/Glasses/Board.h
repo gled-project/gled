@@ -20,7 +20,7 @@ protected:
 
   ZColor	mColor;		// X{PGST} 7 ColorButt()
 
-  ZLink<ZImage>	mTexture;	// X{gST} L{} RnrBits{4,0,5,0, 0,0,0,0}
+  ZLink<ZImage>	mTexture;	// X{gST} L{}
   Float_t	mTexX0;         // X{gST} 7 Value(-range=>[-1e3,1e3,1,1000], -join=>1)
   Float_t	mTexY0;         // X{gST} 7 Value(-range=>[-1e3,1e3,1,1000])
   Float_t	mTexX1;         // X{gST} 7 Value(-range=>[-1e3,1e3,1,1000], -join=>1)

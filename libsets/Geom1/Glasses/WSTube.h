@@ -101,7 +101,7 @@ public:
   //----------
 protected:
   std::list<Traveler>  m_traveler_list;
-  ZLink<AList>    mTravelers;      // X{GS} L{} RnrBits{0,0,0,0, 0,0,0,5}
+  ZLink<AList>    mTravelers;      // X{GS} L{}
 public:
   void TravelAtoB() { MakeTraveler( mDefVelocity); } // X{E} 7 MButt(-join=>1)
   void TravelBtoA() { MakeTraveler(-mDefVelocity); } // X{E} 7 MButt()

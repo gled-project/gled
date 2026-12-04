@@ -14,7 +14,6 @@ namespace gled {
 class ZGlShader : public ZGlass
 {
   // 7777 AddViewInclude(GL/glew.h)
-  // 7777 RnrCtrl(RnrBits(0,0,0,0, 0,0,0,0))
   MAC_RNR_FRIENDS(ZGlShader);
   MAC_RNR_FRIENDS(ZGlProgram);
 

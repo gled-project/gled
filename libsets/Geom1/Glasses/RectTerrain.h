@@ -47,7 +47,7 @@ class RectTerrain : public ZNode
   Float_t        mColSep;  // X{gST}  7 Value(-range=>[0,100,1,1000])
   ZLink<RGBAPalette> mRibbon;  // X{gST} L{}
 
-  ZLink<ZImage>  mTexture; // X{gST} L{} RnrBits{4,0,5,0, 0,0,0,0}
+  ZLink<ZImage>  mTexture; // X{gST} L{}
 
   UChar_t       mRnrMode;     // X{gST} 7 PhonyEnum(-type=>RnrMode_e)
   UChar_t       mBorderCond;  // X{gS}  7 PhonyEnum(-type=>BorderCond_e)

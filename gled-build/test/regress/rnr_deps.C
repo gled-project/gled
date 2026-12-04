@@ -47,7 +47,7 @@ void rnr_deps()
 
   // The target's links are rendered inline by each link.
   at(4,  target->S_SetFont(font));
-  // The target's elements are rendered through each link's list bits.
+  // The target's elements are rendered by each link, through the instance rule.
   at(6,  target->S_Add(child));
   at(8,  g_queen->S_RemoveLens(child));
   at(10, link1->S_SetLens(0));

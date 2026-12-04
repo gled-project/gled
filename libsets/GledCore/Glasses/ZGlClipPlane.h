@@ -10,7 +10,6 @@
 namespace gled {
 
 class ZGlClipPlane : public ZRnrModBase {
-  // 7777 RnrCtrl(RnrBits(0,4,0,0))
   MAC_RNR_FRIENDS(ZGlClipPlane);
 
 private:

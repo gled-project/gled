@@ -16,7 +16,7 @@ private:
   void _init();
 
 protected:
-  ZLink<GlobalLamps>		mGlobLamps; // X{gS} L{} RnrBits{3,0,6,0}
+  ZLink<GlobalLamps>		mGlobLamps; // X{gS} L{}
 
 public:
   Scene(const Text_t* n="Scene", const Text_t* t=0) : ZNode(n,t) { _init(); }

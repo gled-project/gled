@@ -80,14 +80,14 @@ protected:
   Float_t            mMaxFlyerH;    //  X{GS}   7 Value(-const=>1,-join=>1)
   Float_t            mMaxCameraH;   //  X{GS}   7 Value()
 
-  ZLink<ZHashList>   mStatos;       //  X{GS} L{} RnrBits{0,0,0,5}
-  ZLink<ZHashList>   mDynos;        //  X{GS} L{} RnrBits{0,0,0,5}
-  ZLink<ZHashList>   mFlyers;       //  X{GS} L{} RnrBits{0,0,0,5}
-  ZLink<ZHashList>   mLandMarks;    //  X{GS} L{} RnrBits{0,0,0,5}
-  ZLink<ZHashList>   mTubes;        //  X{GS} L{} RnrBits{0,0,0,5}
+  ZLink<ZHashList>   mStatos;       //  X{GS} L{}
+  ZLink<ZHashList>   mDynos;        //  X{GS} L{}
+  ZLink<ZHashList>   mFlyers;       //  X{GS} L{}
+  ZLink<ZHashList>   mLandMarks;    //  X{GS} L{}
+  ZLink<ZHashList>   mTubes;        //  X{GS} L{}
 
-  ZLink<ZHashList>   mExplodios;    //  X{GS} L{} RnrBits{0,0,0,5}
-  ZLink<ZHashList>   mExplosions;   //  X{GS} L{} RnrBits{0,0,0,5}
+  ZLink<ZHashList>   mExplodios;    //  X{GS} L{}
+  ZLink<ZHashList>   mExplosions;   //  X{GS} L{}
 
   GMutex             mExplosionMutex;             //!
   lpZGlass_t         mFreshExplodingExtendios;    //!

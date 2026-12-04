@@ -58,7 +58,7 @@ protected:
   Tringula       *mTringula;     //! X{g}
 
   ZLink<TriMesh>  mMesh;         //  X{GS} L{}
-  ZLink<ZImage>   mTexture;      //  X{GS} L{} RnrBits{4,0,5,0}
+  ZLink<ZImage>   mTexture;      //  X{GS} L{}
 
   ZColor          mColor;        //  X{GSPR} 7 ColorButt()
 

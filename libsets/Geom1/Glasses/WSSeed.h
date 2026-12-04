@@ -57,7 +57,7 @@ protected:
   // transported along the curve from the first point's.
   Bool_t	bUpFromPoints;	// X{GS}   7 Bool()
 
-  ZLink<ZImage>	mTexture;	// X{gS} L{} RnrBits{4,0,5,0, 0,0,0,0}
+  ZLink<ZImage>	mTexture;	// X{gS} L{}
 
   // Texture animation
   //------------------

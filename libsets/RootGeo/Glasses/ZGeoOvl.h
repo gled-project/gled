@@ -11,7 +11,6 @@ namespace gled {
 
 class ZGeoOvl : public ZGeoNode {
 
-  // 7777 RnrCtrl(RnrBits(2,4,6,0, 0,0,0,3))
   MAC_RNR_FRIENDS(ZGeoOvl);
   friend class ZGeoOvlMgr;
 

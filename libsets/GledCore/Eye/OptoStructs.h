@@ -204,12 +204,6 @@ namespace OptoStructs
 
     virtual bool LinkViewNeedsUpdate() { return fToGlass != fLinkDatum->fToGlass; }
     virtual void LinkViewUpdate()      { fToGlass = fLinkDatum->fToGlass; }
-
-    // !!! This might go to ZLinkDatum::GetDefRnrBits()
-    virtual const GledNS::RnrBits& GetRnrBits()
-    {
-      return GetLinkInfo()->fDefRnrBits;
-    }
   };
 
 }

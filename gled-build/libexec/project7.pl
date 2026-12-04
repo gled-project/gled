@@ -143,6 +143,9 @@ for $ls (@{$resolver->{LibName2LibSpecs}{$LibSetName}{Deps}}, $LibSetName)
 %X_TO_KEY = ( 'X' => 'Xport', 'L' => 'Link', 'C' => 'Ctx', 'T' => 'Tags',
               'R' => 'Ray' );
 
+# Keys allowed on data members; any other fails the generation.
+%MEMBER_KEYS = map { $_ => 1 } qw(Xport Link Tags Ray Stamp);
+
 # Basic types (streamed via operator <</>>)
 @SimpleTypes =
   ( "char", "Char_t", "unsigned char", "UChar_t", "short", "Short_t",
@@ -446,16 +449,6 @@ sub InstallHandler
 # Some helpers ... to be called via 7777
 ########################################################################
 
-# Init for RnrCtrl
-$RnrCtrl_ctor = "";
-
-sub RnrCtrl
-{
-  $RnrCtrl_ctor = shift;
-  print "RnrCtrl($RnrCtrl_ctor)\n" if $DEBUG;
-  return 1;
-}
-
 # Additional includes for views
 @AdditionalViewIncludes = ();
 
@@ -593,6 +586,8 @@ while ($c !~ m!\G\s*$!osgc)
       {
 	my $key = $1;
 	my $val = $2;
+	die "project7: $INFILE: unknown directive '$key\{$val}' on member $varname\n"
+	  unless exists $MEMBER_KEYS{$X_TO_KEY{$key} // $key};
 	$key = $X_TO_KEY{$key} if exists $X_TO_KEY{$key};
 	$member->{$key} = $val;
 
@@ -1451,7 +1446,6 @@ void ${CLASSNAME}::_gled_catalog_init() {
   _ci = new ClassInfo("${CLASSNAME}", FID());
   _ci->fParentName = "$PARENT";
   _ci->fRendererGlass = "$CATALOG->{Classes}{$CLASSNAME}{RnrClass}";
-  _ci->fDefRnrCtrl = RnrCtrl(${RnrCtrl_ctor});
 fnord
 
 #########################
@@ -1514,7 +1508,6 @@ for $r (@Members)
     print C7 "    dmip->fClassInfo = _ci;\n";
     if (exists $r->{Link})
     {
-      print C7 "    dmip->fDefRnrBits = RnrBits($r->{RnrBits});\n";
       print C7 "    sap_$r->{Methodbase}_lmi = dmip;\n";
     }
     print C7 "    _ci->f${Mtype}MemberList.push_back(dmip);\n";

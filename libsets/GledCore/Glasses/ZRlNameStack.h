@@ -10,7 +10,6 @@
 namespace gled {
 
 class ZRlNameStack : public ZRnrModBase {
-  // 7777 RnrCtrl(RnrBits(0,4,0,0))
   MAC_RNR_FRIENDS(ZRlNameStack);
 
 private:
