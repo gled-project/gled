@@ -71,8 +71,15 @@ namespace
         int depth = 0;
         for ( ; j < rhs.size(); ++j)
         {
-          if      (rhs[j] == '(') ++depth;
-          else if (rhs[j] == ')' && --depth == 0) { ++j; break; }
+          if (rhs[j] == '(')
+          {
+            ++depth;
+          }
+          else if (rhs[j] == ')' && --depth == 0)
+          {
+            ++j;
+            break;
+          }
         }
         if (depth) throw fail("unbalanced '('");
       }
@@ -136,8 +143,15 @@ void RnrRules::Parse(const char* text, vEntry_t& entries)
   while (std::getline(in, phys))
   {
     ++lno;
-    if (cont) line += ' ';
-    else      { line.clear(); first = lno; }
+    if (cont)
+    {
+      line += ' ';
+    }
+    else
+    {
+      line.clear();
+      first = lno;
+    }
     const size_t e = phys.find_last_not_of(" \t\r");
     cont = e != std::string::npos && phys[e] == '\\';
     line += cont ? phys.substr(0, e) : phys;
