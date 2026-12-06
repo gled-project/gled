@@ -114,6 +114,39 @@ void xr_rig()
   const ZTrans* none[2] = { 0, 0 };
   rig.Grab(none);
 
+  // Two hands turn the scene about their midpoint, and back the same way;
+  // let go and take again, and turning back restores it too.
+  {
+    XrRig t(rig);
+    const ZPoint w(3, -2, 1);
+    const ZPoint p0 = apply(t.RefFromWorld(), w);
+    auto pair = [](Double_t a, const ZTrans*& l, const ZTrans*& r, ZTrans& ls, ZTrans& rs)
+    {
+      ls = pose(-0.2 * std::cos(a), 1.2, -0.4 + 0.2 * std::sin(a), 0);
+      rs = pose( 0.2 * std::cos(a), 1.2, -0.4 - 0.2 * std::sin(a), 0);
+      l = &ls; r = &rs;
+    };
+    ZTrans ls, rs;
+    const ZTrans* h[2];
+    pair(0, h[0], h[1], ls, rs);   t.Grab(h);
+    pair(1, h[0], h[1], ls, rs);   t.Grab(h);
+    const ZPoint p1 = apply(t.RefFromWorld(), w);
+    check("two hands: a turn moves the scene", dist(p1, p0) > 0.1 ? 0 : 1);
+    pair(0, h[0], h[1], ls, rs);   t.Grab(h);
+    check("two hands: turning back restores it", dist(apply(t.RefFromWorld(), w), p0));
+    pair(1, h[0], h[1], ls, rs);   t.Grab(h);
+    t.Grab(none);
+    pair(1, h[0], h[1], ls, rs);   t.Grab(h);
+    pair(0, h[0], h[1], ls, rs);   t.Grab(h);
+    check("two hands: let go and turned back, restored", dist(apply(t.RefFromWorld(), w), p0));
+    // Letting go of one hand keeps the scene where the two left it.
+    pair(1, h[0], h[1], ls, rs);   t.Grab(h);
+    const ZPoint p2 = apply(t.RefFromWorld(), w);
+    h[1] = 0;                      t.Grab(h);
+    check("two hands: one lets go, no jump", dist(apply(t.RefFromWorld(), w), p2));
+    t.Grab(none);
+  }
+
   // Flying with the gaze pitched down stays level.
   ZTrans down = pose(0.6, 1.5, 0.1, 0.5);
   down.RotateLF(2, 3, -0.6);

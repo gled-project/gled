@@ -76,6 +76,7 @@ public:
 
   virtual void  Start();        // X{E} 7 MButt(-join=>1)
   virtual void  Stop();         // X{E} 7 MButt()
+  void          StartOrStop();  // X{E}
   virtual void  Suspend();      // X{E} 7 MButt(-join=>1)
   virtual void  Resume();       // X{E} 7 MButt()
   virtual void  Reset();        // X{E} 7 MButt(-join=>1)

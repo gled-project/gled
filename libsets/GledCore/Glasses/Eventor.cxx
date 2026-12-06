@@ -274,6 +274,12 @@ void Eventor::Start()
   mSaturn->GetChaItOss()->Start(this);
 }
 
+void Eventor::StartOrStop()
+{
+  // For a single button, eg in a headset.
+  if(bRunning) Stop(); else Start();
+}
+
 void Eventor::Stop()
 {
   static const Exc_t _eh("Eventor::Stop ");

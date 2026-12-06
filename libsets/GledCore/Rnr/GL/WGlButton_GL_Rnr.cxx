@@ -13,6 +13,8 @@
 
 #include <GL/glew.h>
 
+#include <memory>
+
 using namespace gled;
 
 
@@ -61,13 +63,9 @@ int WGlButton_GL_Rnr::Handle(RnrDriver* rd, Fl_Event& ev)
   }
 
   if(ev.fEvent == FL_PUSH && ev.fButton == FL_LEFT_MOUSE) {
-    GledNS::MethodInfo* mi = B.GetCbackMethodInfo();
-    if(mi == 0) return 0;
-    ZMIR mir(*B.mCbackAlpha, *B.mCbackBeta);
-    mi->ImprintMir(mir);
-    mir << B.mCbackValue;
-    mir << B.mCbackString;
-    fImg->fEye->Send(mir);
+    std::unique_ptr<ZMIR> mir(B.MakeCbackMir());
+    if(! mir) return 0;
+    fImg->fEye->Send(*mir);
 
     bBelowMouse = false;
     Redraw(rd);

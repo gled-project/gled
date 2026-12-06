@@ -145,6 +145,11 @@ public:
                    int  xpick,         int  ypick,
                    bool rnr_self=true, bool rnr_overlay=true);
 
+  // As PickLenses(), with the projection and modelview the caller has set.
+  Int_t PickLensesInView(std::list<pick_lens_data>& result,
+                         bool sort_z,        bool fill_stack,
+                         bool rnr_self=true, bool rnr_overlay=false);
+
   OptoStructs::ZGlassImg* PickTopLens(int xpick, int ypick,
                                       bool rnr_self=true, bool rnr_overlay=true);
 
@@ -165,7 +170,7 @@ public:
   virtual int  overlay_pick(A_Rnr::Fl_Event& e);
   virtual int  overlay_pick_and_deliver(A_Rnr::Fl_Event& e);
   virtual int  handle_overlay(A_Rnr::Fl_Event& e);
-  virtual int  deliver_rnr_event(A_Rnr::Fl_Event& e);
+  virtual int  deliver_rnr_event(A_Rnr::Fl_Event& e, bool to_overlay=true);
   void         release_keys();
 
 
@@ -210,6 +215,10 @@ public:
   float default_distance();
 
  protected:
+
+  Int_t pick_render(bool rnr_self, bool rnr_overlay);
+  void  fill_pick_lenses(Int_t n, std::list<pick_lens_data>& result,
+                         bool sort_z, bool fill_stack);
 
   class camera_stamp_cb : public ZGlass::RayAbsorber
   {

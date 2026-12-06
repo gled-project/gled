@@ -78,6 +78,7 @@ ZRlFont			183	Glasses/ZRlFont		.
 ZRlNameStack		184	Glasses/ZRlNameStack	.
 ZGlPerspective		185	Glasses/ZGlPerspective	.
 ZGlColorFader		186	Glasses/ZGlColorFader	.
+ZRlHandleStyle		187	Glasses/ZRlHandleStyle	.
 
 # Node/Cluster Monitoring
 GledMonitor		192	Glasses/GledMonitor

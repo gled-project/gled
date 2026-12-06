@@ -337,6 +337,12 @@ void Pupil::AbsorbRay(Ray& ray)
       break;
     }
 
+    case PupilInfo::PRQN_xr_recenter:
+    {
+      if (mXr) mXr->Recenter();
+      break;
+    }
+
     case PupilInfo::PRQN_redraw:
     {
       TBuffer &b = ray.LockCustomBuffer();
@@ -874,6 +880,13 @@ Int_t Pupil::Pick(int xpick, int ypick, bool rnr_self, bool rnr_overlay)
   glLoadIdentity();
   SetCameraView();
 
+  return pick_render(rnr_self, rnr_overlay);
+}
+
+Int_t Pupil::pick_render(bool rnr_self, bool rnr_overlay)
+{
+  // Renders in GL_SELECT mode with the current matrices.
+
   if (mPickBuff == 0) mPickBuff = new UInt_t[mPickBuffSize];
   glSelectBuffer((GLsizei)mPickBuffSize, (GLuint*)mPickBuff);
   glRenderMode(GL_SELECT);
@@ -932,9 +945,27 @@ Int_t Pupil::PickLenses(std::list<pick_lens_data>& result,
   // See definition of the struct pick_lens_data in the header file.
   // The user-data information passed to the GL-render driver is lost.
 
-  static const Exc_t _eh("Pupil::PickLenses ");
-
   Int_t n = Pick(xpick, ypick, rnr_self, rnr_overlay);
+  fill_pick_lenses(n, result, sort_z, fill_stack);
+  return n;
+}
+
+Int_t Pupil::PickLensesInView(std::list<pick_lens_data>& result,
+                              bool sort_z,   bool fill_stack,
+                              bool rnr_self, bool rnr_overlay)
+{
+  // As PickLenses(), with the projection and modelview the caller has set.
+
+  make_current();
+  Int_t n = pick_render(rnr_self, rnr_overlay);
+  fill_pick_lenses(n, result, sort_z, fill_stack);
+  return n;
+}
+
+void Pupil::fill_pick_lenses(Int_t n, std::list<pick_lens_data>& result,
+                             bool sort_z, bool fill_stack)
+{
+  static const Exc_t _eh("Pupil::PickLenses ");
 
   if (n > 0)
   {
@@ -988,8 +1019,6 @@ Int_t Pupil::PickLenses(std::list<pick_lens_data>& result,
       x += m;
     }
   }
-
-  return n;
 }
 
 OS::ZGlassImg* Pupil::PickTopLens(int xpick, int ypick,
@@ -1915,7 +1944,7 @@ int Pupil::handle(int ev)
   return 0;
 }
 
-int Pupil::deliver_rnr_event(A_Rnr::Fl_Event& e)
+int Pupil::deliver_rnr_event(A_Rnr::Fl_Event& e, bool to_overlay)
 {
   // Delivers the event to the renderers: PupilInfo, overlay, event handler.
 
@@ -1933,7 +1962,7 @@ int Pupil::deliver_rnr_event(A_Rnr::Fl_Event& e)
       return 1;
   }
 
-  if (mOverlayImg && bShowOverlay)
+  if (to_overlay && mOverlayImg && bShowOverlay)
   {
     try
     {

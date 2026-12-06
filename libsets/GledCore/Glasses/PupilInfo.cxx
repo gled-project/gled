@@ -59,6 +59,8 @@ void PupilInfo::_init()
 
   mProjMode = P_Perspective;
   mXrTilt   = XT_Ride;
+  mXrPick   = XP_Press;
+  mXrDialZone = mXrDialRate = 1;
   mZFov     = 90;   mZSize    = 20;
   mYFac     = 1;    mXDist    = 10;
   mNearClip = 0.01; mFarClip  = 100;
@@ -412,6 +414,26 @@ void PupilInfo::XrStop()
   if(mQueen && mSaturn->AcceptsRays()) {
     std::unique_ptr<Ray> ray
       (Ray::PtrCtor(this, PRQN_xr_stop, mTimeStamp, FID()));
+    mQueen->EmitRay(ray);
+  }
+}
+
+void PupilInfo::ToggleXrTilt()
+{
+  SetXrTilt(mXrTilt == XT_Ride ? XT_Level : XT_Ride);
+}
+
+void PupilInfo::CycleXrPick()
+{
+  SetXrPick(mXrPick == XP_Off ? XP_Press : mXrPick == XP_Press ? XP_Hover : XP_Off);
+}
+
+void PupilInfo::XrRecenter()
+{
+  // As holding A: the camera point at the head, facing the gaze.
+  if(mQueen && mSaturn->AcceptsRays()) {
+    std::unique_ptr<Ray> ray
+      (Ray::PtrCtor(this, PRQN_xr_recenter, mTimeStamp, FID()));
     mQueen->EmitRay(ray);
   }
 }

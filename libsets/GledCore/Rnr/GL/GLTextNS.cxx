@@ -406,3 +406,23 @@ void GLTextNS::RnrTextAt(RnrDriver* rd, const TString& text,
 
   glPopAttrib();
 }
+
+//==============================================================================
+
+FTFont* GLTextNS::LoadTextureFont(const TString& file, int size)
+{
+  FTFont *f = new FTGLTextureFont(file);
+  if (f->Error()) { delete f; return 0; }
+  f->FaceSize(size);
+  return f;
+}
+
+void GLTextNS::Render(FTFont* font, const char* text)
+{
+  font->Render(text);
+}
+
+void GLTextNS::DeleteFont(FTFont* font)
+{
+  delete font;
+}

@@ -35,6 +35,15 @@ through the position stack, as `Extendio`'s does, would be held back to a
 wrong place; `GLED_RNR_CHECK=1` reports it. `GLED_RNR_BLENDED=0` turns the
 pass off. `Geom1/demos/coaster.C` uses both kinds for its sky and clouds.
 
+### ZRlHandleStyle
+
+A render modifier for the handles that renderers draw to grab things by:
+`HandleR` sets their size, and zero, the default, draws none. Placed in a
+list before a `WSSeed`, it gives the seed's points collars. The six colours
+are for what a headset's hand does with a handle: free, pointed at, held,
+adjusted, carried, and carried while adjusted. A pupil shows them when the
+style is linked as `PupilInfo::XrHandles`; see `headset.md`.
+
 ## Geom1
 
 ### GForger

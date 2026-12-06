@@ -62,6 +62,13 @@ namespace GLTextNS
   void RnrTextAt(RnrDriver* rd, const TString& text,
                         int x, int yrow, float z,
                         const ZColor* front_col, const ZColor* back_col=0);
+
+  // A texture font of a TrueType file, for code outside the renderers; 0
+  // when it fails to load. Render() draws at the origin, a unit per pixel
+  // of the face size, with the current colour and GL_TEXTURE_2D enabled.
+  FTFont* LoadTextureFont(const TString& file, int size);
+  void    Render(FTFont* font, const char* text);
+  void    DeleteFont(FTFont* font);
 }
 
 } // endnamespace gled

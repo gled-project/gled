@@ -8,6 +8,8 @@
 #include <Glasses/SubShellInfo.h>
 #include <Glasses/CameraInfo.h>
 #include <Glasses/ZNode.h>
+#include <Glasses/WGlButton.h>
+#include <Glasses/ZRlHandleStyle.h>
 #include <Gled/GCondition.h>
 #include <Eye/Ray.h>
 
@@ -24,6 +26,7 @@ class PupilInfo : public SubShellInfo
 public:
   enum Projection_e { P_Perspective, P_Orthographic };
   enum XrTilt_e     { XT_Ride, XT_Level };
+  enum XrPick_e     { XP_Off, XP_Press, XP_Hover };
   enum PrivRayQN_e  { PRQN_offset = RayNS::RQN_user_0,
                       PRQN_resize_window,
                       PRQN_camera_home,
@@ -31,7 +34,8 @@ public:
                       PRQN_redraw,
                       PRQN_dump_image,
                       PRQN_xr_start,
-                      PRQN_xr_stop
+                      PRQN_xr_stop,
+                      PRQN_xr_recenter
   };
 
 private:
@@ -115,6 +119,21 @@ protected:
 
   // In a headset, the camera base's tilts reach the head, or the world stays level.
   XrTilt_e      mXrTilt;               // X{GS} 7 PhonyEnum()
+  // In a headset, whether the lasers and grips take nodes, on a press, or
+  // also show what the lasers point at, which picks every few frames.
+  XrPick_e      mXrPick;               // X{GS} 7 PhonyEnum()
+  // Members of a held node that the hand's height, tilt and roll change while
+  // adjusting, eg "W S T"; "-" skips one.
+  TString       mXrKnobs;              // X{GS} 7 Textor()
+  // Scale the knobs' dead zones, and how fast the hand's motion changes them.
+  Float_t       mXrDialZone;           // X{GS} 7 Value(-range=>[0,10, 1,100], -join=>1)
+  Float_t       mXrDialRate;           // X{GS} 7 Value(-range=>[0.01,10, 1,100])
+  // Buttons whose callbacks Y and the left and right stick clicks send.
+  ZLink<WGlButton> mXrBindY;           // X{GS} L{}
+  ZLink<WGlButton> mXrBindLStick;      // X{GS} L{}
+  ZLink<WGlButton> mXrBindRStick;      // X{GS} L{}
+  // Its handles, and the lasers, show what the hands do.
+  ZLink<ZRlHandleStyle> mXrHandles;    // X{GS} L{}
 
   // Locals where GL renderer stores actual parameters used for last render.
   // Protect with a lock?
@@ -172,7 +191,10 @@ public:
 
   // Headset session of the pupil, through OpenXR.
   void XrStart();                 // X{E} 7 MButt(-join=>1)
-  void XrStop();                  // X{E} 7 MButt()
+  void XrStop();                  // X{E} 7 MButt(-join=>1)
+  void XrRecenter();              // X{E} 7 MButt()
+  void ToggleXrTilt();            // X{E}
+  void CycleXrPick();             // X{E}
 
   void EmitRedrawRay(Bool_t signal_p=false);
   void EmitDumpImageRay(const TString& filename, Int_t n_tiles=1,

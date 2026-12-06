@@ -82,7 +82,7 @@ perl regress/dictsig.pl $GLEDSYS/../libsets/{GledCore,Numerica,Audio1,Geom1,Gled
 
 The baseline covers the six base libsets (426 lines, 2026-10-09).
 
-**`ckdump.C`** writes the class version and checksum of the 148 glasses of
+**`ckdump.C`** writes the class version and checksum of the 149 glasses of
 the six base libsets to `CKDUMP.txt` in the current directory:
 
 ```sh
@@ -331,6 +331,21 @@ must print `xr_rig: all passed`:
 ```sh
 cd $GLEDSYS/demos/GledCore
 timeout 30 saturn --noprompt $GLEDSYS/test/regress/xr_rig.C < /dev/null
+```
+
+**`xr_grab.C`** checks `XrGrab`, a node held by a headset's controller, and
+`XrDial`, a knob worked by the hand's motion, without a headset. Held still,
+the node keeps its transform; it moves and turns with the hand rigidly and
+its transform stays without scale; carried, it keeps its place at the hand
+when the scene's placement changes; left, it keeps its place in the world,
+and moves only with the hand. A dial does nothing within its dead zone or
+for slow drift, about doubles for 11.5 cm, changes more for a faster move,
+stays when the hand stops, and turns a roll across pi smoothly. It must
+print `xr_grab: all passed`:
+
+```sh
+cd $GLEDSYS/demos/GledCore
+timeout 30 saturn --noprompt $GLEDSYS/test/regress/xr_grab.C < /dev/null
 ```
 
 **`ws_motion.C`** checks the motion along a `WSSeed` and the cart's up, without

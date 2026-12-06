@@ -11,6 +11,7 @@
 
 #include "sun_demos.C"
 #include "eye.C"
+#include "xr_tools.C"
 
 using namespace gled;
 
@@ -68,6 +69,10 @@ void WS_demo(Double_t lift=0)
   image2->SetFile("checker_4.png");
   image2->Load();
   image2->SetLoadAdEnlight(true);
+
+  // Collars at the points, for the headset's lasers and grips to take them by.
+  CREATE_ADD_GLASS(handles, ZRlHandleStyle, wsdemo, "Handles", 0);
+  handles->SetHandleR(0.15);
 
   CREATE_ADD_GLASS(seed1, WSSeed, wsdemo, "WSSeed", 0);
   seed1->SetFat(true);
@@ -134,4 +139,13 @@ void WS_demo(Double_t lift=0)
 
   eye();
   setup_pupil_up_reference();
+  if (g_pupil)
+  {
+    // Adjusting a held point, the hand's height, tilt and roll change its width, spread and tension.
+    g_pupil->SetXrKnobs("W S T");
+    // The lasers show what they would take.
+    g_pupil->SetXrPick(PupilInfo::XP_Hover);
+    g_pupil->SetXrHandles(handles);
+    xr_tools(traveler, etor);
+  }
 }

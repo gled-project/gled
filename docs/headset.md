@@ -1,8 +1,8 @@
 # Gled in a headset
 
 A pupil can render its scene into a VR headset through OpenXR. The headset
-rides the pupil's camera base, the controllers move and scale the scene, pick
-and shoot along a laser, and work the pupil's overlay on a panel above the
+rides the pupil's camera base, the controllers move and scale the scene, pick,
+shoot and grab along a laser, and work the pupil's overlay on a panel above the
 left hand. This was developed with a Meta Quest 3 streamed from a Linux
 desktop (X11, NVIDIA) by WiVRn, but nothing in it is specific to them.
 
@@ -65,19 +65,49 @@ fly, grab, or press A.
 It can be changed in the GUI or from a macro at any time and takes effect at
 the next frame.
 
+## Cheat sheet
+
+Index finger: trigger. Middle finger: grip. Each hand works on its own.
+
+| Doing | To | Do |
+|---|---|---|
+| nothing held | take a node at the hand | grip next to it (within 5 cm) |
+| | take a node far away | aim the laser, trigger (the handle glows pale yellow when aimed at) |
+| | move, turn, scale the scene | grip in empty space; both grips scale and turn |
+| | fly | left stick: forward and back, sideways; right stick: turn, up and down |
+| holding (blue) | move and turn it | move the hand |
+| | adjust its knobs (cyan) | press the other button too; then hand height: W, laser tilt: S, twist: T |
+| | back to moving | release either button |
+| | carry it while flying (red) | B (right hand) or Y (left), short; again to leave it in place |
+| | undo | B or Y, held: back to the last switch, again for earlier ones, to the grab |
+| | let go | release both buttons |
+| always | recenter | A, short (realign without a spirit) or held |
+| | panel above the left hand | X; the right laser and trigger work it |
+| | end the session | left menu button |
+
+The readout above a holding hand shows x, y and z in the parent and the
+knobs: the value now on the left, the last 6 s, and the value an undo goes
+back to as a line and on the right. `PupilInfo::XrDialZone` and `XrDialRate`
+scale the adjusting dead zones and speed; `XrPick` turns picking off or adds
+the hover glow ("Pick mode" on the panel).
+
 ## Controls
 
 For Oculus Touch controllers:
 
 | Control | Action |
 |---|---|
-| grip, one hand | carry the scene with the hand, kept level |
+| grip, one hand | hold the node at the hand, or carry the scene with the hand, kept level |
 | grips, both hands | also turn and scale the scene by the hands' distance |
+| left trigger | held, it grabs what the left laser points at |
 | A, short press | with a spirit: recenter; without one: realign, turning the scene about the head so the camera base faces the gaze |
 | A, held 0.6 s | recenter: the camera point at the head, facing the gaze, at the starting scale |
-| right trigger | the laser picks, as mouse button 1 |
+| right trigger | the right laser picks, as mouse button 1; held, it grabs |
+| grip and trigger of a hand that holds | adjust the held node by the hand's motion |
+| B, Y while their hand holds | short: carry the node or leave it; held 0.6 s: undo one step |
 | B | as mouse button 3, which shoots in Tringula |
 | X | show or hide the overlay panel above the left hand |
+| Y, left and right stick clicks | the buttons bound in `PupilInfo` |
 | left menu button | end the session |
 | sticks | to the pupil's spirit, or fly |
 
@@ -88,19 +118,76 @@ Without a spirit the sticks fly the platform: left y accelerates along the
 gaze and left x strafes, both kept level; right x turns about the head; right
 y moves down when pushed.
 
-**The laser** comes from the right controller. On the overlay panel it works
-the overlay's widgets as the mouse does; elsewhere its events go to the
-pupil's normal event delivery, with the laser as the mouse ray.
+**The lasers** come from both controllers. The right one's events go to the
+overlay panel, where it works the overlay's widgets as the mouse does, or to
+the pupil's spirit, with the laser as the mouse ray. The left one only grabs.
+
+**Grabbing.** `PupilInfo::XrPick` says whether the hands take nodes: `Off`
+(the grips always carry the scene, as in coaster), `Press` (the default) or
+`Hover`, which also shows what the lasers point at; "Pick mode" on the
+panel (`xr_tools.C`) cycles it. Each hand holds one node. A trigger grabs
+the node its laser points at; for the right one, when nothing takes the
+press. Without a
+spirit, a grip that closes with a node within 5 cm of the hand takes that
+node; when no node is that close, the grip carries the scene as before. Of
+the nodes within 5 cm of the nearest hit, the one deepest in the scene is
+taken, so a part wins over the whole it is in. The camera base and its
+parents cannot be grabbed, and a node the other hand holds is not taken.
+Such a refused grab gives three short pulses in that hand, and the log says
+which node was refused and why.
+
+The node moves and turns with the hand, rigidly, while the button that took
+it or the hand's other one stays down; it is let go when both are up. The
+laser ends at a node held on it, and is a short stub for a node held at the
+hand. By default the node is left in the world when the scene moves: flying
+or riding brings you to it or away. A short press of B (right hand) or Y
+(left) toggles carrying it along. Held for 0.6 s, B or Y undoes: it puts the
+node and its knobs back as they were at the last switch between moving and
+adjusting, or, when nothing changed since, at the one before, back to the
+grab.
+
+**Handles and colours.** A `ZRlHandleStyle` above a `WSSeed` in the scene,
+with a `HandleR` above zero, makes it draw a collar around its tube at each
+point, of the point's width plus `HandleR`, for a laser or a grip to take the
+point by, also through its middle. Linked as `PupilInfo::XrHandles`, the
+style's colours show on the handles and the lasers what the hands do: yellow
+free, glowing pale yellow when a laser points at it (what the trigger would
+take, with `XrPick` at `Hover`), blue held, cyan adjusting, red carried,
+purple adjusting a carried one. An idle laser is grey. For hover a free laser picks
+along itself when it moved by 3 mm or 0.3 degrees in the scene, or every 30
+frames; `PupilXr`'s frame-rate line gives the time it takes.
+
+**Adjusting.** With both of a holding hand's buttons down, the node stays
+put and the hand's motion works up to three members
+of the node that `PupilInfo::XrKnobs` names, eg `"W S T"`: the height of
+the hand the first, the laser's tilt up or down the second, and its roll the
+third, clockwise up; `-` leaves one out. Moved slowly, 20 cm, 60 and 90
+degrees double a value; faster motion changes it up to three times as much.
+Small motions, 8 mm and 2 degrees, do nothing, and slow drift is absorbed.
+`PupilInfo::XrDialZone` and `XrDialRate` scale the dead zones and the speed,
+from the next grab. With the other button already down at the grab, the
+node starts adjusting. Releasing either button moves the node with the hand
+again, from where it is.
+
+**Bindings.** `PupilInfo`'s links `XrBindY`, `XrBindLStick` and
+`XrBindRStick` take a `WGlButton`; Y and the stick clicks send that button's
+callback, as clicking it does. `GledCore/macros/xr_tools.C` puts buttons for
+riding a node, leaving it, starting and stopping an eventor, the tilt and
+recentering on the pupil's overlay, where the panel shows them, and binds
+three of them.
 
 ## Demos
 
 - `Var1/demos/tringula.C` — drive and shoot over Tringula with the sticks.
-- `Geom1/demos/WS_demo.C(lift)` — set the travelling sphere as the camera
-  base and start the eventor to ride the weaver symbol; `lift` waves the seed
-  out of its plane so that it rolls. Under `GLED_XR` the eventor beats every
-  11 ms, about once per headset frame.
+- `Geom1/demos/WS_demo.C(lift)` — ride the weaver symbol: Ride on the panel
+  or the left stick's click sets the travelling sphere as the camera base, and
+  Y starts the eventor. `lift` waves the seed out of its plane so that it
+  rolls. Under `GLED_XR` the eventor beats every 11 ms, about once per headset
+  frame. The seed's points have collars to grab: move and turn them with the
+  hand, and change their width, spread and tension with the sticks.
 - `Geom1/demos/coaster.C(mpu, flight)` — a roller coaster with a banked track
-  in a landscape. The cart's seat is the camera base. `mpu` is metres per gled
+  in a landscape. The cart's seat is the camera base, and Y stops and starts
+  the ride. `mpu` is metres per gled
   unit, matching `GLED_XR_SCALE`; with `flight` the cart is banked by the felt
   force as it rides (`WSWalker`'s flight mode) instead of by the track.
 
@@ -110,6 +197,7 @@ lenses' current state, and a slower beat shows as a jerky ride.
 
 ## Tests
 
-`test/regress/xr_rig.C` checks `XrRig` without a headset, and
+`test/regress/xr_rig.C` checks `XrRig` without a headset,
+`test/regress/xr_grab.C` the grabbing (`XrGrab`), and
 `test/regress/ws_motion.C` the motion along a `WSSeed` and the walker's
-banking; both run under `saturn`. See `test/README.md`.
+banking; all run under `saturn`. See `test/README.md`.

@@ -15,4 +15,5 @@ Board.uses           = ZGlColorFader
 MD2Object.uses       = ZGlColorFader
 Rect.uses            = ZGlColorFader
 SMorph.uses          = ZGlColorFader
+WSPoint.uses         = ZGlColorFader ZRlHandleStyle
 WSSeed.uses          = ZGlColorFader

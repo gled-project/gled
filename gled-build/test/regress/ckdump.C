@@ -150,6 +150,7 @@ void ckdump()
     "gled::ZNodeLink",
     "gled::ZQueen",
     "gled::ZRlFont",
+    "gled::ZRlHandleStyle",
     "gled::ZRlNameStack",
     "gled::ZRlNodeMarkup",
     "gled::ZRnrModBase",

@@ -32,6 +32,8 @@ public:
   virtual void EmitCbackResetRay() { mCbackMethodInfo = 0; }
 
   GledNS::MethodInfo* GetCbackMethodInfo();
+  // The callback's MIR, or 0 when its method is not found; the caller owns it.
+  ZMIR* MakeCbackMir();
 
   void MenuEnter(); // X{E}
   void MenuExit();  // X{E}

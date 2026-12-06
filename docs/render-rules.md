@@ -25,7 +25,8 @@ This is the start of GledCore's `Rnr/GL/rules`:
 # Render rules of GledCore for the GL backend.
 
 mods = LampLink WGlFrameStyle ZGlBlending ZGlClipPlane ZGlColorFader ZGlLightModel \
-       ZGlMaterial ZGlPerspective ZRlFont ZRlNameStack ZRlNodeMarkup
+       ZGlMaterial ZGlPerspective ZRlFont ZRlHandleStyle ZRlNameStack \
+       ZRlNodeMarkup
 
 {mods}.self      = mod
 ZNodeLink.self   = frame-only

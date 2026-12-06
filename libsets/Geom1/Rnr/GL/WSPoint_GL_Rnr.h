@@ -7,6 +7,7 @@
 
 #include <Glasses/WSPoint.h>
 #include <Rnr/GL/ZNode_GL_Rnr.h>
+#include <Rnr/GL/ZRlHandleStyle_GL_Rnr.h>
 
 namespace gled {
 
@@ -15,11 +16,12 @@ private:
 
 protected:
   WSPoint*      mWSPoint;
+  RnrModStoreT<ZRlHandleStyle, ZRlHandleStyle_GL_Rnr> mHandleRMS;
 
 public:
   WSPoint_GL_Rnr(WSPoint* idol) : ZNode_GL_Rnr(idol), mWSPoint(idol) {}
 
-  virtual void Draw(RnrDriver* rd);
+  virtual void Render(RnrDriver* rd);
 
 }; // endclass WSPoint_GL_Rnr
 

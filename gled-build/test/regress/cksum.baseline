@@ -60,7 +60,7 @@ gled::PerfMeterOperator ver=1 cksum=328007497
 gled::PerfMeterTarget ver=1 cksum=797348286
 gled::PipeEventor ver=1 cksum=842783455
 gled::Planetes ver=1 cksum=911248771
-gled::PupilInfo ver=1 cksum=3094439281
+gled::PupilInfo ver=1 cksum=3732371142
 gled::RGBAPalette ver=1 cksum=2649469427
 gled::Rect ver=1 cksum=2364755968
 gled::RectTerrain ver=1 cksum=978100126
@@ -81,7 +81,7 @@ gled::Spheror ver=1 cksum=3225951581
 gled::Spiritio ver=1 cksum=1775462778
 gled::Statico ver=1 cksum=2874407988
 gled::SubShellInfo ver=1 cksum=1007874419
-gled::TSPupilInfo ver=1 cksum=922851452
+gled::TSPupilInfo ver=1 cksum=1796007323
 gled::Text ver=1 cksum=2711827657
 gled::TimeMaker ver=1 cksum=2713158212
 gled::TimeScreenText ver=1 cksum=1122748664
@@ -138,6 +138,7 @@ gled::ZNode ver=1 cksum=2518479112
 gled::ZNodeLink ver=1 cksum=2474311019
 gled::ZQueen ver=1 cksum=1884515816
 gled::ZRlFont ver=1 cksum=2597735385
+gled::ZRlHandleStyle ver=1 cksum=1150767935
 gled::ZRlNameStack ver=1 cksum=840713478
 gled::ZRlNodeMarkup ver=1 cksum=2524030465
 gled::ZRnrModBase ver=1 cksum=1190086559

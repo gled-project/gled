@@ -25,6 +25,7 @@
 
 #include "sun_demos.C"
 #include "eye.C"
+#include "xr_tools.C"
 
 #include <TRandom3.h>
 
@@ -738,9 +739,12 @@ void coaster(Double_t mpu=0.2, Bool_t flight=false)
     eye();
     g_pupil->SetCameraBase(C.seat);
     g_pupil->SetXrTilt(PupilInfo::XT_Ride);
+    // Nothing to take: the grips always carry the scene.
+    g_pupil->SetXrPick(PupilInfo::XP_Off);
     g_pupil->SetNearClip(0.1 * C.m);
     g_pupil->SetFarClip(1500 * C.m);
     g_pupil->SetClearColor(0.6, 0.72, 0.9);
+    xr_tools(C.seat, etor);
     // The camera sits on the seat once the pupil exists.
     TTimer::SingleShot(3000, "gled::PupilInfo", g_pupil, "EmitCameraHomeRay()");
   }

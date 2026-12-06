@@ -5,6 +5,7 @@
 #include "WGlButton.h"
 
 #include <Gled/Gled.h>
+#include <Stones/ZMIR.h>
 
 using namespace gled;
 
@@ -46,6 +47,17 @@ GledNS::MethodInfo* WGlButton::GetCbackMethodInfo()
   if(mCbackMethodInfo == 0)
     mCbackMethodInfo = GledNS::DeduceMethodInfo(*mCbackAlpha, mCbackMethodName.Data());
   return mCbackMethodInfo;
+}
+
+ZMIR* WGlButton::MakeCbackMir()
+{
+  GledNS::MethodInfo* mi = GetCbackMethodInfo();
+  if(mi == 0) return 0;
+  ZMIR* mir = new ZMIR(*mCbackAlpha, *mCbackBeta);
+  mi->ImprintMir(*mir);
+  *mir << mCbackValue;
+  *mir << mCbackString;
+  return mir;
 }
 
 /**************************************************************************/

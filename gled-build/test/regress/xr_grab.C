@@ -1,0 +1,168 @@
+// Checks XrGrab, a node held by a headset's controller, and XrDial, a knob
+// worked by the hand's motion, without a headset; see test/README.md.
+#include <Gled/GledNS.h>
+#include <RnrBase/XrGrab.h>
+#include <RnrBase/XrRig.h>
+
+#include <cmath>
+
+using namespace gled;
+
+namespace
+{
+  int n_failed = 0;
+
+  void check(const char* what, Double_t dev, Double_t tol=1e-9)
+  {
+    printf("xr_grab: %-52s %s (%.2g)\n", what, dev < tol ? "ok" : "FAILED", dev);
+    if ( ! (dev < tol)) ++n_failed;
+  }
+
+  Double_t diff(const ZTrans& a, const ZTrans& b)
+  {
+    Double_t d = 0;
+    for (int i = 0; i < 4; ++i)
+      for (int j = 0; j < 4; ++j)
+        d = TMath::Max(d, std::abs(a.CM(i, j) - b.CM(i, j)));
+    return d;
+  }
+
+  ZPoint pos_of(const ZTrans& t) { return ZPoint(t.CM(0, 3), t.CM(1, 3), t.CM(2, 3)); }
+  ZPoint axis_of(const ZTrans& t, int i) { return ZPoint(t.CM(0, i), t.CM(1, i), t.CM(2, i)); }
+
+  // Deviation of the rotation part from orthonormal.
+  Double_t non_ortho(const ZTrans& t)
+  {
+    Double_t d = 0;
+    for (int i = 0; i < 3; ++i)
+      for (int j = 0; j < 3; ++j)
+        d = TMath::Max(d, std::abs(axis_of(t, i).Dot(axis_of(t, j)) - (i == j ? 1 : 0)));
+    return d;
+  }
+
+  ZTrans pose(Double_t x, Double_t y, Double_t z, Double_t a1, Double_t a2, Double_t a3)
+  {
+    ZTrans t;
+    t.RotateLF(1, 2, a1);
+    t.RotateLF(2, 3, a2);
+    t.RotateLF(3, 1, a3);
+    t.SetBaseVec(4, ZPoint(x, y, z));
+    return t;
+  }
+
+  ZTrans mul(const ZTrans& a, const ZTrans& b) { ZTrans t(a); t *= b; return t; }
+
+  // The node in the reference space.
+  ZTrans in_ref(const ZTrans& rfw, const ZTrans& parent, const ZTrans& local)
+  { ZTrans t(rfw); t *= parent; t *= local; return t; }
+}
+
+void xr_grab()
+{
+  // A placement of the scene: 0.2 m per unit, turned and moved.
+  ZTrans rfw = XrRig::Translation(0.1, -1.2, -0.5) * XrRig::Yaw(0.4) * XrRig::Scaling(0.2);
+  // A parent turned, moved and scaled, and the node in it.
+  ZTrans parent = pose(3, -2, 1, 0.3, -0.2, 0.9);
+  parent.Scale(1.5, 1.5, 1.5);
+  const ZTrans local = pose(1, 2, 0.5, -0.7, 0.4, 0.1);
+  // The laser from the right hand, pointing forward and down.
+  const ZTrans aim = pose(0.25, 1.1, -0.3, 0.2, -0.5, 0.1);
+
+  XrGrab g;
+  g.Take(aim, rfw, parent, local);
+
+  Double_t len = 0;
+  check("held still: the node stays", diff(g.Local(aim, rfw, parent, &len), local));
+  check("held still: the laser's length is the distance",
+        std::abs(len - pos_of(in_ref(rfw, parent, local)).Distance(pos_of(aim))));
+
+  // The hand moves and turns: the node moves and turns with it, rigidly.
+  const ZTrans hand = pose(-0.1, 0.05, 0.2, 0.6, 0.3, -0.4);
+  const ZTrans aim2 = mul(hand, aim);
+  const ZTrans loc2 = g.Local(aim2, rfw, parent);
+  check("hand turns: the node turns with it", diff(in_ref(rfw, parent, loc2), mul(hand, in_ref(rfw, parent, local))));
+  check("hand turns: the node's transform has no scale", non_ortho(loc2));
+
+  // The placement changes, as when riding or flying: the node keeps its place at the hand.
+  const ZTrans rfw2 = mul(XrRig::Translation(0.4, 0.1, 0.3) * XrRig::Yaw(-0.8), rfw);
+  check("scene moves: the node stays at the hand",
+        diff(in_ref(rfw2, parent, g.Local(aim, rfw2, parent)), in_ref(rfw, parent, local)));
+
+  // Left in the world: taken again at every frame, the node stays when the
+  // placement changes, and moves with the hand from where it is.
+  XrGrab s;
+  s.Take(aim, rfw, parent, local);
+  s.Stay(rfw2, parent, local);
+  const ZTrans sl = s.Local(aim, rfw2, parent);
+  check("left: the scene moves, the node stays in the world", diff(sl, local));
+  s.Stay(rfw2, parent, sl);
+  const ZTrans sl2 = s.Local(aim2, rfw2, parent);
+  check("left: the hand turns, the node turns with it",
+        diff(in_ref(rfw2, parent, sl2), mul(hand, in_ref(rfw2, parent, sl))));
+  const ZTrans rfw3 = mul(XrRig::Translation(-0.2, 0, 0.6) * XrRig::Yaw(0.3), rfw2);
+  const ZTrans aim3 = mul(pose(0.05, -0.02, 0.1, -0.1, 0.2, 0.3), aim2);
+  s.Stay(rfw3, parent, sl2);
+  const ZTrans sl3 = s.Local(aim3, rfw3, parent);
+  ZTrans back(aim2);
+  back.Invert();
+  check("left: both at once, only the hand's motion moves it",
+        diff(in_ref(rfw3, parent, sl3), mul(mul(aim3, back), in_ref(rfw3, parent, sl2))));
+
+  // A dial: 1.5 cm dead zone, 10 cm doubles when slow, at 90 frames a second.
+  const Double_t dt = 1.0 / 90;
+  auto dial = [] { return XrDial(0.015, 0.10 / M_LN2, 0.25, 1, 5); };
+  auto run  = [&](XrDial& d, Double_t& v, Double_t from, Double_t to, Double_t secs)
+  {
+    const int n = (int) std::lround(secs / dt);
+    for (int i = 1; i <= n; ++i) v = d.Step(from + (to - from) * i / n, dt, v);
+  };
+  {
+    XrDial d = dial(); Double_t v = 1;
+    d.Start(1);
+    run(d, v, 1, 1.012, 0.5); run(d, v, 1.012, 1.012, 1);
+    check("dial: within the dead zone, no change", std::abs(v - 1));
+  }
+  {
+    XrDial d = dial(); Double_t v = 1;
+    d.Start(0);
+    run(d, v, 0, 0.05, 10);
+    check("dial: slow drift of 5 cm in 10 s, no change", std::abs(v - 1));
+  }
+  Double_t slow, fast;
+  {
+    XrDial d = dial(); Double_t v = 1;
+    d.Start(0);
+    run(d, v, 0, 0.115, 2);
+    run(d, v, 0.115, 0.115, 1);
+    slow = v;
+    const Double_t held = v;
+    run(d, v, 0.115, 0.115, 3);
+    check("dial: 11.5 cm in 2 s about doubles", std::abs(slow - 2), 0.35);
+    check("dial: the hand stops, the value stays", std::abs(v - held));
+  }
+  {
+    XrDial d = dial(); Double_t v = 1;
+    d.Start(0);
+    run(d, v, 0, 0.115, 0.25);
+    run(d, v, 0.115, 0.115, 1);
+    fast = v;
+    check("dial: the same in 0.25 s changes more", fast > slow ? 0 : 1);
+  }
+  {
+    XrDial d = dial(); Double_t v = 2;
+    d.Start(0.2);
+    run(d, v, 0.2, 0.085, 2);
+    run(d, v, 0.085, 0.085, 1);
+    check("dial: down by as much about halves", std::abs(v - 1), 0.2);
+  }
+  {
+    // A roll across +-pi is a small turn, not a jump.
+    XrDial d(4 * TMath::DegToRad(), 45 * TMath::DegToRad() / M_LN2, 2, 1, 0.5, true);
+    Double_t v = 1;
+    d.Start(3.1);
+    for (int i = 1; i <= 45; ++i) v = d.Step(std::remainder(3.1 + 0.006 * i, TMath::TwoPi()), dt, v);
+    for (int i = 0; i < 90; ++i)  v = d.Step(std::remainder(3.37, TMath::TwoPi()), dt, v);
+    check("dial: a roll of 15 degrees across pi changes a little", std::abs(v - 1.2), 0.1);
+  }
+  printf("xr_grab: %s\n", n_failed ? "FAILED" : "all passed");
+}
