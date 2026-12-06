@@ -268,7 +268,8 @@ void FTW::NameButton::set_nests_info_bar(FTW_Leaf* leaf, FTW_Ant* ant,
   } else {
     const char *glass = "<null>", *name = "", *title = "";
     if (ant->IsSet()) {
-      glass = ant->GetToImg()->GetCI()->fName.Data();
+      // Not GetToImg(): it would make an image, and an observer of its queen, for the name alone.
+      glass = ant->fToGlass->VGlassInfo()->fName.Data();
       name  = ant->fToGlass->GetName();
       title = ant->fToGlass->GetTitle();
     }
