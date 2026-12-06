@@ -26,6 +26,12 @@ using namespace gled;
 namespace OS   = OptoStructs;
 namespace GVNS = GledViewNS;
 
+namespace
+{
+  // Check mode: the pupils are not deleted at exit, so their drivers print the mod reads then.
+  std::set<RnrDriver*>& check_drivers() { static std::set<RnrDriver*> s; return s; }
+}
+
 /**************************************************************************/
 
 RnrDriver::RnrDriver(Eye* e, const TString& r) : mEye(e), mRnrName(r)
@@ -40,6 +46,18 @@ RnrDriver::RnrDriver(Eye* e, const TString& r) : mEye(e), mRnrName(r)
   mBotPMSE.bTo = true; mBotPMSE.bFrom = true; // Bottom PMSE holds the identity.
 
   bCheckPrograms = getenv("GLED_RNR_CHECK") != 0;
+  mOpRnr         = 0;
+  if (bCheckPrograms)
+  {
+    static bool s_at_exit = false;
+    if ( ! s_at_exit)
+    {
+      check_drivers(); // Made first, so destroyed after the handler has run.
+      std::atexit(print_rnrmod_reads_at_exit);
+      s_at_exit = true;
+    }
+    check_drivers().insert(this);
+  }
 
   const char* cull = getenv("GLED_RNR_CULL");
   bCulling   = ! (cull && cull[0] == '0');
@@ -67,6 +85,11 @@ RnrDriver::RnrDriver(Eye* e, const TString& r) : mEye(e), mRnrName(r)
 
 RnrDriver::~RnrDriver()
 {
+  if (bCheckPrograms)
+  {
+    print_rnrmod_reads();
+    check_drivers().erase(this);
+  }
   if (mTraceFile) fclose(mTraceFile);
   flush_retired_views();
   mEye->UnregisterImageConsumer(this);
@@ -215,6 +238,15 @@ namespace
     PopBackGuard(std::vector<T>& v) : fVec(v) {}
     ~PopBackGuard() { if ( ! fVec.empty()) fVec.pop_back(); }
   };
+
+  template<class T>
+  struct RestoreGuard
+  {
+    T &fRef;
+    T  fOld;
+    RestoreGuard(T& r) : fRef(r), fOld(r) {}
+    ~RestoreGuard() { fRef = fOld; }
+  };
 }
 
 void RnrDriver::Render(A_Rnr* rnr)
@@ -267,11 +299,14 @@ void RnrDriver::Render(A_Rnr* rnr)
   const bool      track = can_defer();
   mCalls.push_back({ &ops, 0, mPMStack.back() });
   PopBackGuard<CallFrame> _call_guard(mCalls);
+  // A Draw may call Render; mOpRnr is its op's renderer again when that returns.
+  RestoreGuard<A_Rnr*>    _op_guard(mOpRnr);
 
   for (Int_t i = 0; i < n; ++i)
   {
     const RnrOp &op = ops[i];
     mCalls[depth].fOp = i;
+    mOpRnr = op.fRnr;
     if ( ! mMods.empty()) end_unscoped(depth, i);
 
     if (op.fKind == RnrOp::K_Call)
@@ -306,7 +341,9 @@ void RnrDriver::Render(A_Rnr* rnr)
             push_unscoped(op.fRnr, depth);
             mNoteTarget = mMods.size() - 1;
           }
+          if (bCheckPrograms) check_fold(op.fRnr, false);
           op.fRnr->Draw(this);
+          if (bCheckPrograms) check_fold(op.fRnr, true);
           mNoteTarget = -1;
         }
         else if (track && op.fRnr->IsBlended(this) && may_defer())
@@ -317,7 +354,9 @@ void RnrDriver::Render(A_Rnr* rnr)
         else
         {
           if (mTraceFile) trace_op(op.fRnr, "draw");
+          if (bCheckPrograms) check_fold(op.fRnr, false);
           op.fRnr->Draw(this);
+          if (bCheckPrograms) check_fold(op.fRnr, true);
         }
         break;
       }
@@ -562,10 +601,12 @@ void RnrDriver::EndRender()
 
 void RnrDriver::SetDefRnrMod(FID_t fid, RnrMod* ud)
 {
-  if (find_rnrmod(fid)) {
-    mRMI->second.m_def = ud;
-  } else {
-    mRMStacks[fid].m_def = ud;
+  RMStack &s = find_rnrmod(fid) ? mRMI->second : mRMStacks[fid];
+  s.m_def = ud;
+  if (bCheckPrograms)
+  {
+    s.m_def_render = mRnrCount;
+    s.m_def_setter = mOpRnr ? mOpRnr->fImg->GetCI() : 0;
   }
 }
 
@@ -613,6 +654,7 @@ RnrMod* RnrDriver::GetRnrMod(FID_t fid)
     mRMI = mRMStacks.insert(std::make_pair(fid, RMStack())).first;
     mRMFid = fid;
   }
+  if (bCheckPrograms) check_rnrmod_read(fid, mRMI->second);
 
   if (mRMI->second.m_stack.empty()) {
     if (mRMI->second.m_def) return mRMI->second.m_def;
@@ -625,6 +667,62 @@ RnrMod* RnrDriver::GetRnrMod(FID_t fid)
   } else {
     return mRMI->second.m_stack.top();
   }
+}
+
+void RnrDriver::check_rnrmod_read(FID_t fid, const RMStack& s)
+{
+  GledNS::ClassInfo *mod    = GledNS::FindClassInfo(fid);
+  GledNS::ClassInfo *reader = mOpRnr ? mOpRnr->fImg->GetCI() : 0;
+  GledNS::ClassInfo *setter = 0;
+  ModSource_e        src    = MS_Autogen;
+  if ( ! s.m_stack.empty())
+  {
+    src = MS_Scoped;
+  }
+  else if (s.m_def)
+  {
+    src    = s.m_def_render == mRnrCount ? MS_RenderDefault : MS_LeakedDefault;
+    setter = s.m_def_setter;
+  }
+  ++mModReads[{ reader, mod, src, setter }];
+
+  // Reads outside the ops, by the pupil or the driver, are not checked; every
+  // renderer may read a class of backend.uses.
+  if (reader == 0) return;
+  RnrRules *rules = RnrRules::Find(mRnrName);
+  std::vector<GledNS::ClassInfo*> uses;
+  if (rules)
+  {
+    if (rules->InBackendUses(mod)) return;
+    uses = rules->GetUses(reader);
+  }
+  if (std::find(uses.begin(), uses.end(), mod) == uses.end() && mUndeclared.insert({ reader, mod }).second)
+  {
+    printf("RnrDriver undeclared mod read: %s by %s %s\n",
+           mod->fName.Data(), reader->fName.Data(), mOpRnr->fImg->fLens->Identify().Data());
+  }
+}
+
+void RnrDriver::print_rnrmod_reads()
+{
+  // Indexed by ModSource_e.
+  static const char* const s_sources[] = { "scoped", "render-default", "leaked-default", "autogen" };
+  auto name = [](GledNS::ClassInfo* ci) { return ci ? ci->fName.Data() : "-"; };
+
+  std::vector<TString> lines;
+  for (auto &[k, n] : mModReads)
+  {
+    lines.push_back(TString::Format("RnrDriver mod-read %s %s %s %s %llu", name(k.fReader), name(k.fMod),
+                                    s_sources[k.fSource], name(k.fSetter), (unsigned long long) n));
+  }
+  std::sort(lines.begin(), lines.end());
+  printf("RnrDriver mod reads in %u renders: reader, mod, source, glass that set the default, count.\n", mRnrCount);
+  for (const TString &l : lines) printf("%s\n", l.Data());
+}
+
+void RnrDriver::print_rnrmod_reads_at_exit()
+{
+  for (RnrDriver *d : check_drivers()) d->print_rnrmod_reads();
 }
 
 /**************************************************************************/

@@ -5,3 +5,10 @@ lists = Statos Dynos Flyers LandMarks Tubes Explodios Explosions
 Extendio.Texture   = wrap-self
 SolarSystem.Balls  = draw-elements
 Tringula.{lists}   = draw-here
+
+# The mod classes each renderer reads.
+CosmicBall.uses    = ZGlColorFader
+Extendio.uses      = ZGlColorFader
+LandMark.uses      = ZGlColorFader
+Planetes.uses      = ZGlColorFader
+SolarSystem.uses   = ZGlColorFader

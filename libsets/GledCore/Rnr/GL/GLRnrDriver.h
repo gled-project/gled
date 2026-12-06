@@ -8,12 +8,29 @@
 #include <RnrBase/RnrDriver.h>
 #include <Gled/GTime.h>
 #include <Stones/RadixSort.h>
+#include "GLFoldDiffs.h"
 
 #include <GL/glew.h>
+
+#include <array>
+#include <map>
 
 namespace gled {
 
 class ZGlColorFader;
+class GLRnrDriver;
+
+// The functions by which the GL driver keeps the resolved lenses of a mod class
+// of backend.uses; the class's renderer registers them (GLFoldRegistration).
+struct GLFoldFuncs
+{
+  Int_t   fNLenses; // Per stack entry: 1, or 2 for a class with a front and a back face.
+  void (*fFold)     (ZGlass* const* into, const ZGlass* mod);
+  void (*fCopy)     (ZGlass* const* into, ZGlass* const* from);
+  void (*fFromGL)   (ZGlass* const* x, GLRnrDriver* rd);
+  void (*fCompareGL)(ZGlass* const* x, GLRnrDriver* rd, GLFoldDiffs& c);
+  void (*fToGL)     (ZGlass* const* x, GLRnrDriver* rd);
+};
 
 class GLRnrDriver : public RnrDriver
 {
@@ -58,6 +75,7 @@ protected:
   Bool_t        bRedraw;         // X{gs}
 
   RMStack*      mFaderStack;
+  void          check_fader_read();
 
   //--------------------------------
 
@@ -81,6 +99,57 @@ protected:
   bool  bBaseState, bBasePushed;
   GLint mBaseAttribDepth;
   void  pop_to_base();
+
+  // One stack per mod class of backend.uses; docs/render-rules.md, "The mods a glass reads". Entry 0
+  // is GL at BeginRender, each above it the one below with a mod folded over it; none has a group at Nop.
+  struct FoldStack
+  {
+    GledNS::ClassInfo   *fCI;
+    GLFoldFuncs          fFuncs;
+    // Resolved lenses, fFuncs.fNLenses per entry. Made by ConstructLens, in no queen: no ID, no ray, no lock;
+    // ~GLRnrDriver deletes them. Kept over renders as storage only; every render refolds them.
+    std::vector<ZGlass*> fEntries;
+    // The mod that pushed each entry; 0 for the bottom and for a replay's entry (fold_replay_end).
+    std::vector<ZGlass*> fPushers;
+    // The bottom at BeginRender; top-level unscoped mods change entry 0, pop_to_base resets it from this.
+    std::vector<ZGlass*> fBase;
+    std::vector<ZGlass*> fFirstBottom; // The bottom of the first render, to see what leaks across renders.
+    Int_t                fTop;
+
+    ZGlass** entry(Int_t k) { return &fEntries[k * fFuncs.fNLenses]; }
+  };
+  enum FoldWhen_e { FW_AtDraw, FW_AfterPre, FW_AfterDraw, FW_AfterPost };
+
+  // Per driver, so per pupil. Down a stack is scope; across the stacks, the tops together
+  // are the state a draw is made under.
+  std::vector<FoldStack>         mFold;
+  bool                           bFoldActive;     // BeginRender to EndRender.
+  bool                           bFoldCheck;      // Check mode, not picking.
+  bool                           bFoldSetUp;
+  bool                           bFoldInReplay;
+  Int_t                          mFoldNUses;      // The classes of backend.uses at the last set-up.
+  ZGlBlending                   *mReplayBlending; // Only DepthMaskOp Off, as draw_blended sets GL.
+  std::vector<GLFoldDiffs::Diff> mFoldPrevDiffs;  // The differences at the last check.
+  // Check mode: the counts printed at exit.
+  std::map<TString, ULong64_t>   mFoldDiffs, mFoldCalls;
+  ULong64_t                      mFoldDrawChecks, mFoldCallChecks;
+  std::set<TString>              mFoldWarned;     // Warnings printed once, in every mode.
+
+  void       fold_setup();
+  void       fold_begin();
+  void       fold_check_bottom();
+  FoldStack* find_fold_stack(GledNS::ClassInfo* ci);
+  bool       is_fold_class(A_Rnr* rnr);
+  void       fold_compare(A_Rnr* rnr, FoldWhen_e when);
+  void       fold_note_call(FoldStack& s, const char* call, A_Rnr* rnr);
+  void       fold_warn(const TString& msg);
+  void       fold_reset_to_base();
+  void       fold_replay_begin();
+  void       fold_replay_end();
+  void       print_fold();
+
+  virtual void check_fold(A_Rnr* rnr, bool after);
+  virtual void print_rnrmod_reads();
 
 public:
   GLRnrDriver(Eye* e, const TString& r);
@@ -143,10 +212,63 @@ public:
   Float_t LineWidth(Float_t width);
 
   ZGlColorFader& ColorFader()
-  { return (ZGlColorFader&) *mFaderStack->get_active()->fLens; }
+  {
+    if (bCheckPrograms) check_fader_read();
+    return (ZGlColorFader&) *mFaderStack->get_active()->fLens;
+  }
+  // Without counting a read: for the driver's own reads, as FromGL at each BeginRender.
+  ZGlColorFader& PeekColorFader() { return (ZGlColorFader&) *mFaderStack->get_active()->fLens; }
+
+  // The functions of a mod class, by its renderer's GLFoldRegistration.
+  static void RegisterFold(FID_t fid, const GLFoldFuncs& f);
+
+  // Called by the mods of backend.uses after they set GL in PreDraw and Draw, under the running op's lock;
+  // PopFold, in PostDraw, sets GL from the entry below. All do nothing outside BeginRender..EndRender.
+  void PushFold(A_Rnr* rnr, ZGlass* mod);
+  void FoldUnscoped(A_Rnr* rnr, ZGlass* mod);
+  void PopFold(A_Rnr* rnr, ZGlass* mod);
+  // After an exception in a render: each stack back to its bottom, in GL too.
+  void UnwindFolds();
 
 #include "GLRnrDriver.h7"
 }; // endclass GLRnrDriver
+
+// A static object of this in a mod renderer's source registers its class at library load, before the rules,
+// apart from the glue. The class must also be in backend.uses: without both, PostDraw restores nothing.
+template<class G, class R, int N = 1>
+struct GLFoldRegistration
+{
+  GLFoldRegistration() { GLRnrDriver::RegisterFold(G::FID(), { N, fold, copy, from_gl, compare_gl, to_gl }); }
+
+  // The renderer's statics of these names; N is the lenses per entry. Fold, FromGL and CompareGL
+  // take one lens, or with N > 1 the array of an entry's lenses.
+  template<class T> static std::array<T*, N> lenses(ZGlass* const* x)
+  {
+    std::array<T*, N> a;
+    for (int i = 0; i < N; ++i) a[i] = static_cast<T*>(x[i]);
+    return a;
+  }
+
+  static void fold(ZGlass* const* into, const ZGlass* mod)
+  {
+    if constexpr (N == 1) R::Fold(static_cast<G&>(*into[0]), static_cast<const G&>(*mod));
+    else                  R::Fold(lenses<G>(into).data(), static_cast<const G&>(*mod));
+  }
+  static void copy(ZGlass* const* into, ZGlass* const* from)
+  { for (int i = 0; i < N; ++i) R::Copy(static_cast<G&>(*into[i]), static_cast<const G&>(*from[i])); }
+  static void from_gl(ZGlass* const* x, GLRnrDriver* rd)
+  {
+    if constexpr (N == 1) R::FromGL(static_cast<G&>(*x[0]), rd);
+    else                  R::FromGL(lenses<G>(x).data(), rd);
+  }
+  static void compare_gl(ZGlass* const* x, GLRnrDriver* rd, GLFoldDiffs& c)
+  {
+    if constexpr (N == 1) R::CompareGL(static_cast<const G&>(*x[0]), rd, c);
+    else                  R::CompareGL(lenses<const G>(x).data(), rd, c);
+  }
+  static void to_gl(ZGlass* const* x, GLRnrDriver* rd)
+  { for (int i = 0; i < N; ++i) R::ToGL(static_cast<const G&>(*x[i]), rd); }
+};
 
 } // endnamespace gled
 

@@ -734,6 +734,7 @@ namespace
       for (glGetIntegerv(GL_ATTRIB_STACK_DEPTH, &d); d > fAttrib; --d) glPopAttrib();
       for (glGetIntegerv(GL_NAME_STACK_DEPTH, &d); d > fName; --d) glPopName();
       while (rd->SizePM() > 1) rd->PopPM();
+      rd->UnwindFolds();
     }
   };
 }

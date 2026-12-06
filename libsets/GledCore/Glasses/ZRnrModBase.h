@@ -14,6 +14,8 @@ class ZRnrModBase : public ZGlass
   MAC_RNR_FRIENDS(ZRnrModBase);
 
 public:
+  // Per group of a mod's members, named m<Group>Op: On sets the group, Off turns it off where it
+  // can be off, Nop leaves it as the mods around it have set it.
   enum Operation_e { O_Nop=-1, O_Off=0, O_On = 1 };
 
 private:

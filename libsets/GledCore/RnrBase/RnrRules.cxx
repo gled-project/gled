@@ -49,7 +49,7 @@ namespace
 
   typedef std::map<std::string, std::vector<std::string>> mVars_t;
 
-  // One logical line: 'name = words' defines a variable, '<lhs> = <kind>' gives
+  // One logical line: 'name = words' defines a variable, '<lhs> = <value>' gives
   // a rule for each expansion of the {name} in lhs.
   void parse_line(const std::string& line, int lno, mVars_t& vars, RnrRules::vEntry_t& entries)
   {
@@ -103,8 +103,6 @@ namespace
       return;
     }
 
-    if (words.size() != 1) throw fail("expected one kind right of '='");
-
     // Expands every {name} in lhs; several give the cross product.
     std::vector<std::string> out(1);
     for (size_t p = 0; p < lhs.size(); )
@@ -131,8 +129,19 @@ namespace
       const std::string glass  = r.substr(0, d);
       const std::string member = d == std::string::npos ? std::string() : r.substr(d + 1);
       if ( ! is_ident(glass) || ! is_ident(member))
-        throw fail("expected <Glass>.self or <Glass>.<Link>, got '" + r + "'");
-      entries.push_back({ glass.c_str(), member.c_str(), words[0].c_str(), lno, s.c_str() });
+        throw fail("expected <Glass>.self, <Glass>.uses or <Glass>.<Link>, got '" + r + "'");
+      RnrRules::Entry e { glass.c_str(), member.c_str(), "", {}, lno, s.c_str() };
+      if (member == "uses")
+      {
+        if (words.empty()) throw fail("expected one or more glasses right of '='");
+        for (auto &w : words) e.fUses.push_back(w.c_str());
+      }
+      else
+      {
+        if (words.size() != 1) throw fail("expected one kind right of '='");
+        e.fKind = words[0].c_str();
+      }
+      entries.push_back(e);
     }
   }
 }
@@ -185,6 +194,8 @@ void RnrRules::Register(const TString& libset, const TString& rnr, const char* t
 
   std::vector<std::tuple<GledNS::ClassInfo*, SelfKind_e, const Entry*>>      selfs;
   std::vector<std::tuple<GledNS::LinkMemberInfo*, LinkKind_e, const Entry*>> links;
+  std::vector<std::pair<GledNS::ClassInfo*, GledNS::ClassInfo*>>              uses;
+  std::vector<GledNS::ClassInfo*>                                             backend_uses;
   for (const Entry &e : entries)
   {
     auto fail = [&](const TString& why)
@@ -193,9 +204,39 @@ void RnrRules::Register(const TString& libset, const TString& rnr, const char* t
     if (e.fKind.BeginsWith("("))
       throw fail("no rule takes arguments");
 
+    auto resolve_uses = [&]()
+    {
+      std::vector<GledNS::ClassInfo*> v;
+      for (const TString &u : e.fUses)
+      {
+        if (u.BeginsWith("("))
+          throw fail("no rule takes arguments");
+        GledNS::ClassInfo *mci = GledNS::FindClassInfo(u);
+        if (mci == 0)
+          throw fail("unknown glass '" + u + "' in '" + e.fGlass + ".uses'");
+        v.push_back(mci);
+      }
+      return v;
+    };
+
+    // 'backend' is reserved in the place of the glass, as glasses are capitalised.
+    if (e.fGlass == "backend")
+    {
+      if (e.fMember != "uses")
+        throw fail("backend takes only uses, got 'backend." + e.fMember + "'");
+      for (GledNS::ClassInfo *mci : resolve_uses()) backend_uses.push_back(mci);
+      continue;
+    }
+
     GledNS::ClassInfo *ci = GledNS::FindClassInfo(e.fGlass);
     if (ci == 0)
       throw fail("unknown glass '" + e.fGlass + "'");
+
+    if (e.fMember == "uses")
+    {
+      for (GledNS::ClassInfo *mci : resolve_uses()) uses.emplace_back(ci, mci);
+      continue;
+    }
 
     const int sk = kind_index(s_self_kinds, e.fKind);
     const int lk = kind_index(s_link_kinds, e.fKind);
@@ -254,7 +295,19 @@ void RnrRules::Register(const TString& libset, const TString& rnr, const char* t
 
   rr->mSelfRules.insert(new_selfs.begin(), new_selfs.end());
   rr->mLinkRules.insert(new_links.begin(), new_links.end());
+  // Uses add up, over the lines and the files.
+  for (auto &[ci, mci] : uses)
+  {
+    std::vector<GledNS::ClassInfo*> &v = rr->mUses[ci];
+    if (std::find(v.begin(), v.end(), mci) == v.end()) v.push_back(mci);
+  }
+  for (GledNS::ClassInfo *mci : backend_uses)
+  {
+    if (std::find(rr->mBackendUses.begin(), rr->mBackendUses.end(), mci) == rr->mBackendUses.end())
+      rr->mBackendUses.push_back(mci);
+  }
   rr->mSelfCache.clear(); // A new rule may change what a subclass inherits.
+  rr->mUsesCache.clear();
   rr->mLibSets.push_back(libset);
 }
 
@@ -289,6 +342,46 @@ RnrRules::LinkKind_e RnrRules::GetLinkKind(GledNS::LinkMemberInfo* lmi)
 
   auto r = mLinkRules.find(lmi);
   return r != mLinkRules.end() ? r->second : LK_None;
+}
+
+std::vector<GledNS::ClassInfo*> RnrRules::GetUses(GledNS::ClassInfo* ci)
+{
+  // By value: a libset registered later clears the cache.
+  std::lock_guard<std::mutex> lock(rules_mutex());
+
+  auto c = mUsesCache.find(ci);
+  if (c != mUsesCache.end()) return c->second;
+
+  std::vector<GledNS::ClassInfo*> &u = mUsesCache[ci];
+  for (GledNS::ClassInfo *p = ci; p != 0; p = p->GetParentCI())
+  {
+    auto r = mUses.find(p);
+    if (r == mUses.end()) continue;
+    for (GledNS::ClassInfo *m : r->second)
+      if (std::find(u.begin(), u.end(), m) == u.end()) u.push_back(m);
+  }
+  return u;
+}
+
+std::vector<GledNS::ClassInfo*> RnrRules::GetBackendUses()
+{
+  std::lock_guard<std::mutex> lock(rules_mutex());
+
+  return mBackendUses;
+}
+
+Int_t RnrRules::GetNBackendUses()
+{
+  std::lock_guard<std::mutex> lock(rules_mutex());
+
+  return mBackendUses.size();
+}
+
+bool RnrRules::InBackendUses(GledNS::ClassInfo* ci)
+{
+  std::lock_guard<std::mutex> lock(rules_mutex());
+
+  return std::find(mBackendUses.begin(), mBackendUses.end(), ci) != mBackendUses.end();
 }
 
 //==============================================================================

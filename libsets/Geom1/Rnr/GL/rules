@@ -8,3 +8,11 @@ RectTerrain.Texture  = wrap-self
 SMorph.Texture       = wrap-self
 WSSeed.Texture       = wrap-self
 WSTube.Travelers     = draw-elements
+
+# The mod classes each renderer reads.
+Amphitheatre.uses    = ZGlColorFader
+Board.uses           = ZGlColorFader
+MD2Object.uses       = ZGlColorFader
+Rect.uses            = ZGlColorFader
+SMorph.uses          = ZGlColorFader
+WSSeed.uses          = ZGlColorFader

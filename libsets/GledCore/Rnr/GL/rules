@@ -8,3 +8,19 @@ ZNodeLink.self   = frame-only
 ZNodeLink.Lens   = instance
 Scene.GlobLamps  = wrap-all
 Text.Font        = wrap-self
+
+# The mod classes each renderer reads; Color, PointSize and LineWidth of the
+# GL driver read the ZGlColorFader.
+ZNode.uses        = ZRlNodeMarkup ZRlFont
+Box.uses          = ZGlColorFader
+Cylinder.uses     = ZGlColorFader
+ScreenText.uses   = ZRlFont
+Sphere.uses       = ZGlColorFader
+Text.uses         = ZRlFont ZGlColorFader
+WGlButton.uses    = ZRlFont WGlFrameStyle
+WGlDirectory.uses = ZRlFont WGlFrameStyle
+WGlValuator.uses  = ZRlFont WGlFrameStyle
+ZGlBlending.uses  = ZGlColorFader
+
+# The mod classes every draw is made under, whatever its glass.
+backend.uses      = ZGlBlending ZGlLightModel ZGlMaterial

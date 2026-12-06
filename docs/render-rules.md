@@ -19,7 +19,7 @@ own needs no file.
 The rules of all libsets for one backend make one table. Each backend has its
 own files, so another backend can give the same glass a different rule.
 
-This is GledCore's `Rnr/GL/rules`:
+This is the start of GledCore's `Rnr/GL/rules`:
 
 ```
 # Render rules of GledCore for the GL backend.
@@ -43,12 +43,14 @@ Text.Font        = wrap-self
 - A rule is `<Glass>.self = <kind>`, for the glass class, or
   `<Glass>.<Link> = <kind>`, for one of its links. `<Link>` is the name of
   the link member without its prefix, as in the catalog: `Texture` for
-  `mTexture`.
+  `mTexture`. `<Glass>.uses = <Glass> ...` names the mods the glass reads,
+  and `backend.uses = <Glass> ...` those every draw is made under (below).
 - `{name}` on the left side stands for each word of the variable in turn,
   which makes one rule per word. It can stand anywhere on the left side: Var1
   has `Tringula.{lists} = draw-here`. A variable must be defined before it is
   used.
-- The right side of a rule is one kind, from the two tables below.
+- The right side of a rule is one kind, from the two tables below, or for
+  `uses` one or more glass names.
 - A value in parentheses, `(func args)`, is kept for rules that will take
   arguments. No rule takes any yet, and the loader rejects it.
 
@@ -127,6 +129,85 @@ kind, or a link kind on `.self` and the other way round, fails the load of
 the libset with an error that gives the libset, the line and its text:
 
     GledNS::RegisterRnrRules Alice/GL rules, line 3: unknown kind 'mood' in 'MCTrackRnrStyle.self': 'MCTrackRnrStyle.self = mood'
+
+## The mods a glass reads
+
+A renderer reads the active mod of a class from the driver, with
+`RnrDriver::GetRnrMod`; the GL driver's `Color`, `PointSize` and `LineWidth`
+read the `ZGlColorFader`. A `uses` rule names the mod classes the renderer of
+a glass reads:
+
+```
+ZNode.uses = ZRlNodeMarkup ZRlFont
+Text.uses  = ZRlFont ZGlColorFader
+```
+
+The renderer of a glass reads what its own `uses` names and what its
+parents' name, since the renderer of a subclass runs the calls of its
+parent's: `Text` reads the two mods of `ZNode` too. Several `uses` of one
+class add up, in one file and across the files of all libsets; they never
+conflict. Each name must be a glass of the catalog, as for the other rules,
+and a `uses` with nothing right of `=` fails the load.
+
+With `GLED_RNR_CHECK=1` the driver compares each mod read during a call of a
+program with the `uses` of the glass whose renderer runs the op, and prints an
+undeclared one once per pair of classes:
+
+    RnrDriver undeclared mod read: ZRlFont by Text 'Hello'[57]
+
+`backend.uses = <Glass> ...` names the mod classes every draw of the backend
+is made under, whatever its glass. `backend` is a reserved word in the place
+of the glass, and `uses` is the only rule it takes. GledCore's GL rules have
+
+```
+backend.uses = ZGlBlending ZGlLightModel ZGlMaterial
+```
+
+It adds up over the lines and the files of all libsets, as the `uses` of a
+glass do, and any renderer may read a class it names.
+
+The members of such a mod come in **groups**, each under an `Op` member that
+is On, Off or Nop; Nop leaves the group as the mods around it set it. For
+each class the GL driver keeps a stack of **resolved** lenses of that class:
+lenses it makes for itself, in no queen, with no group at Nop. The
+**bottom** one is read from GL when a render starts. A mod's `PreDraw` sets
+GL and pushes a copy of the top with the mod folded over it, so the innermost
+mod that sets a group wins. Its `PostDraw` pops and sets GL from the lens now
+on top; that restores the state of its class, hints included. A `Draw`
+outside a scope sets GL and folds the mod into the top. A mod therefore
+restores only the state of its own class: what a renderer changes of another
+class's state inside the mod's scope stays changed, and a renderer that
+changes GL state must restore it itself.
+
+A libset adds a class by naming it in `backend.uses` and by registering
+static functions of the class from its GL renderer, with a static
+`GLFoldRegistration<Class, Class_GL_Rnr>` object (`GLRnrDriver.h`):
+
+- `Fold(into, mod)` sets the groups of `into` that `mod` sets in GL. A group
+  whose Off only disables it keeps its values, as GL does.
+- `Copy(into, from)` copies all groups.
+- `FromGL(x, rd)` reads all groups from GL.
+- `CompareGL(x, rd, cmp)` reports where GL differs from `x`, for check mode.
+- `ToGL(x, rd)` sets every group of GL from `x`, also the values of a group
+  that is Off, which a resolved lens holds from GL. The mod's own
+  `SetupGL` sets only the groups the mod sets; the two share their GL calls.
+
+A third template argument gives the number of lenses in a stack entry, 1 by
+default. `ZGlMaterial` has 2, as GL keeps a material for the front face and
+one for the back: its `Fold`, `FromGL` and `CompareGL` take the array of the
+entry's lenses, and `Copy` and `ToGL` are called for each lens. A colour that
+colour material tracks has no value in a resolved `ZGlMaterial`: GL holds the
+current colour there, and once tracking stops, the colour of that moment. The
+check does not compare such a colour, and a pop leaves it as GL has it.
+
+The renderer's `PreDraw` and `Draw` call `GLRnrDriver::PushFold` and
+`FoldUnscoped` after setting GL, and its `PostDraw` calls `PopFold` instead
+of restoring GL itself. A mod of a subclass goes on the stack of its
+nearest parent class that has one. A class that `backend.uses` names
+without a registration is reported once and not followed. A registration
+whose class `backend.uses` does not name is reported once too, and that
+class's mods then restore nothing. With `GLED_RNR_CHECK=1` the driver
+compares the stacks with GL at each draw (`gled-build/test/README.md`).
 
 ## The flags of a ZNode
 

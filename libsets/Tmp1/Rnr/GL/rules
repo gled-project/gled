@@ -1,0 +1,5 @@
+# Render rules of Tmp1 for the GL backend.
+
+# The mod classes each renderer reads.
+TabletReader.uses = TabletRnrMod ZGlColorFader
+TabletStroke.uses = TabletRnrMod ZGlColorFader

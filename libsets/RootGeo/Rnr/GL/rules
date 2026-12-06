@@ -2,3 +2,7 @@
 
 ZGeoNode.self    = children-first
 ZGeoOvl.self     = children-first
+
+# The mod classes each renderer reads.
+ZGeoNode.uses    = ZGlColorFader
+ZGeoOvl.uses     = ZGlColorFader

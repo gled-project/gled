@@ -152,9 +152,69 @@ GLED_RNR_CHECK=1 timeout 22 gled --noprompt 'tringula.C(2,300)' \
   "$GLEDSYS/test/regress/tringula_shading.C(1,1)"
 ```
 
+Check mode also compares each read of a mod during a call of a program with
+the `uses` rules of the glass whose renderer runs the op
+(`docs/render-rules.md`) and prints
+`RnrDriver undeclared mod read: <Mod> by <Glass> '<lens>'[<id>]` once per
+pair of classes. When a driver is deleted, or at exit for one still alive
+(pupils' drivers are not deleted), it prints the reads it counted, one line
+per reader, mod class, source and the glass whose call set the default:
+
+```
+RnrDriver mod-read Text ZRlFont render-default PupilInfo 637
+```
+
+The source is `scoped` (the top of the mod's stack, pushed by a `PreDraw`),
+`render-default` (a default set earlier in the same render, by the `Draw` of a
+mod or by the pupil), `leaked-default` (a default set in an earlier render) or
+`autogen` (the default lens the driver makes when nothing set one). A `-`
+stands for a read outside the calls of a program, or for a default set
+outside them, as the pupil does before the overlay. In the last column `-`
+also stands for `scoped` and `autogen`, which have no setter.
+
+Check mode also checks the mods of the classes that `backend.uses` names
+(`docs/render-rules.md`): `ZGlBlending`, `ZGlLightModel` and `ZGlMaterial`
+for GL. The driver keeps one stack of resolved lenses per class, in every
+mode: a mod's `PreDraw` pushes a copy of the top with the mod's non-`Nop`
+groups folded over it, its `PostDraw` pops it and sets GL from the new top,
+and its `Draw`, unscoped, folds into the top. The bottom is read from GL at
+the start of each render. Before and after each draw, and after each call of
+those mods, check mode compares the tops with GL, and prints a difference
+once per mod class, group, place (`at`, `pre`, `draw`, `post`), glass and
+member:
+
+```
+RnrDriver resolved ZGlLightModel.ShadeModel differs from GL at Box 'Brick Box'[312]: ShadeModel resolved 0x1d01 GL 0x1d00
+RnrDriver resolved ZGlLightModel.ShadeModel differs from GL after RectTerrain 'Terrain'[298] draw: ShadeModel resolved 0x1d01 GL 0x1d00
+```
+
+`at` gives the state a draw is made under. `after <Glass> '<lens>'[<id>] <call>`
+gives a difference the call made: a draw, or a mod's `pre`, `draw` or `post`.
+`RnrDriver resolved bottom differs from the first render's` gives what earlier
+renders left in GL. At exit each driver prints the counts, one line per
+difference, as `RnrDriver fold-diff <Mod>.<group> <at|pre|draw|post|bottom>
+<Glass> <member> <count>`, and the calls of the mods, by where they came from,
+the depth of their stack and the number of other classes in a scope, as
+`RnrDriver fold-call <Mod> <push|draw|pop> via <op|Glass> ...`.
+In every mode the driver also warns once about a fold stack left unbalanced
+(`fold stack of <Mod> ...`), and about a class that `backend.uses` names
+without a `GLFoldRegistration`, or the reverse. `run_demos.sh` fails on
+`differs from GL`, on `fold stack of` and on `GLFoldRegistration`; the bottom
+lines are a measurement of what unscoped mods leave across renders and do
+not fail it. Picking is not checked. **`rnr_fold.C`** draws spheres under
+nested, listed and unscoped mods of the three classes, a front-and-back
+material inside a front-only one under two-sided lighting, and two blended
+ones, and turns one of its scopes so that it renders until killed:
+
+```sh
+cd $GLEDSYS/demos/GledCore
+GLED_RNR_CHECK=1 timeout 22 gled --noprompt $GLEDSYS/test/regress/rnr_fold.C
+```
+
 `run_demos.sh` counts the check-mode reports as failures, so
-`GLED_RNR_CHECK=1 demos/run_demos.sh <outdir>` checks the render programs and
-culling of every demo it runs.
+`GLED_RNR_CHECK=1 demos/run_demos.sh <outdir>` checks the render programs,
+the mod reads, the fold of the GL-state mods and the culling of every demo it
+runs.
 
 **`xr_rig.C`** checks `XrRig`, the placement of a scene in a headset's space,
 without a headset: recentering puts the ridden frame at the head, facing the

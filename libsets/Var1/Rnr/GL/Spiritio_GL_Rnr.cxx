@@ -147,6 +147,7 @@ void Spiritio_GL_Rnr::RegisterKey(Int_t k, const TString& tag)
 void Spiritio_GL_Rnr::draw_vertical_outline_value_quads
   (Float_t bar_hw, Float_t yzero, Float_t yval)
 {
+  glPushAttrib(GL_POLYGON_BIT);
   glEnable(GL_POLYGON_OFFSET_FILL);
 
   glPolygonOffset(4, 4);
@@ -171,12 +172,13 @@ void Spiritio_GL_Rnr::draw_vertical_outline_value_quads
   }
   glEnd();
 
-  glDisable(GL_POLYGON_OFFSET_FILL);
+  glPopAttrib();
 }
 
 void Spiritio_GL_Rnr::draw_horizontal_outline_value_quads
   (Float_t bar_hh, Float_t xzero, Float_t xval)
 {
+  glPushAttrib(GL_POLYGON_BIT);
   glEnable(GL_POLYGON_OFFSET_FILL);
 
   glPolygonOffset(4, 4);
@@ -201,7 +203,7 @@ void Spiritio_GL_Rnr::draw_horizontal_outline_value_quads
   }
   glEnd();
 
-  glDisable(GL_POLYGON_OFFSET_FILL);
+  glPopAttrib();
 }
 
 //------------------------------------------------------------------------------

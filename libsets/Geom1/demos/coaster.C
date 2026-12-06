@@ -315,7 +315,8 @@ namespace
   // The sun as a lamp, low in the south-west for long shadows, far enough
   // to light like a directional one; and the sky, a sphere with a gradient
   // seen from inside, within the headset's far plane of 1000 m. The sky is
-  // drawn first in the blended pass, behind everything blended.
+  // drawn first in the blended pass, behind everything blended, with depth
+  // writes.
   void coaster_sky(Coaster& C)
   {
     const Double_t m = C.m;
@@ -351,6 +352,7 @@ namespace
     CREATE_ADD_GLASS(sky_blend, ZGlBlending, mods, "SkyDomeBlend", 0);
     sky_blend->SetBlendOp(ZRnrModBase::O_On);
     sky_blend->SetRnrAlgo(ZGlBlending::RA_Ordered);
+    sky_blend->SetDepthMaskOp(ZRnrModBase::O_On);
     sky->MakeRnrModList(sky_mod);
     sky->MakeRnrModList(sky_blend);
   }
@@ -619,8 +621,8 @@ namespace
 
   // The sun's disc where the light comes from, with a glow, and the clouds.
   // The disc and the glow stand for the far sun, so they are drawn in order
-  // after the sky; the clouds follow, back to front. Light models turn depth
-  // writes back on: the cumuli keep them; the thin clouds and the sun do not.
+  // after the sky; the clouds follow, back to front. The cumuli are drawn with
+  // depth writes, the thin clouds and the sun without.
   void coaster_sun_and_clouds(Coaster& C)
   {
     const Double_t m = C.m;
@@ -636,6 +638,7 @@ namespace
     CREATE_ADD_GLASS(cumulus_blend, ZGlBlending, C.mods, "CumulusBlend", 0);
     cumulus_blend->SetBlendOp(ZRnrModBase::O_On);
     cumulus_blend->SetRnrAlgo(ZGlBlending::RA_Sorted);
+    cumulus_blend->SetDepthMaskOp(ZRnrModBase::O_On);
     CREATE_ADD_GLASS(cumulus_mod, ZGlLightModel, C.mods, "CumulusLightModel", 0);
     cumulus_mod->SetLightModelOp(ZRnrModBase::O_On);
     cumulus_mod->SetLiMoAmbient(0.55, 0.55, 0.6);

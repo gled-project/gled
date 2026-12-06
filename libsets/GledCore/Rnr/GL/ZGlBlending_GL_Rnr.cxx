@@ -4,12 +4,18 @@
 
 #include "ZGlBlending_GL_Rnr.h"
 #include "GLRnrDriver.h"
+#include <Glasses/ZGlColorFader.h>
 #include <GL/glew.h>
 
 using namespace gled;
 
 
 #define PARENT ZRnrModBase_GL_Rnr
+
+namespace
+{
+  GLFoldRegistration<ZGlBlending, ZGlBlending_GL_Rnr> s_fold_registration;
+}
 
 /**************************************************************************/
 
@@ -21,20 +27,20 @@ void ZGlBlending_GL_Rnr::_init()
 void ZGlBlending_GL_Rnr::PreDraw(RnrDriver* rd)
 {
   PARENT::PreDraw(rd);
-  glPushAttrib(GL_COLOR_BUFFER_BIT | GL_POINT_BIT |
-               GL_LINE_BIT         | GL_FOG_BIT   |
-               GL_DEPTH_BUFFER_BIT);
   SetupGL(rd);
+  rd->GL()->PushFold(this, mZGlBlending);
 }
 
 void ZGlBlending_GL_Rnr::Draw(RnrDriver* rd)
 {
   SetupGL(rd);
+  rd->GL()->FoldUnscoped(this, mZGlBlending);
 }
 
 void ZGlBlending_GL_Rnr::PostDraw(RnrDriver* rd)
 {
-  glPopAttrib();
+  // Sets GL from the resolved lens below this mod's.
+  rd->GL()->PopFold(this, mZGlBlending);
   PARENT::PostDraw(rd);
 }
 
@@ -42,19 +48,41 @@ void ZGlBlending_GL_Rnr::PostDraw(RnrDriver* rd)
 
 void ZGlBlending_GL_Rnr::SetupGL(RnrDriver* rd)
 {
-  ZGlBlending& x = *mZGlBlending;
+  if (mZGlBlending->mBlendOp != ZRnrModBase::O_Nop) rd->NoteBlending(mZGlBlending);
+  write_gl(*mZGlBlending, rd->GL(), false);
+}
 
-  switch(x.mBlendOp) {
-  case ZRnrModBase::O_On:
-    rd->NoteBlending(mZGlBlending);
+void ZGlBlending_GL_Rnr::ToGL(const ZGlBlending& x, GLRnrDriver* rd)
+{
+  write_gl(x, rd, true);
+}
+
+void ZGlBlending_GL_Rnr::write_gl(const ZGlBlending& x, GLRnrDriver* rd, bool resolved)
+{
+  auto blend = [&x]()
+  {
     glBlendFunc(x.mBSrcFac, x.mBDstFac);
     glBlendEquation(x.mBEquation);
     glBlendColor(x.mBConstCol.r(), x.mBConstCol.g(), x.mBConstCol.b(), x.mBConstCol.a());
+  };
+  auto fog = [&x]()
+  {
+    glFogi(GL_FOG_MODE, x.mFogMode);
+    glHint(GL_FOG_HINT, x.mFogHint);
+    glFogfv(GL_FOG_COLOR, x.mFogColor());
+    glFogf(GL_FOG_DENSITY, x.mFogDensity);
+    glFogf(GL_FOG_START, x.mFogBeg);
+    glFogf(GL_FOG_END, x.mFogEnd);
+  };
+
+  switch(x.mBlendOp) {
+  case ZRnrModBase::O_On:
+    blend();
     glEnable(GL_BLEND);
     break;
   case ZRnrModBase::O_Off:
-    rd->NoteBlending(mZGlBlending);
     glDisable(GL_BLEND);
+    if (resolved) blend();
     break;
   case ZRnrModBase::O_Nop:
   default:
@@ -63,14 +91,14 @@ void ZGlBlending_GL_Rnr::SetupGL(RnrDriver* rd)
 
   switch(x.mAntiAliasOp) {
   case ZRnrModBase::O_On:
-    rd->GL()->PointSize(x.mPointSize);
+    rd->PointSize(x.mPointSize);
     glHint(GL_POINT_SMOOTH_HINT, x.mPointHint);
     if(x.bPointSmooth)
       glEnable(GL_POINT_SMOOTH);
     else
       glDisable(GL_POINT_SMOOTH);
 
-    rd->GL()->LineWidth(x.mLineWidth);
+    rd->LineWidth(x.mLineWidth);
     glHint(GL_LINE_SMOOTH_HINT, x.mLineHint);
     if(x.bLineSmooth)
       glEnable(GL_LINE_SMOOTH);
@@ -88,16 +116,12 @@ void ZGlBlending_GL_Rnr::SetupGL(RnrDriver* rd)
 
   switch(x.mFogOp) {
   case ZRnrModBase::O_On:
-    glFogi(GL_FOG_MODE, x.mFogMode);
-    glHint(GL_FOG_HINT, x.mFogHint);
-    glFogfv(GL_FOG_COLOR, x.mFogColor());
-    glFogf(GL_FOG_DENSITY, x.mFogDensity);
-    glFogf(GL_FOG_START, x.mFogBeg);
-    glFogf(GL_FOG_END, x.mFogEnd);
+    fog();
     glEnable(GL_FOG);
     break;
   case ZRnrModBase::O_Off:
     glDisable(GL_FOG);
+    if (resolved) fog();
     break;
   case ZRnrModBase::O_Nop:
   default:
@@ -111,6 +135,7 @@ void ZGlBlending_GL_Rnr::SetupGL(RnrDriver* rd)
     break;
   case ZRnrModBase::O_Off:
     glDisable(GL_DEPTH_TEST);
+    if (resolved) glDepthFunc(x.mDepthFunc);
     break;
   case ZRnrModBase::O_Nop:
   default:
@@ -127,5 +152,186 @@ void ZGlBlending_GL_Rnr::SetupGL(RnrDriver* rd)
   default:
     break;
   }
+}
 
+/**************************************************************************/
+// The resolved lenses
+/**************************************************************************/
+
+void ZGlBlending_GL_Rnr::Fold(ZGlBlending& into, const ZGlBlending& mod)
+{
+  // mRnrAlgo is not GL state: it says how the blended draws are rendered. An
+  // Off that only disables leaves the values in GL, and so in the resolved lens.
+  if (mod.mBlendOp == ZRnrModBase::O_On)
+  {
+    into.mBlendOp   = ZRnrModBase::O_On;
+    into.mBSrcFac   = mod.mBSrcFac;
+    into.mBDstFac   = mod.mBDstFac;
+    into.mBEquation = mod.mBEquation;
+    into.mBConstCol = mod.mBConstCol;
+  }
+  else if (mod.mBlendOp == ZRnrModBase::O_Off)
+  {
+    into.mBlendOp = ZRnrModBase::O_Off;
+  }
+  if (mod.mAntiAliasOp == ZRnrModBase::O_On)
+  {
+    into.mAntiAliasOp = ZRnrModBase::O_On;
+    into.bPointSmooth = mod.bPointSmooth;
+    into.mPointSize   = mod.mPointSize;
+    into.mPointHint   = mod.mPointHint;
+    into.bLineSmooth  = mod.bLineSmooth;
+    into.mLineWidth   = mod.mLineWidth;
+    into.mLineHint    = mod.mLineHint;
+  }
+  else if (mod.mAntiAliasOp == ZRnrModBase::O_Off)
+  {
+    // Off turns smoothing off and keeps the sizes and hints.
+    into.bPointSmooth = into.bLineSmooth = false;
+  }
+  if (mod.mFogOp == ZRnrModBase::O_On)
+  {
+    into.mFogOp      = ZRnrModBase::O_On;
+    into.mFogMode    = mod.mFogMode;
+    into.mFogHint    = mod.mFogHint;
+    into.mFogColor   = mod.mFogColor;
+    into.mFogDensity = mod.mFogDensity;
+    into.mFogBeg     = mod.mFogBeg;
+    into.mFogEnd     = mod.mFogEnd;
+  }
+  else if (mod.mFogOp == ZRnrModBase::O_Off)
+  {
+    into.mFogOp = ZRnrModBase::O_Off;
+  }
+  if (mod.mDepthOp == ZRnrModBase::O_On)
+  {
+    into.mDepthOp   = ZRnrModBase::O_On;
+    into.mDepthFunc = mod.mDepthFunc;
+  }
+  else if (mod.mDepthOp == ZRnrModBase::O_Off)
+  {
+    into.mDepthOp = ZRnrModBase::O_Off;
+  }
+  if (mod.mDepthMaskOp != ZRnrModBase::O_Nop)
+  {
+    into.mDepthMaskOp = mod.mDepthMaskOp;
+  }
+}
+
+void ZGlBlending_GL_Rnr::Copy(ZGlBlending& into, const ZGlBlending& from)
+{
+  into.mBlendOp     = from.mBlendOp;
+  into.mBSrcFac     = from.mBSrcFac;
+  into.mBDstFac     = from.mBDstFac;
+  into.mBEquation   = from.mBEquation;
+  into.mBConstCol   = from.mBConstCol;
+  into.mAntiAliasOp = from.mAntiAliasOp;
+  into.bPointSmooth = from.bPointSmooth;
+  into.mPointSize   = from.mPointSize;
+  into.mPointHint   = from.mPointHint;
+  into.bLineSmooth  = from.bLineSmooth;
+  into.mLineWidth   = from.mLineWidth;
+  into.mLineHint    = from.mLineHint;
+  into.mFogOp       = from.mFogOp;
+  into.mFogMode     = from.mFogMode;
+  into.mFogHint     = from.mFogHint;
+  into.mFogColor    = from.mFogColor;
+  into.mFogDensity  = from.mFogDensity;
+  into.mFogBeg      = from.mFogBeg;
+  into.mFogEnd      = from.mFogEnd;
+  into.mDepthOp     = from.mDepthOp;
+  into.mDepthFunc   = from.mDepthFunc;
+  into.mDepthMaskOp = from.mDepthMaskOp;
+}
+
+void ZGlBlending_GL_Rnr::FromGL(ZGlBlending& x, GLRnrDriver* rd)
+{
+  GLfloat   f[4];
+  GLint     i;
+  GLboolean b;
+  const ZGlColorFader &fader = rd->PeekColorFader();
+
+  x.mBlendOp = glIsEnabled(GL_BLEND) ? ZRnrModBase::O_On : ZRnrModBase::O_Off;
+  glGetIntegerv(GL_BLEND_SRC_RGB, &i);      x.mBSrcFac   = i;
+  glGetIntegerv(GL_BLEND_DST_RGB, &i);      x.mBDstFac   = i;
+  glGetIntegerv(GL_BLEND_EQUATION_RGB, &i); x.mBEquation = i;
+  glGetFloatv(GL_BLEND_COLOR, f);
+  x.mBConstCol.rgba(f[0], f[1], f[2], f[3]);
+
+  // write_gl scales the sizes by the fader; a resolved lens holds them unscaled.
+  x.mAntiAliasOp = ZRnrModBase::O_On;
+  x.bPointSmooth = glIsEnabled(GL_POINT_SMOOTH);
+  glGetFloatv(GL_POINT_SIZE, f);           x.mPointSize = f[0] / fader.GetPointSizeFac();
+  glGetIntegerv(GL_POINT_SMOOTH_HINT, &i); x.mPointHint = i;
+  x.bLineSmooth  = glIsEnabled(GL_LINE_SMOOTH);
+  glGetFloatv(GL_LINE_WIDTH, f);           x.mLineWidth = f[0] / fader.GetLineWidthFac();
+  glGetIntegerv(GL_LINE_SMOOTH_HINT, &i);  x.mLineHint  = i;
+
+  x.mFogOp = glIsEnabled(GL_FOG) ? ZRnrModBase::O_On : ZRnrModBase::O_Off;
+  glGetIntegerv(GL_FOG_MODE, &i); x.mFogMode = i;
+  glGetIntegerv(GL_FOG_HINT, &i); x.mFogHint = i;
+  glGetFloatv(GL_FOG_COLOR, f);
+  x.mFogColor.rgba(f[0], f[1], f[2], f[3]);
+  glGetFloatv(GL_FOG_DENSITY, f); x.mFogDensity = f[0];
+  glGetFloatv(GL_FOG_START, f);   x.mFogBeg     = f[0];
+  glGetFloatv(GL_FOG_END, f);     x.mFogEnd     = f[0];
+
+  x.mDepthOp = glIsEnabled(GL_DEPTH_TEST) ? ZRnrModBase::O_On : ZRnrModBase::O_Off;
+  glGetIntegerv(GL_DEPTH_FUNC, &i); x.mDepthFunc = i;
+
+  glGetBooleanv(GL_DEPTH_WRITEMASK, &b);
+  x.mDepthMaskOp = b ? ZRnrModBase::O_On : ZRnrModBase::O_Off;
+}
+
+void ZGlBlending_GL_Rnr::CompareGL(const ZGlBlending& x, GLRnrDriver* rd, GLFoldDiffs& c)
+{
+  GLfloat   f[4];
+  GLint     i;
+  GLboolean b;
+
+  c.Op("Blend", "BlendOp", x.mBlendOp, glIsEnabled(GL_BLEND));
+  if (x.mBlendOp == ZRnrModBase::O_On)
+  {
+    glGetIntegerv(GL_BLEND_SRC_RGB, &i);        c.Enum("Blend", "BSrcFac", x.mBSrcFac, i);
+    glGetIntegerv(GL_BLEND_SRC_ALPHA, &i);      c.Enum("Blend", "BSrcFac[alpha]", x.mBSrcFac, i);
+    glGetIntegerv(GL_BLEND_DST_RGB, &i);        c.Enum("Blend", "BDstFac", x.mBDstFac, i);
+    glGetIntegerv(GL_BLEND_DST_ALPHA, &i);      c.Enum("Blend", "BDstFac[alpha]", x.mBDstFac, i);
+    glGetIntegerv(GL_BLEND_EQUATION_RGB, &i);   c.Enum("Blend", "BEquation", x.mBEquation, i);
+    glGetIntegerv(GL_BLEND_EQUATION_ALPHA, &i); c.Enum("Blend", "BEquation[alpha]", x.mBEquation, i);
+    glGetFloatv(GL_BLEND_COLOR, f);             c.Floats("Blend", "BConstCol", x.mBConstCol(), f, 4);
+  }
+
+  c.MustBeOn("AntiAlias", "AntiAliasOp", x.mAntiAliasOp);
+  c.Flag("AntiAlias", "PointSmooth", x.bPointSmooth, glIsEnabled(GL_POINT_SMOOTH));
+  c.Flag("AntiAlias", "LineSmooth", x.bLineSmooth, glIsEnabled(GL_LINE_SMOOTH));
+  if (x.mAntiAliasOp == ZRnrModBase::O_On)
+  {
+    const ZGlColorFader &fader = rd->PeekColorFader();
+    const Float_t ps = x.mPointSize * fader.GetPointSizeFac();
+    const Float_t lw = x.mLineWidth * fader.GetLineWidthFac();
+    glGetFloatv(GL_POINT_SIZE, f);           c.Floats("AntiAlias", "PointSize", &ps, f, 1);
+    glGetIntegerv(GL_POINT_SMOOTH_HINT, &i); c.Enum("AntiAlias", "PointHint", x.mPointHint, i);
+    glGetFloatv(GL_LINE_WIDTH, f);           c.Floats("AntiAlias", "LineWidth", &lw, f, 1);
+    glGetIntegerv(GL_LINE_SMOOTH_HINT, &i);  c.Enum("AntiAlias", "LineHint", x.mLineHint, i);
+  }
+
+  c.Op("Fog", "FogOp", x.mFogOp, glIsEnabled(GL_FOG));
+  if (x.mFogOp == ZRnrModBase::O_On)
+  {
+    glGetIntegerv(GL_FOG_MODE, &i); c.Enum("Fog", "FogMode", x.mFogMode, i);
+    glGetIntegerv(GL_FOG_HINT, &i); c.Enum("Fog", "FogHint", x.mFogHint, i);
+    glGetFloatv(GL_FOG_COLOR, f);   c.Floats("Fog", "FogColor", x.mFogColor(), f, 4);
+    glGetFloatv(GL_FOG_DENSITY, f); c.Floats("Fog", "FogDensity", &x.mFogDensity, f, 1);
+    glGetFloatv(GL_FOG_START, f);   c.Floats("Fog", "FogBeg", &x.mFogBeg, f, 1);
+    glGetFloatv(GL_FOG_END, f);     c.Floats("Fog", "FogEnd", &x.mFogEnd, f, 1);
+  }
+
+  c.Op("Depth", "DepthOp", x.mDepthOp, glIsEnabled(GL_DEPTH_TEST));
+  if (x.mDepthOp == ZRnrModBase::O_On)
+  {
+    glGetIntegerv(GL_DEPTH_FUNC, &i); c.Enum("Depth", "DepthFunc", x.mDepthFunc, i);
+  }
+
+  glGetBooleanv(GL_DEPTH_WRITEMASK, &b);
+  c.Op("DepthMask", "DepthMaskOp", x.mDepthMaskOp, b);
 }

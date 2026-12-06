@@ -28,14 +28,22 @@ void ZRnrModList_GL_Rnr::PreDraw(RnrDriver* rd)
   PARENT::PreDraw(rd);
   OS::lpZGlassImg_t* imgs = fImg->GetElementImgs();
   for(OS::lpZGlassImg_i img=imgs->begin(); img!=imgs->end(); ++img)
-    rd->GetRnr(*img)->PreDraw(rd);
+  {
+    A_Rnr *rnr = rd->GetRnr(*img);
+    RnrDriver::OpRnrHolder _op(rd, rnr);
+    rnr->PreDraw(rd);
+  }
 }
 
 void ZRnrModList_GL_Rnr::PostDraw(RnrDriver* rd)
 {
   OS::lpZGlassImg_t* imgs = fImg->GetElementImgs();
   for(OS::lpZGlassImg_ri img=imgs->rbegin(); img!=imgs->rend(); ++img)
-    rd->GetRnr(*img)->PostDraw(rd);
+  {
+    A_Rnr *rnr = rd->GetRnr(*img);
+    RnrDriver::OpRnrHolder _op(rd, rnr);
+    rnr->PostDraw(rd);
+  }
   PARENT::PostDraw(rd);
 }
 

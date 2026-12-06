@@ -10,9 +10,15 @@
 
 namespace gled {
 
+class GLRnrDriver;
+class GLFoldDiffs;
+
 class ZGlBlending_GL_Rnr : public ZRnrModBase_GL_Rnr {
 private:
   void _init();
+
+  // The GL calls of SetupGL and ToGL.
+  static void write_gl(const ZGlBlending& x, GLRnrDriver* rd, bool resolved);
 
 protected:
   ZGlBlending*  mZGlBlending;
@@ -25,6 +31,14 @@ public:
   virtual void PostDraw(RnrDriver* rd);
 
   void SetupGL(RnrDriver* rd);
+
+  // The resolved lenses the GL driver keeps (docs/render-rules.md). ToGL also sets the values
+  // of an Off group: a resolved lens holds them as GL had them.
+  static void Fold(ZGlBlending& into, const ZGlBlending& mod);
+  static void Copy(ZGlBlending& into, const ZGlBlending& from);
+  static void FromGL(ZGlBlending& x, GLRnrDriver* rd);
+  static void CompareGL(const ZGlBlending& x, GLRnrDriver* rd, GLFoldDiffs& c);
+  static void ToGL(const ZGlBlending& x, GLRnrDriver* rd);
 
 }; // endclass ZGlBlending_GL_Rnr
 

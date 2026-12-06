@@ -21,11 +21,12 @@ Says where the draws under a blending go:
   a sky dome, a distant sun, flat panels in the scene.
 
 The innermost `ZGlBlending` whose `BlendOp` is not Nop decides. Held-back
-draws are made with depth writes off, unless one of their mods turns them
-on: a `ZGlLightModel` with its shade-model op on does, so set
-`DepthMaskOp` Off on the blending if needed. They start from the GL state at
-the start of the scene, with the scene's lamps on, so give them their own
-mods rather than relying on state left by other parts of the scene.
+draws are made with depth writes off, unless the innermost blending among
+their mods whose `DepthMaskOp` is not Nop has it On, as the coaster's sky and
+cumuli do; `ZGlBlending` is the only mod that sets the depth mask. They start
+from the GL state at the start of the scene, with the scene's lamps on, so
+give them their own mods rather than relying on state left by other parts of
+the scene.
 
 Draws are always made in place in picking, in display lists, in the
 pupil's overlay, under a `ZGlPerspective` or a `ZRlNameStack`, and for

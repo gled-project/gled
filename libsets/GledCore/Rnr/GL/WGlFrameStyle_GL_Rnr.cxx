@@ -163,7 +163,7 @@ void WGlFrameStyle_GL_Rnr::FullRender(FTFont *txf, const TString& label,
 {
   WGlFrameStyle& FS = *mWGlFrameStyle;
 
-  glPushAttrib(GL_COLOR_BUFFER_BIT);
+  glPushAttrib(GL_COLOR_BUFFER_BIT | GL_POLYGON_BIT);
   glEnable(GL_BLEND);
   glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
 
@@ -197,7 +197,7 @@ void WGlFrameStyle_GL_Rnr::FullSymbolRender(FTFont *txf, const TString& label,
 {
   WGlFrameStyle& FS = *mWGlFrameStyle;
 
-  glPushAttrib(GL_COLOR_BUFFER_BIT);
+  glPushAttrib(GL_COLOR_BUFFER_BIT | GL_POLYGON_BIT);
   glEnable(GL_BLEND);
   glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
 

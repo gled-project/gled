@@ -10,9 +10,16 @@
 
 namespace gled {
 
+class GLRnrDriver;
+class GLFoldDiffs;
+
 class ZGlMaterial_GL_Rnr : public ZRnrModBase_GL_Rnr {
 private:
   void _init();
+
+  // The GL calls of SetupGL and ToGL.
+  static void write_gl(const ZGlMaterial& x, GLRnrDriver* rd, bool resolved);
+  static void clear_tracked(ZGlMaterial& x);
 
 protected:
   ZGlMaterial*  mZGlMaterial;
@@ -24,7 +31,16 @@ public:
   virtual void Draw(RnrDriver* rd);
   virtual void PostDraw(RnrDriver* rd);
 
-  void SetupGL();
+  void SetupGL(RnrDriver* rd);
+
+  // The resolved lenses the GL driver keeps (docs/render-rules.md). ToGL also sets the values
+  // of an Off group: a resolved lens holds them as GL had them.
+  static void Copy(ZGlMaterial& into, const ZGlMaterial& from);
+  static void ToGL(const ZGlMaterial& x, GLRnrDriver* rd);
+  // An entry is two lenses, x[0] with the front face and x[1] with the back; both hold the mode.
+  static void Fold(ZGlMaterial* const* into, const ZGlMaterial& mod);
+  static void FromGL(ZGlMaterial* const* x, GLRnrDriver* rd);
+  static void CompareGL(const ZGlMaterial* const* x, GLRnrDriver* rd, GLFoldDiffs& c);
 
 }; // endclass ZGlMaterial_GL_Rnr
 

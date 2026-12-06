@@ -13,6 +13,8 @@
 
 #include <deque>
 #include <list>
+#include <map>
+#include <set>
 #include <stack>
 #include <string>
 #include <unordered_set>
@@ -62,14 +64,18 @@ protected:
   Float_t         mFarClip;      // X{gs}
 
   //----------------------------------------------------------------
-  // RnrMod Stack
+  // RnrMod stack: gives a renderer the innermost mod of a class, as pushed (GetRnrMod).
+  // The GL driver's FoldStack, beside it, gives the backend what the mods in scope amount to.
 
   struct RMStack
   {
     RnrMod*             m_def;
     RnrMod*             m_def_autogen;
     std::stack<RnrMod*> m_stack;
-    RMStack() : m_def(0), m_def_autogen(0) {}
+    // Check mode: the render that set m_def, and the glass whose op set it.
+    UInt_t              m_def_render;
+    GledNS::ClassInfo*  m_def_setter;
+    RMStack() : m_def(0), m_def_autogen(0), m_def_render(0), m_def_setter(0) {}
 
     RnrMod* get_active()
     {
@@ -87,6 +93,26 @@ protected:
   hRMStack_i  mRMI;
   FID_t       mRMFid;
   bool       find_rnrmod(FID_t fid);
+
+  A_Rnr      *mOpRnr; // The renderer whose op runs, 0 outside the ops.
+
+  // Check mode: each mod read is checked against the uses rules of the reader's
+  // glass and counted by reader, mod, source and the glass that set the default.
+  enum ModSource_e { MS_Scoped, MS_RenderDefault, MS_LeakedDefault, MS_Autogen };
+  struct ModRead
+  {
+    GledNS::ClassInfo *fReader, *fMod;
+    ModSource_e        fSource;
+    GledNS::ClassInfo *fSetter;
+    auto operator<=>(const ModRead&) const = default;
+  };
+
+  std::map<ModRead, ULong64_t>                                mModReads;
+  std::set<std::pair<GledNS::ClassInfo*, GledNS::ClassInfo*>> mUndeclared;
+
+  void         check_rnrmod_read(FID_t fid, const RMStack& s);
+  virtual void print_rnrmod_reads();
+  static void  print_rnrmod_reads_at_exit();
 
   //----------------------------------------------------------------
   // Local renderer stash
@@ -119,6 +145,8 @@ protected:
 
   virtual void check_entry_frame(A_Rnr* rnr) {}
   virtual void check_deferred_frame(A_Rnr* rnr) {}
+  // Check mode: the backend's state against the mods in scope, before and after a draw.
+  virtual void check_fold(A_Rnr* rnr, bool after) {}
 
   //----------------------------------------------------------------
   // Frame trace, written when GLED_RNR_TRACE gives a file prefix.
@@ -212,6 +240,17 @@ public:
   { return img->fDefRnr ? img->fDefRnr : AssertDefRnr(img); }
 
   virtual void Render(A_Rnr* img);
+
+  // For a renderer that calls PreDraw, Draw or PostDraw of another itself, outside the program:
+  // the mod reads and folds of that call are then attributed to the called renderer.
+  class OpRnrHolder
+  {
+    RnrDriver *fRD;
+    A_Rnr     *fOld;
+  public:
+    OpRnrHolder(RnrDriver* rd, A_Rnr* rnr) : fRD(rd), fOld(rd->mOpRnr) { rd->mOpRnr = rnr; }
+    ~OpRnrHolder() { fRD->mOpRnr = fOld; }
+  };
 
   void SetFrustum(const ZTrans& clip_from_global);
   bool IsVisible(const Float_t* ctr_ext);

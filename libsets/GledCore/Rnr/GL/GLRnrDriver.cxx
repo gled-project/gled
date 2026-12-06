@@ -8,6 +8,8 @@
 
 #include "GLRnrDriver.h"
 #include <RnrBase/Fl_Event_Enums.h>
+#include <RnrBase/RnrRules.h>
+#include <Glasses/ZGlBlending.h>
 #include <Glasses/ZGlColorFader.h>
 
 #include <TMath.h>
@@ -15,6 +17,7 @@
 #include <algorithm>
 #include <bit>
 #include <cstdlib>
+#include <mutex>
 #include <vector>
 
 using namespace gled;
@@ -38,6 +41,11 @@ GLRnrDriver::GLRnrDriver(Eye* e, const TString& r) : RnrDriver(e, r)
 
   bBaseState = bBasePushed = false; mBaseAttribDepth = 0;
 
+  bFoldActive = bFoldCheck = bFoldSetUp = bFoldInReplay = false;
+  mFoldNUses      = 0;
+  mReplayBlending = 0;
+  mFoldDrawChecks = mFoldCallChecks = 0;
+
   mMaxLamps = 8;
   mLamps = new A_Rnr* [mMaxLamps];
 
@@ -58,6 +66,16 @@ GLRnrDriver::GLRnrDriver(Eye* e, const TString& r) : RnrDriver(e, r)
 
 GLRnrDriver::~GLRnrDriver()
 {
+  // ~RnrDriver prints the mod reads, but its virtual call does not reach print_fold.
+  if (bCheckPrograms) print_fold();
+  for (FoldStack &f : mFold)
+  {
+    for (ZGlass *g : f.fEntries)     delete g;
+    for (ZGlass *g : f.fBase)        delete g;
+    for (ZGlass *g : f.fFirstBottom) delete g;
+  }
+  delete mReplayBlending;
+
   delete [] mLamps;
   delete [] mClipPlanes;
 
@@ -130,11 +148,22 @@ void GLRnrDriver::BeginRender()
     glGetIntegerv(GL_ATTRIB_STACK_DEPTH, &mBaseAttribDepth);
     glPushAttrib(GL_ALL_ATTRIB_BITS);
   }
+
+  bFoldActive = true;
+  bFoldCheck  = bCheckPrograms && ! bInPicking;
+  fold_begin();
 }
 
 
 void GLRnrDriver::EndRender()
 {
+  if (bFoldCheck)
+  {
+    for (FoldStack &f : mFold)
+      if (f.fTop != 0)
+        fold_warn(TString::Format("GLRnrDriver::EndRender fold stack of %s not empty at the end of a render.",
+                                  f.fCI->fName.Data()));
+  }
   pop_to_base();
   if (mBlendedCount > 0) bBaseState = true;
   for(int l=0; l<mMaxLamps; ++l) {
@@ -151,6 +180,7 @@ void GLRnrDriver::EndRender()
   }
 
   RnrDriver::EndRender();
+  bFoldActive = bFoldCheck = false;
 
   if (bCheckPrograms)
   {
@@ -267,8 +297,11 @@ void GLRnrDriver::pop_to_base()
 
   GLint d;
   glGetIntegerv(GL_ATTRIB_STACK_DEPTH, &d);
-  // A scene that threw may have unwound the stack below the push already.
+  // A scene that threw may have unwound below the push; UnwindFolds has then set GL to the bottoms.
+  // The pop returns GL to the state at BeginRender, so the bottoms go back to fBase too.
+  const bool popped = d > mBaseAttribDepth;
   for ( ; d > mBaseAttribDepth; --d) glPopAttrib();
+  if (popped && bFoldActive) fold_reset_to_base();
 
   glMatrixMode(GL_MODELVIEW);
   glPushMatrix();
@@ -312,23 +345,26 @@ void GLRnrDriver::draw_blended(UInt_t ob, UInt_t oe)
   if ((Int_t) mBlendedPMS.size() < nm + 1) mBlendedPMS.resize(nm + 1);
   ++mReplayCount;
 
-  // The entries live in mBlendedPMS; pop them also when a renderer throws.
+  // The entries live in mBlendedPMS; pop them, and clear the op renderer, also
+  // when a renderer throws.
   struct PMGuard
   {
     GLRnrDriver *fRD;
     Int_t        fSize;
-    ~PMGuard() { while (fRD->SizePM() > fSize) fRD->PopPM(); }
+    ~PMGuard() { while (fRD->SizePM() > fSize) fRD->PopPM(); fRD->mOpRnr = 0; fRD->bFoldInReplay = false; }
   } _pm_guard { this, SizePM() };
 
   glPushAttrib(GL_ALL_ATTRIB_BITS);
   glDepthMask(GL_FALSE);
   glEnable(GL_NORMALIZE);
+  if (bFoldActive) fold_replay_begin();
 
   for (Int_t k = 0; k < nm; ++k)
   {
     const BlendedMod &m = mBlendedMods[first.fModBeg + k];
     push_blended_frame(mBlendedPMS[k], m.fNode, m.fGCS);
     if (mTraceFile) trace_op(m.fRnr, m.fKind == RnrOp::K_PreDraw ? "blended-pre" : "blended-mod");
+    mOpRnr = m.fRnr;
     GLensReadHolder _lck(m.fRnr->fImg->fLens);
     if (m.fKind == RnrOp::K_PreDraw) m.fRnr->PreDraw(this);
     else                             m.fRnr->Draw(this);
@@ -338,8 +374,11 @@ void GLRnrDriver::draw_blended(UInt_t ob, UInt_t oe)
     const BlendedItem &it = mBlended[mBlendedOrder[o]];
     push_blended_frame(mBlendedPMS[nm], it.fNode, it.fGCS);
     if (mTraceFile) trace_op(it.fRnr, "blended-draw");
+    mOpRnr = it.fRnr;
     GLensReadHolder _lck(it.fRnr->fImg->fLens);
+    if (bCheckPrograms) check_fold(it.fRnr, false);
     it.fRnr->Draw(this);
+    if (bCheckPrograms) check_fold(it.fRnr, true);
     PopPM();
   }
   for (Int_t k = nm - 1; k >= 0; --k)
@@ -349,6 +388,7 @@ void GLRnrDriver::draw_blended(UInt_t ob, UInt_t oe)
     {
       glLoadMatrixd((mViewAtBegin * m.fGCS).Array());
       if (mTraceFile) trace_op(m.fRnr, "blended-post");
+      mOpRnr = m.fRnr;
       GLensReadHolder _lck(m.fRnr->fImg->fLens);
       m.fRnr->PostDraw(this);
     }
@@ -356,7 +396,334 @@ void GLRnrDriver::draw_blended(UInt_t ob, UInt_t oe)
   }
 
   glPopAttrib();
+  if (bFoldActive) fold_replay_end();
 }
+
+/**************************************************************************/
+// The resolved lenses of the mods of backend.uses, kept beside GL and equal to
+// it at every draw; check mode verifies that
+/**************************************************************************/
+
+namespace
+{
+  // Indexed by FoldWhen_e.
+  const char* const s_fold_when[] = { "at", "pre", "draw", "post" };
+
+  void construct_lenses(std::vector<ZGlass*>& v, GledNS::ClassInfo* ci, Int_t n)
+  {
+    for (Int_t i = 0; i < n; ++i) v.push_back(GledNS::ConstructLens(ci->fFid));
+  }
+
+  typedef std::vector<std::pair<FID_t, GLFoldFuncs>> vFoldReg_t;
+
+  // RegisterFold runs at the load of a renderer library while a driver may set up its stacks.
+  std::mutex& fold_registry_mutex() { static std::mutex m; return m; }
+  vFoldReg_t& fold_registry()       { static vFoldReg_t r; return r; }
+
+  vFoldReg_t fold_registry_copy()
+  {
+    std::lock_guard<std::mutex> lock(fold_registry_mutex());
+    return fold_registry();
+  }
+}
+
+void GLRnrDriver::RegisterFold(FID_t fid, const GLFoldFuncs& f)
+{
+  std::lock_guard<std::mutex> lock(fold_registry_mutex());
+  fold_registry().emplace_back(fid, f);
+}
+
+void GLRnrDriver::fold_setup()
+{
+  // Again when a libset loaded later adds to backend.uses; stacks are kept.
+  static std::set<GledNS::ClassInfo*> s_warned;
+  bFoldSetUp = true;
+  RnrRules *rules = RnrRules::Find(mRnrName);
+  if ( ! rules) return;
+  const std::vector<GledNS::ClassInfo*> uses = rules->GetBackendUses();
+  const vFoldReg_t                      reg  = fold_registry_copy();
+  mFoldNUses = uses.size();
+  for (GledNS::ClassInfo *ci : uses)
+  {
+    if (std::any_of(mFold.begin(), mFold.end(), [ci](const FoldStack& f) { return f.fCI == ci; }))
+      continue;
+    auto r = std::find_if(reg.begin(), reg.end(), [ci](const std::pair<FID_t, GLFoldFuncs>& p)
+                          { return p.first == ci->fFid; });
+    if (r == reg.end())
+    {
+      if (s_warned.insert(ci).second)
+        printf("GLRnrDriver::fold_setup %s is in backend.uses but its GL renderer has no GLFoldRegistration; "
+               "its mods are not folded.\n", ci->fName.Data());
+      continue;
+    }
+    FoldStack f { ci, r->second, {}, {}, {}, {}, 0 };
+    construct_lenses(f.fEntries, ci, f.fFuncs.fNLenses);
+    f.fPushers.push_back(0);
+    construct_lenses(f.fBase, ci, f.fFuncs.fNLenses);
+    mFold.push_back(f);
+    if (ci == ZGlBlending::GlassInfo())
+    {
+      // draw_blended turns depth writes off.
+      mReplayBlending = new ZGlBlending;
+      mReplayBlending->SetDepthMaskOp(ZRnrModBase::O_Off);
+    }
+  }
+  for (auto &[fid, f] : reg)
+  {
+    GledNS::ClassInfo *ci = GledNS::FindClassInfo(fid);
+    if (ci && std::find(uses.begin(), uses.end(), ci) == uses.end() && s_warned.insert(ci).second)
+      printf("GLRnrDriver::fold_setup %s has a GLFoldRegistration but no rules file names it in backend.uses; "
+             "its mods restore nothing.\n", ci->fName.Data());
+  }
+}
+
+void GLRnrDriver::fold_check_bottom()
+{
+  // What earlier renders left in GL: the first render's bottom against GL now.
+  GLFoldDiffs c;
+  for (Int_t k = 0; k < (Int_t) mFold.size(); ++k)
+  {
+    FoldStack &f = mFold[k];
+    if (f.fFirstBottom.empty())
+    {
+      construct_lenses(f.fFirstBottom, f.fCI, f.fFuncs.fNLenses);
+      f.fFuncs.fCopy(f.fFirstBottom.data(), f.entry(0));
+      continue;
+    }
+    c.fStack = k;
+    f.fFuncs.fCompareGL(f.fFirstBottom.data(), this, c);
+  }
+  for (const GLFoldDiffs::Diff &d : c.fDiffs)
+  {
+    const char *mod = mFold[d.fStack].fCI->fName.Data();
+    if (++mFoldDiffs[TString::Format("%s.%s bottom - %s", mod, d.fGroup, d.fMember)] == 1)
+      printf("RnrDriver resolved bottom differs from the first render's: %s.%s: %s first %s now %s\n",
+             mod, d.fGroup, d.fMember, d.fResolved.Data(), d.fGL.Data());
+  }
+}
+
+void GLRnrDriver::fold_begin()
+{
+  // The bottom is the GL state now, after the pupil's set-up.
+  if ( ! bFoldSetUp)
+  {
+    fold_setup();
+  }
+  else if (RnrRules *rules = RnrRules::Find(mRnrName))
+  {
+    if (rules->GetNBackendUses() != mFoldNUses) fold_setup();
+  }
+  // FromGL reads every group with glGet, each render and in every mode.
+  for (FoldStack &f : mFold)
+  {
+    f.fTop = 0;
+    f.fFuncs.fFromGL(f.entry(0), this);
+    f.fFuncs.fCopy(f.fBase.data(), f.entry(0));
+  }
+  if (bFoldCheck)
+  {
+    fold_check_bottom();
+    mFoldPrevDiffs.clear();
+  }
+  bFoldInReplay = false;
+}
+
+GLRnrDriver::FoldStack* GLRnrDriver::find_fold_stack(GledNS::ClassInfo* ci)
+{
+  // The stack of the nearest class up the parent chain: a subclass of a mod shares its parent's.
+  for ( ; ci != 0; ci = ci->GetParentCI())
+    for (FoldStack &f : mFold)
+      if (f.fCI == ci) return &f;
+  return 0;
+}
+
+bool GLRnrDriver::is_fold_class(A_Rnr* rnr)
+{
+  // The mods of backend.uses check after their own calls.
+  return find_fold_stack(rnr->fImg->GetCI()) != 0;
+}
+
+void GLRnrDriver::fold_warn(const TString& msg)
+{
+  if (mFoldWarned.insert(msg).second) printf("%s\n", msg.Data());
+}
+
+namespace
+{
+  const char* glass_name(A_Rnr* r) { return r && r->fImg ? r->fImg->GetCI()->fName.Data() : "-"; }
+  TString     lens_id   (A_Rnr* r) { return r && r->fImg ? r->fImg->fLens->Identify() : TString("-"); }
+}
+
+void GLRnrDriver::fold_note_call(FoldStack& s, const char* call, A_Rnr* rnr)
+{
+  Int_t others = 0;
+  for (FoldStack &f : mFold)
+    if (&f != &s && f.fTop > 0) ++others;
+  // 'op' also for a ZRnrModList's elements (OpRnrHolder); a glass only when a renderer calls a mod itself.
+  const char *via = mOpRnr == rnr ? "op" : glass_name(mOpRnr);
+  ++mFoldCalls[TString::Format("%s %s via %s%s depth %d others %d", s.fCI->fName.Data(), call,
+                               bFoldInReplay ? "replay-" : "", via, s.fTop, others)];
+}
+
+void GLRnrDriver::fold_compare(A_Rnr* rnr, FoldWhen_e when)
+{
+  // At a draw every difference counts; after a call only those the call made.
+  GLFoldDiffs c;
+  for (Int_t k = 0; k < (Int_t) mFold.size(); ++k)
+  {
+    FoldStack &f = mFold[k];
+    c.fStack = k;
+    f.fFuncs.fCompareGL(f.entry(f.fTop), this, c);
+  }
+  if (when == FW_AtDraw) ++mFoldDrawChecks;
+  else                   ++mFoldCallChecks;
+
+  for (const GLFoldDiffs::Diff &d : c.fDiffs)
+  {
+    if (when != FW_AtDraw &&
+        std::any_of(mFoldPrevDiffs.begin(), mFoldPrevDiffs.end(), [&](const GLFoldDiffs::Diff& p)
+                    { return p.fStack == d.fStack && p.fGroup == d.fGroup && p.fMember == d.fMember &&
+                             p.fResolved == d.fResolved && p.fGL == d.fGL; }))
+      continue;
+    const char *mod   = mFold[d.fStack].fCI->fName.Data();
+    const char *glass = glass_name(rnr);
+    const TString key = TString::Format("%s.%s %s %s %s", mod, d.fGroup, s_fold_when[when], glass, d.fMember);
+    if (++mFoldDiffs[key] > 1) continue;
+    const TString lens = lens_id(rnr);
+    if (when == FW_AtDraw)
+      printf("RnrDriver resolved %s.%s differs from GL at %s %s: %s resolved %s GL %s\n",
+             mod, d.fGroup, glass, lens.Data(), d.fMember, d.fResolved.Data(), d.fGL.Data());
+    else
+      printf("RnrDriver resolved %s.%s differs from GL after %s %s %s: %s resolved %s GL %s\n",
+             mod, d.fGroup, glass, lens.Data(), s_fold_when[when], d.fMember, d.fResolved.Data(), d.fGL.Data());
+  }
+  mFoldPrevDiffs.swap(c.fDiffs);
+}
+
+void GLRnrDriver::check_fold(A_Rnr* rnr, bool after)
+{
+  if (bFoldCheck && ! is_fold_class(rnr)) fold_compare(rnr, after ? FW_AfterDraw : FW_AtDraw);
+}
+
+void GLRnrDriver::PushFold(A_Rnr* rnr, ZGlass* mod)
+{
+  FoldStack *s = bFoldActive ? find_fold_stack(mod->VGlassInfo()) : 0;
+  if ( ! s) return;
+  if (bFoldCheck) fold_note_call(*s, "push", rnr);
+  if (++s->fTop == (Int_t) s->fPushers.size())
+  {
+    construct_lenses(s->fEntries, s->fCI, s->fFuncs.fNLenses);
+    s->fPushers.push_back(0);
+  }
+  ZGlass **e = s->entry(s->fTop);
+  s->fFuncs.fCopy(e, s->entry(s->fTop - 1));
+  s->fFuncs.fFold(e, mod);
+  s->fPushers[s->fTop] = mod;
+  if (bFoldCheck) fold_compare(rnr, FW_AfterPre);
+}
+
+void GLRnrDriver::FoldUnscoped(A_Rnr* rnr, ZGlass* mod)
+{
+  FoldStack *s = bFoldActive ? find_fold_stack(mod->VGlassInfo()) : 0;
+  if ( ! s) return;
+  if (bFoldCheck) fold_note_call(*s, "draw", rnr);
+  s->fFuncs.fFold(s->entry(s->fTop), mod);
+  if (bFoldCheck) fold_compare(rnr, FW_AfterDraw);
+}
+
+void GLRnrDriver::PopFold(A_Rnr* rnr, ZGlass* mod)
+{
+  FoldStack *s = bFoldActive ? find_fold_stack(mod->VGlassInfo()) : 0;
+  if ( ! s) return;
+  if (bFoldCheck) fold_note_call(*s, "pop", rnr);
+  if (s->fTop == 0)
+  {
+    fold_warn(TString::Format("GLRnrDriver::PopFold fold stack of %s empty at the pop of %s.",
+                              s->fCI->fName.Data(), mod->Identify().Data()));
+    return;
+  }
+  // Crossed pairs (pre A, pre B, post A) pop the top anyway, as glPopAttrib did.
+  if (s->fPushers[s->fTop] != mod)
+  {
+    fold_warn(TString::Format("GLRnrDriver::PopFold fold stack of %s: the pop of %s does not match its push.",
+                              s->fCI->fName.Data(), mod->Identify().Data()));
+  }
+  --s->fTop;
+  s->fFuncs.fToGL(s->entry(s->fTop), this);
+  if (bFoldCheck) fold_compare(rnr, FW_AfterPost);
+}
+
+void GLRnrDriver::UnwindFolds()
+{
+  if ( ! bFoldActive) return;
+  bFoldInReplay = false;
+  for (FoldStack &f : mFold)
+  {
+    f.fTop = 0;
+    f.fFuncs.fToGL(f.entry(0), this);
+  }
+}
+
+void GLRnrDriver::fold_reset_to_base()
+{
+  for (FoldStack &f : mFold)
+  {
+    f.fTop = 0;
+    f.fFuncs.fCopy(f.entry(0), f.fBase.data());
+  }
+}
+
+void GLRnrDriver::fold_replay_begin()
+{
+  // An entry over the state at the flush, on every stack, with the replay's depth writes off.
+  bFoldInReplay = true;
+  for (FoldStack &f : mFold)
+  {
+    if (++f.fTop == (Int_t) f.fPushers.size())
+    {
+      construct_lenses(f.fEntries, f.fCI, f.fFuncs.fNLenses);
+      f.fPushers.push_back(0);
+    }
+    f.fFuncs.fCopy(f.entry(f.fTop), f.entry(f.fTop - 1));
+    f.fPushers[f.fTop] = 0;
+    if (f.fCI == ZGlBlending::GlassInfo()) f.fFuncs.fFold(f.entry(f.fTop), mReplayBlending);
+  }
+}
+
+void GLRnrDriver::fold_replay_end()
+{
+  bFoldInReplay = false;
+  for (FoldStack &f : mFold)
+  {
+    if (f.fTop == 0 || f.fPushers[f.fTop] != 0)
+    {
+      fold_warn(TString::Format("GLRnrDriver::fold_replay_end fold stack of %s unbalanced in a replay.",
+                                f.fCI->fName.Data()));
+      continue;
+    }
+    --f.fTop;
+  }
+}
+
+void GLRnrDriver::print_rnrmod_reads()
+{
+  RnrDriver::print_rnrmod_reads();
+  print_fold();
+}
+
+void GLRnrDriver::print_fold()
+{
+  printf("RnrDriver fold checks in %u renders: %llu at draws, %llu after calls; differences: mod.group, "
+         "at a draw, after a call or at the bottom, glass, member, count.\n", mRnrCount,
+         (unsigned long long) mFoldDrawChecks, (unsigned long long) mFoldCallChecks);
+  for (auto &[k, n] : mFoldDiffs)
+    printf("RnrDriver fold-diff %s %llu\n", k.Data(), (unsigned long long) n);
+  printf("RnrDriver fold calls: mod, call, via, depth of its stack, other classes in a scope, count.\n");
+  for (auto &[k, n] : mFoldCalls)
+    printf("RnrDriver fold-call %s %llu\n", k.Data(), (unsigned long long) n);
+}
+
+/**************************************************************************/
 
 bool GLRnrDriver::modelview_is_pm_stack()
 {
@@ -553,6 +920,11 @@ void GLRnrDriver::ReturnClipPlane(Int_t clip)
 /**************************************************************************/
 // Color, PointSize and LineWidth scaling
 /**************************************************************************/
+
+void GLRnrDriver::check_fader_read()
+{
+  check_rnrmod_read(ZGlColorFader::FID(), *mFaderStack);
+}
 
 Float_t GLRnrDriver::Color(Float_t r, Float_t g, Float_t b, Float_t a)
 {
