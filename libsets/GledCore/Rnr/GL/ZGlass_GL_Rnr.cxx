@@ -96,13 +96,14 @@ void ZGlass_GL_Rnr::Draw(RnrDriver* rd)
       else
       {
         glrd->SetInDLRebuild(true);
-        // Compared with GL_COMPILE and then glCallList() but there was
-        // no difference. 24.2.07, gl-version ATI 2.0.6234
-        glNewList(mDispList, GL_COMPILE_AND_EXECUTE);
+        // Not GL_COMPILE_AND_EXECUTE: Mesa 26.2 compiles but does not execute the state calls
+        // that follow a large draw in such a list.
+        glNewList(mDispList, GL_COMPILE);
         Render(rd);
         glEndList();
         glrd->SetInDLRebuild(false);
         bRebuildDL = false;
+        glCallList(mDispList);
       }
     }
     else
