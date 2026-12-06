@@ -530,11 +530,21 @@ void GThread::TheSignalHandler(GSignal* sig)
   if (self == 0)
   {
     // Not one of our threads: one started from the ROOT app thread inherits
-    // its open signals, eg civetweb under --root-web. Pass asynchronous ones on to it.
-    const int s = sig->fSysSignal;
-    if (sForeignSignalSink && s != SIGILL && s != SIGSEGV && s != SIGBUS && s != SIGFPE)
+    // its open signals, eg civetweb under --root-web. Pass all but faults on to it.
+    const int  s     = sig->fSysSignal;
+    // si_code <= 0 is a sent signal (SI_USER, SI_TKILL, SI_QUEUE), not one raised by an instruction.
+    const bool fault = (s == SIGILL || s == SIGSEGV || s == SIGBUS || s == SIGFPE) && sig->fSigInfo->si_code > 0;
+    if (sForeignSignalSink && ! fault)
     {
       pthread_kill(sForeignSignalSink->mId, s);
+      return;
+    }
+    if (fault)
+    {
+      // A fault re-runs its instruction when the handler returns: let the default action end it.
+      fprintf(stderr, "%sfault signal %d in a foreign (non-GThread) thread, restoring the default action.\n",
+              _eh.Data(), s);
+      signal(s, SIG_DFL);
       return;
     }
     fprintf(stderr, "%ssignal %d in a foreign (non-GThread) thread, ignoring.\n",
