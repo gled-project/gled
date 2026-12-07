@@ -32,6 +32,41 @@ and then exited. That is not enough on its own: timeout also returns 124 when
 gled aborts while shutting down after the SIGTERM. Check the output too
 (`run_demos.sh` does), and `coredumpctl list`.
 
+A test can also end by itself. A macro returns when it has set up its
+timers, so it has to tell gled when its work is done:
+
+- `Gled::AddCoreTask(name)` when it starts work that goes on after the macro
+  has returned;
+- `Gled::CoreTaskFinished(name, status)` when that work is done. The status
+  is Unix style, 0 for success.
+
+Each call prints one message with the name and the number of open core
+tasks. A finish without a start makes the number negative, which shows a
+mismatch.
+
+Three options make gled act on it:
+
+- `--auto-exit`: gled exits when all core tasks have finished. Its exit
+  status is that of the first task that failed, else 0. If no macro starts a
+  core task, gled keeps running. `Gled::EnableAutoExit()` does the same from
+  a macro.
+- `--auto-exit-ttl-min <s>`: gled does not exit before `<s>` seconds. It
+  implies `--auto-exit`. A run without core tasks exits at `<s>`.
+- `--auto-exit-ttl-max <s>`: gled exits after `<s>` seconds at the latest,
+  also when core tasks are still running; the exit status is then 124. It
+  can be used without `--auto-exit`.
+
+Both times count from the moment the command-line macros have returned.
+`<s>` is in seconds: `20`, `2.5` or `20s`. A script whose stdin is not a
+terminal needs `--noprompt` as well. The messages go to Gled's log, which
+`--log +` sends to stdout:
+
+```sh
+cd $GLEDSYS/demos/GledCore
+gled --noprompt --auto-exit $GLEDSYS/test/regress/shader_rnr_mod.C; echo $?
+gled --noprompt --auto-exit-ttl-max 5 hello_gled.C
+```
+
 ## regress/
 
 **`dictsig.pl`** prints, from the generated rootcling sources, every
@@ -228,13 +263,14 @@ faces under two-sided lighting and fog. It dumps each scene drawn by `gluSphere`
 buffers with fixed function, and through the shader, and prints for each pair
 the largest difference in a channel and the share of pixels with a channel
 more than 2 levels apart. A pair passes with at most 0.05%. It must print
-`shader_rnr_mod: all passed`; given an existing directory, it keeps the images
-there:
+`shader_rnr_mod: all passed`; under `--auto-exit` it then ends by itself, with
+status 1 when a comparison failed. Given an existing directory, it keeps the
+images there:
 
 ```sh
 cd $GLEDSYS/demos/GledCore
-GLED_RNR_CHECK=1 timeout 30 gled --noprompt $GLEDSYS/test/regress/shader_rnr_mod.C
-timeout 30 gled --noprompt "$GLEDSYS/test/regress/shader_rnr_mod.C(\"/tmp/shots\")"
+GLED_RNR_CHECK=1 gled --noprompt --auto-exit $GLEDSYS/test/regress/shader_rnr_mod.C
+gled --noprompt --auto-exit "$GLEDSYS/test/regress/shader_rnr_mod.C(\"/tmp/shots\")"
 ```
 
 `GLED_RNR_SHADER=1` to `5` loads Tmp1 at start-up and sends every `Sphere`
@@ -273,13 +309,14 @@ at each switch, and the resident memory of the process at both, and it sets
 render time every 100 renders, or every 10 from 5000 spheres. Compare the
 means between the switch lines and leave out the first after each switch,
 which mixes two paths. `secs` defaults to 8 and one more per thousand spheres,
-and must allow a few stats lines per path. On llvmpipe a render of 32768
+and must allow a few stats lines per path. Under `--auto-exit` the macro ends
+after the last path. On llvmpipe a render of 32768
 spheres takes 5 to 17 s: there set `GLED_RNR_STATS=1` and pass 100 as `secs`:
 
 ```sh
 cd $GLEDSYS/demos/GledCore
-timeout 75 gled --noprompt "$GLEDSYS/test/regress/shader_rnr_speed.C(500, 20)"
-GLED_RNR_STATS=1 timeout 750 gled --noprompt "$GLEDSYS/test/regress/shader_rnr_speed.C(32768, 20, 100)"
+gled --noprompt --auto-exit "$GLEDSYS/test/regress/shader_rnr_speed.C(500, 20)"
+GLED_RNR_STATS=1 gled --noprompt --auto-exit "$GLEDSYS/test/regress/shader_rnr_speed.C(32768, 20, 100)"
 ```
 
 **`xr_rig.C`** checks `XrRig`, the placement of a scene in a headset's space,

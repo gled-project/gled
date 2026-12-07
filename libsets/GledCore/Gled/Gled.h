@@ -168,6 +168,12 @@ public:
   static Gled* theOne;
   static Int_t GetExitStatus();
 
+  // Core tasks: work that outlives the macro that starts it, as a timer. With auto-exit on gled exits when
+  // they have all finished (usage text, --auto-exit).
+  static void AddCoreTask(const char* name);
+  static void CoreTaskFinished(const char* name, Int_t status=0);
+  static void EnableAutoExit();
+
 #include "Gled.h7"
   ClassDef(Gled, 0);
 }; // endclass Gled

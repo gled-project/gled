@@ -58,6 +58,8 @@ void shader_rnr_speed_tick()
   else if (k == ss_n_paths)
   {
     printf("shader_rnr_speed: done; compare the 'GLRnrDriver stats' means of the six parts.\n");
+    // The test's core task ends here; --auto-exit then exits.
+    Gled::CoreTaskFinished("shader_rnr_speed.C");
   }
   ++k;
 }
@@ -69,6 +71,7 @@ void shader_rnr_speed(int n = 500, int lod = 20, int secs = 0, bool away = false
   // The demo queen holds 256 k lenses, unless the spheres need more.
   ASSERT_MACRO(sun_demos, std::max(256 * 1024, n + 1024));
   Gled::theOne->AssertLibSet("Tmp1");
+  Gled::AddCoreTask("shader_rnr_speed.C");
   // The driver reads these when the pupil is made; a value set by the user is kept. A render of many
   // thousand spheres can take seconds, so the stats come every 10 renders.
   if ( ! gSystem->Getenv("GLED_RNR_STATS"))      gSystem->Setenv("GLED_RNR_STATS", n >= 5000 ? "10" : "100");

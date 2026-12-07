@@ -272,7 +272,8 @@ namespace
     return n;
   }
 
-  void sm_analyse()
+  // Returns the number of failed comparisons.
+  int sm_analyse()
   {
     // Per pair the largest difference in a channel, and the share of pixels with one over the tolerance.
     const int    tol       = 2;
@@ -313,6 +314,7 @@ namespace
       }
     }
     printf("shader_rnr_mod: %s\n", failed ? "FAILED" : "all passed");
+    return failed;
   }
 }
 
@@ -360,7 +362,8 @@ void shader_rnr_mod_tick()
   }
   else if (i == 14)
   {
-    sm_analyse();
+    // The test's core task ends here, with status 1 when a comparison failed; --auto-exit then exits.
+    Gled::CoreTaskFinished("shader_rnr_mod.C", sm_analyse() > 0 ? 1 : 0);
   }
 }
 
@@ -368,6 +371,7 @@ void shader_rnr_mod(const char* keep_dir = 0)
 {
   ASSERT_MACRO(sun_demos);
   Gled::theOne->AssertLibSet("Tmp1");
+  Gled::AddCoreTask("shader_rnr_mod.C");
 
   Scene *sc = new Scene("ShaderRnrMod");
   g_queen->CheckIn(sc);

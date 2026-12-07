@@ -18,6 +18,7 @@
 
 #include <TSystem.h>
 #include <TSysEvtHandler.h>
+#include <TTimer.h>
 #include <TROOT.h>
 #include <TInterpreter.h>
 #include <TRint.h>
@@ -51,9 +52,195 @@ extern void *GledCore_GLED_init;
 Gled* Gled::theOne      = 0;
 int   Gled::sExitStatus = 0;
 
+// Core tasks and auto-exit: one process has one Gled, so the state is local to this file.
+namespace
+{
+  GMutex   sCoreTaskMutex;
+  Int_t    sCoreTaskRefCount   = 0;     // Started minus finished core tasks; negative after unmatched finishes.
+  Int_t    sCoreTaskStatus     = 0;     // The first non-zero status a finished core task reported.
+  Bool_t   sCoreTaskStarted    = false; // Whether any core task was ever started.
+  Bool_t   sAutoExitOn         = false;
+  Bool_t   sAutoExitArmed      = false; // Time 0: the command-line macros have returned.
+  Bool_t   sAutoExitMinReached = false;
+  Bool_t   sAutoExitDone       = false;
+  Double_t sAutoExitTtlMin     = -1;    // Earliest and latest exit in seconds from time 0, -1 when not given.
+  Double_t sAutoExitTtlMax     = -1;
+
+  bool   auto_exit_due_l();
+  void   arm_auto_exit();
+  void*  auto_exit_ttl_tl(void*);
+  double parse_seconds(const TString& opt, const TString& arg);
+}
+
 int Gled::GetExitStatus()
 {
   return sExitStatus;
+}
+
+//==============================================================================
+
+void Gled::AddCoreTask(const char* name)
+{
+  Int_t count;
+  {
+    GMutexHolder lck(sCoreTaskMutex);
+    count = ++sCoreTaskRefCount;
+    sCoreTaskStarted = true;
+  }
+  ISmess(TString::Format("Gled core task started: '%s'; count %d.", name, count));
+}
+
+void Gled::CoreTaskFinished(const char* name, Int_t status)
+{
+  Int_t count, exit_status;
+  bool  exit_now;
+  {
+    GMutexHolder lck(sCoreTaskMutex);
+    if (sCoreTaskStatus == 0) sCoreTaskStatus = status;
+    count       = --sCoreTaskRefCount;
+    exit_status = sCoreTaskStatus;
+    exit_now    = auto_exit_due_l();
+  }
+  ISmess(TString::Format("Gled core task finished: '%s', status %d; count %d.", name, status, count));
+  if (exit_now)
+  {
+    ISmess(TString::Format("Gled auto-exit: core-task count %d, exit status %d.", count, exit_status));
+    theOne->Exit(exit_status);
+  }
+}
+
+namespace
+{
+
+// The rule, with the lock held: from the earliest exit time on, no task open, and a task ever started or an
+// earliest exit time given; only once. The latest exit time is auto_exit_ttl_tl's.
+bool auto_exit_due_l()
+{
+  if ( ! sAutoExitOn || ! sAutoExitArmed || ! sAutoExitMinReached || sCoreTaskRefCount > 0 || sAutoExitDone ||
+       ! (sCoreTaskStarted || sAutoExitTtlMin >= 0))
+    return false;
+  sAutoExitDone = true;
+  return true;
+}
+
+// Time 0, once the command-line macros have returned: auto-exit may fire from now on, and the times start.
+void arm_auto_exit()
+{
+  Int_t count, exit_status;
+  bool  exit_now, no_task;
+  {
+    GMutexHolder lck(sCoreTaskMutex);
+    sAutoExitArmed      = true;
+    sAutoExitMinReached = sAutoExitTtlMin <= 0;
+    count       = sCoreTaskRefCount;
+    exit_status = sCoreTaskStatus;
+    exit_now    = auto_exit_due_l();
+    no_task     = sAutoExitOn && ! sCoreTaskStarted;
+  }
+  if (sAutoExitTtlMin > 0 || sAutoExitTtlMax >= 0)
+  {
+    GThread *thr = new GThread("Gled-AutoExitTtl", (GThread_foo) auto_exit_ttl_tl, (void*) 0, true);
+    thr->Spawn();
+  }
+  if (no_task && ! exit_now)
+  {
+    if (sAutoExitTtlMin >= 0)
+    {
+      ISmess(TString::Format("Gled auto-exit: the macros started no core task; without one gled exits at the earliest "
+                             "exit time, %g s.", sAutoExitTtlMin));
+    }
+    else if (sAutoExitTtlMax >= 0)
+    {
+      ISmess(TString::Format("Gled auto-exit: the macros started no core task; without one gled exits only at the "
+                             "latest exit time, %g s.", sAutoExitTtlMax));
+    }
+    else
+    {
+      ISwarn("Gled auto-exit: the macros started no core task; without one gled will not exit by itself.");
+    }
+  }
+  if (exit_now)
+  {
+    ISmess(TString::Format("Gled auto-exit: core-task count %d, exit status %d.", count, exit_status));
+    Gled::theOne->Exit(exit_status);
+  }
+}
+
+// The earliest exit time lets the rule fire; at the latest gled exits whatever runs, with 124 if core tasks are open.
+void* auto_exit_ttl_tl(void*)
+{
+  // One thread for both times, counted from now, time 0: the earliest exit time, if given, then the latest.
+  const GTime t0 = GTime::Now();
+  GCondition  cond;
+  for (int stage = 0; stage < 2; ++stage)
+  {
+    const bool   at_max = stage == 1;
+    const double ttl    = at_max ? sAutoExitTtlMax : sAutoExitTtlMin;
+    if (at_max ? ttl < 0 : ttl <= 0) continue;
+
+    const GTime end = t0 + GTime(ttl);
+    cond.Lock();
+    while (GTime::Now() < end) cond.TimedWaitUntil(end);
+    cond.Unlock();
+
+    Int_t count, exit_status;
+    bool  exit_now;
+    {
+      GMutexHolder lck(sCoreTaskMutex);
+      if (sAutoExitDone) return 0;
+      count = sCoreTaskRefCount;
+      if (at_max)
+      {
+        if (count > 0 && sCoreTaskStatus == 0) sCoreTaskStatus = 124;
+        sAutoExitDone = true;
+        exit_now      = true;
+      }
+      else
+      {
+        sAutoExitMinReached = true;
+        exit_now = auto_exit_due_l();
+      }
+      exit_status = sCoreTaskStatus;
+    }
+    if (at_max && count > 0)
+    {
+      ISwarn(TString::Format("Gled auto-exit: the latest exit time, %g s, is reached with %d core task%s open; "
+                             "exit status %d.", ttl, count, count == 1 ? "" : "s", exit_status));
+    }
+    else
+    {
+      const TString st = exit_now ? TString::Format(", exit status %d", exit_status) : TString();
+      ISmess(TString::Format("Gled auto-exit: the %s exit time, %g s, is reached; core-task count %d%s.",
+                             at_max ? "latest" : "earliest", ttl, count, st.Data()));
+    }
+    if (exit_now)
+    {
+      Gled::theOne->Exit(exit_status);
+      return 0;
+    }
+  }
+  return 0;
+}
+
+// Seconds with an optional fraction and an optional trailing s: 20, 2.5 or 20s.
+double parse_seconds(const TString& opt, const TString& arg)
+{
+  char *end;
+  const double t = strtod(arg, &end);
+  if (end == arg.Data() || (*end != 0 && strcmp(end, "s") != 0) || ! (t >= 0))
+  {
+    std::cerr << "Error: " << opt << " takes seconds, as 20, 2.5 or 20s; got '" << arg << "'.\n";
+    exit(1);
+  }
+  return t;
+}
+
+} // end anonymous namespace
+
+void Gled::EnableAutoExit()
+{
+  GMutexHolder lck(sCoreTaskMutex);
+  sAutoExitOn = true;
 }
 
 /**************************************************************************/
@@ -207,6 +394,20 @@ void Gled::ParseArguments(Bool_t allow_daemon)
              "                      on, chrome, firefox, server:<port>, ... (def: off;\n"
              "                      a web display starts an http server thread)\n"
              "  --noprompt          no ROOT prompt (runs TApplication insted of TRint)\n"
+             "  --auto-exit         exit when the core tasks started by the macros have all\n"
+             "                      finished (Gled::AddCoreTask, CoreTaskFinished). The exit\n"
+             "                      status is that of the first task that failed, else 0.\n"
+             "                      Without a core task gled keeps running.\n"
+             "  --auto-exit-ttl-min <s>\n"
+             "                      do not exit before <s> seconds; implies --auto-exit.\n"
+             "                      A run without core tasks exits at <s>.\n"
+             "  --auto-exit-ttl-max <s>\n"
+             "                      exit after <s> seconds at the latest, also when core\n"
+             "                      tasks are still running; the exit status is then 124.\n"
+             "                      Can be used without --auto-exit.\n"
+             "                      Both times count from the moment the command-line macros\n"
+             "                      have returned; <s> is in seconds: 20, 2.5 or 20s.\n"
+             "                      In a script, give --noprompt as well.\n"
              "%s"                   // daemon_help
              "  --pidfile   <file>  write PID into given file\n"
              "  --s[ssize]  <num>   specify size of sun-space (can be eg. 2e20)\n"
@@ -283,6 +484,19 @@ void Gled::ParseArguments(Bool_t allow_daemon)
     else if (*i == "--noprompt")
     {
       bHasPrompt = false;
+      mArgs.erase(start, ++i);
+    }
+    else if (*i == "--auto-exit")
+    {
+      EnableAutoExit();
+      mArgs.erase(start, ++i);
+    }
+    else if (*i == "--auto-exit-ttl-min" || *i == "--auto-exit-ttl-max")
+    {
+      const bool is_min = *i == "--auto-exit-ttl-min";
+      next_arg_or_die(mArgs, i);
+      (is_min ? sAutoExitTtlMin : sAutoExitTtlMax) = parse_seconds(is_min ? "--auto-exit-ttl-min" : "--auto-exit-ttl-max", *i);
+      if (is_min) EnableAutoExit();
       mArgs.erase(start, ++i);
     }
     else if (*i == "--logflush")
@@ -495,6 +709,13 @@ void Gled::ParseArguments(Bool_t allow_daemon)
     {
       ++i;
     }
+  }
+
+  if (sAutoExitTtlMin >= 0 && sAutoExitTtlMax >= 0 && sAutoExitTtlMin > sAutoExitTtlMax)
+  {
+    std::cerr << "Error: --auto-exit-ttl-min (" << sAutoExitTtlMin << " s) is later than --auto-exit-ttl-max ("
+              << sAutoExitTtlMax << " s).\n";
+    exit(1);
   }
 
   if (mLibDir.IsNull() || mDataDir.IsNull())
@@ -1131,7 +1352,10 @@ void Gled::Run()
 
 void Gled::Exit(Int_t status)
 {
-  sExitStatus = status;
+  {
+    GMutexHolder lck(sCoreTaskMutex);
+    sExitStatus = sCoreTaskStatus != 0 ? sCoreTaskStatus : status;
+  }
   static GMutex exit_moo;
   {
     GMutexHolder lck(exit_moo);
@@ -1374,6 +1598,20 @@ namespace
     }
   };
 
+  // Arms auto-exit from within TApplication::Run(), where an exit it starts finds the event loop.
+  class GAutoExitArmer : public TTimer
+  {
+  public:
+    GAutoExitArmer() : TTimer(0, kTRUE) { TurnOn(); }
+
+    Bool_t Notify() override
+    {
+      TurnOff();
+      arm_auto_exit();
+      return kTRUE;
+    }
+  };
+
   class GTerminateHandler : public TSignalHandler
   {
   public:
@@ -1567,6 +1805,7 @@ void* Gled::RootApp_runner_tl(void*)
     GThread::UnblockSignal(GThread::SigINT);
   }
 
+  new GAutoExitArmer;
   Gled::theOne->bRootAppRunning = true;
   Gled::theOne->mRootApp->TApplication::Run(true);
   Gled::theOne->bRootAppRunning = false;
