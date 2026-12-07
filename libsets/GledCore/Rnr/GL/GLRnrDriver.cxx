@@ -15,6 +15,7 @@
 #include <TMath.h>
 
 #include <algorithm>
+#include <atomic>
 #include <bit>
 #include <cstdlib>
 #include <mutex>
@@ -108,15 +109,14 @@ void GLRnrDriver::BeginRender()
   if (mStatsEvery > 0) mStatsStart.SetNow();
 
   {
-    ZTrans proj;
-    glGetDoublev(GL_PROJECTION_MATRIX, proj.Array());
+    glGetDoublev(GL_PROJECTION_MATRIX, mProjAtBegin.Array());
     glGetDoublev(GL_MODELVIEW_MATRIX,  mViewAtBegin.Array());
-    SetFrustum(proj * mViewAtBegin);
+    SetFrustum(mProjAtBegin * mViewAtBegin);
 
     // The eye at the origin of eye coordinates, or along +z for orthographic.
     ZTrans inv(mViewAtBegin);
     inv.Invert();
-    bool   ortho = proj.CM(3,2) == 0;
+    bool   ortho = mProjAtBegin.CM(3,2) == 0;
     Double_t e[4];
     for (int i = 0; i < 3; ++i)
       e[i] = ortho ? inv.CM(i,2) : inv.CM(i,3);
@@ -664,6 +664,12 @@ void GLRnrDriver::UnwindFolds()
   }
 }
 
+ZGlass* const* GLRnrDriver::FoldTop(GledNS::ClassInfo* ci)
+{
+  FoldStack *s = bFoldActive ? find_fold_stack(ci) : 0;
+  return s ? s->entry(s->fTop) : 0;
+}
+
 void GLRnrDriver::fold_reset_to_base()
 {
   for (FoldStack &f : mFold)
@@ -721,6 +727,33 @@ void GLRnrDriver::print_fold()
   printf("RnrDriver fold calls: mod, call, via, depth of its stack, other classes in a scope, count.\n");
   for (auto &[k, n] : mFoldCalls)
     printf("RnrDriver fold-call %s %llu\n", k.Data(), (unsigned long long) n);
+}
+
+/**************************************************************************/
+// A mod class whose renderer draws items in their place
+/**************************************************************************/
+
+namespace
+{
+  struct ItemDrawerReg
+  {
+    FID_t          fFid;
+    GLItemDrawer* (*fCast)(A_Rnr*);
+  };
+  // Set at the load of a renderer library while a driver may render.
+  std::atomic<const ItemDrawerReg*> s_item_drawer { 0 };
+}
+
+void GLRnrDriver::RegisterItemDrawer(FID_t fid, GLItemDrawer* (*cast)(A_Rnr*))
+{
+  s_item_drawer.store(new ItemDrawerReg { fid, cast }, std::memory_order_release);
+}
+
+bool GLRnrDriver::DrawByShader(A_Rnr* item)
+{
+  const ItemDrawerReg *r = s_item_drawer.load(std::memory_order_acquire);
+  if ( ! r || bInPicking || bInDLRebuild) return false;
+  return r->fCast(GetRnrMod(r->fFid)->fRnr)->DrawItem(this, item);
 }
 
 /**************************************************************************/

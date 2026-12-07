@@ -19,4 +19,6 @@ TabletReader     64     Glasses/TabletReader     .
 TabletStroke     65     Glasses/TabletStroke     .
 TabletStrokeList 66     Glasses/TabletStrokeList
 TabletRnrMod     67     Glasses/TabletRnrMod     .
+
+ShaderRnrMod     68     Glasses/ShaderRnrMod     .
  

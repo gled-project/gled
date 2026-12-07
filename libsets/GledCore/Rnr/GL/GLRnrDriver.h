@@ -20,6 +20,15 @@ namespace gled {
 class ZGlColorFader;
 class GLRnrDriver;
 
+// Implemented by the renderer of a mod class that can draw an item in place of the item's own GL
+// calls; registered with GLItemDrawerRegistration. False leaves the draw to the item's renderer.
+class GLItemDrawer
+{
+public:
+  virtual ~GLItemDrawer() {}
+  virtual bool DrawItem(GLRnrDriver* rd, A_Rnr* item) = 0;
+};
+
 // The functions by which the GL driver keeps the resolved lenses of a mod class
 // of backend.uses; the class's renderer registers them (GLFoldRegistration).
 struct GLFoldFuncs
@@ -165,6 +174,7 @@ public:
   void ReleaseFixedMouseRay() { bFixedMouseRay = false; }
 
   ZTrans        mViewAtBegin;
+  ZTrans        mProjAtBegin;
 
   // Render times, printed every mStatsEvery renders when GLED_RNR_STATS gives it.
   Int_t         mStatsEvery, mStatsN;
@@ -229,6 +239,13 @@ public:
   void PopFold(A_Rnr* rnr, ZGlass* mod);
   // After an exception in a render: each stack back to its bottom, in GL too.
   void UnwindFolds();
+  // The resolved lenses on top of the stack of the class, fNLenses of them; 0 outside a render.
+  ZGlass* const* FoldTop(GledNS::ClassInfo* ci);
+
+  // One mod class at most. DrawByShader lets its active mod draw the item, and returns false when
+  // none is registered, in picking and inside a display-list compile.
+  static void RegisterItemDrawer(FID_t fid, GLItemDrawer* (*cast)(A_Rnr*));
+  bool DrawByShader(A_Rnr* item);
 
 #include "GLRnrDriver.h7"
 }; // endclass GLRnrDriver
@@ -268,6 +285,14 @@ struct GLFoldRegistration
   }
   static void to_gl(ZGlass* const* x, GLRnrDriver* rd)
   { for (int i = 0; i < N; ++i) R::ToGL(static_cast<const G&>(*x[i]), rd); }
+};
+
+// A static object of this in a mod renderer's source registers its class as the item drawer.
+template<class G, class R>
+struct GLItemDrawerRegistration
+{
+  GLItemDrawerRegistration()
+  { GLRnrDriver::RegisterItemDrawer(G::FID(), [](A_Rnr* r) -> GLItemDrawer* { return static_cast<R*>(r); }); }
 };
 
 } // endnamespace gled

@@ -748,6 +748,9 @@ void Gled::ProcessCmdLineMacros()
     SpawnSunOrSaturn();
   }
 
+  // Provisional: Tmp1's ShaderRnrMod then draws every Sphere (test/README.md).
+  if (gSystem->Getenv("GLED_RNR_SHADER")) AssertLibSet("Tmp1");
+
   try
   {
     GThread::OwnerChanger _chown(mSaturnInfo);

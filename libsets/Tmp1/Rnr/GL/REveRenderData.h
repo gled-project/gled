@@ -1,0 +1,218 @@
+// @(#)root/eve7:$Id$
+// Authors: Matevz Tadel & Alja Mrak-Tadel: 2006, 2007, 2018
+
+/*************************************************************************
+ * Copyright (C) 1995-2019, Rene Brun and Fons Rademakers.               *
+ * All rights reserved.                                                  *
+ *                                                                       *
+ * For the licensing terms see $ROOTSYS/LICENSE.                         *
+ * For the list of contributors see $ROOTSYS/README/CREDITS.             *
+ *************************************************************************/
+// Copied from ROOT 8eb33269931, graf3d/eve7, without the JSON and blob writers (WriteJson, GetBinarySize, Write).
+
+#ifndef Tmp1_REveRenderData_H
+#define Tmp1_REveRenderData_H
+
+#include <RtypesCore.h>
+
+#include <cstddef>
+#include <cstring>
+#include <deque>
+#include <span>
+#include <string>
+#include <string_view>
+#include <type_traits>
+#include <utility>
+#include <vector>
+
+namespace gled {
+
+////////////////////////////////////////////////////////////////////////////////
+/// Render data of an element: a client maker name and a list of tagged
+/// entries, each a typed array with metadata saying what the client does with
+/// it.
+////////////////////////////////////////////////////////////////////////////////
+
+class REveRenderData {
+public:
+   // clang-format off
+   enum class EType : UChar_t { kF32, kU32, kI32, kU16, kI16, kU8, kI8 };
+   enum class ERole : UChar_t { kVertex, kInstance, kIndex, kData };
+   /// The primitive an entry is drawn as, a hint: the client's maker decides.
+   enum class EPrim : UChar_t { kNone, kPoints, kLines, kLineStrip, kLineLoop, kTriangles };
+   enum class ETexFormat : UChar_t { kNone, kR32F, kRGBA32F, kRGBA16F, kR32UI, kRGBA32I, kRGBA8, kR8 };
+   // clang-format on
+
+   static constexpr int kAlign = 16;
+
+   static int SizeOf(EType t);
+   static const char *Name(EType t);
+   static const char *Name(ERole r);
+   static const char *Name(EPrim p);
+   static const char *Name(ETexFormat f);
+   static int TexelComps(ETexFormat f);
+   static size_t Aligned(size_t n) { return (n + kAlign - 1) / kAlign * kAlign; }
+
+   /// The EType of a C++ element type; the typed accessors check against it.
+   template <typename T>
+   static constexpr EType TypeOf()
+   {
+      // clang-format off
+      if constexpr      (std::is_same_v<T, Float_t>)  return EType::kF32;
+      else if constexpr (std::is_same_v<T, UInt_t>)   return EType::kU32;
+      else if constexpr (std::is_same_v<T, Int_t>)    return EType::kI32;
+      else if constexpr (std::is_same_v<T, UShort_t>) return EType::kU16;
+      else if constexpr (std::is_same_v<T, Short_t>)  return EType::kI16;
+      else if constexpr (std::is_same_v<T, UChar_t>)  return EType::kU8;
+      else if constexpr (std::is_same_v<T, Char_t>)   return EType::kI8;
+      else {
+         static_assert(sizeof(T) == 0, "REveRenderData: no entry type for this C++ type");
+         return EType::kF32;
+      }
+      // clang-format on
+   }
+
+   class Entry {
+      friend class REveRenderData;
+
+      std::string fTag;
+      std::vector<std::byte> fData;
+      size_t fNElements{0}; ///< elements pushed; fData can be longer after AsTexture() pads it
+      std::vector<std::pair<UInt_t, UInt_t>> fRanges;
+      /// Elements per item: 3 for xyz, 1 for an index, 4 for RGBA; Count() is NElements() / fItemSize.
+      int fItemSize{1};
+      int fTexW{0}, fTexH{0};
+      EType fType{EType::kF32};
+      ERole fRole{ERole::kVertex};
+      EPrim fPrim{EPrim::kNone};
+      ETexFormat fTexFormat{ETexFormat::kNone};
+
+      void CheckType(EType t) const;
+      void CheckAppend() const;
+      std::byte *Grow(size_t n_bytes);
+
+   public:
+      Entry() = default;
+      Entry(std::string_view tag, EType type, int item_size) : fTag(tag), fItemSize(item_size), fType(type) {}
+
+      Entry &Role(ERole r)
+      {
+         fRole = r;
+         return *this;
+      }
+      Entry &Prim(EPrim p)
+      {
+         fPrim = p;
+         return *this;
+      }
+      Entry &Reserve(size_t n_items);
+      Entry &Range(UInt_t start, UInt_t count);
+
+      /// Append one element; T must be the entry's type.
+      template <typename T, typename = std::enable_if_t<std::is_arithmetic_v<T>>>
+      Entry &Push(T v)
+      {
+         CheckType(TypeOf<T>());
+         std::memcpy(Grow(sizeof(T)), &v, sizeof(T));
+         return *this;
+      }
+      template <typename T, typename... Ts, typename = std::enable_if_t<std::is_arithmetic_v<T>>>
+      Entry &Push(T v, Ts... vs)
+      {
+         Push(v);
+         return Push(vs...);
+      }
+      /// Append n elements, not items.
+      template <typename T>
+      Entry &Push(const T *v, size_t n)
+      {
+         CheckType(TypeOf<T>());
+         if (n > 0)
+            std::memcpy(Grow(n * sizeof(T)), v, n * sizeof(T));
+         return *this;
+      }
+      Entry &PushRGBA(UChar_t r, UChar_t g, UChar_t b, UChar_t a = 255) { return Push(r, g, b, a); }
+
+      /// Resize to n items of the item size each, and return them for a bulk fill.
+      /// New elements are zero.
+      template <typename T>
+      std::span<T> Alloc(size_t n_items)
+      {
+         CheckType(TypeOf<T>());
+         ResizeElements(n_items * fItemSize);
+         return std::span<T>(reinterpret_cast<T *>(fData.data()), fNElements);
+      }
+
+      /// Resize to n elements, not items. New elements are zero.
+      Entry &ResizeElements(size_t n);
+
+      /// Hold this entry in a texture of format f: picks w x h with
+      /// CalcTextureSize(), the width a multiple of texels_per_item so that an
+      /// item does not wrap a row, and zero-pads the data to w * h texels.
+      /// The role becomes kInstance.
+      /// Call it once the data is complete; nothing can be appended after it.
+      Entry &AsTexture(ETexFormat f, int texels_per_item = 1);
+
+      const std::string &Tag() const { return fTag; }
+      EType GetType() const { return fType; }
+      ERole GetRole() const { return fRole; }
+      EPrim GetPrim() const { return fPrim; }
+      int GetItemSize() const { return fItemSize; }
+      int GetTexW() const { return fTexW; }
+      int GetTexH() const { return fTexH; }
+      ETexFormat GetTexFormat() const { return fTexFormat; }
+      const std::vector<std::pair<UInt_t, UInt_t>> &RefRanges() const { return fRanges; }
+
+      size_t NElements() const { return fNElements; }
+      size_t Count() const { return fNElements / GetItemSize(); }
+      /// Bytes of data, padding to the texture size included.
+      size_t Bytes() const { return fData.size(); }
+      /// Bytes this entry takes in the blob: Bytes() rounded up to kAlign.
+      size_t AlignedBytes() const { return Aligned(Bytes()); }
+      /// Takes the entry in the blob; empty entries are neither described nor written.
+      bool InBlob() const { return Bytes() > 0; }
+
+      const std::byte *RawData() const { return fData.data(); }
+      template <typename T>
+      T *DataAs()
+      {
+         CheckType(TypeOf<T>());
+         return reinterpret_cast<T *>(fData.data());
+      }
+   };
+
+   REveRenderData() = default;
+   explicit REveRenderData(const std::string &func) : fRnrFunc(func) {}
+   // Not copyable: an assignment would destroy the entries that the references
+   // NewEntry() returned point to, and a copy would duplicate every entry's data.
+   REveRenderData(const REveRenderData &) = delete;
+   REveRenderData &operator=(const REveRenderData &) = delete;
+
+   /// Create an entry. The reference stays valid for the life of this object.
+   Entry &NewEntry(std::string_view tag, EType type = EType::kF32, int item_size = 1);
+   Entry *Find(std::string_view tag);
+   const Entry *Find(std::string_view tag) const;
+   const std::deque<Entry> &RefEntries() const { return fEntries; }
+
+   const std::string &GetRnrFunc() const { return fRnrFunc; }
+   /// True when no entry holds data.
+   bool Empty() const
+   {
+      for (auto &e : fEntries)
+         if (e.InBlob())
+            return false;
+      return true;
+   }
+
+   static void CalcTextureSize(int nel, int align, int &sx, int &sy);
+
+private:
+   std::string fRnrFunc;
+   /// Creation order is the blob order. A deque, so that the reference NewEntry()
+   /// returns stays valid when more entries are made.
+   std::deque<Entry> fEntries;
+};
+
+} // namespace gled
+
+#endif

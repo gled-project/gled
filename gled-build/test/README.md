@@ -216,6 +216,72 @@ GLED_RNR_CHECK=1 timeout 22 gled --noprompt $GLEDSYS/test/regress/rnr_fold.C
 the mod reads, the fold of the GL-state mods and the culling of every demo it
 runs.
 
+**`shader_rnr_mod.C`** tests `ShaderRnrMod`, a provisional mod glass of Tmp1
+that draws GledCore's `Sphere` from buffers in place of `gluSphere`, with
+fixed function or through a GL 4.5 shader. The shader computes GL 1.x
+lighting from the resolved lenses, the lights read back from GL and the
+position stack. The macro builds two static scenes under three lamps, one of
+them positional with attenuation and one a spotlight: the spheres of
+`rnr_fold.C` without its antialiasing, and a set with a fixed-function plane
+through a sphere, a scaled node, a colour fader, flat shading, filled back
+faces under two-sided lighting and fog. It dumps each scene drawn by `gluSphere`, from
+buffers with fixed function, and through the shader, and prints for each pair
+the largest difference in a channel and the share of pixels with a channel
+more than 2 levels apart. A pair passes with at most 0.05%. It must print
+`shader_rnr_mod: all passed`; given an existing directory, it keeps the images
+there:
+
+```sh
+cd $GLEDSYS/demos/GledCore
+GLED_RNR_CHECK=1 timeout 30 gled --noprompt $GLEDSYS/test/regress/shader_rnr_mod.C
+timeout 30 gled --noprompt "$GLEDSYS/test/regress/shader_rnr_mod.C(\"/tmp/shots\")"
+```
+
+`GLED_RNR_SHADER=1` to `5` loads Tmp1 at start-up and sends every `Sphere`
+outside a `ShaderRnrMod` down that path of the glass, so that the demos test
+the paths unchanged. A sphere is drawn by `gluSphere` when a face drawn
+in line or point mode can show, as the triangles show their diagonals there;
+the shader also leaves to `gluSphere` a draw with a clip plane, a texture, a
+program or fog on. Check mode prints `GL_VERSION`, compares the model-view and
+projection the shader takes with GL's (`ShaderRnrMod_GL_Rnr ... differs from
+GL at ...`), and prints at exit the draws, the fallbacks by reason and the
+uploads of each uniform block per driver.
+
+Paths 3, 4 and 5 of `ShaderRnrMod` are for timing only: they reuse the state
+of an earlier draw, and are wrong when a lamp or a mod changes after it. Path 3
+takes the fallback conditions, the lights and the scope block at the first
+shader draw of each render and uses them for the rest of the render with no GL
+queries. Path 4 compiles them into the program as GLSL constants at the first
+shader draw after the path is entered, and uploads only the per-draw block.
+Path 5 is path 4 with the program, the VAO and the uniform blocks left bound
+from one shader draw to the next, until the scope of the mod ends; a
+fixed-function draw in that scope is made with the shader bound. The driver's
+default glass has no scope, and there path 5 draws as path 4.
+
+**`shader_rnr_speed.C(n, lod, secs, away)`** times `n` spheres of the given
+LOD, drawn in the six ways of the glass in turn for `secs` seconds each:
+`gluSphere`, fixed function from buffers, the shader, the shader with the
+state taken once per render, the shader with the state compiled in, and the
+same kept bound. It is not a pass or fail test. The spheres form a cube when
+`n` is the cube of 10 or more, otherwise a square, and the demo queen is made
+large enough for them. With `away` true the camera looks away from them:
+`Sphere` gives the driver no cull box, so every sphere is still walked, drawn
+and clipped, but none is rasterised, and the difference from the run in view
+is the rasterising. The macro prints how long building the scene took, a line
+at each switch, and the resident memory of the process at both, and it sets
+`GLED_RNR_STATS`, unless it is set, so that the GL driver prints its mean
+render time every 100 renders, or every 10 from 5000 spheres. Compare the
+means between the switch lines and leave out the first after each switch,
+which mixes two paths. `secs` defaults to 8 and one more per thousand spheres,
+and must allow a few stats lines per path. On llvmpipe a render of 32768
+spheres takes 5 to 17 s: there set `GLED_RNR_STATS=1` and pass 100 as `secs`:
+
+```sh
+cd $GLEDSYS/demos/GledCore
+timeout 75 gled --noprompt "$GLEDSYS/test/regress/shader_rnr_speed.C(500, 20)"
+GLED_RNR_STATS=1 timeout 750 gled --noprompt "$GLEDSYS/test/regress/shader_rnr_speed.C(32768, 20, 100)"
+```
+
 **`xr_rig.C`** checks `XrRig`, the placement of a scene in a headset's space,
 without a headset: recentering puts the ridden frame at the head, facing the
 gaze; the head keeps its place in a ridden frame that turns and moves; one

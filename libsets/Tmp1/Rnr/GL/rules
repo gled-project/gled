@@ -3,3 +3,7 @@
 # The mod classes each renderer reads.
 TabletReader.uses = TabletRnrMod ZGlColorFader
 TabletStroke.uses = TabletRnrMod ZGlColorFader
+
+# Provisional: the test of a Sphere drawn from buffers and through a shader.
+ShaderRnrMod.self = mod
+Sphere.uses       = ShaderRnrMod
