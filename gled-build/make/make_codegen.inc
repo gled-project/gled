@@ -7,18 +7,19 @@
 
 # Glasses: <Glass>.h -> <Glass>.h7, <Glass>.c7, Views/<Glass>View.{h,cxx}.
 # All glasses of a libset live in its single BLESSED_DIRS directory.
-# Everything project7.pl writes also depends on project7.pl.
+# Everything project7.pl writes also depends on project7.pl. A glass's files
+# also depend on glass.list, which gives its class ID and renderer class.
 
 GLASS_DIR := ${BLESSED_DIRS}
 ifneq ($(words ${GLASS_DIR}),1)
   $(error BLESSED_DIRS must name exactly one directory, got '${GLASS_DIR}')
 endif
 
-${GLASS_DIR}/%.h7 ${GLASS_DIR}/%.c7: ${GLASS_DIR}/%.h ${P7}
+${GLASS_DIR}/%.h7 ${GLASS_DIR}/%.c7: ${GLASS_DIR}/%.h glass.list ${P7}
 	${ECHO} -7- Project7 blessed base $<
 	${MUTE} ${P7} -c $* -i $< -1 ${GLASS_DIR}/$*.h7 -3 ${GLASS_DIR}/$*.c7
 
-${VIEW_DIR}/%View.h ${VIEW_DIR}/%View.cxx: ${GLASS_DIR}/%.h ${P7}
+${VIEW_DIR}/%View.h ${VIEW_DIR}/%View.cxx: ${GLASS_DIR}/%.h glass.list ${P7}
 	${ECHO} -7- Project7 blessed view $<
 	${MUTE} mkdir -p ${VIEW_DIR}
 	${MUTE} ${P7} -c $* -i $< -5 ${VIEW_DIR}/$*View.h -7 ${VIEW_DIR}/$*View.cxx
