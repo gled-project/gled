@@ -451,7 +451,7 @@ if($system eq 'Linux' or $system eq 'Darwin')
 }
 else
 {
-  print "Unsupported system '$system'. Reverting to 'Linux'.";
+  print "Unsupported system '$system'. Reverting to 'Linux'.\n";
   $system = 'Linux';
 }
 $config->{SYSTEM} = $system;

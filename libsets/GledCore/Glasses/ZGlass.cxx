@@ -12,6 +12,8 @@
 #include <Stones/ZComet.h>
 #include <Gled/GThread.h>
 
+#include <atomic>
+
 using namespace gled;
 
 #include "ZGlass.c7"
@@ -417,12 +419,12 @@ Short_t ZGlass::DecRefCount(ZGlass* from, UInt_t n)
 
 Short_t ZGlass::IncEyeRefCount()
 {
-  return __sync_add_and_fetch(&mEyeRefCount, 1);
+  return std::atomic_ref<UInt_t>(mEyeRefCount).fetch_add(1) + 1;
 }
 
 Short_t ZGlass::DecEyeRefCount()
 {
-  return __sync_sub_and_fetch(&mEyeRefCount, 1);
+  return std::atomic_ref<UInt_t>(mEyeRefCount).fetch_sub(1) - 1;
 }
 
 /**************************************************************************/

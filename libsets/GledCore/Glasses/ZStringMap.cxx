@@ -122,7 +122,7 @@ void ZStringMap::Add(ZGlass* lens)
   i = r.first;
   on_insert(i);
   ++i;
-  StampListInsertLabel(lens, label, i != end() ? i->first : "");
+  StampListInsertLabel(lens, label, i != end() ? i->first : TString());
 }
 
 Int_t ZStringMap::RemoveAll(ZGlass* lens)
@@ -171,7 +171,7 @@ void ZStringMap::SetElementByLabel(ZGlass* lens, TString label)
     i = r.first;
     on_insert(i);
     ++i;
-    StampListInsertLabel(lens, label, i != end() ? i->first : "");
+    StampListInsertLabel(lens, label, i != end() ? i->first : TString());
   }
 }
 
@@ -195,7 +195,7 @@ void ZStringMap::AddLabel(TString label)
   i = r.first;
   on_insert(i);
   ++i;
-  StampListInsertLabel(0, label, i != end() ? i->first : "");
+  StampListInsertLabel(0, label, i != end() ? i->first : TString());
 
 }
 
@@ -249,7 +249,7 @@ void ZStringMap::ChangeLabel(TString label, TString new_label)
   i = r.first;
   on_change_label(i, label);
   ++i;
-  StampListInsertLabel(lens, new_label, i != end() ? i->first : "");
+  StampListInsertLabel(lens, new_label, i != end() ? i->first : TString());
 }
 
 ZGlass* ZStringMap::GetElementByLabel(TString label)

@@ -1024,13 +1024,13 @@ void Pupil::PickMenu(int xpick, int ypick, bool rnr_self, bool rnr_overlay)
     {
       if (mInfo->GetPickDisp() != 0)
       {
-        Float_t near  = mInfo->GetNearClip();
-        Float_t far   = mInfo->GetFarClip();
-        Float_t zdist = near*far/(far - gdi->z/2*(far - near));
+        Float_t z_near = mInfo->GetNearClip();
+        Float_t z_far  = mInfo->GetFarClip();
+        Float_t zdist = z_near*z_far/(z_far - gdi->z/2*(z_far - z_near));
         if (mInfo->GetPickDisp() == 1)
           gdi->name = GForm("%2d. (%6.3f)  %s/",  loc, zdist, gdi->name.Data());
         else
-          gdi->name = GForm("%2d. (%6.3f%%)  %s/", loc, 100*(zdist/far), gdi->name.Data());
+          gdi->name = GForm("%2d. (%6.3f%%)  %s/", loc, 100*(zdist/z_far), gdi->name.Data());
       }
       else
       {

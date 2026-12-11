@@ -517,7 +517,7 @@ FTW_SubShell* FTW_Shell::spawn_subshell(OS::ZGlassImg* img, bool show_p)
 
   TString foo_name(GForm("SubShellCreator_%s_%s",
                         ssinfo->GetCtorLibset(), ssinfo->GetCtorName()));
-  long* p2foo = (long*) GledNS::FindSymbol(foo_name);
+  void** p2foo = (void**) GledNS::FindSymbol(foo_name);
   if(!p2foo) {
     Message(_eh +"can't find symbol '"+ foo_name +"'.", ISwarning);
     return 0;

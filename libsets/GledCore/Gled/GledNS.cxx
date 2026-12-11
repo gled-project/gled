@@ -118,7 +118,7 @@ Int_t GledNS::InitSoSet(const TString& lib_set)
 
   { // init
     TString cmd = FabricateInitFoo(lib_set);
-    long* p2foo = (long*) FindSymbol(cmd);
+    void** p2foo = (void**) FindSymbol(cmd);
     if (!p2foo)
     {
       ISerr(_eh + GForm("can't find %s. Safr!", cmd.Data()));
@@ -129,7 +129,7 @@ Int_t GledNS::InitSoSet(const TString& lib_set)
   }
   { // user_init
     TString cmd = FabricateUserInitFoo(lib_set);
-    long* p2foo = (long*) FindSymbol(cmd);
+    void** p2foo = (void**) FindSymbol(cmd);
     if (!p2foo)
     {
       ISmess(_eh + "no user initialization for '" + lib_set + "'.");
@@ -254,7 +254,7 @@ void GledNS::ShutdownLibSet(const TString& lib_set)
   static const Exc_t _eh("GledNS::ShutdownLibSet ");
 
   TString cmd = FabricateUserShutdownFoo(lib_set);
-  long* p2foo = (long*) FindSymbol(cmd);
+  void** p2foo = (void**) FindSymbol(cmd);
   if (!p2foo)
   {
     ISmess(_eh + "no user shutdown for '" + lib_set + "'.");
@@ -362,7 +362,7 @@ void GledNS::AssertRenderers()
     for (std::set<TString>::iterator rnr=RnrNames.begin(); rnr!=RnrNames.end(); ++rnr) {
       if ((*lsi)->Rnr2RCFoo.find(*rnr) == (*lsi)->Rnr2RCFoo.end()) {
         TString cmd = FabricateRnrInitFoo(libset, *rnr);
-        long* p2foo = (long*) FindSymbol(cmd);
+        void** p2foo = (void**) FindSymbol(cmd);
         if (!p2foo) {
           TString libname = FabricateRnrLibName(libset, *rnr);
           int ret = LoadSo(libname);
@@ -370,7 +370,7 @@ void GledNS::AssertRenderers()
             ISerr(_eh + libname + " not existing.");
             return;
           }
-          p2foo = (long*) FindSymbol(cmd);
+          p2foo = (void**) FindSymbol(cmd);
           if (!p2foo) {
             ISerr(_eh + cmd + " not existing in " + libname + ".");
             return;

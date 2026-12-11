@@ -543,7 +543,7 @@ EyeInfo* GledGUI::SpawnEye(EyeInfo* ei, ZGlass* ud,
   }
 
   TString foo_name("EyeCreator_"); foo_name += libset + "_" + eyector;
-  long* p2foo = (long*) GledNS::FindSymbol(foo_name);
+  void** p2foo = (void**) GledNS::FindSymbol(foo_name);
   if (!p2foo)
   {
     ISerr(_eh +"can't find symbol '"+ foo_name +"'.");

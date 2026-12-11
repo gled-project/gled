@@ -40,7 +40,7 @@ Int_t GledViewNS::InitSoSet(const TString& lib_set)
 {
   { // init
     TString cmd = FabricateViewInitFoo(lib_set);
-    long* p2foo = (long*) GledNS::FindSymbol(cmd);
+    void** p2foo = (void**) GledNS::FindSymbol(cmd);
     if(!p2foo) {
       ISerr(GForm("GledViewNS::InitSoSet can't find %s. Safr!",
                   cmd.Data()));
@@ -51,7 +51,7 @@ Int_t GledViewNS::InitSoSet(const TString& lib_set)
   }
   { // user init
     TString cmd = FabricateViewUserInitFoo(lib_set);
-    long* p2foo = (long*) GledNS::FindSymbol(cmd);
+    void** p2foo = (void**) GledNS::FindSymbol(cmd);
     if(!p2foo) {
       ISmess(GForm("GledViewNS::InitSoSet no user initialization for %s.",
                    lib_set.Data()));
