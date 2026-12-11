@@ -26,7 +26,7 @@ for d in $demos; do
     printf "FAIL  %-32s no such macro in %s:%s\n" "$d" "$DEMOS_DIR/$ls" "$missing"
     fail=$((fail+1)); continue
   fi
-  (cd "$DEMOS_DIR/$ls" && timeout 22 gled --noprompt $ms > "$log" 2>&1)
+  (cd "$DEMOS_DIR/$ls" && timeout -k 10 22 gled --noprompt $ms > "$log" 2>&1)
   st=$?
   nbad=$(grep -a -c -E "$BAD" "$log")
   nloop=$(grep -a -c 'exiting GledGUI::MessageLoop' "$log")

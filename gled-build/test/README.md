@@ -356,6 +356,24 @@ cd $GLEDSYS/demos/Var1
 timeout 60 saturn --noprompt $GLEDSYS/test/regress/patches.C < /dev/null
 ```
 
+**`dancers.C(which)`** checks the Mountain, which runs the threads of the
+eventors, the dancers. A dancer must not be on stage without its operator
+argument, the one PreDance makes, or a stop, suspend or shutdown faults.
+The macro stops a dancer, and suspends another, right after starting it,
+holding the eventor's write lock as a MIR does; it shuts the Mountain down
+right after a start while another thread holds the write lock; it starts a
+WarmAmoeba without a master, whose PreDance fails, twice; it starts an
+eventor with the limit of processes at 1, so that the thread cannot be
+spawned, and then again; and it runs a Spheror's WarmAmoeba started
+through a MIR. `which` is `stop`, `suspend`, `predance`, `spawn`, `amoeba`,
+`shutdown` or `all`, the default. It must print `dancers: all passed`;
+under `--auto-exit` it ends by itself, with status 1 when a check failed:
+
+```sh
+cd $GLEDSYS/demos/GledCore
+timeout 60 saturn --noprompt --auto-exit $GLEDSYS/test/regress/dancers.C < /dev/null
+```
+
 ## demos/
 
 ```sh
@@ -364,8 +382,10 @@ demos/run_demos.sh <outdir> [<LibSet>/<macro>.C ...]
 
 Runs each demo for 22 s and checks the exit status (124), the log (no crash,
 heap-corruption, cling or ROOT error lines) and that the GUI message loop
-exited. A macro that does not exist fails. The demos are taken from
-`$DEMOS_DIR/<LibSet>`, `$GLEDSYS/demos/<LibSet>` by default.
+exited. A gled still running 10 s after timeout's SIGTERM is killed, and
+the demo fails with exit status 137. A macro that does not exist fails.
+The demos are taken from `$DEMOS_DIR/<LibSet>`, `$GLEDSYS/demos/<LibSet>`
+by default.
 Without a list it runs the 14 base demos of GledCore and Geom1.
 `<LibSet>/<a>.C+<b>.C` runs the macros one after the other in one `gled`,
 for add-ons such as `XrdMon/xrd_suck_udp.C+xrd_udp_tree_writer.C`. The

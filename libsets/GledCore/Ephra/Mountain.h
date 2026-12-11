@@ -27,8 +27,8 @@ struct DancerInfo
   bool                  fShouldSuspend;
   bool                  fShouldExit;
 
-  DancerInfo(GThread* t, Eventor* e, Mountain* m) :
-    fThread(t), fEventor(e), fMountain(m), fOpArg(0),
+  DancerInfo(GThread* t, Eventor* e, Mountain* m, Operator::Arg* a) :
+    fThread(t), fEventor(e), fMountain(m), fOpArg(a),
     fSuspended(false), fSleeping(false),
     fShouldSuspend(false), fShouldExit(false)
   {}

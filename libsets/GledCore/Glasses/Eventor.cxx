@@ -91,8 +91,8 @@ void Eventor::AdUnfoldment()
 
 Operator::Arg* Eventor::PreDance(Operator::Arg* op_arg)
 {
-  // Eventor::PreDance() is called as the first thing from
-  // Mountain::OperatorBeat().
+  // Eventor::PreDance() is called from Mountain::Start(), under the
+  // write lock, before the thread is spawned.
   //
   // It is supposed to instantiate and set Operator::Arg* op_arg to
   // meaningfull values and return it.
@@ -101,8 +101,8 @@ Operator::Arg* Eventor::PreDance(Operator::Arg* op_arg)
   // house-keeping tasks performed here or call this method with
   // non-zero op_arg.
   //
-  // Return value of 0 signifies error and results in immediate
-  // termination of the thread. No other methods are called.
+  // Return value of 0 signifies error: no thread is started and no
+  // other methods are called.
 
   if(op_arg == 0) op_arg = new Operator::Arg;
 

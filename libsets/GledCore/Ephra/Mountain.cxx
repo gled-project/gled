@@ -159,16 +159,7 @@ void* Mountain::DancerBeat(DancerInfo* di)
 
   GThread::Self()->SetTerminalPolicy(GThread::TP_ThreadExit);
 
-  Operator::Arg* op_arg;
-  {
-    GLensWriteHolder wrlck(di->fEventor);
-    op_arg = di->fEventor->PreDance();
-  }
-  if (op_arg == 0) return err_ret;
-
-  di->fThread->CleanupPush((GThread_cu_foo)DancerCooler, di);
-
-  di->fOpArg = op_arg;
+  Operator::Arg* op_arg = di->fOpArg;
   op_arg->fStart.SetNow();
   op_arg->fBeatID = -1;
   {
@@ -423,23 +414,46 @@ void Mountain::Start(Eventor* e, bool suspend_immediately)
     return;
   }
 
-  hStageLock.Lock();
-  if(hOnStage.find(e) != hOnStage.end()) {
-    hStageLock.Unlock();
-    ISerr(_eh + "Thread of " + e->GetName() + " already alive.");
+  // Every Start and every leaving dancer hold the eventor's write lock, so
+  // the entry cannot appear or go between the check and the insertion.
+  GLensWriteHolder wrlck(e);
+  {
+    GMutexHolder stg_lck(hStageLock);
+    if (hOnStage.find(e) != hOnStage.end())
+    {
+      ISerr(_eh + "Thread of " + e->GetName() + " already alive.");
+      return;
+    }
+  }
+
+  // A dancer goes on stage only with its operator argument.
+  Operator::Arg* op_arg = e->PreDance();
+  if (op_arg == 0)
+  {
+    ISerr(_eh + "PreDance of " + e->GetName() + " failed.");
     return;
   }
 
   GThread* t = new MountainThread("Mountain-DancerBeat",
                                   (GThread_foo) DancerBeat, 0,
                                   true);
-  DancerInfo* di = new DancerInfo(t, e, this);
-  hOnStage[e] = di;
+  DancerInfo* di = new DancerInfo(t, e, this, op_arg);
+  di->fShouldSuspend = suspend_immediately;
   t->SetStartArg((void*) di);
-  hStageLock.Unlock();
+  t->CleanupPush((GThread_cu_foo) DancerCooler, di);
+  {
+    GMutexHolder stg_lck(hStageLock);
+    hOnStage[e] = di;
+  }
 
-  if (suspend_immediately) di->fShouldSuspend = true;
-  t->Spawn();
+  if (t->Spawn())
+  {
+    ISerr(_eh + "spawning the thread of " + e->GetName() + " failed.");
+    // Leave the stage through DancerCooler, as a dancer does.
+    op_arg->fStart.SetNow();
+    t->CleanupPop(true);
+    delete t;
+  }
 }
 
 /**************************************************************************/
