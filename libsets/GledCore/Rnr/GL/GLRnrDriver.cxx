@@ -136,6 +136,8 @@ GLRnrDriver::GLRnrDriver(Eye* e, const TString& r) : RnrDriver(e, r)
   std::fill(mLabelStatsSums, mLabelStatsSums + 14, 0);
   bQueryOpen     = false;
   mQueryPoolUsed = 0;
+  mPostQuery     = 0;
+  bPostQueryOpen = false;
 
   const char* census = getenv("GLED_RNR_CENSUS");
   mCensusEvery   = census ? std::max(atoi(census), 0) : 0;
@@ -2659,6 +2661,31 @@ void GLRnrDriver::check_let_go(A_Rnr* rnr)
                                       "the draw of %s.", glass_name(rnr));
   if (mRexWarned.insert(msg).second)
     printf("%s Program %d, vertex array %d, at %s.\n", msg.Data(), prog, vao, lens_id(rnr).Data());
+}
+
+void GLRnrDriver::check_post_op(A_Rnr* rnr, bool after)
+{
+  // A safe renderer's PostDraw that draws must let go first: what it emits while the bindings are held is counted.
+  // The census and the label statistics use the same query target.
+  if ( ! after)
+  {
+    bPostQueryOpen = bRexHeld && ! bCensus && ! bMeasureDraws && mRexGL45 > 0;
+    if ( ! bPostQueryOpen) return;
+    if ( ! mPostQuery) glGenQueries(1, &mPostQuery);
+    glBeginQuery(GL_PRIMITIVES_GENERATED, mPostQuery);
+    return;
+  }
+  if ( ! bPostQueryOpen) return;
+  bPostQueryOpen = false;
+  glEndQuery(GL_PRIMITIVES_GENERATED);
+  GLuint n = 0;
+  glGetQueryObjectuiv(mPostQuery, GL_QUERY_RESULT, &n);
+  // Rows drawn by a let-go in the op are counted too, but then nothing is held any more.
+  if (n == 0 || ! bRexHeld) return;
+  const TString msg = TString::Format("GLRnrDriver::check_post_op ResExtensa program or vertex array bound at "
+                                      "the post op of %s.", glass_name(rnr));
+  if (mRexWarned.insert(msg).second)
+    printf("%s It drew %u primitives at %s.\n", msg.Data(), n, lens_id(rnr).Data());
 }
 
 void GLRnrDriver::print_rex()

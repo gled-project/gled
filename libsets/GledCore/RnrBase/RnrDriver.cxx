@@ -384,6 +384,15 @@ void RnrDriver::Render(A_Rnr* rnr)
         OpGuard  _op_rex(this, ! op.fRnr->RexSafe());
         CensusOp _census(this, op.fRnr, CK_Post);
         if (mTraceFile) trace_op(op.fRnr, "post");
+        struct PostCheck
+        {
+          RnrDriver *fRD;
+          A_Rnr     *fRnr;
+          bool       bOn;
+          PostCheck(RnrDriver* rd, A_Rnr* r, bool on) : fRD(rd), fRnr(r), bOn(on)
+          { if (bOn) fRD->check_post_op(fRnr, false); }
+          ~PostCheck() { if (bOn) fRD->check_post_op(fRnr, true); }
+        } _post_check(this, op.fRnr, bCheckPrograms && op.fRnr->RexSafe());
         op.fRnr->PostDraw(this);
         if (track && op.fRnr != rnr && ! mMods.empty()) pop_mod(op.fRnr, depth);
         break;

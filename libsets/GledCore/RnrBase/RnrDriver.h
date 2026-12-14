@@ -165,8 +165,10 @@ protected:
   Int_t           mUnsafeOps;   // Ops running that the backend let go for.
 
   virtual void  release_rex() {}
-  // Check mode: before a Draw, that the backend let go.
+  // Check mode: before a Draw, that the backend let go; around a safe renderer's PostDraw, that it lets go before it
+  // draws.
   virtual void  check_let_go(A_Rnr* rnr) {}
+  virtual void  check_post_op(A_Rnr* rnr, bool after) {}
 
   // Around an op: unless it is safe, the backend lets go before it.
   struct OpGuard

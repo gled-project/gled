@@ -319,6 +319,9 @@ protected:
   // Draws the open rows; during an exception drops them.
   void         draw_rows();
   virtual void check_let_go(A_Rnr* rnr);
+  virtual void check_post_op(A_Rnr* rnr, bool after);
+  GLuint       mPostQuery;     // Of check_post_op, open from before a post op while bindings are held.
+  bool         bPostQueryOpen;
   void         print_rex();
 
   // GLED_RNR_LABEL_STATS: the draws of a render that emit primitives, by GL_PRIMITIVES_GENERATED queries,
