@@ -81,9 +81,8 @@ public:
     std::vector<UChar_t> fCol;
     std::vector<Int_t>   fIdx;
   };
-  // False for strips and mixed mode. Flat: each triangle's last vertex, one of its own, carries its normal and
-  // colour. With last_corner that is the triangle's last corner, copied where another triangle has it, as
-  // GL_FLAT lights the immediate draws; otherwise a corner not yet taken is turned last, as BuildBuffers does.
+  // False for strips and mixed mode. Flat: a triangle's own last vertex has its normal and colour; with last_corner
+  // its last corner, copied if shared, as GL_FLAT lights; else a corner not yet taken, as BuildBuffers does.
   bool MakeArrays(Arrays& a, bool last_corner) const;
   bool IsFlat() const { return mRenderMode == RM_Flat; }
 

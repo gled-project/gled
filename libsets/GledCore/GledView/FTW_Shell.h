@@ -63,7 +63,7 @@ protected:
 
   hpImg2pSShell_t mImg2SShell;
   Int_t           mSubShellCount;
-  bool bStartIconized; // During start-up under --pupil-only: docking the default sub-shell does not show the window.
+  bool bStartIconized; // During start-up under --pupil-only: docking the default sub-shell neither hides nor shows it.
 
   FTW_SubShell* spawn_subshell(OptoStructs::ZGlassImg* img, bool show_p=true);
   void          kill_subshell(OptoStructs::ZGlassImg* img);

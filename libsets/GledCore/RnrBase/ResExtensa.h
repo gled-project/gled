@@ -45,10 +45,8 @@ struct RnrTexture
 // One draw of a lens, as its renderer's Fabricate hands it to the driver; nothing of a backend in it.
 struct ResExtensa
 {
-  // Lit triangles: fMesh has the vertex entries pos and nrm and an index entry, whose primitive says triangles,
-  // lines or points; without an index entry, pos is drawn in order as its primitive says, and an unlit mesh needs
-  // no nrm. A vertex entry col, four bytes a vertex, takes the place of fColor. A stroke: fMesh has one
-  // instance entry of StrokePoints, and each two consecutive points are a segment.
+  // Lit triangles: vertex entries pos, nrm (not if unlit) and col (four bytes, for fColor), drawn as an index entry's
+  // primitive says, or pos's in order. A stroke: an instance entry of StrokePoints, each two in a row a segment.
   enum Kind_e { K_LitTriangles, K_Stroke };
   // As the label's light model says, or as the arrays were made: flat takes a triangle's colour and normal
   // from its last vertex.
@@ -89,9 +87,8 @@ struct ResExtensa
 // by address, and an address can be used again.
 TimeStamp_t NewMeshStamp();
 
-// A point of a stroke, sixteen floats. A segment is the cubic Hermite curve between two points with a sheath of
-// the width around it, as WSPoint::Coff and WSSeed::ring make it, an ellipse by the scales; its frame mixes
-// the two up vectors.
+// A point of a stroke, sixteen floats. A segment is the cubic Hermite curve between two points, sheathed as
+// WSPoint::Coff and WSSeed::ring make it, an ellipse by the scales, in a frame mixing the two up vectors.
 struct StrokePoint
 {
   // Half the opening angle is held below this, as in WSPoint::Coff.
@@ -168,9 +165,8 @@ public:
   virtual void EndRender() = 0;
 };
 
-// Triangles of shared vertices as three vertices each with the triangle's normal, in entries pos, nrm and idx;
-// corner k of triangle t is vertex idx[stride * t + k] of pos. With flags, idx holds as lines the edges from each
-// corner whose flag is set to the next corner, as GL draws faces in line mode by their edge flags.
+// Triangles, corner k of triangle t at pos[idx[stride * t + k]], as three vertices each with its normal in entries pos,
+// nrm and idx; with flags, idx holds as lines the edges GL draws of faces in line mode by their edge flags.
 void MakeFlatMesh(REveRenderData& rd, const Double_t* pos, const UInt_t* idx, Int_t stride, const Double_t* nrm,
                   Int_t n_tri, const UChar_t* flags = 0);
 

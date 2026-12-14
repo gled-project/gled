@@ -156,8 +156,7 @@ protected:
   virtual void  measure_draw(A_Rnr* rnr, bool after) {}
 
   //----------------------------------------------------------------
-  // ResExtensa: a backend may keep its bindings from one ResExtensa to the next. It lets go before every Draw
-  // and every other op not RexSafe (OpGuard), and when a walk ends, by an exception too (RexGuard in Render).
+  // ResExtensa: a backend may keep its bindings from one ResExtensa to the next, until it lets go.
 
   bool            bRexOn;       // Set by the backend; GLED_RNR_REX=1 for GL.
   bool            bFabricate;   // bRexOn, or a receiver set: the walk asks the renderers to Fabricate.
@@ -187,8 +186,7 @@ protected:
   void draw_op(A_Rnr* rnr);
 
   //----------------------------------------------------------------
-  // Census of a render, kept by a backend (GLED_RNR_CENSUS for GL): the walk tells it each op and what became
-  // of each draw op's Fabricate. Off, it costs a test of bCensus per op.
+  // Census of a render (GLED_RNR_CENSUS for GL): the walk tells the backend each op and what became of each Fabricate.
 
 public:
   enum CensusKind_e    { CK_Draw, CK_Pre, CK_Post, CK_Mod };

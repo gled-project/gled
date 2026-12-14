@@ -33,9 +33,8 @@ namespace
   // The members of a board that its mesh is made from.
   struct Shape { Int_t mUDivs, mVDivs; Float_t mULen, mVLen, mTexX0, mTexY0, mTexX1, mTexY1; };
 
-  // The vertices as Render gives them, in its floats. A single quad splits as Mesa splits a quad: smooth along the
-  // diagonal from its first vertex, flat so that both triangles end on its last. Each quad of a quad strip splits
-  // as GL splits a quad strip, both triangles ending on its last vertex.
+  // Render's vertices in its floats. A single quad splits as Mesa's, smooth from its first vertex, flat so that both
+  // triangles end on its last; quads of a strip split as GL's quad strips, ending on their last vertex.
   void board_mesh(REveRenderData& rd, const Shape& B, bool flat)
   {
     typedef REveRenderData RD;

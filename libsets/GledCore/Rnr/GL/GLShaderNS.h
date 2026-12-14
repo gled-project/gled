@@ -17,9 +17,8 @@ class ZGlass;
 class ZGlBlending;
 class ZGlLightModel;
 
-// Lit triangles and strokes through GL 4.5 shaders that compute GL 1.x per-vertex lighting from the resolved
-// lenses and the lamps: the GLSL, its std140 uniform blocks and what fills them, the meshes in GL buffers.
-// Used by the GL driver's ResExtensa draws and by Tmp1's ShaderRnrMod.
+// Lit triangles and strokes by GL 4.5 shaders that compute GL 1.x per-vertex lighting from the resolved lenses and
+// the lamps, for the GL driver's ResExtensas and Tmp1's ShaderRnrMod.
 namespace GLShaderNS
 {
   //----------------------------------------------------------------------------
@@ -94,16 +93,13 @@ namespace GLShaderNS
   // Programs
   //----------------------------------------------------------------------------
 
-  // Variants by shade model, by where lighting is evaluated, by the kind of drawing, by a colour per vertex,
-  // which per-fragment lighting does not take, unlit, instanced and textured, which per-fragment lighting does not
-  // take either; state, when given, holds GlslConstants in place of the scope, lights and glass blocks. 0 when it
-  // does not build.
+  // Variants by shading, lighting per fragment (no colour per vertex, no texture), kind, colours, unlit, instanced and
+  // textured; state, when given, holds GlslConstants for the scope, lights and glass blocks. 0 when it does not build.
   GLuint BuildProgram(bool flat, bool per_fragment, const std::string& state = "",
                       ResExtensa::Kind_e kind = ResExtensa::K_LitTriangles, bool vertex_colour = false,
                       bool unlit = false, bool instanced = false, bool textured = false);
-  // An instanced program reads a BlockDraw per instance, by its base instance and gl_InstanceID, from this shader
-  // storage binding; it needs GL_ARB_shader_draw_parameters. It takes the colour per vertex when the attribute's
-  // alpha is not negative, so one program serves meshes with colours and without.
+  // An instanced program reads a BlockDraw per instance from this storage binding, by base instance and gl_InstanceID
+  // (GL_ARB_shader_draw_parameters), and the colour per vertex unless the attribute's alpha is negative.
   const GLuint InstanceBinding = 0;
   // The scope, lights and glass blocks as GLSL constants, which the compiler can fold into the lighting.
   std::string GlslConstants(const BlockScope& s, const BlockLights& l, const BlockGlass& g);

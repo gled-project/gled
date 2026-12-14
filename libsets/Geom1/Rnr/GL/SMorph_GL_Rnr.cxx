@@ -36,9 +36,8 @@ namespace
   std::map<Key_t, std::weak_ptr<SMorphRexMesh>>& meshes()
   { static auto *m = new std::map<Key_t, std::weak_ptr<SMorphRexMesh>>; return *m; }
 
-  // The tube's quad strips as triangles, as GL splits them: both triangles of a quad end on its last vertex, so one
-  // index list serves smooth and flat shading; the tube's texture coordinates, when it has them, in uv. False for
-  // rings of one vertex or of unequal sizes.
+  // The tube's quad strips as triangles, as GL splits them, both ending on the quad's last vertex, for smooth and flat
+  // shading alike; uv when the tube has them. False for rings of one vertex or of unequal sizes.
   bool tube_mesh(REveRenderData& rd, const TubeTvor& t)
   {
     typedef REveRenderData RD;

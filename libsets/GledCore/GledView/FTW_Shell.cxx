@@ -573,7 +573,8 @@ void FTW_Shell::set_canvased_subshell(OptoStructs::ZGlassImg* img)
   }
   if(new_sshell == mCurSubShell) return;
 
-  hide();
+  // FLTK 1.4 withdraws a hidden window, which an iconized one must not be.
+  if ( ! bStartIconized) hide();
 
   if(mCurSubShell) {
     mCurSubShell->undock();

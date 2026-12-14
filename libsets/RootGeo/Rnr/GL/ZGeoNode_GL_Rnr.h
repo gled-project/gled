@@ -27,7 +27,7 @@ public:
   ZGeoNode_GL_Rnr(ZGeoNode* idol) : ZNode_GL_Rnr(idol), mZGeoNode(idol) { _init(); }
 
   virtual void Draw(RnrDriver* rd);
-  // The faces, or their edges when the label draws faces as lines; false below alpha 1, which Draw blends in place.
+  // The faces, or their edges when the label draws faces as lines.
   virtual bool Fabricate(RnrDriver* rd);
 
 }; // endclass ZGeoNode_GL_Rnr

@@ -175,9 +175,8 @@ protected:
   void       fold_replay_end();
   void       print_fold();
 
-  // The state label: per render, numbers for the content of the stack tops, for the lamps and clip
-  // planes on, and for the tuple of these. The lamps and clip planes are read back from GL when the
-  // serial says that one was turned on or off.
+  // The state label: per render, numbers for the content of the stack tops, for the lamps and clip planes on, and
+  // for the tuple of these; the lamps and clip planes are read back when the serial says one was turned on or off.
   UInt_t                                 mLightsSerial;  // Counts the Get and Return calls of both.
   UInt_t                                 mClipRender;    // mRnrCount at the last GetClipPlane.
   UInt_t                                 mLabelLightsAt; // mLightsSerial when the lights' number was made.
@@ -251,9 +250,8 @@ protected:
   std::set<std::pair<GLuint, TimeStamp_t>> mTexelsChecked; // Check mode: textures compared with GL, by name and stamp.
   std::deque<RexLabel> mRexLabels;     // Indexed by label; kept over renders as storage.
   std::vector<GLRexPart> *mRexParts;   // The parts of a draw, checked before any is drawn.
-  // Rows: ResExtensas of an opaque label, equal in mesh, program and widths, drawn as one instanced call at the
-  // let-go, in the order of their first ResExtensas; under any other label, adjacent equal ones only, drawn before
-  // the next draw. Their Draw blocks, and those of lit draws drawn at once, go to the ring.
+  // Rows: equal ResExtensas of an opaque label, drawn at the let-go as one instanced call each; under any other label,
+  // only adjacent ones, drawn before the next draw.
   GLRexRows            *mRows;
   std::atomic<Int_t>    mRowsAsked;     // -1, or the switch from SetRowsOn for the next render.
   bool                  bRowsOn;
@@ -344,9 +342,8 @@ protected:
   std::vector<TString>                   mLabelStatsTop;  // Of the last render measured.
   std::vector<TString>                   mLabelStatsByClass; // Of the same render: emitting draws and primitives per glass.
 
-  // GLED_RNR_CENSUS: what became of each draw op of a render, by the lens's class; and what the old way emitted, by
-  // GL_PRIMITIVES_GENERATED queries around old draws, other ops and the code outside the ops, paused for ResExtensa
-  // draws. Not in picking; no query inside a display-list compile, whose content its list's owner draws.
+  // GLED_RNR_CENSUS: what became of each draw op, by the lens's class, and what the old way emitted, by queries around
+  // the old draws, the other ops and the code between them. Not in picking; no query in a display-list compile.
   enum CensusCol_e { CC_Draws, CC_Taken, CC_Rex, CC_Refused, CC_Declined, CC_Without, CC_Off, CC_Listed, CC_Mixed,
                      CC_Old, CC_OldEmitting, CC_OldPrims, CC_OldBlended, CC_OtherEmitting, CC_OtherPrims,
                      CC_Refusal, CC_N = CC_Refusal + RR_N };
@@ -477,10 +474,8 @@ public:
   // The functions of a mod class, by its renderer's GLFoldRegistration.
   static void RegisterFold(FID_t fid, const GLFoldFuncs& f);
 
-  // Called by a renderer that sets GL 1's texture on unit 0 and its env, as ZImage's PreDraw, after it set them: the
-  // texture GL 1 now applies, none for a texture without a name, which leaves GL_TEXTURE_2D off. PopTexture, after
-  // the renderer's glPopAttrib, names the texture it pops; the stack mirrors their pushes of GL_TEXTURE_BIT, which
-  // also restore the units of the roles, as the driver bound them at the push.
+  // By a renderer that sets GL 1's texture on unit 0 and pushes GL_TEXTURE_BIT, as ZImage's PreDraw, after it set them;
+  // PopTexture after its glPopAttrib, which also gives the units of the roles back their bindings at the push.
   void PushTexture(const RnrTexture* tex);
   void PopTexture(const RnrTexture* tex);
 
@@ -543,10 +538,8 @@ ULong64_t SetRnrRows(Bool_t on);
 ULong64_t SetRnrPov(const char* file);
 // For a test macro: switches the census of every GL driver from its next render.
 void      SetRnrCensus(Bool_t on);
-// For a test macro: a count of the census of every GL driver, over the renders counted by their last one. For a
-// glass, by its class name, what is a column of the census lines (draws, taken, rex, refused, declined, without, off,
-// listed, mixed, old, emitting, prims, blended, other, other-prims) or a refusal (texture-in-scope, ...); for all
-// glasses with glass 0 or "", also renders, pure and picks.
+// For a test macro: a count of the census of every GL driver, by its last render, of a glass, or of all with "", what
+// a census column (draws, taken, ...) or a refusal names; of all, also renders, pure and picks.
 ULong64_t RnrCensus(const char* glass, const char* what);
 
 // A static object of this in a mod renderer's source registers its class at library load, before the rules,

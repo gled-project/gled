@@ -175,6 +175,7 @@ void select_some_dets(ZGeoNode* volt)
       gas_blend->SetRnrAlgo(ZGlBlending::RA_Sorted);
       gas_blend->SetDepthMaskOp(ZRnrModBase::O_Off);
       tpcgas->SetRnrMod(gas_blend);
+      tpcgas->SetModElements(false);
     }
   }
 

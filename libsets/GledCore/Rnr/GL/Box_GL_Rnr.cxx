@@ -20,9 +20,8 @@ namespace
   const GLfloat N_Cube[][3] = { { 1,0,0}, {0,0,-1}, {0,-1,0},
                                 {-1,0,0}, {0,1, 0}, {0, 0,1} };
 
-  // Draw's box with sides 1, for all boxes; the sides are in the ResExtensa's transform. Four vertices a face with
-  // its normal. Mesa splits a quad along the diagonal from its first vertex and shades it flat by its last: the
-  // flat box splits along the other diagonal, so that both triangles end on the quad's last vertex.
+  // Draw's box with sides 1, scaled by the ResExtensa's transform, four vertices a face with its normal. Mesa splits a
+  // quad from its first vertex, shading it flat by its last; flat, the other diagonal ends both triangles there.
   void make_box(REveRenderData& box, bool flat)
   {
     typedef REveRenderData RD;
