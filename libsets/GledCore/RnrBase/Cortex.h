@@ -9,12 +9,12 @@
 #include <RnrBase/YrRig.h>
 #include <RnrBase/Tabula.h>
 
+#include <RnrBase/Percepto.h>
+
 #include <memory>
 #include <vector>
 
 namespace gled {
-
-class Percepto;
 
 // Where the data of a frame become its Impressio: the perceptos recognise
 // what is in them, and the intentios act on it, in a fixed order that says
@@ -24,6 +24,7 @@ class Cortex
 {
   std::vector<std::unique_ptr<Percepto>> mPerceptos;
   std::vector<std::unique_ptr<Intentio>> mIntentios;
+  Percepto           *mByKind[2][Impressio::K_N] = {};
   Intentio::Effector *mFx   = 0;
   Double_t            mTime = 0, mDt = 0;
 
@@ -40,9 +41,11 @@ public:
 
   void SetEffector(Intentio::Effector* fx) { mFx = fx; }
   Intentio::Effector& Fx() { return *mFx; }
+  Percepto* Find(Impressio::Kind_e k, int hand) const { return mByKind[hand][k]; }
   Double_t Dt() const { return mDt; }   // The frame's step, s.
 
-  // imp has the frame's data; the perceptos add what they recognise.
+  // imp has the frame's data; the perceptos add what they recognise, the
+  // promoted ones first, the suppressed ones not at all.
   void Perceive(Impressio& imp);
   // Then the intentios: all intend, then all act. dt is the time since the
   // last frame, s.

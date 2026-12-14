@@ -9,8 +9,8 @@
 
 namespace gled {
 
-// The overlay panel above the left hand, which X shows and hides; the right
-// laser works the overlay's widgets on it.
+// The overlay panel above the left hand (PanelPercepto places it), which X
+// shows and hides; the right laser works the overlay's widgets on it.
 class PanelIntentio : public Intentio
 {
   bool  bOn    = true;

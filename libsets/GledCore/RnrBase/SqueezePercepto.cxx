@@ -7,7 +7,7 @@
 
 using namespace gled;
 
-void SqueezePercepto::Perceive(Impressio& imp)
+void SqueezePercepto::Perceive(Impressio& imp, Cortex&)
 {
   Impressio::Hand &H       = imp.fHand[mHand];
   bool           &held    = mWhich == W_Trigger ? H.bTrigger        : H.bGrab;
@@ -19,6 +19,7 @@ void SqueezePercepto::Perceive(Impressio& imp)
   }
   const Float_t v = imp.fData[mHand].fAxis[mWhich == W_Trigger ? 2 : 3];
   held    = v > (bWas ? 0.4f : 0.6f);
-  changed = held != bWas;
+  changed = held != bWas && ! bResync;
   bWas    = held;
+  bResync = false;
 }

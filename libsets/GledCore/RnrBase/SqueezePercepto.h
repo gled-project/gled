@@ -16,13 +16,16 @@ public:
   enum Which_e { W_Trigger, W_Squeeze };
 
 private:
-  int     mHand;
   Which_e mWhich;
-  bool    bWas = false;
+  bool    bWas    = false;
+  bool    bResync = false;   // Runs again after suppression: report no change.
+
+  void Resume() override { bResync = true; }
 
 public:
-  SqueezePercepto(int hand, Which_e which) : mHand(hand), mWhich(which) {}
-  void Perceive(Impressio& imp) override;
+  SqueezePercepto(int hand, Which_e which) :
+    Percepto(which == W_Trigger ? Impressio::K_Trigger : Impressio::K_Squeeze, hand), mWhich(which) {}
+  void Perceive(Impressio& imp, Cortex& cx) override;
 };
 
 } // endnamespace gled

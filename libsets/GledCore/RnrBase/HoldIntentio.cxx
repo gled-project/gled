@@ -153,10 +153,11 @@ void HoldIntentio::Act(Impressio& imp, Cortex& cx)
 void HoldIntentio::possess(Cortex& cx)
 {
   // While it holds: the hand's squeeze, trigger and aim, each as soon as
-  // no other intentio has it.
+  // no other intentio has it; and its laser does not hover.
   Take(cx, mHand, Impressio::P_Squeeze);
   Take(cx, mHand, Impressio::P_Trigger);
   Take(cx, mHand, Impressio::P_Aim);
+  Ask(cx, Impressio::K_Hover, mHand, Impressio::S_Suppressed);
 }
 
 void HoldIntentio::let_go(Cortex& cx)
@@ -165,6 +166,7 @@ void HoldIntentio::let_go(Cortex& cx)
   GiveBack(cx, mHand, Impressio::P_Squeeze);
   GiveBack(cx, mHand, Impressio::P_Trigger);
   GiveBack(cx, mHand, Impressio::P_Aim);
+  Withdraw(cx, Impressio::K_Hover, mHand);
 }
 
 //==============================================================================

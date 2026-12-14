@@ -63,6 +63,9 @@ protected:
   void GiveBack(Cortex& cx, int hand, Impressio::Part_e p);
   bool Free(Cortex& cx, int hand, Impressio::Part_e p) const;
   bool Mine(Cortex& cx, int hand, Impressio::Part_e p) const;
+  // A percepto's standing, asked for the length of an act; then withdrawn.
+  void Ask(Cortex& cx, Impressio::Kind_e k, int hand, Impressio::Standing_e s);
+  void Withdraw(Cortex& cx, Impressio::Kind_e k, int hand);
 };
 
 } // endnamespace gled

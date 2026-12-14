@@ -18,14 +18,22 @@ public:
   enum Which_e { W_Lower, W_Upper, W_StickClick, W_Menu };
 
 private:
-  int      mHand;
   Which_e  mWhich;
   bool     bWas    = false;
-  Long64_t mDownAt = 0;    // When it went down, ns; 0 once the press is long.
+  Long64_t mDownAt = 0;       // When it went down, ns; 0 once the press is long.
+  bool     bResync = false;   // Runs again after suppression: no press, short or long.
+
+  void Resume() override { bResync = true; }
+
+  static Impressio::Kind_e kind(Which_e w)
+  {
+    return w == W_Lower ? Impressio::K_Lower : w == W_Upper ? Impressio::K_Upper :
+           w == W_StickClick ? Impressio::K_StickClick : Impressio::K_Menu;
+  }
 
 public:
-  PressPercepto(int hand, Which_e which) : mHand(hand), mWhich(which) {}
-  void Perceive(Impressio& imp) override;
+  PressPercepto(int hand, Which_e which) : Percepto(kind(which), hand), mWhich(which) {}
+  void Perceive(Impressio& imp, Cortex& cx) override;
 };
 
 } // endnamespace gled

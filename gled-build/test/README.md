@@ -879,7 +879,9 @@ frame it is given back in, so the scene gets no release for a press a hold
 took; a laser take on a hand whose grip carries the scene leaves the grip to
 the rig until it opens; B and Y work a hold, else the scene and the binding;
 a node the other hand holds, or the headset rides, is refused; losing focus
-lets go. It must print `cortex: all passed`:
+lets go. Attention: hover is suppressed unless XrPick is at hover, and on a
+laser a hold or the panel has; X suppresses the panel's percepto; a
+suppressed percepto reports nothing and, running again, no false press. It must print `cortex: all passed`:
 
 ```sh
 cd $GLEDSYS/demos/GledCore

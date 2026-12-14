@@ -26,9 +26,16 @@ struct Impressio
   // The parts of a hand that intentios possess, one intentio each.
   enum Part_e { P_Squeeze, P_Trigger, P_Upper, P_Aim, P_N };
 
+  // The kinds of perceptos, each per hand; the panel's is the left hand's.
+  enum Kind_e { K_Trigger, K_Squeeze, K_Lower, K_Upper, K_StickClick, K_Menu, K_Hover, K_Panel, K_N };
+  // A percepto's standing in attention: a suppressed one does not run, the
+  // promoted ones run first. None: the hand has no percepto of that kind.
+  enum Standing_e { S_None, S_Suppressed, S_Normal, S_Promoted };
+
   struct Hand
   {
     Possessio fPossessio[P_N];   // The frame's page of the Cortex's Tabula.
+    UChar_t  fStanding[K_N] = {};    // Each kind's Standing_e in this frame.
     bool     bGrab     = false;  // The squeeze is held,
     bool     bGrabChanged = false;
     Press    fLower, fUpper, fStickClick, fMenu;
@@ -53,9 +60,15 @@ struct Impressio
 
   // The head is located, and the eyes and the ridden frame with it.
   bool Located() const { return fData[Datum::S_Head].Valid(0); }
-  bool     bPanel  = false;      // The panel is shown, in this frame,
-  ZTrans   fPanelFrame;
+  // The overlay panel: where it is, 8 cm above the left hand, and whether
+  // it is shown; where the right laser meets it.
+  bool     bPanelPlaced = false;  // There is an overlay and the left hand is located,
+  ZTrans   fPanelFrame;           // so the panel is here,
   Double_t fPanelHW = 0, fPanelHH = 0;   // with these half sizes, m.
+  bool     bPanel    = false;     // It is shown.
+  bool     bPanelHit = false;     // The right laser meets it,
+  Int_t    fPanelX = 0, fPanelY = 0;     // at these window pixels (FLTK's y down),
+  Double_t fPanelT = 0;           // at this distance, m.
 };
 
 } // endnamespace gled

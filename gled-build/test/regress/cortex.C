@@ -26,7 +26,7 @@ namespace
   }
 
   // The intentios' places in the Cortex's order, as the Tabula records them.
-  enum { Rig = 1, Panel, Laser, HoldL, HoldR, Bind, Hover };
+  enum { Rig = 1, Panel, Laser, HoldL, HoldR, Bind };
 
   // FLTK's event numbers.
   enum { Push = 1, Release = 2 };
@@ -122,6 +122,7 @@ namespace
     // The frame's page of the Cortex's Tabula.
     const Possessio& Pos(int h, Impressio::Part_e p) const { return fImp->fHand[h].fPossessio[p]; }
     int Holder(int h, Impressio::Part_e p) const { return Pos(h, p).fHolder; }
+    int Standing(int h, Impressio::Kind_e k) const { return fImp->fHand[h].fStanding[k]; }
   };
 }
 
@@ -151,6 +152,11 @@ void cortex()
   check("idle: nothing possessed", ! hs.Holder(L, Impressio::P_Squeeze) && ! hs.Holder(R, Impressio::P_Trigger) &&
                            ! hs.Holder(R, Impressio::P_Aim));
   check("idle: free lasers 30 m long", hs.H(R).fLaserLen == 30 && hs.fImp->fTime > 0);
+  check("attention: buttons normal, hover suppressed without XrPick at hover",
+        hs.Standing(R, Impressio::K_Trigger) == Impressio::S_Normal &&
+        hs.Standing(L, Impressio::K_Hover) == Impressio::S_Suppressed &&
+        hs.Standing(L, Impressio::K_Panel) == Impressio::S_Normal &&
+        hs.Standing(R, Impressio::K_Panel) == Impressio::S_None);
 
   // A grip closing next to a node takes it; the rig does not carry with it.
   fx.fPick = node;
@@ -317,6 +323,8 @@ void cortex()
   hs.fButtons[L] = 0;
   hs.Step();
   check("panel: X hides it", ! hs.fImp->bPanel);
+  check("attention: hidden, the panel is not perceived",
+        hs.Standing(L, Impressio::K_Panel) == Impressio::S_Suppressed && ! hs.fImp->bPanelPlaced);
   hs.fAim[R] = at(0.2, 1.2, -0.3);
 
   // Hovering: a free laser names what it points at.
@@ -324,7 +332,34 @@ void cortex()
   fx.fPick = node;
   hs.Step(4);
   check("hover: both free lasers", hs.H(L).fHover == id && hs.H(R).fHover == id);
+  hs.fSqueeze[R] = 1;
+  hs.Step(2);
+  check("attention: a hold suppresses its laser's hover",
+        hs.Standing(R, Impressio::K_Hover) == Impressio::S_Suppressed &&
+        hs.Standing(L, Impressio::K_Hover) == Impressio::S_Normal && hs.H(R).fHover == 0);
+  hs.fSqueeze[R] = 0;
+  hs.Step(2);
+  hs.Step(4);
+  check("attention: let go, it hovers again",
+        hs.Standing(R, Impressio::K_Hover) == Impressio::S_Normal && hs.H(R).fHover == id);
   pupil->SetXrPick(PupilInfo::XP_Press);
+
+  // A suppressed percepto reports nothing, and gives no false press when it
+  // runs again while its button is still down.
+  Percepto *upper = hs.fCx.Find(Impressio::K_Upper, R);
+  upper->SetBase(Impressio::S_Suppressed);
+  fx.fEvents.clear();
+  hs.fButtons[R] = Datum::B_Upper;
+  hs.Step(2);
+  check("suppressed: B is not perceived", ! hs.H(R).fUpper.bDown && fx.fEvents.empty() &&
+        hs.Standing(R, Impressio::K_Upper) == Impressio::S_Suppressed);
+  upper->SetBase(Impressio::S_Normal);
+  hs.Step();
+  check("resumed: B still down is no new press", ! hs.H(R).fUpper.bDown && ! hs.H(R).fUpper.bLong);
+  hs.fButtons[R] = 0;
+  hs.Step();
+  check("resumed: its release is no short press", hs.H(R).fUpper.bUp && ! hs.H(R).fUpper.bShort &&
+        fx.fEvents.empty());
 
   // Losing focus lets go of everything.
   hs.fSqueeze[R] = 1;

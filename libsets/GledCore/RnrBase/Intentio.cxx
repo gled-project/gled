@@ -18,3 +18,9 @@ bool Intentio::Free(Cortex& cx, int hand, Impressio::Part_e p) const
 
 bool Intentio::Mine(Cortex& cx, int hand, Impressio::Part_e p) const
 { return cx.fTabula.At(hand, p).fHolder == mPlace; }
+
+void Intentio::Ask(Cortex& cx, Impressio::Kind_e k, int hand, Impressio::Standing_e s)
+{ if (Percepto *p = cx.Find(k, hand)) p->Ask(mPlace, s); }
+
+void Intentio::Withdraw(Cortex& cx, Impressio::Kind_e k, int hand)
+{ if (Percepto *p = cx.Find(k, hand)) p->Withdraw(mPlace); }
