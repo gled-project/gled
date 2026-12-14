@@ -24,8 +24,8 @@ class Cylinder_GL_Rnr : public ZNode_GL_Rnr {
  protected:
   Cylinder*      mCylinder;
   GLUquadricObj* mQuadric;
-  // The shared mesh of the cylinder's shape, and its key: the radii over the largest, slices, stacks, disks.
-  std::array<UInt_t, 7>            mRexKey;
+  // The shared mesh of the cylinder's shape, and its key: the radii over the largest, slices, stacks, disks, height 0.
+  std::array<UInt_t, 8>            mRexKey;
   std::shared_ptr<CylinderRexMesh> mRexMesh;
 
  public:

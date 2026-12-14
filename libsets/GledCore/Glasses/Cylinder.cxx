@@ -7,7 +7,7 @@
 //
 // Cylinder along z-axis from z=-mHeight/2 -> z=mHeight/2.
 // Specify In(ner) / Out(er) radii at Base (-z) and Top (+z).
-// bRnrDisks selects rendering of end-caps.
+// bRnrDisks selects rendering of end-caps; of height 0 the cylinder is its top disk.
 // Independent of mLodPhi, a corner of the base polygon is pointing towards
 // the positive y-axis.
 
