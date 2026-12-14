@@ -27,6 +27,7 @@ namespace gled {
 
 class GLRnrDriver;
 class ZGlBlending;
+struct ResExtensa;
 
 class RnrDriver : public OptoStructs::ImageConsumer
 {
@@ -154,6 +155,35 @@ protected:
   virtual void  measure_draw(A_Rnr* rnr, bool after) {}
 
   //----------------------------------------------------------------
+  // ResExtensa: a backend may keep its bindings from one ResExtensa to the next. It lets go before every Draw
+  // and every other op not RexSafe (OpGuard), and when a walk ends, by an exception too (RexGuard in Render).
+
+  bool          bRexOn;   // Set by the backend; GLED_RNR_REX=1 for GL.
+  bool          bRexHeld; // The backend has bindings to let go of.
+  Int_t         mUnsafeOps; // Ops running that the backend let go for.
+
+  virtual void  release_rex() {}
+  // Check mode: before a Draw, that the backend let go.
+  virtual void  check_let_go(A_Rnr* rnr) {}
+
+  // Around an op: unless it is safe, the backend lets go before it.
+  struct OpGuard
+  {
+    RnrDriver *fRD;
+    bool       bUnsafe;
+    OpGuard(RnrDriver* rd, bool unsafe) : fRD(rd), bUnsafe(unsafe)
+    {
+      if ( ! bUnsafe) return;
+      if (rd->bRexHeld) rd->release_rex();
+      ++rd->mUnsafeOps;
+    }
+    ~OpGuard() { if (bUnsafe) --fRD->mUnsafeOps; }
+  };
+
+  // The draw of a renderer without outside effects: its ResExtensa, or else its Draw.
+  void draw_op(A_Rnr* rnr);
+
+  //----------------------------------------------------------------
   // Frame trace, written when GLED_RNR_TRACE gives a file prefix.
 
   FILE                      *mTraceFile;
@@ -277,6 +307,10 @@ public:
   bool         BlendingOn();
   // Draws the deferred blended draws; later draws in the render are not deferred.
   virtual void FlushBlended() { clear_blended(); }
+
+  // Called by Fabricate. True when the backend draws it; false refuses it, and the walk calls Draw.
+  virtual bool DrawResExtensa(ResExtensa& rex) { return false; }
+  void         ReleaseRex() { if (bRexHeld) release_rex(); }
 
   // Position Matrix Stack
   void PushPM(PMSEntry& pmse) { pmse.fPrev = mPMStack.back(); mPMStack.push_back(&pmse); }

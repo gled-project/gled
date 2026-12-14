@@ -1,5 +1,6 @@
-// Times n spheres drawn in the six ways of Tmp1's provisional ShaderRnrMod. Not a pass or fail test: it
-// switches the path every secs seconds and the GL driver prints its mean render time. See test/README.md.
+// Times n spheres drawn in the six ways of Tmp1's provisional ShaderRnrMod and as ResExtensa of the GL driver.
+// Not a pass or fail test: it switches the way every secs seconds and the GL driver prints its mean render
+// time. See test/README.md.
 //   gled 'shader_rnr_speed.C(500, 20)'     many small draws: the cost per draw
 //   gled 'shader_rnr_speed.C(20, 100)'     few heavy draws: the cost of the vertices
 //   gled 'shader_rnr_speed.C(32768, 20)'   a cube of 32 on a side: the cost per lens
@@ -17,15 +18,19 @@
 
 using namespace gled;
 
+// In GledCore's GL renderer library: the ResExtensa switch of every GL driver, and how many they drew.
+namespace gled { ULong64_t SetRnrRex(Bool_t on); }
+
 namespace
 {
   ShaderRnrMod *ss_mod  = 0;
   int           ss_n    = 0, ss_lod = 0;
   bool          ss_away = false;
-  const int     ss_n_paths = 6;
+  const int     ss_n_paths = 7;
   const char   *ss_path_names[ss_n_paths] = { "gluSphere", "fixed function from buffers", "shader",
                                               "shader, state taken once per render", "shader, state compiled in",
-                                              "shader, state compiled in, kept bound" };
+                                              "shader, state compiled in, kept bound",
+                                              "ResExtensa of the GL driver" };
 
   // The resident memory of the process in MB, from /proc; 0 where there is none.
   double ss_rss_mb()
@@ -51,13 +56,16 @@ void shader_rnr_speed_tick()
   }
   if (k < ss_n_paths)
   {
-    ss_mod->SetPath((ShaderRnrMod::Path_e) k);
+    // The last way is the glass's gluSphere with the driver's ResExtensa on, which come first.
+    const bool rex = k == ss_n_paths - 1;
+    ss_mod->SetPath(rex ? ShaderRnrMod::P_Off : (ShaderRnrMod::Path_e) k);
+    SetRnrRex(rex);
     printf("shader_rnr_speed: %d spheres at LOD %d, camera %s, resident %.0f MB, from here drawn by: %s\n",
            ss_n, ss_lod, ss_away ? "away" : "in view", ss_rss_mb(), ss_path_names[k]);
   }
   else if (k == ss_n_paths)
   {
-    printf("shader_rnr_speed: done; compare the 'GLRnrDriver stats' means of the six parts.\n");
+    printf("shader_rnr_speed: done; compare the 'GLRnrDriver stats' means of the seven parts.\n");
     // The test's core task ends here; --auto-exit then exits.
     Gled::CoreTaskFinished("shader_rnr_speed.C");
   }

@@ -255,18 +255,19 @@ runs.
 changes, for a render vector that would sort the draws by state. The GL
 driver gives each draw a state label, equal for two draws of a render
 exactly when the resolved lenses on top of the fold stacks have equal
-content and the same lamps and clip planes are on; a lamp turned on again,
-in another scope or in a replay of the blended pass, counts as another
-lamp. A `GL_PRIMITIVES_GENERATED` query around each draw of a renderer that
+content and the lamps and clip planes that are on are equal as GL holds
+them, read back when one is turned on or off; a lamp turned on again, in
+another scope or in a replay of the blended pass, is the same lamp. A
+`GL_PRIMITIVES_GENERATED` query around each draw of a renderer that
 is not a mod, in place or in the blended pass, tells whether the draw
 emitted anything. Every n renders the driver prints, per render, the draw
 ops, the draws that emitted primitives, the primitives, the label changes
 between consecutive emitting draws and the distinct labels among them, the
 same two for the pair of label and glass class, the runs of emitting draws
 with an equal pair and the longest run; then the label changes and labels
-with the lamps and clip planes taken by renderer, which shows what the
-re-lit lamps add; and the emitting draws, label changes and labels of the
-draws in place only, since the blended pass keeps its depth order. At exit
+with the lamps and clip planes taken by renderer; and the emitting draws,
+label changes and labels of the draws in place only, since the blended pass
+keeps its depth order. At exit
 it prints the ten labels with the most emitting draws in the last render it
 measured, with the mod that pushed the top of each fold stack (`bottom`,
 or `replay` for the blended pass's own entry), the number of lamps and clip
@@ -327,7 +328,7 @@ default glass has no scope, and there path 5 draws as path 4.
 LOD, drawn in the six ways of the glass in turn for `secs` seconds each:
 `gluSphere`, fixed function from buffers, the shader, the shader with the
 state taken once per render, the shader with the state compiled in, and the
-same kept bound. It is not a pass or fail test. The spheres form a cube when
+same kept bound; then as ResExtensa of the GL driver, below. It is not a pass or fail test. The spheres form a cube when
 `n` is the cube of 10 or more, otherwise a square, and the demo queen is made
 large enough for them. With `away` true the camera looks away from them:
 `Sphere` gives the driver no cull box, so every sphere is still walked, drawn
@@ -347,6 +348,48 @@ cd $GLEDSYS/demos/GledCore
 gled --noprompt --auto-exit "$GLEDSYS/test/regress/shader_rnr_speed.C(500, 20)"
 GLED_RNR_STATS=1 gled --noprompt --auto-exit "$GLEDSYS/test/regress/shader_rnr_speed.C(32768, 20, 100)"
 ```
+
+`GLED_RNR_REX=1` turns on the ResExtensa draws of the GL driver, read once
+per driver. At the draw of a lens the walk then asks its renderer to
+`Fabricate`, which hands the driver the `ResExtensa` of the lens
+(`RnrBase/ResExtensa.h`: a shared mesh, the kind of drawing, a transform
+and a colour); `Sphere`'s renderer does. The driver draws it with the
+shaders of the shader path above, binding only what differs from the draw
+before: the program, the mesh and the uniform blocks of the state label. A
+label's blocks are built from the state taken at its first ResExtensa and
+uploaded once per render. When the renderer hands none, or the driver
+refuses it, the walk lets go of the bindings and calls the renderer's
+`Draw`, which for `Sphere` is `gluSphere`. The driver also lets go before
+the other ops of renderers not marked `RexSafe`, at the end of the walk and
+in the blended pass before each replay. It refuses a ResExtensa in
+picking, in a display-list compile, without GL 4.5, and in a state the
+shader does not draw: a face in line or point mode that can show, a clip
+plane, a texture, a program, fog, or a colour that colour material froze.
+Check mode prints `... vertex array bound at the draw of <Glass>` when a
+`Draw` finds the ResExtensa program or vertex array bound, which
+`run_demos.sh` counts as a failure, and at exit, per driver, the
+ResExtensa drawn, the binds of program, mesh and label and the uploads of
+each block per render, and the refusals by reason.
+
+**`rnr_rex.C`** draws five static scenes with the ResExtensa draws off and
+on and compares the pictures with the tolerance of `shader_rnr_mod.C`:
+materials, blending and the light model in sibling scopes; lamps turned on
+in scopes (`GlobalLamps` as a node's mod); lamps (`LampLink`) and mods that
+change between consecutive spheres of one list; blended spheres among
+opaque ones, drawn in the blended pass; and spheres between `Box`,
+`Cylinder` and `Text` lenses under mods, which fails when the driver does
+not let go. It switches the ResExtensa draws through `SetRnrRex`, declared
+in the macro, as a macro cannot see the driver, and a scene also fails
+when no ResExtensa was drawn in it. It must print `rnr_rex: all passed`;
+with a directory it keeps the pictures:
+
+```sh
+cd $GLEDSYS/demos/GledCore
+GLED_RNR_CHECK=1 gled --noprompt --auto-exit $GLEDSYS/test/regress/rnr_rex.C
+```
+
+`shader_rnr_speed.C` times the ResExtensa draws as its seventh way, after
+the six of the glass; leave `GLED_RNR_REX` unset for it.
 
 **`xr_rig.C`** checks `XrRig`, the placement of a scene in a headset's space,
 without a headset: recentering puts the ridden frame at the head, facing the

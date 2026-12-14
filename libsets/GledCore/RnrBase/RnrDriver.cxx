@@ -48,6 +48,8 @@ RnrDriver::RnrDriver(Eye* e, const TString& r) : mEye(e), mRnrName(r)
   bCheckPrograms = getenv("GLED_RNR_CHECK") != 0;
   bMeasureDraws  = false;
   mOpRnr         = 0;
+  bRexOn       = bRexHeld = false;
+  mUnsafeOps     = 0;
   if (bCheckPrograms)
   {
     static bool s_at_exit = false;
@@ -296,6 +298,13 @@ void RnrDriver::Render(A_Rnr* rnr)
   const vRnrOp_t &ops   = rnr->mProgram->fOps;
   const Int_t     n     = ops.size();
   const Int_t     depth = mCalls.size();
+  // The backend lets go at the end of the walk and of a Render called inside an op it let go for.
+  struct RexGuard
+  {
+    RnrDriver *fRD;
+    bool       bOuter;
+    ~RexGuard() { if (fRD->bRexHeld && (bOuter || fRD->mUnsafeOps > 0)) fRD->release_rex(); }
+  } _rex_guard { this, depth == 0 };
   // Mods are tracked only where a draw could be deferred.
   const bool      track = can_defer();
   mCalls.push_back({ &ops, 0, mPMStack.back() });
@@ -321,6 +330,7 @@ void RnrDriver::Render(A_Rnr* rnr)
     {
       case RnrOp::K_PreDraw:
       {
+        OpGuard _op_rex(this, ! op.fRnr->RexSafe());
         if (mTraceFile) trace_op(op.fRnr, "pre");
         // Pre ops of other renderers are mods (links, rnr-mods); the lens's own pre is its frame.
         if (track && op.fRnr != rnr)
@@ -336,6 +346,7 @@ void RnrDriver::Render(A_Rnr* rnr)
       {
         if (op.fRnr->HasOutsideEffects())
         {
+          OpGuard _op_rex(this, true);
           if (mTraceFile) trace_op(op.fRnr, "draw");
           if (track)
           {
@@ -343,6 +354,7 @@ void RnrDriver::Render(A_Rnr* rnr)
             mNoteTarget = mMods.size() - 1;
           }
           if (bCheckPrograms) check_fold(op.fRnr, false);
+          if (bCheckPrograms) check_let_go(op.fRnr);
           op.fRnr->Draw(this);
           if (bCheckPrograms) check_fold(op.fRnr, true);
           mNoteTarget = -1;
@@ -357,7 +369,7 @@ void RnrDriver::Render(A_Rnr* rnr)
           if (mTraceFile) trace_op(op.fRnr, "draw");
           if (bCheckPrograms) check_fold(op.fRnr, false);
           if (bMeasureDraws)  measure_draw(op.fRnr, false);
-          op.fRnr->Draw(this);
+          draw_op(op.fRnr);
           if (bMeasureDraws)  measure_draw(op.fRnr, true);
           if (bCheckPrograms) check_fold(op.fRnr, true);
         }
@@ -365,6 +377,7 @@ void RnrDriver::Render(A_Rnr* rnr)
       }
       case RnrOp::K_PostDraw:
       {
+        OpGuard _op_rex(this, ! op.fRnr->RexSafe());
         if (mTraceFile) trace_op(op.fRnr, "post");
         op.fRnr->PostDraw(this);
         if (track && op.fRnr != rnr && ! mMods.empty()) pop_mod(op.fRnr, depth);
@@ -376,6 +389,15 @@ void RnrDriver::Render(A_Rnr* rnr)
 
   if (mTraceFile) --mRnrDepth;
   ++mMaxDepth;
+}
+
+void RnrDriver::draw_op(A_Rnr* rnr)
+{
+  // A renderer that fabricates its ResExtensa draws nothing itself; Draw is how it drew before.
+  if (bRexOn && rnr->Fabricate(this)) return;
+  OpGuard _op_rex(this, true);
+  if (bCheckPrograms) check_let_go(rnr);
+  rnr->Draw(this);
 }
 
 /**************************************************************************/
@@ -585,6 +607,7 @@ void RnrDriver::BeginRender()
   bDeferBlended = bBlendedPass;
   mBlendedCount = mReplayCount = 0;
   mNoteTarget   = -1;
+  mUnsafeOps    = 0;
 }
 
 

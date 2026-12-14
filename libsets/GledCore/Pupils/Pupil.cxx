@@ -245,6 +245,12 @@ Pupil::~Pupil()
 {
   Fl::remove_timeout((Fl_Timeout_Handler)redraw_timeout, this);
   if(bAutoRedraw) mShell->UnregisterROARWindow(this);
+  // The ResExtensa buffers are in the share group of the pupils' contexts, as is the holder's context.
+  if (gl_ctx_holder && gl_ctx_holder->shown())
+  {
+    gl_ctx_holder->make_current();
+    mDriver->FreeRexGL();
+  }
   delete mDriver;
   delete mCameraView;
   delete mCamera;

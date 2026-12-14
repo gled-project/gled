@@ -7,10 +7,13 @@
 //
 
 #include "GLRnrDriver.h"
+#include "GLShaderNS.h"
 #include <RnrBase/Fl_Event_Enums.h>
 #include <RnrBase/RnrRules.h>
 #include <Glasses/ZGlBlending.h>
 #include <Glasses/ZGlColorFader.h>
+#include <Glasses/ZGlLightModel.h>
+#include <Glasses/ZGlMaterial.h>
 
 #include <TMath.h>
 
@@ -18,16 +21,39 @@
 #include <atomic>
 #include <bit>
 #include <cstdlib>
+#include <cstring>
 #include <mutex>
 #include <numeric>
 #include <vector>
 
 using namespace gled;
 
+namespace gled
+{
+  // The ResExtensa GL objects that the pupils of an Eye share; FLTK makes all contexts in one share group.
+  struct GLRexStore
+  {
+    Int_t  fDrivers = 0;
+    std::unordered_map<const REveRenderData*, GLShaderNS::GLMesh> fMeshes;
+    GLuint fPrograms[2] = {}; // Smooth and flat.
+    bool   fFailed[2]   = {};
+  };
+}
+
 namespace
 {
   // GLED_RNR_LABEL_STATS: the pupils are not deleted at exit, so their drivers print the top labels then.
   std::set<GLRnrDriver*>& label_stats_drivers() { static std::set<GLRnrDriver*> s; return s; }
+
+  // For SetRnrRex, which a macro calls from its own thread.
+  std::mutex&             rex_drivers_mutex() { static std::mutex m; return m; }
+  std::set<GLRnrDriver*>& rex_drivers()       { static std::set<GLRnrDriver*> s; return s; }
+
+  // Per Eye; kept when its last driver goes without a context, for the next pupil.
+  std::map<Eye*, GLRexStore>& rex_stores() { static std::map<Eye*, GLRexStore> s; return s; }
+
+  const char* const s_rex_refusal_names[] = { "picking", "display-list", "no-shader", "no-fold", "frozen-colour",
+                                               "polygon-mode", "clip-plane", "texture", "program", "fog" };
 }
 
 
@@ -78,11 +104,31 @@ GLRnrDriver::GLRnrDriver(Eye* e, const TString& r) : RnrDriver(e, r)
   mMaxClipPlanes = 6;
   mClipPlanes = new A_Rnr* [mMaxClipPlanes];
 
-  mLampSerials.resize(mMaxLamps);
-  mClipSerials.resize(mMaxClipPlanes);
   mLightsSerial = mLabelLightsAt = 0;
   mLabel        = -1;
   bLabelUsed    = false;
+
+  const char* rex = getenv("GLED_RNR_REX");
+  bRexOn          = rex && rex[0] == '1';
+  mRexStore       = 0;
+  mRexAsked       = -1;
+  mRexGL45        = -1;
+  mRexVAO         = 0;
+  std::fill(mRexUBO, mRexUBO + 3, 0);
+  mRexRender      = 0;
+  mHeldProgram    = 0;
+  mHeldMesh       = 0;
+  mHeldLabel      = -1;
+  mHeldIndexCount = 0;
+  mHeldIndexType  = GL_NONE;
+  bRexColour      = false;
+  std::fill(mRexCounts, mRexCounts + RC_N, 0);
+  std::fill(mRexRefusals, mRexRefusals + RR_N, 0);
+  mRexDrawn       = 0;
+  {
+    std::lock_guard<std::mutex> lock(rex_drivers_mutex());
+    rex_drivers().insert(this);
+  }
 
   bMarkupNodes = false;
 
@@ -99,7 +145,17 @@ GLRnrDriver::GLRnrDriver(Eye* e, const TString& r) : RnrDriver(e, r)
 GLRnrDriver::~GLRnrDriver()
 {
   // ~RnrDriver prints the mod reads, but its virtual call does not reach print_fold.
-  if (bCheckPrograms) print_fold();
+  if (bCheckPrograms)
+  {
+    print_fold();
+    print_rex();
+  }
+  {
+    std::lock_guard<std::mutex> lock(rex_drivers_mutex());
+    rex_drivers().erase(this);
+  }
+  // Without FreeRexGL no context was current: the buffers stay, the Eye's for its next pupil.
+  if (mRexStore) --mRexStore->fDrivers;
   if (mLabelStatsEvery > 0)
   {
     print_label_stats_top();
@@ -179,6 +235,10 @@ void GLRnrDriver::BeginRender()
   ++mLightsSerial;
   bInDLRebuild = false;
 
+  const Int_t asked = mRexAsked.exchange(-1);
+  if (asked >= 0) bRexOn = asked;
+  bRexHeld = false;
+
   if (bLabelUsed)
   {
     for (FoldStack &f : mFold) f.fContentIds.clear();
@@ -220,6 +280,8 @@ void GLRnrDriver::BeginRender()
 
 void GLRnrDriver::EndRender()
 {
+  ReleaseRex();
+  mRexDrawn.store(mRexCounts[RC_Drawn], std::memory_order_relaxed);
   if (bFoldCheck)
   {
     for (FoldStack &f : mFold)
@@ -280,9 +342,10 @@ void GLRnrDriver::FlushBlended()
   struct ClearGuard
   {
     GLRnrDriver *fRD;
-    ~ClearGuard() { fRD->clear_blended(); }
+    ~ClearGuard() { fRD->ReleaseRex(); fRD->clear_blended(); }
   } _clear { this };
 
+  ReleaseRex();
   bDeferBlended = false;
   if (bMeasureDraws) close_draw_queries();
   pop_to_base();
@@ -390,6 +453,8 @@ void GLRnrDriver::pop_to_base()
     glEnable(L);
   }
   glPopMatrix();
+  // The pop also restored the lights; the label reads them again.
+  ++mLightsSerial;
 }
 
 void GLRnrDriver::push_blended_frame(PMSEntry& pmse, ZNode* node, const ZTrans& gcs)
@@ -420,6 +485,7 @@ void GLRnrDriver::draw_blended(UInt_t ob, UInt_t oe)
     ~PMGuard() { while (fRD->SizePM() > fSize) fRD->PopPM(); fRD->mOpRnr = 0; fRD->bFoldInReplay = false; }
   } _pm_guard { this, SizePM() };
 
+  ReleaseRex();
   glPushAttrib(GL_ALL_ATTRIB_BITS);
   glDepthMask(GL_FALSE);
   glEnable(GL_NORMALIZE);
@@ -432,8 +498,16 @@ void GLRnrDriver::draw_blended(UInt_t ob, UInt_t oe)
     if (mTraceFile) trace_op(m.fRnr, m.fKind == RnrOp::K_PreDraw ? "blended-pre" : "blended-mod");
     mOpRnr = m.fRnr;
     GLensReadHolder _lck(m.fRnr->fImg->fLens);
-    if (m.fKind == RnrOp::K_PreDraw) m.fRnr->PreDraw(this);
-    else                             m.fRnr->Draw(this);
+    OpGuard         _op_rex(this, m.fKind != RnrOp::K_PreDraw || ! m.fRnr->RexSafe());
+    if (m.fKind == RnrOp::K_PreDraw)
+    {
+      m.fRnr->PreDraw(this);
+    }
+    else
+    {
+      if (bCheckPrograms) check_let_go(m.fRnr);
+      m.fRnr->Draw(this);
+    }
   }
   for (UInt_t o = ob; o < oe; ++o)
   {
@@ -444,7 +518,7 @@ void GLRnrDriver::draw_blended(UInt_t ob, UInt_t oe)
     GLensReadHolder _lck(it.fRnr->fImg->fLens);
     if (bCheckPrograms) check_fold(it.fRnr, false);
     if (bMeasureDraws)  measure_draw(it.fRnr, false);
-    it.fRnr->Draw(this);
+    draw_op(it.fRnr);
     if (bMeasureDraws)  measure_draw(it.fRnr, true);
     if (bCheckPrograms) check_fold(it.fRnr, true);
     PopPM();
@@ -458,11 +532,14 @@ void GLRnrDriver::draw_blended(UInt_t ob, UInt_t oe)
       if (mTraceFile) trace_op(m.fRnr, "blended-post");
       mOpRnr = m.fRnr;
       GLensReadHolder _lck(m.fRnr->fImg->fLens);
+      OpGuard         _op_rex(this, ! m.fRnr->RexSafe());
       m.fRnr->PostDraw(this);
     }
     PopPM();
   }
 
+  // Before the pop, which restores the material that colour material changed.
+  ReleaseRex();
   glPopAttrib();
   if (bFoldActive) fold_replay_end();
 }
@@ -728,6 +805,7 @@ void GLRnrDriver::PopFold(A_Rnr* rnr, ZGlass* mod)
 
 void GLRnrDriver::UnwindFolds()
 {
+  ReleaseRex();
   if ( ! bFoldActive) return;
   bFoldInReplay = false;
   for (FoldStack &f : mFold)
@@ -814,10 +892,18 @@ Int_t GLRnrDriver::StateLabel()
   }
   if (mLabelLightsAt != mLightsSerial)
   {
+    // By content: the blended pass turns the same lamps on again for each replay.
     mLabelLightsAt = mLightsSerial;
+    GLShaderNS::ReadLamps(mLabelLamps, &mViewAtBegin);
     mLabelBytes.clear();
-    for (Int_t i = 0; i < mMaxLamps; ++i)      AppendBytes(mLabelBytes, mLamps[i]      ? mLampSerials[i] : 0u);
-    for (Int_t i = 0; i < mMaxClipPlanes; ++i) AppendBytes(mLabelBytes, mClipPlanes[i] ? mClipSerials[i] : 0u);
+    for (const RnrLamp &l : mLabelLamps) AppendBytes(mLabelBytes, l);
+    for (Int_t i = 0; i < mMaxClipPlanes; ++i)
+    {
+      if ( ! glIsEnabled(GL_CLIP_PLANE0 + i)) continue;
+      GLdouble eq[4];
+      glGetClipPlane(GL_CLIP_PLANE0 + i, eq);
+      AppendBytes(mLabelBytes, i, eq);
+    }
     const Int_t id = mLightsIds.emplace(mLabelBytes, mLightsIds.size()).first->second;
     if (mLabelKey[ns] != id) { mLabelKey[ns] = id; changed = true; }
   }
@@ -833,6 +919,7 @@ void GLRnrDriver::print_rnrmod_reads()
 {
   RnrDriver::print_rnrmod_reads();
   print_fold();
+  print_rex();
 }
 
 /**************************************************************************/
@@ -1058,6 +1145,308 @@ bool GLRnrDriver::DrawByShader(A_Rnr* item)
 }
 
 /**************************************************************************/
+// ResExtensa draws: through GLShaderNS's programs, binding only what differs from the draw before
+/**************************************************************************/
+
+using namespace GLShaderNS;
+
+const RnrLabelState* GLRnrDriver::LabelState(Int_t label)
+{
+  if (label < 0 || label >= (Int_t) mRexLabels.size() || mRexLabels[label].fRender != mRnrCount) return 0;
+  return &mRexLabels[label].fState;
+}
+
+GLRnrDriver::RexLabel& GLRnrDriver::rex_label(Int_t label)
+{
+  // The state at the label's first ResExtensa in this render: the later ones have equal folds and lamps.
+  while ((Int_t) mRexLabels.size() <= label) mRexLabels.emplace_back();
+  RexLabel &L = mRexLabels[label];
+  if (L.fRender == mRnrCount) return L;
+  L.fRender = mRnrCount;
+
+  RnrLabelState &st = L.fState;
+  for (Int_t k = st.fFolds.size(); k < (Int_t) mFold.size(); ++k)
+  {
+    st.fFolds.push_back({ mFold[k].fCI, {} });
+    construct_lenses(st.fFolds.back().fLenses, mFold[k].fCI, mFold[k].fFuncs.fNLenses);
+  }
+  for (Int_t k = 0; k < (Int_t) mFold.size(); ++k)
+  {
+    FoldStack &f = mFold[k];
+    f.fFuncs.fCopy(st.fFolds[k].fLenses.data(), f.entry(f.fTop));
+  }
+  st.fLamps = mLabelLamps;
+
+  ZGlass* const *bl  = st.Lenses(ZGlBlending::GlassInfo());
+  ZGlass* const *lm  = st.Lenses(ZGlLightModel::GlassInfo());
+  ZGlass* const *mat = st.Lenses(ZGlMaterial::GlassInfo());
+  L.fRefusal = -1;
+  if ( ! bl || ! lm || ! mat)
+  {
+    L.fRefusal = RR_NoFold;
+    return L;
+  }
+  const ZGlBlending   &blend = *static_cast<ZGlBlending*>(bl[0]);
+  const ZGlLightModel &limo  = *static_cast<ZGlLightModel*>(lm[0]);
+  PipelineState ps;
+  GetPipelineState(blend, limo, ps);
+  if (ps.UnfilledFacesShow())                     L.fRefusal = RR_PolygonMode;
+  else if (blend.GetFogOp() == ZRnrModBase::O_On) L.fRefusal = RR_Fog;
+  // Only GL holds a frozen colour, and the draws of another label can change it.
+  else if (HasFrozenColour(mat))                  L.fRefusal = RR_FrozenColour;
+  L.bFlat = limo.GetShadeModel() == GL_FLAT;
+  return L;
+}
+
+bool GLRnrDriver::refuse_rex(Int_t reason)
+{
+  ++mRexRefusals[reason];
+  return false;
+}
+
+void GLRnrDriver::hold_rex()
+{
+  if (mRexRender != mRnrCount)
+  {
+    // A pupil's context can be made anew, as when it goes full screen; the buffers are in the share group.
+    if (mRexVAO == 0 || ! glIsVertexArray(mRexVAO)) glCreateVertexArrays(1, &mRexVAO);
+    if (mRexUBO[0] == 0)
+    {
+      const size_t sizes[3] = { sizeof(BlockRender), sizeof(BlockDraw), sizeof(BlockGlass) };
+      glCreateBuffers(3, mRexUBO);
+      for (int i = 0; i < 3; ++i) glNamedBufferData(mRexUBO[i], sizes[i], 0, GL_DYNAMIC_DRAW);
+      const BlockGlass bg {};
+      glNamedBufferSubData(mRexUBO[2], 0, sizeof(bg), &bg);
+    }
+    ++mRexCounts[RC_Renders];
+    mRexRender = mRnrCount;
+    std::fill(mRexProj.Array(), mRexProj.Array() + 16, 0.0);
+  }
+  // A mod can set the projection, as ZGlPerspective does; it is not RexSafe, so a hold follows it.
+  ZTrans proj;
+  glGetDoublev(GL_PROJECTION_MATRIX, proj.Array());
+  if (std::memcmp(proj.Array(), mRexProj.Array(), 16 * sizeof(Double_t)) != 0)
+  {
+    BlockRender br {};
+    RenderBlock(proj, br);
+    glNamedBufferSubData(mRexUBO[0], 0, sizeof(br), &br);
+    mRexProj = proj;
+    ++mRexCounts[RC_RenderUploads];
+  }
+  glBindVertexArray(mRexVAO);
+  glBindBufferBase(GL_UNIFORM_BUFFER, B_Render, mRexUBO[0]);
+  glBindBufferBase(GL_UNIFORM_BUFFER, B_Draw,   mRexUBO[1]);
+  glBindBufferBase(GL_UNIFORM_BUFFER, B_Glass,  mRexUBO[2]);
+  bRexHeld   = true;
+  mHeldProgram = 0;
+  mHeldMesh    = 0;
+  mHeldLabel   = -1;
+}
+
+void GLRnrDriver::release_rex()
+{
+  glUseProgram(0);
+  glBindVertexArray(0);
+  for (int b = 0; b < B_N; ++b) glBindBufferBase(GL_UNIFORM_BUFFER, b, 0);
+  glBindBuffer(GL_UNIFORM_BUFFER, 0);
+  // The colour gluSphere would have left in a material that colour material tracks.
+  if (bRexColour)
+  {
+    glPushAttrib(GL_CURRENT_BIT);
+    glColor4fv(mRexColour);
+    glPopAttrib();
+    bRexColour = false;
+  }
+  bRexHeld = false;
+  ++mRexCounts[RC_LetGo];
+}
+
+bool GLRnrDriver::DrawResExtensa(ResExtensa& rex)
+{
+  if ( ! bRexOn) return false;
+  if (bInPicking)   return refuse_rex(RR_Picking);
+  if (bInDLRebuild) return refuse_rex(RR_DisplayList);
+  if (mRexGL45 < 0) mRexGL45 = HasGL45("GLRnrDriver ResExtensa draws");
+  if ( ! mRexGL45) return refuse_rex(RR_NoShader);
+  const Int_t label = StateLabel();
+  if (label < 0) return refuse_rex(RR_NoFold);
+  RexLabel &L = rex_label(label);
+  if (L.fRefusal >= 0) return refuse_rex(L.fRefusal);
+
+  if ( ! mRexStore)
+  {
+    mRexStore = &rex_stores()[mEye];
+    ++mRexStore->fDrivers;
+  }
+  GLRexStore &store = *mRexStore;
+  GLuint &prog = store.fPrograms[L.bFlat];
+  if ( ! prog && ! store.fFailed[L.bFlat])
+  {
+    prog = BuildProgram(L.bFlat, false);
+    store.fFailed[L.bFlat] = prog == 0;
+  }
+  if ( ! prog) return refuse_rex(RR_NoShader);
+
+  // What GL holds outside the label can change only in an op that is not RexSafe, which lets go.
+  if ( ! bRexHeld)
+  {
+    const int reason = GLFallbackReason();
+    if (reason >= 0) return refuse_rex(RR_PolygonMode + reason);
+    hold_rex();
+  }
+
+  rex.fLabel  = label;
+  rex.fGlobal = ToGCS() * rex.fLocal;
+  const ZColor &fac = ColorFader().RefColorFac();
+  rex.fColor.rgba(rex.fColor.r() * fac.r(), rex.fColor.g() * fac.g(), rex.fColor.b() * fac.b(),
+                   rex.fColor.a() * fac.a());
+
+  if (prog != mHeldProgram)
+  {
+    glUseProgram(prog);
+    mHeldProgram = prog;
+    ++mRexCounts[RC_ProgramBinds];
+  }
+  if (label != mHeldLabel)
+  {
+    if (L.fUploaded != mRnrCount)
+    {
+      if (L.fUBO[0] == 0)
+      {
+        glCreateBuffers(2, L.fUBO);
+        glNamedBufferData(L.fUBO[0], sizeof(BlockScope),  0, GL_DYNAMIC_DRAW);
+        glNamedBufferData(L.fUBO[1], sizeof(BlockLights), 0, GL_DYNAMIC_DRAW);
+      }
+      const RnrLabelState &st = L.fState;
+      BlockScope  bs {};
+      BlockLights bli {};
+      ULong64_t   frozen = 0;
+      ScopeBlock(*static_cast<ZGlLightModel*>(st.Lenses(ZGlLightModel::GlassInfo())[0]),
+                 st.Lenses(ZGlMaterial::GlassInfo()), bs, frozen);
+      LightsBlock(st.fLamps, bli);
+      glNamedBufferSubData(L.fUBO[0], 0, sizeof(bs),  &bs);
+      glNamedBufferSubData(L.fUBO[1], 0, sizeof(bli), &bli);
+      mRexCounts[RC_ScopeUploads]  += 1;
+      mRexCounts[RC_LightsUploads] += 1;
+      L.fUploaded = mRnrCount;
+    }
+    glBindBufferBase(GL_UNIFORM_BUFFER, B_Scope,  L.fUBO[0]);
+    glBindBufferBase(GL_UNIFORM_BUFFER, B_Lights, L.fUBO[1]);
+    mHeldLabel = label;
+    ++mRexCounts[RC_LabelBinds];
+  }
+  if (rex.fMesh != mHeldMesh)
+  {
+    auto mi = store.fMeshes.find(rex.fMesh);
+    if (mi == store.fMeshes.end()) mi = store.fMeshes.emplace(rex.fMesh, Upload(*rex.fMesh)).first;
+    const GLMesh  &mesh = mi->second;
+    const GLEntry *idx  = mesh.Index();
+    bool attribs[2] = { false, false };
+    for (const GLEntry &e : mesh.fEntries)
+    {
+      const GLint loc = AttribLocation(e.fTag);
+      if (e.fRole != REveRenderData::ERole::kVertex || loc < 0) continue;
+      glBindBuffer(GL_ARRAY_BUFFER, e.fBuffer);
+      glVertexAttribPointer(loc, e.fItemSize, e.fType, GL_FALSE, 0, 0);
+      glEnableVertexAttribArray(loc);
+      attribs[loc] = true;
+    }
+    for (int loc = 0; loc < 2; ++loc)
+      if ( ! attribs[loc]) glDisableVertexAttribArray(loc);
+    glBindBuffer(GL_ARRAY_BUFFER, 0);
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, idx ? idx->fBuffer : 0);
+    mHeldIndexCount = idx ? idx->fNElements : 0;
+    mHeldIndexType  = idx ? idx->fType : GL_NONE;
+    mHeldMesh = rex.fMesh;
+    ++mRexCounts[RC_MeshBinds];
+  }
+
+  ZTrans mv = mViewAtBegin * rex.fGlobal;
+  if (bCheckPrograms && ! modelview_is_pm_stack())
+  {
+    const TString msg = TString::Format("GLRnrDriver::DrawResExtensa model-view differs from GL at %s.",
+                                        rex.fRnr->fImg->fLens->Identify().Data());
+    if (mRexWarned.insert(msg).second) printf("%s\n", msg.Data());
+  }
+  BlockDraw bd {};
+  DrawBlock(mv, rex.fColor, ZColor(1, 1, 1, 1), bd);
+  glNamedBufferSubData(mRexUBO[1], 0, sizeof(bd), &bd);
+  ++mRexCounts[RC_DrawUploads];
+  if (mHeldIndexCount > 0) glDrawElements(GL_TRIANGLES, mHeldIndexCount, mHeldIndexType, 0);
+  for (int i = 0; i < 4; ++i) mRexColour[i] = bd.fColor[i];
+  bRexColour = true;
+  ++mRexCounts[RC_Drawn];
+  return true;
+}
+
+void GLRnrDriver::check_let_go(A_Rnr* rnr)
+{
+  // What draws the old way must not find the ResExtensa program or vertex array bound.
+  if ( ! mRexStore) return;
+  GLint prog = 0, vao = 0;
+  glGetIntegerv(GL_CURRENT_PROGRAM, &prog);
+  glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &vao);
+  const GLuint *progs = mRexStore->fPrograms;
+  const bool    held  = (prog != 0 && ((GLuint) prog == progs[0] || (GLuint) prog == progs[1])) ||
+                        (vao != 0 && (GLuint) vao == mRexVAO);
+  if ( ! held) return;
+  const TString msg = TString::Format("GLRnrDriver::check_let_go ResExtensa program or vertex array bound at "
+                                      "the draw of %s.", glass_name(rnr));
+  if (mRexWarned.insert(msg).second)
+    printf("%s Program %d, vertex array %d, at %s.\n", msg.Data(), prog, vao, lens_id(rnr).Data());
+}
+
+void GLRnrDriver::print_rex()
+{
+  static_assert(RR_PolygonMode + (int) F_N == RR_N && sizeof(s_rex_refusal_names) == RR_N * sizeof(const char*),
+                "refusals");
+  const ULong64_t *c = mRexCounts;
+  if (c[RC_Renders] == 0 && std::all_of(mRexRefusals, mRexRefusals + RR_N, [](ULong64_t n) { return n == 0; }))
+    return;
+  const Double_t r = std::max<ULong64_t>(c[RC_Renders], 1);
+  printf("GLRnrDriver ResExtensa draws in %llu renders: drawn %llu; per render: drawn %.1f, binds of program %.2f, "
+         "mesh %.2f, label %.2f, lets go %.2f; uploads per render: render %.2f, draw %.1f, scope %.2f, lights %.2f\n",
+         (unsigned long long) c[RC_Renders], (unsigned long long) c[RC_Drawn], c[RC_Drawn] / r,
+         c[RC_ProgramBinds] / r, c[RC_MeshBinds] / r, c[RC_LabelBinds] / r, c[RC_LetGo] / r,
+         c[RC_RenderUploads] / r, c[RC_DrawUploads] / r, c[RC_ScopeUploads] / r, c[RC_LightsUploads] / r);
+  printf("GLRnrDriver ResExtensa refused:");
+  for (int i = 0; i < RR_N; ++i) printf(" %s %llu", s_rex_refusal_names[i], (unsigned long long) mRexRefusals[i]);
+  printf("\n");
+}
+
+void GLRnrDriver::FreeRexGL()
+{
+  ReleaseRex();
+  if (mRexUBO[0]) glDeleteBuffers(3, mRexUBO);
+  std::fill(mRexUBO, mRexUBO + 3, 0);
+  for (RexLabel &L : mRexLabels)
+  {
+    if (L.fUBO[0]) glDeleteBuffers(2, L.fUBO);
+    L.fUBO[0] = L.fUBO[1] = 0;
+  }
+  mRexVAO = 0;
+  if (mRexStore && --mRexStore->fDrivers == 0)
+  {
+    for (auto &[rd, m] : mRexStore->fMeshes) Delete(m);
+    for (GLuint p : mRexStore->fPrograms) if (p) glDeleteProgram(p);
+    rex_stores().erase(mEye);
+  }
+  mRexStore = 0;
+}
+
+ULong64_t gled::SetRnrRex(Bool_t on)
+{
+  std::lock_guard<std::mutex> lock(rex_drivers_mutex());
+  ULong64_t n = 0;
+  for (GLRnrDriver *d : rex_drivers())
+  {
+    d->SetRexOn(on);
+    n += d->RexDrawn();
+  }
+  return n;
+}
+
+/**************************************************************************/
 
 bool GLRnrDriver::modelview_is_pm_stack()
 {
@@ -1226,7 +1615,7 @@ void GLRnrDriver::PreEventHandling(A_Rnr::Fl_Event& e)
 Int_t GLRnrDriver::GetLamp(A_Rnr* rnr)
 {
   for(Int_t i=0; i<mMaxLamps; ++i) {
-    if(mLamps[i] == 0) { mLamps[i] = rnr; mLampSerials[i] = ++mLightsSerial; return i; }
+    if(mLamps[i] == 0) { mLamps[i] = rnr; ++mLightsSerial; return i; }
   }
   return -1;
 }
@@ -1242,7 +1631,7 @@ void GLRnrDriver::ReturnLamp(Int_t lamp)
 Int_t GLRnrDriver::GetClipPlane(A_Rnr* rnr)
 {
   for(Int_t i=0; i<mMaxClipPlanes; ++i) {
-    if(mClipPlanes[i] == 0) { mClipPlanes[i] = rnr; mClipSerials[i] = ++mLightsSerial; return i; }
+    if(mClipPlanes[i] == 0) { mClipPlanes[i] = rnr; ++mLightsSerial; return i; }
   }
   return -1;
 }

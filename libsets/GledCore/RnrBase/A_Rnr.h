@@ -67,10 +67,13 @@ protected:
   bool        bInRender;      // Between entry and exit of RnrDriver::Render.
   bool        bCycleReported;
   bool        bOutsideEffects; // The class's rule is mod; set by the driver that creates it.
+  // Set by a renderer whose PreDraw and PostDraw draw nothing the old way, or let go of the ResExtensa
+  // bindings first (RnrDriver::ReleaseRex); the walk lets go before the ops of the others.
+  bool        bRexSafe;
 
 public:
   A_Rnr() : OptoStructs::A_View(0), mProgram(0), bOnePerRnrDriver(false),
-            bInRender(false), bCycleReported(false), bOutsideEffects(false)
+            bInRender(false), bCycleReported(false), bOutsideEffects(false), bRexSafe(false)
   {}
   virtual ~A_Rnr();
 
@@ -84,6 +87,7 @@ public:
   virtual bool GetCullBox(RnrDriver* rd, Float_t* ctr_ext) { return false; }
   // True when a draw changes state for what is drawn after the lens.
   bool         HasOutsideEffects() const { return bOutsideEffects; }
+  bool         RexSafe() const { return bRexSafe; }
   // True when the draw is blended, and so deferred where the driver allows;
   // by default when the active ZGlBlending blends.
   virtual bool IsBlended(RnrDriver* rd);
@@ -94,6 +98,9 @@ public:
   virtual void PreDraw(RnrDriver* rd) = 0;
   virtual void Draw(RnrDriver* rd) = 0;
   virtual void PostDraw(RnrDriver* rd) = 0;
+  // Hands the driver the render arrays of the lens, rebuilt only when its stamp moved, and the values of
+  // this draw (RnrDriver::DrawResExtensa); true when the driver took them. Runs in the Eye, never issues GL.
+  virtual bool Fabricate(RnrDriver* rd) { return false; }
 
   virtual void CleanUp(RnrDriver* rd) {}
 

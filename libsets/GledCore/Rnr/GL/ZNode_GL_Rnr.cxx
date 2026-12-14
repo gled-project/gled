@@ -68,6 +68,7 @@ void ZNode_GL_Rnr::PreDraw(RnrDriver* rd)
 void ZNode_GL_Rnr::PostDraw(RnrDriver* rd)
 {
   if(rd->GL()->GetMarkupNodes() == true) {
+    rd->ReleaseRex();
     GL_Capability_Switch light_off(GL_LIGHTING, 0);
 
     RNRDRIVER_GET_RNRMOD_LENS(nrc, rd, ZRlNodeMarkup);

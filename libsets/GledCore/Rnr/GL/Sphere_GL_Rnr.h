@@ -22,6 +22,7 @@ public:
   virtual ~Sphere_GL_Rnr();
 
   virtual void Draw(RnrDriver* rd);
+  virtual bool Fabricate(RnrDriver* rd);
 
 }; // endclass Sphere_GL_Rnr
 

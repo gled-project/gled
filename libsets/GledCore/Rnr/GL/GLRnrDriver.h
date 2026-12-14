@@ -6,6 +6,7 @@
 #define GledCore_GLRnrDriver_H
 
 #include <RnrBase/RnrDriver.h>
+#include <RnrBase/ResExtensa.h>
 #include <Gled/GTime.h>
 #include <Stones/RadixSort.h>
 #include "GLFoldDiffs.h"
@@ -13,6 +14,8 @@
 #include <GL/glew.h>
 
 #include <array>
+#include <atomic>
+#include <deque>
 #include <map>
 #include <string>
 #include <unordered_map>
@@ -21,6 +24,7 @@ namespace gled {
 
 class ZGlColorFader;
 class GLRnrDriver;
+struct GLRexStore;
 
 // Implemented by the renderer of a mod class that can draw an item in place of the item's own GL
 // calls; registered with GLItemDrawerRegistration. False leaves the draw to the item's renderer.
@@ -168,8 +172,8 @@ protected:
   void       print_fold();
 
   // The state label: per render, numbers for the content of the stack tops, for the lamps and clip
-  // planes on, and for the tuple of these. A lamp or clip plane counts by the serial of its Get call.
-  std::vector<UInt_t>                    mLampSerials, mClipSerials;
+  // planes on, and for the tuple of these. The lamps and clip planes are read back from GL when the
+  // serial says that one was turned on or off.
   UInt_t                                 mLightsSerial;  // Counts the Get and Return calls of both.
   UInt_t                                 mLabelLightsAt; // mLightsSerial when the lights' number was made.
   std::vector<Int_t>                     mLabelKey;      // The number of each stack's top, then the lights'.
@@ -177,6 +181,50 @@ protected:
   bool                                   bLabelUsed;     // Since BeginRender; its tables are then cleared.
   std::unordered_map<std::string, Int_t> mLightsIds, mLabelIds;
   std::string                            mLabelBytes;
+  std::vector<RnrLamp>                   mLabelLamps;    // As read for the lights' number.
+
+  // ResExtensa draws, through GLShaderNS's programs, binding only what differs from the draw before. Per
+  // driver, so per context: the vertex array, the uniform buffers, what is bound, the labels' states and
+  // blocks. The meshes' buffers and the programs are the Eye's (mRexStore), shared by its pupils' contexts.
+  enum RexRefusal_e { RR_Picking, RR_DisplayList, RR_NoShader, RR_NoFold, RR_FrozenColour,
+                       RR_PolygonMode, RR_ClipPlane, RR_Texture, RR_Program, RR_Fog, RR_N };
+  enum RexCount_e   { RC_Renders, RC_Drawn, RC_ProgramBinds, RC_MeshBinds, RC_LabelBinds, RC_LetGo,
+                       RC_RenderUploads, RC_DrawUploads, RC_ScopeUploads, RC_LightsUploads, RC_N };
+
+  // Per label of a render, from its first ResExtensa: its state, what refuses it, its blocks.
+  struct RexLabel
+  {
+    RnrLabelState fState;
+    UInt_t        fRender   = 0; // mRnrCount when taken.
+    UInt_t        fUploaded = 0; // mRnrCount when its blocks were uploaded.
+    Int_t         fRefusal  = -1;
+    bool          bFlat     = false;
+    GLuint        fUBO[2]   = {}; // The scope and lights blocks.
+  };
+
+  GLRexStore          *mRexStore;
+  std::atomic<Int_t>    mRexAsked;     // -1, or the switch from SetRexOn for the next render.
+  Int_t                 mRexGL45;       // -1 before the first ResExtensa.
+  GLuint                mRexVAO, mRexUBO[3]; // The render, draw and glass blocks.
+  UInt_t                mRexRender;     // mRnrCount at the last render's first ResExtensa.
+  ZTrans                mRexProj;       // In the render block.
+  GLuint                mHeldProgram;
+  const REveRenderData *mHeldMesh;
+  Int_t                 mHeldLabel, mHeldIndexCount;
+  GLenum                mHeldIndexType;
+  Float_t               mRexColour[4];  // Of the last ResExtensa since the hold, for release_rex.
+  bool                  bRexColour;
+  std::deque<RexLabel> mRexLabels;     // Indexed by label; kept over renders as storage.
+  ULong64_t             mRexCounts[RC_N], mRexRefusals[RR_N];
+  std::atomic<ULong64_t> mRexDrawn;    // Published at EndRender for SetRnrRex.
+  std::set<TString>     mRexWarned;
+
+  RexLabel&   rex_label(Int_t label);
+  bool         refuse_rex(Int_t reason);
+  void         hold_rex();
+  virtual void release_rex();
+  virtual void check_let_go(A_Rnr* rnr);
+  void         print_rex();
 
   // GLED_RNR_LABEL_STATS: the draws of a render that emit primitives, by GL_PRIMITIVES_GENERATED queries,
   // and how often the label changes between them. Not in picking; nothing inside a display-list compile.
@@ -293,9 +341,21 @@ public:
   void UnwindFolds();
   // The resolved lenses on top of the stack of the class, fNLenses of them; 0 outside a render.
   ZGlass* const* FoldTop(GledNS::ClassInfo* ci);
-  // Equal within a render exactly when the stack tops have equal content and the same lamps and clip planes
-  // are on; -1 outside a render. Not the colour fader. An equal lamp turned on twice counts as two.
+  // Equal within a render exactly when the stack tops have equal content and equal lamps and clip planes
+  // are on; -1 outside a render. Not the colour fader.
   Int_t StateLabel();
+
+  // GLED_RNR_REX=1 turns the ResExtensa draws on, SetRexOn from the next render. Refused in picking, in a
+  // display-list compile, without GL 4.5 and in the states GLShaderNS does not draw; the walk then
+  // calls the renderer's Draw.
+  virtual bool DrawResExtensa(ResExtensa& rex);
+  void         SetRexOn(bool on) { mRexAsked = on; }
+  ULong64_t    RexDrawn() const  { return mRexDrawn.load(std::memory_order_relaxed); }
+  // The state of a label of this render that a ResExtensa had; 0 for none.
+  const RnrLabelState* LabelState(Int_t label);
+  // With a context of the pupils' share group current: deletes the driver's buffers, and the Eye's
+  // meshes and programs with its last driver. The vertex array goes with the pupil's context.
+  void         FreeRexGL();
 
   // One mod class at most. DrawByShader lets its active mod draw the item, and returns false when
   // none is registered, in picking and inside a display-list compile.
@@ -304,6 +364,10 @@ public:
 
 #include "GLRnrDriver.h7"
 }; // endclass GLRnrDriver
+
+// For a test macro, which cannot see this header: switches the ResExtensa draws of every GL driver from
+// its next render, and returns how many they had drawn by their last render.
+ULong64_t SetRnrRex(Bool_t on);
 
 // A static object of this in a mod renderer's source registers its class at library load, before the rules,
 // apart from the glue. The class must also be in backend.uses: without both, PostDraw restores nothing.

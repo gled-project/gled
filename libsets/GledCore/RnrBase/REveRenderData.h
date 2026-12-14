@@ -10,8 +10,8 @@
  *************************************************************************/
 // Copied from ROOT 8eb33269931, graf3d/eve7, without the JSON and blob writers (WriteJson, GetBinarySize, Write).
 
-#ifndef Tmp1_REveRenderData_H
-#define Tmp1_REveRenderData_H
+#ifndef GledCore_REveRenderData_H
+#define GledCore_REveRenderData_H
 
 #include <RtypesCore.h>
 
