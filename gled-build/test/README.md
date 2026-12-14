@@ -808,6 +808,38 @@ cd $GLEDSYS/demos/Geom1
 GLED_RNR_CHECK=1 gled --noprompt --auto-exit $GLEDSYS/test/regress/rnr_census.C
 ```
 
+A pupil's `ZBigSky` (`docs/glasses.md`) is drawn by `Pupil::Render` after
+the driver's `BeginRender` and before the scene, in a sky pass of the
+driver; outside that pass its renderer draws nothing. The old way loads the
+model-view without its translation and with its columns made unit, and
+draws unlit, without depth test or writes, filled, with depth clamping. As
+a ResExtensa the sky is placed `P_Sky`: the driver takes the view's
+rotation the same way, draws it alone, never in a row, under the same GL
+state, and `PovWriter` writes it as a `sky_sphere`. **`rnr_sky.C`** draws a
+gradient sky, an image sky and lenses, each scene the old way and as
+ResExtensas, at most 0.05% of the pixels more than 2 levels apart, with the
+ResExtensas of a render counted. Both ways must also pass these checks: the
+sky behind three lenses equals the lenses on a magenta background where
+they are and the sky alone elsewhere, within 1 level; the camera moved
+leaves the sky's picture unchanged; a near plane beyond the sphere still
+draws it; the camera turned by 90 degrees equals the sky turned back;
+sampled pixels show the gradient's colours within 3 levels, also looking
+up, looking down, under a fader linked to the sky and with a colour that is
+not white, under which lighting left on would show, and the test image's
+sectors, which pins its orientation; an orthographic pupil draws no sky;
+a pupil without one shows the clear colour; a sky in the scene's list
+draws nothing. The test image is written by the macro. Its arguments are
+those of `rnr_box.C`; with a third, the gradient behind the lenses and the
+image turned and tilted go to POV-Ray, whose sky pixels may differ from
+GL's by more than 12 levels in 1% and by 6 levels in the mean of a 16 by
+16 cell:
+
+```sh
+cd $GLEDSYS/demos/Geom1
+GLED_RNR_CHECK=1 gled --noprompt --auto-exit $GLEDSYS/test/regress/rnr_sky.C
+gled --noprompt --auto-exit "$GLEDSYS/test/regress/rnr_sky.C(\"/tmp/rs\", \"\", \"/tmp/rs\")"
+```
+
 **`xr_rig.C`** checks `XrRig`, the placement of a scene in a headset's space,
 without a headset: recentering puts the ridden frame at the head, facing the
 gaze; the head keeps its place in a ridden frame that turns and moves; one
