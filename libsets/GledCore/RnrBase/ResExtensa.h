@@ -17,6 +17,31 @@ namespace gled {
 class A_Rnr;
 class ZGlass;
 
+// A texture, filled and kept by whoever made it, for as long as it lives; a ResExtensa names it by pointer. A
+// ZImage's renderer owns one, and so can a maker of textures that no ZImage owns. Nothing of a backend in it but fName.
+struct RnrTexture
+{
+  // What the texels hold, as GL's base internal formats.
+  enum Texels_e { T_RGB, T_RGBA, T_Luminance, T_LuminanceAlpha, T_Intensity, T_Alpha };
+  // How the texels combine with the colour of a draw, as GL 1's texture environment does.
+  enum Env_e    { E_Modulate, E_Decal, E_Blend, E_Replace };
+
+  UInt_t      fName;           // The GL texture, in the Eye's share group; 0 for none, which draws untextured.
+  Texels_e    fTexels;
+  Env_e       fEnv;
+  Float_t     fEnvColor[4];    // Of E_Blend.
+  TimeStamp_t fStamp;          // From NewMeshStamp() each time the texels are made.
+  Int_t       fWidth, fHeight; // Of level 0.
+
+  RnrTexture() : fName(0), fTexels(T_RGB), fEnv(E_Modulate), fEnvColor{0, 0, 0, 0}, fStamp(0), fWidth(0), fHeight(0) {}
+  virtual ~RnrTexture() {}
+
+  // GL leaves DECAL undefined but for RGB and RGBA texels.
+  bool DecalDefined() const { return fTexels == T_RGB || fTexels == T_RGBA; }
+  // Writes level 0 to an image file, for a backend that reads files; false when it cannot.
+  virtual bool WriteImage(const char* file) const { return false; }
+};
+
 // One draw of a lens, as its renderer's Fabricate hands it to the driver; nothing of a backend in it.
 struct ResExtensa
 {
@@ -28,6 +53,8 @@ struct ResExtensa
   // As the label's light model says, or as the arrays were made: flat takes a triangle's colour and normal
   // from its last vertex.
   enum Shade_e { S_Label, S_Smooth, S_Flat };
+  // The roles of textures: the colour texture combines with the draw's colour by its env, as GL 1's unit 0.
+  enum TexRole_e { TR_Color, TR_N };
 
   const REveRenderData *fMesh;     // Shared by lenses of one shape; the backends keep copies by its address.
   TimeStamp_t           fMeshStamp; // Moves when the mesh's arrays are rebuilt; 0 for a mesh that never changes.
@@ -41,6 +68,10 @@ struct ResExtensa
   ZColor                fColor;
   Float_t               fLineWidth; // Of its lines, as of faces in line mode; 0 leaves the width as it is.
   Float_t               fPointSize; // Of its points, in pixels; 0 leaves the size as the mods set it.
+  // By role, 0 for none. A texture is sampled at the vertex entry uv, two floats a vertex, times the scale plus the
+  // offset; at a stroke's U and V.
+  const RnrTexture     *fTex[TR_N];
+  Float_t               fUVScale[2], fUVOffset[2];
   A_Rnr                *fRnr;      // Who it is, for picking, as the name stack holds it.
   void                 *fUserData;
   // Set by the driver: fLocal in the global frame, the colour, the line width and the point size times the fader,
@@ -50,7 +81,8 @@ struct ResExtensa
 
   ResExtensa(const REveRenderData* mesh, Kind_e kind, A_Rnr* rnr, void* ud = 0) :
     fMesh(mesh), fMeshStamp(0), fKind(kind), fShade(S_Label), bUnlit(false), fAlong(0), fAround(0), fRanges(0),
-    fNRanges(0), fLineWidth(0), fPointSize(0), fRnr(rnr), fUserData(ud), fLabel(-1) {}
+    fNRanges(0), fLineWidth(0), fPointSize(0), fTex{}, fUVScale{1, 1}, fUVOffset{0, 0}, fRnr(rnr), fUserData(ud),
+    fLabel(-1) {}
 };
 
 // A mesh stamp not given out before in the process, for arrays that are made again: the backends keep meshes

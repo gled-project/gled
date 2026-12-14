@@ -7,20 +7,31 @@
 
 #include <GL/glew.h>
 
+#include <array>
+#include <memory>
+
 namespace gled {
+
+struct BoardRexMesh;
 
 class Board_GL_Rnr : public ZNode_GL_Rnr
 {
 private:
+  void _init();
 
 protected:
   Board*        mBoard;
+  // The shared mesh of the board's shape, and its key: divisions, sizes, texture coordinates, a flat split.
+  std::array<UInt_t, 9>         mRexKey;
+  std::shared_ptr<BoardRexMesh> mRexMesh;
 
 public:
-  Board_GL_Rnr(Board* b) : ZNode_GL_Rnr(b), mBoard(b) {}
+  Board_GL_Rnr(Board* b) : ZNode_GL_Rnr(b), mBoard(b) { _init(); }
   virtual ~Board_GL_Rnr() {}
 
   virtual void Render(RnrDriver* rd);
+  // The board as lit triangles, textured or not.
+  virtual bool Fabricate(RnrDriver* rd);
 }; // endclass Board_GL_Rnr
 
 } // endnamespace gled

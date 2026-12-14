@@ -156,8 +156,52 @@ void PovWriter::ReceiveRex(const ResExtensa& rex, const RnrLabelState& st)
   o.fWho     = who;
   o.bUnlit   = rex.bUnlit;
   o.bColours = m->bColours;
+  const RnrTexture *tex = rex.fTex[ResExtensa::TR_Color];
+  if (tex && tex->fName)
+  {
+    if (m->bUV)
+    {
+      o.fImage  = image_file(*tex);
+      o.fEnv    = tex->fEnv;
+      o.fTexels = tex->fTexels;
+      o.fUV[0]  = rex.fUVScale[0];
+      o.fUV[1]  = rex.fUVScale[1];
+      o.fUV[2]  = rex.fUVOffset[0];
+      o.fUV[3]  = rex.fUVOffset[1];
+      if (o.fImage.IsNull()) L.fNotes.insert("a texture whose image could not be written, left out");
+    }
+    else
+    {
+      L.fNotes.insert("a texture on a mesh without uv, left out");
+    }
+  }
   L.fObjects.push_back(mObjects.size());
   mObjects.push_back(o);
+}
+
+const TString& PovWriter::image_file(const RnrTexture& t)
+{
+  // Written again for a scene in another directory, as the meshes are.
+  TString &name = mImages[{ &t, t.fStamp }];
+  if ( ! name.IsNull() && fs::exists((mDir + "/" + name).Data())) return name;
+  name = "";
+  std::error_code ec;
+  fs::create_directories((mDir + "/meshes").Data(), ec);
+  const TString tmp = mDir + TString::Format("/meshes/image.%d.tmp.tga", (int) getpid());
+  if ( ! t.WriteImage(tmp)) return name;
+  std::unique_ptr<TMD5> md5(TMD5::FileChecksum(tmp));
+  if ( ! md5)
+  {
+    fs::remove(tmp.Data(), ec);
+    return name;
+  }
+  name = TString("meshes/") + md5->AsString() + ".tga";
+  const TString path = mDir + "/" + name;
+  if (fs::exists(path.Data()))
+    fs::remove(tmp.Data(), ec);
+  else
+    fs::rename(tmp.Data(), path.Data(), ec);
+  return name;
 }
 
 void PovWriter::EndRender()
@@ -261,7 +305,7 @@ const PovWriter::MeshFile& PovWriter::mesh_file(const ResExtensa& rex)
   MeshFile &m = mMeshes[rex.fMesh];
   m.fStamp   = rex.fMeshStamp;
   m.fHash    = "";
-  m.bNormals = m.bColours = false;
+  m.bNormals = m.bColours = m.bUV = false;
   m.fStroke.reset();
 
   if (rex.fKind == ResExtensa::K_Stroke)
@@ -295,6 +339,8 @@ const PovWriter::MeshFile& PovWriter::mesh_file(const ResExtensa& rex)
   m.bNormals = nrm && nrm->GetType() == RD::EType::kF32 && nrm->GetItemSize() == 3 && nrm->Count() == pos->Count();
   const RD::Entry *col = rd.Find("col");
   m.bColours = col && col->GetType() == RD::EType::kU8 && col->GetItemSize() == 4 && col->Count() == pos->Count();
+  const RD::Entry *uv = rd.Find("uv");
+  m.bUV      = uv && uv->GetType() == RD::EType::kF32 && uv->GetItemSize() == 2 && uv->Count() == pos->Count();
 
   TMD5 md5;
   auto add = [&](const void* p, size_t n) { md5.Update(static_cast<const UChar_t*>(p), n); };
@@ -365,6 +411,14 @@ bool PovWriter::write_mesh(const TString& path, const TString& id, const MeshFil
     for (size_t i = 0; i < pos.Count(); ++i) fprintf(f, ",\n    <%.9g, %.9g, %.9g>", n[3*i], n[3*i + 1], n[3*i + 2]);
     fprintf(f, "\n  }\n");
   }
+  // One per vertex: the faces' indices index them too.
+  if (m.bUV)
+  {
+    const Float_t *u = reinterpret_cast<const Float_t*>(rd.Find("uv")->RawData());
+    fprintf(f, "  uv_vectors\n  {\n    %zu", pos.Count());
+    for (size_t i = 0; i < pos.Count(); ++i) fprintf(f, ",\n    <%.9g, %.9g>", u[2*i], u[2*i + 1]);
+    fprintf(f, "\n  }\n");
+  }
   // Each distinct colour the faces use once: flat, their last vertices'.
   std::vector<Int_t> tex;
   if (m.bColours)
@@ -420,13 +474,68 @@ bool PovWriter::write_mesh(const TString& path, const TString& id, const MeshFil
 TString PovWriter::face_texture(const Label& L, Int_t face, const Object& o, TString& notes)
 {
   if ( ! L.bShow[face]) return s_invisible;
+  Double_t p[4];
+  TString  finish;
+  face_parts(L, face, o, notes, p, finish);
+  return TString::Format("texture { pigment { rgbt <%.6g, %.6g, %.6g, %.6g> } finish { %s } }", p[0], p[1], p[2], p[3],
+                         finish.Data());
+}
+
+TString PovWriter::image_texture(const Label& L, Int_t face, const Object& o, TString& notes)
+{
+  if ( ! L.bShow[face] || o.fImage.IsNull()) return "";
+  if (o.bColours)
+  {
+    notes += " The texture is left out: a colour per vertex times an image is not written.";
+    return "";
+  }
+  // U and V's scale and offset: the pattern at s uv + o.
+  // POV-Ray layers no texture over one that is mapped as a whole, so the pigment is mapped; gamma 1, as GL's texels.
+  TString img = "pigment { uv_mapping image_map { tga \"" + o.fImage + "\" gamma 1.0 interpolate 2 }";
+  const Float_t *uv = o.fUV;
+  if (uv[2] != 0 || uv[3] != 0) img += TString::Format(" translate <%.9g, %.9g, 0>", -uv[2], -uv[3]);
+  if ((uv[0] != 1 || uv[1] != 1) && uv[0] != 0 && uv[1] != 0)
+    img += TString::Format(" scale <%.9g, %.9g, 1>", 1 / uv[0], 1 / uv[1]);
+  img += " }";
+  const char *emit = "finish { ambient 0 diffuse 0 specular 0 emission 1 }";
+  const bool  rgba = o.fTexels == RnrTexture::T_RGBA;
+  if (L.bBlend) notes += " Blended: the texture's alpha is not written.";
+  switch (o.fEnv)
+  {
+    case RnrTexture::E_Replace:
+      return TString::Format("texture { %s %s }", img.Data(), emit);
+    case RnrTexture::E_Decal:
+      // The image over the lit colour by its alpha, which POV-Ray takes as transmit.
+      if ( ! rgba) return TString::Format("texture { %s %s }", img.Data(), emit);
+      return face_texture(L, face, o, notes) + TString::Format(" texture { %s %s }", img.Data(), emit);
+    case RnrTexture::E_Modulate:
+    {
+      // The image lit as the colour is, then filtered by the colour.
+      Double_t p[4];
+      TString  finish;
+      face_parts(L, face, o, notes, p, finish);
+      if (L.bLit && ! o.bUnlit) notes += " The highlight is not multiplied by the texture, as GL does.";
+      return TString::Format("texture { %s finish { %s } } texture { pigment { rgbf <%.6g, %.6g, %.6g, 1> } }",
+                             img.Data(), finish.Data(), p[0], p[1], p[2]);
+    }
+    default:
+      notes += " The texture is left out: BLEND is not written.";
+      return "";
+  }
+}
+
+void PovWriter::face_parts(const Label& L, Int_t face, const Object& o, TString& notes, Double_t* rgbt,
+                           TString& finish)
+{
   const ZColor &c = o.fColor;
   if ( ! L.bLit || o.bUnlit)
   {
-    const Double_t t = L.bBlend ? 1 - clamp01(c.a()) : 0;
-    return TString::Format("texture { pigment { rgbt <%.6g, %.6g, %.6g, %.6g> } "
-                           "finish { ambient 0 diffuse 0 specular 0 emission 1 } }",
-                           clamp01(c.r()), clamp01(c.g()), clamp01(c.b()), t);
+    rgbt[0] = clamp01(c.r());
+    rgbt[1] = clamp01(c.g());
+    rgbt[2] = clamp01(c.b());
+    rgbt[3] = L.bBlend ? 1 - clamp01(c.a()) : 0;
+    finish  = "ambient 0 diffuse 0 specular 0 emission 1";
+    return;
   }
 
   // GL 1's sum of emission, ambient, diffuse and specular: diffuse is POV-Ray's, exact; ambient and emission
@@ -464,9 +573,9 @@ TString PovWriter::face_texture(const Label& L, Int_t face, const Object& o, TSt
   const Double_t s = (den > 0 ? num / den : 0) * (L.bBlend ? alpha : 1);
   TString spec = "specular 0";
   if (s > 0) spec = TString::Format("specular %.6g roughness %.6g", s, F.fShin >= 1 ? 1 / F.fShin : 1.0);
-  return TString::Format("texture { pigment { rgbt <%.6g, %.6g, %.6g, %.6g> } "
-                         "finish { ambient rgb %s emission rgb %s diffuse 1 %s } }",
-                         P[0], P[1], P[2], t, col(A).Data(), col(E).Data(), spec.Data());
+  for (int i = 0; i < 3; ++i) rgbt[i] = P[i];
+  rgbt[3] = t;
+  finish  = TString::Format("ambient rgb %s emission rgb %s diffuse 1 %s", col(A).Data(), col(E).Data(), spec.Data());
 }
 
 TString PovWriter::colour_texture(const Label& L, Int_t face, const Object& o)
@@ -652,7 +761,15 @@ void PovWriter::write_label(FILE* f, Int_t id, Label& L)
     // A mesh's outside is GL's front, or its back when front faces are clockwise.
     const Int_t out = L.bCW ? 1 : 0;
     TString     notes;
-    TString     tex_out = face_texture(L, out, o, notes), tex_in = face_texture(L, 1 - out, o, notes);
+    TString     tex_out = image_texture(L, out, o, notes), tex_in = image_texture(L, 1 - out, o, notes);
+    if (tex_out.IsNull()) tex_out = face_texture(L, out, o, notes);
+    if (tex_in.IsNull())  tex_in  = face_texture(L, 1 - out, o, notes);
+    // An interior texture has one layer.
+    if (tex_in != tex_out && tex_in.Contains("} texture {"))
+    {
+      tex_in = face_texture(L, 1 - out, o, notes);
+      notes += " The inside is written untextured.";
+    }
     if (o.bColours)
     {
       Label U = L;

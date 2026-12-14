@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
 #include "WSSeed_GL_Rnr.h"
+#include "ZImage_GL_Rnr.h"
 #include <Rnr/GL/TubeTvor_GL_Rnr.h>
 #include <Rnr/GL/GLRnrDriver.h>
 #include <Glasses/WSPoint.h>
@@ -301,5 +302,14 @@ bool WSSeed_GL_Rnr::Fabricate(RnrDriver* rd)
   rex.fColor     = s.mColor;
   // The old draw sets it for its faces drawn in line mode, as the pupil draws back faces.
   rex.fLineWidth = s.mLineW;
+  // Draw puts the offset and scale of U and V in GL's texture matrix.
+  if (s.mTexture.is_set())
+  {
+    rex.fTex[ResExtensa::TR_Color] = ZImage_GL_Rnr::TextureOf(rd, s.mTexture.get());
+    rex.fUVScale[0]  = s.mTexUScale;
+    rex.fUVScale[1]  = s.mTexVScale;
+    rex.fUVOffset[0] = s.mTexUOffset;
+    rex.fUVOffset[1] = s.mTexVOffset;
+  }
   return rd->DrawResExtensa(rex);
 }

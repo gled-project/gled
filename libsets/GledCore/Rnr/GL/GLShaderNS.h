@@ -38,6 +38,12 @@ namespace GLShaderNS
   struct BlockGlass  { Int_t fFlags[4]; };
   extern const size_t BlockSizes[B_N];
 
+  // The colour texture of a textured program, at TextureBinding: the env and the texels as RnrTexture's enums, the
+  // env colour, U and V's scale then offset. The texture is sampled from unit TextureUnit.
+  struct BlockTexture { Int_t fFlags[4]; Float_t fEnvColor[4]; Float_t fUV[4]; };
+  const GLuint TextureBinding = 5, TextureUnit = 1;
+  void TextureBlock(const RnrTexture& t, const Float_t* uv_scale, const Float_t* uv_offset, BlockTexture& b);
+
   void RenderBlock(const ZTrans& proj, BlockRender& b);
   // The normal matrix is the inverse transpose of the model-view; the colour is col times fac.
   void DrawBlock(const ZTrans& mv, const ZColor& col, const ZColor& fac, BlockDraw& b);
@@ -76,7 +82,8 @@ namespace GLShaderNS
   enum Fallback_e { F_PolygonMode, F_ClipPlane, F_Texture, F_Program, F_Fog, F_N };
   extern const char* const FallbackNames[F_N];
   // A clip plane, a texture or a program in GL; -1 for none. Without clip_planes the planes are not asked for.
-  int  GLFallbackReason(bool clip_planes = true);
+  // With tex_2d, GL_TEXTURE_2D is not a reason; it says whether that is on.
+  int  GLFallbackReason(bool clip_planes = true, bool* tex_2d = 0);
   // GLFallbackReason, then fog.
   int  FallbackReason(const ZGlBlending& blend);
   // Says once, as who, when the context has no GL 4.5.
@@ -87,11 +94,12 @@ namespace GLShaderNS
   //----------------------------------------------------------------------------
 
   // Variants by shade model, by where lighting is evaluated, by the kind of drawing, by a colour per vertex,
-  // which per-fragment lighting does not take, unlit, and instanced; state, when given, holds GlslConstants in
-  // place of the scope, lights and glass blocks. 0 when it does not build.
+  // which per-fragment lighting does not take, unlit, instanced and textured, which per-fragment lighting does not
+  // take either; state, when given, holds GlslConstants in place of the scope, lights and glass blocks. 0 when it
+  // does not build.
   GLuint BuildProgram(bool flat, bool per_fragment, const std::string& state = "",
                       ResExtensa::Kind_e kind = ResExtensa::K_LitTriangles, bool vertex_colour = false,
-                      bool unlit = false, bool instanced = false);
+                      bool unlit = false, bool instanced = false, bool textured = false);
   // An instanced program reads a BlockDraw per instance, by its base instance and gl_InstanceID, from this shader
   // storage binding; it needs GL_ARB_shader_draw_parameters. It takes the colour per vertex when the attribute's
   // alpha is not negative, so one program serves meshes with colours and without.
@@ -128,9 +136,10 @@ namespace GLShaderNS
   // Binds no vertex array state. Entries of role data are left out.
   GLMesh Upload(const REveRenderData& rd);
   void   Delete(GLMesh& m);
-  // The vertex shader's location of an entry, by tag; -1 for none. Locations 2 to 9 are a stroke's points.
+  // The vertex shader's location of an entry, by tag; -1 for none. Locations 2 to 9 are a stroke's points, 10 the
+  // colour, 11 the texture coordinate.
   GLint  AttribLocation(const std::string& tag);
-  const GLint MaxAttribLocation = 10;
+  const GLint MaxAttribLocation = 11;
 
   //----------------------------------------------------------------------------
   // Strokes: a segment between two StrokePoints is the instance, a unit patch the mesh

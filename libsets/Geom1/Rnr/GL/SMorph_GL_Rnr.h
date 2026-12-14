@@ -30,7 +30,7 @@ public:
 
   virtual void Render(RnrDriver* rd);
   virtual void Triangulate(RnrDriver* rd);
-  // The tube as lit triangles; false for a textured morph, which Draw draws.
+  // The tube as lit triangles, textured or not.
   virtual bool Fabricate(RnrDriver* rd);
 
 }; // endclass SMorph_GL_Rnr

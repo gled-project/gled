@@ -706,7 +706,26 @@ bool TringTvor_GL_Rnr::MakeStandardArrays(TringTvor& ttvor, Arrays& a, bool& fla
   return rnr.MakeArrays(a, true);
 }
 
-void TringTvor_GL_Rnr::FillRexMesh(REveRenderData& rd, const Arrays& a)
+bool TringTvor_GL_Rnr::MakeRenderArrays(TringTvor& ttvor, Bool_t smoothp, Arrays& a)
+{
+  TringTvor_GL_Rnr rnr(&ttvor);
+  try
+  {
+    rnr.BeginSetup();
+    if (smoothp)
+      rnr.SetupStandardSmooth();
+    else
+      rnr.SetupStandardFlat();
+    rnr.EndSetup();
+  }
+  catch (Exc_t&)
+  {
+    return false;
+  }
+  return rnr.MakeArrays(a, true);
+}
+
+void TringTvor_GL_Rnr::FillRexMesh(REveRenderData& rd, const Arrays& a, bool uv)
 {
   typedef REveRenderData RD;
   auto entry = [&](const char* tag, RD::EType type, int item) -> RD::Entry&
@@ -721,6 +740,11 @@ void TringTvor_GL_Rnr::FillRexMesh(REveRenderData& rd, const Arrays& a)
   {
     RD::Entry &col = entry("col", RD::EType::kU8, 4);
     std::copy(a.fCol.begin(), a.fCol.end(), col.Alloc<UChar_t>(a.fCol.size() / 4).begin());
+  }
+  if (uv && ! a.fTex.empty())
+  {
+    RD::Entry &t = entry("uv", RD::EType::kF32, 2);
+    std::copy(a.fTex.begin(), a.fTex.end(), t.Alloc<Float_t>(a.fTex.size() / 2).begin());
   }
   RD::Entry &idx = entry("idx", RD::EType::kU32, 3).Role(RD::ERole::kIndex).Prim(RD::EPrim::kTriangles);
   std::copy(a.fIdx.begin(), a.fIdx.end(), idx.Alloc<UInt_t>(a.fIdx.size() / 3).begin());

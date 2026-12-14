@@ -26,6 +26,7 @@ class ZGlColorFader;
 class GLRnrDriver;
 struct GLRexStore;
 struct GLRexRows;
+struct GLRexTex;
 namespace GLShaderNS { struct BlockDraw; }
 
 // Implemented by the renderer of a mod class that can draw an item in place of the item's own GL
@@ -189,11 +190,13 @@ protected:
   // ResExtensa draws, through GLShaderNS's programs, binding only what differs from the draw before. Per
   // driver, so per context: the vertex array, the uniform buffers, what is bound, the labels' states and
   // blocks. The meshes' buffers and the programs are the Eye's (mRexStore), shared by its pupils' contexts.
-  enum RexRefusal_e { RR_Picking, RR_DisplayList, RR_NoShader, RR_NoFold, RR_FrozenColour,
-                       RR_PolygonMode, RR_ClipPlane, RR_Texture, RR_Program, RR_Fog, RR_N };
+  // RR_TexScope: GL 1 would apply another texture than the draw's own; RR_Texture: one that no renderer told.
+  enum RexRefusal_e { RR_Picking, RR_DisplayList, RR_NoShader, RR_NoFold, RR_FrozenColour, RR_TexScope, RR_TexNoUV,
+                       RR_TexDecal, RR_PolygonMode, RR_ClipPlane, RR_Texture, RR_Program, RR_Fog, RR_N };
   enum RexCount_e   { RC_Renders, RC_Drawn, RC_ProgramBinds, RC_MeshBinds, RC_PointBinds, RC_LabelBinds, RC_LetGo,
                        RC_RenderUploads, RC_DrawUploads, RC_ScopeUploads, RC_LightsUploads, RC_MeshUploads,
-                       RC_Rows, RC_InstancedRows, RC_RingRecords, RC_RingWaits, RC_DrawCalls, RC_N };
+                       RC_Rows, RC_InstancedRows, RC_RingRecords, RC_RingWaits, RC_DrawCalls, RC_TexBinds,
+                       RC_TexUploads, RC_N };
 
   // Per label of a render, from its first ResExtensa: its state, what refuses it, its blocks.
   struct RexLabel
@@ -213,7 +216,7 @@ protected:
   GLRexStore          *mRexStore;
   std::atomic<Int_t>    mRexAsked;     // -1, or the switch from SetRexOn for the next render.
   Int_t                 mRexGL45;       // -1 before the first ResExtensa.
-  GLuint                mRexVAO, mRexUBO[3]; // The render, draw and glass blocks.
+  GLuint                mRexVAO, mRexUBO[4]; // The render, draw, glass and texture blocks.
   UInt_t                mRexRender;     // mRnrCount at the last render's first ResExtensa.
   ZTrans                mRexProj;       // In the render block.
   GLuint                mHeldProgram;
@@ -233,6 +236,19 @@ protected:
   bool                  bColNegative;
   Float_t               mRexColour[4];  // Of the last ResExtensa since the hold, for release_rex.
   bool                  bRexColour;
+  // GL 1's texture on unit 0, as PushTexture and PopTexture tell it, each entry with what was applied before it. The
+  // hold sets what is applied from GL_TEXTURE_2D and the top. Units TextureUnit and up hold the draws' textures,
+  // by role, from the hold to the let-go, which binds 0 on those used.
+  struct TexEntry { const RnrTexture *fTex, *fPrev; bool bPrevKnown; GLuint fUnits[ResExtensa::TR_N]; };
+  std::vector<TexEntry> mTexStack;
+  const RnrTexture     *mUnit0;         // What GL 1 applies; 0 for nothing.
+  bool                  bUnit0Known;    // False when GL_TEXTURE_2D is on with no texture told.
+  GLuint                mUnitName[ResExtensa::TR_N];
+  UInt_t                mUnitsUsed;     // By role, since the hold.
+  UInt_t                mTexBlockRender; // mRnrCount when the texture block was bound to its binding.
+  Int_t                 mTexBlockLast[12]; // The texture block last uploaded, by bytes.
+  bool                  bTexBlockLast;
+  std::set<GLuint>      mTexelsChecked; // Check mode: textures whose texels were compared with GL.
   std::deque<RexLabel> mRexLabels;     // Indexed by label; kept over renders as storage.
   // Rows: ResExtensas of an opaque label, equal in mesh, program and widths, drawn as one instanced call at the
   // let-go, in the order of their first ResExtensas; under any other label, adjacent equal ones only, drawn before
@@ -266,6 +282,13 @@ protected:
   void         receive_rex(const ResExtensa& rex);
   void         hold_rex();
   void         base_widths();
+  // What GL 1 applies on unit 0 at a hold, from GL_TEXTURE_2D and the top of the stack.
+  void         hold_unit0(bool tex_2d);
+  // Binds the textures of a textured draw and uploads its block, what differs from the draw before.
+  void         bind_tex(const GLRexTex& t);
+  // Check mode: GL's unit 0 against what the driver takes it to apply; the units of the roles against what it bound.
+  void         check_unit0(const char* where);
+  void         check_units(const char* where, bool held);
   // Lamps are turned on by GetLamp, and GL_LIGHT0 by the pupil; clip planes by GetClipPlane only. Check mode
   // confirms both against GL.
   UInt_t       lamp_candidates();
@@ -276,15 +299,15 @@ protected:
   // One lit draw, not a stroke, with its Draw block; variant as GLRexStore's programs.
   void         draw_single(int variant, Int_t label, const REveRenderData* mesh, TimeStamp_t stamp,
                            const GLShaderNS::BlockDraw& bd, Float_t line_width, Float_t point_size,
-                           const UInt_t* ranges, Int_t n_ranges);
+                           const UInt_t* ranges, Int_t n_ranges, const GLRexTex* tex);
   void         add_to_row(const ResExtensa& rex, Int_t label, int variant, const GLShaderNS::BlockDraw& bd,
-                          bool opaque);
+                          bool opaque, const GLRexTex* tex);
   // The index in the ring of room for n Draw blocks of this render; -1 when there is no ring.
   Int_t        ring_alloc(Int_t n);
   void         free_ring();
   // n instances of the instanced program from Draw block first of the ring on.
   void         draw_instanced(int variant, Int_t label, const REveRenderData* mesh, TimeStamp_t stamp,
-                              Float_t line_width, Float_t point_size, Int_t n, Int_t first);
+                              Float_t line_width, Float_t point_size, Int_t n, Int_t first, const GLRexTex* tex);
   // Draws the open rows; during an exception drops them.
   void         draw_rows();
   virtual void check_let_go(A_Rnr* rnr);
@@ -395,6 +418,13 @@ public:
 
   // The functions of a mod class, by its renderer's GLFoldRegistration.
   static void RegisterFold(FID_t fid, const GLFoldFuncs& f);
+
+  // Called by a renderer that sets GL 1's texture on unit 0 and its env, as ZImage's PreDraw, after it set them: the
+  // texture GL 1 now applies, none for a texture without a name, which leaves GL_TEXTURE_2D off. PopTexture, after
+  // the renderer's glPopAttrib, names the texture it pops; the stack mirrors their pushes of GL_TEXTURE_BIT, which
+  // also restore the units of the roles, as the driver bound them at the push.
+  void PushTexture(const RnrTexture* tex);
+  void PopTexture(const RnrTexture* tex);
 
   // Called by the mods of backend.uses after they set GL in PreDraw and Draw, under the running op's lock;
   // PopFold, in PostDraw, sets GL from the entry below. All do nothing outside BeginRender..EndRender.

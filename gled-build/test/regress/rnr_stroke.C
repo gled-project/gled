@@ -304,6 +304,47 @@ namespace
 
   WSPoint *rs_moved = 0;
 
+  std::vector<WSSeed*> rs_textured;
+
+  // Textured seeds, as WS_demo.C's, under MODULATE by pictures that are not symmetric: one plain, one with stretch
+  // and twist at its points, one with its length renormalised and an offset and a scale of U and V.
+  void rs_texture(ZNode* sc)
+  {
+    const TString demos = GForm("%s/demos/Geom1", gSystem->Getenv("GLEDSYS"));
+    const char *files[2] = { "gledlogo.png", "earth.png" };
+    ZImage *im[2];
+    for (int i = 0; i < 2; ++i)
+    {
+      im[i] = rs_lens<ZImage>(GForm("Seed image %d", i));
+      im[i]->SetFile(demos + "/" + files[i]);
+      im[i]->SetEnvMode(GL_MODULATE);
+      im[i]->SetMagFilter(GL_LINEAR);
+      im[i]->SetMinFilter(GL_LINEAR);
+      im[i]->Load();
+    }
+    WSSeed *a = rs_seed(sc, "TexturedPlain", 0.9, 0.9, 0.8, 16, 24);
+    rs_wave(a, 3, 0, 6, 0.5, 0.8);
+    a->SetTexture(im[0]);
+    WSSeed *b = rs_seed(sc, "TexturedTwist", 0.8, 0.9, 0.9, 16, 24);
+    std::vector<WSPoint*> ps = rs_wave(b, 0, 0, 6, 0.5, 0.8);
+    for (size_t i = 0; i < ps.size(); ++i)
+    {
+      ps[i]->SetStretch(0.5 + 0.3 * i);
+      ps[i]->SetTwist(0.15 * i - 0.3);
+    }
+    b->SetTexture(im[1]);
+    WSSeed *c = rs_seed(sc, "TexturedRenorm", 0.9, 0.8, 0.9, 16, 24);
+    rs_wave(c, -3, 0, 6, 0.5, 1.2);
+    c->SetRenormLen(true);
+    c->SetLength(7);
+    c->SetTexUScale(1.7);
+    c->SetTexVScale(0.6);
+    c->SetTexUOffset(0.3);
+    c->SetTexVOffset(0.25);
+    c->SetTexture(im[0]);
+    rs_textured = { a, b, c };
+  }
+
   void rs_edit(ZNode* sc)
   {
     std::vector<WSPoint*> ps = rs_wave(rs_seed(sc, "Edited", 0.9, 0.4, 0.6), 0, 0, 7, 0.5, 1.5);
@@ -420,6 +461,7 @@ namespace
       { "edit_rex",          "edit_moved_rex",       false, "the edit reaches the stroke" },
       { "zero_rex",          "zero_double_rex",      true,  "a segment of length zero draws nothing" },
       { "hairpin_slid_rex",  "hairpin_points_rex",   true,  "the slide passes the hairpin" },
+      { "texture_rex",       "texture_moved_rex",    false, "the offset and scale of U and V reach the stroke" },
     };
     for (const Pair &p : pairs)
     {
@@ -552,6 +594,24 @@ void rnr_stroke(const char* keep_dir = 0, const char* only = 0)
     // One point moved, under its lock, with the strokes on.
     rs_shot("edit_moved", s, true, []() { GLensWriteHolder wlck(rs_moved); rs_moved->SetPos(0.2, 1.6, 0); });
     rs_shot("edit_moved", s, false);
+  }
+  if ((n = rs_scene(top, "texture")))
+  {
+    rs_texture(n);
+    const Int_t s = rs_scenes.size() - 1;
+    rs_both(s);
+    // An offset and a scale changed between renders, under the seeds' locks.
+    auto move_uv = []()
+    {
+      for (WSSeed *x : rs_textured)
+      {
+        GLensWriteHolder wlck(x);
+        x->SetTexUOffset(x->GetTexUOffset() + 0.37);
+        x->SetTexVScale(x->GetTexVScale() * 1.6);
+      }
+    };
+    rs_shot("texture_moved", s, true, move_uv);
+    rs_shot("texture_moved", s, false);
   }
   if ((n = rs_scene(top, "zero")))
   {

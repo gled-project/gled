@@ -41,6 +41,12 @@ layout(std140, binding = 1) uniform Draw   { mat4 uModelView; mat4 uNormalMatrix
 
 // The colour lit or shown: uColor, or the vertex's with VERTEX_COLOUR.
 vec4 sColor;
+
+#if TEXTURED
+// uTexFlags.x: GL 1's env mode, .y: the texels, as RnrTexture's enums. uTexUV: U and V's scale, then offset.
+layout(std140, binding = 5) uniform Texture { ivec4 uTexFlags; vec4 uTexEnvColor; vec4 uTexUV; };
+layout(binding = 1) uniform sampler2D uTexColor;
+#endif
 )glsl";
 
   // In place of these a program can be built with GlslConstants.
@@ -144,6 +150,13 @@ layout(location = 1) in vec3 aNrm;
 #if VERTEX_COLOUR || INSTANCED
 layout(location = 10) in vec4 aCol;
 #endif
+#if TEXTURED && ! STROKE
+layout(location = 11) in vec2 aUV;
+#endif
+#if TEXTURED
+// Not flat under flat shading, as GL interpolates texture coordinates.
+layout(location = 4) smooth out vec2 vUV;
+#endif
 
 #if PER_FRAGMENT
 layout(location = 0) INTERP out vec3 vEyePos;
@@ -232,6 +245,10 @@ void main()
   vec3  n    = tilt * x + sz * c * y + sy * s * z;
   // A scale of zero makes a ribbon, whose edges have no normal: there the radial direction.
   if (dot(n, n) < 1e-20) n = c * y + s * z;
+#if TEXTURED
+  // U and V reached at the two points, and V a turn further around, as WSSeed::ring and EvalStroke.
+  vUV = vec2(mix(aA[2].w, aB[2].w, t), mix(aA[3].x, aB[3].x, t) + aPatch.y) * uTexUV.xy + uTexUV.zw;
+#endif
   emit(p + w * (sy * c * y + sz * s * z), n);
 }
 #else
@@ -244,6 +261,9 @@ void main()
   sColor = aCol;
 #else
   sColor = DRAW_COLOR;
+#endif
+#if TEXTURED
+  vUV = aUV * uTexUV.xy + uTexUV.zw;
 #endif
   emit(aPos, aNrm);
 }
@@ -263,6 +283,41 @@ layout(location = 3) INTERP in vec4 vBackSec;
 
 layout(location = 0) out vec4 oColor;
 
+#if TEXTURED
+layout(location = 4) smooth in vec2 vUV;
+
+// GL 1's texture functions on the primary colour f, by the base format of the texels. A shader samples luminance
+// as (L, L, L, 1), luminance and alpha as (L, L, L, A), intensity as (I, I, I, I) and alpha as (0, 0, 0, A).
+vec4 tex_env(vec4 f)
+{
+  vec4 t = texture(uTexColor, vUV);
+  int  k = uTexFlags.y;
+  bool colour = k != 5, alpha = k == 1 || k == 3 || k == 4 || k == 5;
+  vec3 c = f.rgb;
+  float a = f.a;
+  switch (uTexFlags.x)
+  {
+    case 0: // Modulate.
+      if (colour) c = f.rgb * t.rgb;
+      if (alpha)  a = f.a * t.a;
+      break;
+    case 1: // Decal, of RGB and RGBA only.
+      c = mix(f.rgb, t.rgb, k == 1 ? t.a : 1.0);
+      break;
+    case 2: // Blend.
+      if (colour) c = mix(f.rgb, uTexEnvColor.rgb, t.rgb);
+      if (k == 4) a = mix(f.a, uTexEnvColor.a, t.a);
+      else if (alpha) a = f.a * t.a;
+      break;
+    default: // Replace.
+      if (colour) c = t.rgb;
+      if (alpha)  a = t.a;
+      break;
+  }
+  return vec4(c, a);
+}
+#endif
+
 void main()
 {
 #if PER_FRAGMENT
@@ -274,6 +329,10 @@ void main()
 #endif
   vec4 pri = gl_FrontFacing ? fp : bp;
   vec4 sec = gl_FrontFacing ? fs : bs;
+#if TEXTURED
+  // The secondary colour is added after the texture, as GL's colour sum.
+  pri = tex_env(pri);
+#endif
   oColor = vec4(pri.rgb + sec.rgb, pri.a);
 }
 )glsl";
@@ -332,11 +391,24 @@ const size_t      GLShaderNS::BlockSizes[B_N] = { sizeof(BlockRender), sizeof(Bl
                                                   sizeof(BlockLights), sizeof(BlockGlass) };
 static_assert(sizeof(GLShaderNS::BlockRender) == 64 && sizeof(GLShaderNS::BlockDraw) == 144 &&
               sizeof(GLShaderNS::BlockScope) == 208 && sizeof(GLShaderNS::BlockLights) == 912 &&
-              sizeof(GLShaderNS::BlockGlass) == 16, "std140 block sizes");
+              sizeof(GLShaderNS::BlockGlass) == 16 && sizeof(GLShaderNS::BlockTexture) == 48, "std140 block sizes");
 
 void GLShaderNS::RenderBlock(const ZTrans& proj, BlockRender& b)
 {
   for (int i = 0; i < 16; ++i) b.fProj[i] = proj[i];
+}
+
+void GLShaderNS::TextureBlock(const RnrTexture& t, const Float_t* uv_scale, const Float_t* uv_offset, BlockTexture& b)
+{
+  b.fFlags[0] = t.fEnv;
+  b.fFlags[1] = t.fTexels;
+  b.fFlags[2] = b.fFlags[3] = 0;
+  // GL clamps the env colour.
+  for (int i = 0; i < 4; ++i) b.fEnvColor[i] = std::min(std::max(t.fEnvColor[i], 0.0f), 1.0f);
+  b.fUV[0] = uv_scale[0];
+  b.fUV[1] = uv_scale[1];
+  b.fUV[2] = uv_offset[0];
+  b.fUV[3] = uv_offset[1];
 }
 
 void GLShaderNS::DrawBlock(const ZTrans& mv, const ZColor& col, const ZColor& fac, BlockDraw& b)
@@ -500,16 +572,21 @@ void GLShaderNS::GetPipelineState(const ZGlBlending& b, const ZGlLightModel& l, 
   p.fBackMode   = l.GetBackMode();
 }
 
-int GLShaderNS::GLFallbackReason(bool clip_planes)
+int GLShaderNS::GLFallbackReason(bool clip_planes, bool* tex_2d)
 {
   int   reason = -1;
   GLint prog;
   glGetIntegerv(GL_CURRENT_PROGRAM, &prog);
   for (int i = 0; i < 8 && reason < 0 && clip_planes; ++i)
     if (glIsEnabled(GL_CLIP_PLANE0 + i)) reason = F_ClipPlane;
-  if (reason < 0 && (glIsEnabled(GL_TEXTURE_1D) || glIsEnabled(GL_TEXTURE_2D) || glIsEnabled(GL_TEXTURE_3D) ||
-                     glIsEnabled(GL_TEXTURE_CUBE_MAP)))
-    reason = F_Texture;
+  if (reason < 0)
+  {
+    const bool on_2d = glIsEnabled(GL_TEXTURE_2D);
+    if (tex_2d) *tex_2d = on_2d;
+    if (glIsEnabled(GL_TEXTURE_1D) || (on_2d && ! tex_2d) || glIsEnabled(GL_TEXTURE_3D) ||
+        glIsEnabled(GL_TEXTURE_CUBE_MAP))
+      reason = F_Texture;
+  }
   if (reason < 0 && prog != 0) reason = F_Program;
   return reason;
 }
@@ -534,7 +611,7 @@ bool GLShaderNS::HasGL45(const char* who)
 //==============================================================================
 
 GLuint GLShaderNS::BuildProgram(bool flat, bool per_fragment, const std::string& state, ResExtensa::Kind_e kind,
-                                bool vertex_colour, bool unlit, bool instanced)
+                                bool vertex_colour, bool unlit, bool instanced, bool textured)
 {
   const bool        inst   = instanced && kind != ResExtensa::K_Stroke;
   const std::string common = std::string("#version 450 core\n") +
@@ -545,6 +622,7 @@ GLuint GLShaderNS::BuildProgram(bool flat, bool per_fragment, const std::string&
                              "\n#define VERTEX_COLOUR " + (vertex_colour && ! per_fragment ? "1" : "0") +
                              "\n#define UNLIT " + (unlit ? "1" : "0") +
                              "\n#define INSTANCED " + (inst ? "1" : "0") +
+                             "\n#define TEXTURED " + (textured && ! per_fragment ? "1" : "0") +
                              GForm("\n#define MAX_HALF_OPENING %.9g\n", StrokePoint::sMaxHalfOpening) + s_glsl_types +
                              (state.empty() ? std::string(s_glsl_state_blocks) : state) + s_glsl_lighting;
   GLuint vs = compile_stage(GL_VERTEX_SHADER,   common + s_glsl_vertex,   "vertex");
@@ -673,7 +751,7 @@ void GLShaderNS::Delete(GLMesh& m)
 
 GLint GLShaderNS::AttribLocation(const std::string& tag)
 {
-  return tag == "pos" || tag == "patch" ? 0 : tag == "nrm" ? 1 : tag == "col" ? MaxAttribLocation : -1;
+  return tag == "pos" || tag == "patch" ? 0 : tag == "nrm" ? 1 : tag == "col" ? 10 : tag == "uv" ? 11 : -1;
 }
 
 //==============================================================================

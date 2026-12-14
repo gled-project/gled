@@ -114,8 +114,11 @@ public:
 
   // The arrays of Render(ttvor), by the TringTvor's own modes; false when it draws none of them. Reads no GL.
   static bool MakeStandardArrays(TringTvor& ttvor, Arrays& a, bool& flat);
-  // Entries pos, nrm, col when a has colours, and idx of triangles, in rd, made or refilled.
-  static void FillRexMesh(REveRenderData& rd, const Arrays& a);
+  // The arrays of Render(ttvor, smoothp), from its smooth or flat set-up; false when it draws none of them.
+  static bool MakeRenderArrays(TringTvor& ttvor, Bool_t smoothp, Arrays& a);
+  // Entries pos, nrm, col when a has colours, uv when asked and a has texture coordinates, and idx of triangles, in
+  // rd, made or refilled.
+  static void FillRexMesh(REveRenderData& rd, const Arrays& a, bool uv = false);
 
   static void RenderCEBBox(const Float_t* x, Float_t f=1.0f, Bool_t pushpop=true);
 

@@ -5,6 +5,7 @@
 //   GLED_RNR_STATS=50 gled --noprompt --auto-exit --pupil-only 'rows_speed.C(10, "boxes", 10000)'
 //   GLED_RNR_STATS=10 gled --noprompt --auto-exit --pupil-only tringula.C 'rows_speed.C(20)'
 //   GLED_RNR_STATS=5 gled --noprompt --auto-exit --pupil-only 'rows_speed.C(20, "clouds", 3000)'
+//   GLED_RNR_STATS=5 gled --noprompt --auto-exit --pupil-only 'rows_speed.C(20, "boards", 3000)'
 #include <Gled/GledNS.h>
 #include <gl_defines.h>
 
@@ -240,6 +241,47 @@ namespace
   }
 }
 
+namespace
+{
+  // n boards of one shape, divided in two by two, textured by two images in turn by MODULATE, in a square.
+  void rs_boards(int n)
+  {
+    Gled::theOne->AssertLibSet("Geom1");
+    Scene *sc = rs_scene();
+    const TString demos = GForm("%s/demos/Geom1", gSystem->Getenv("GLEDSYS"));
+    const char *files[2] = { "gledlogo.png", "checker_4.png" };
+    ZImage *im[2];
+    for (int i = 0; i < 2; ++i)
+    {
+      im[i] = new ZImage(GForm("Image %d", i));
+      g_queen->CheckIn(im[i]);
+      im[i]->SetFile(demos + "/" + files[i]);
+      im[i]->SetEnvMode(GL_MODULATE);
+      im[i]->SetMagFilter(GL_LINEAR);
+      im[i]->SetMinFilter(GL_LINEAR_MIPMAP_LINEAR);
+      im[i]->Load();
+    }
+    const int   side_n = (int) std::ceil(std::sqrt((float) n));
+    const float side   = 1.6f * side_n;
+    ZNode *top = rs_holder(sc, side);
+    for (int i = 0; i < n; ++i)
+    {
+      Board *b = new Board(GForm("Board %d", i));
+      b->SetULen(1.2);
+      b->SetVLen(1.2);
+      b->SetUDivs(1);
+      b->SetVDivs(1);
+      b->SetColor(0.9, 0.85 + 0.1 * (i % 2), 0.8);
+      b->SetPos(1.6f * (i % side_n) - 0.5f * side, 1.6f * (i / side_n) - 0.5f * side, 0);
+      b->SetRotByDegrees(0, 0, 20 * std::sin(0.7f * i));
+      b->SetTexture(im[i % 2]);
+      g_queen->CheckIn(b);
+      top->Add(b);
+    }
+    printf("rows_speed: %d boards of one shape, two images in turn\n", n);
+  }
+}
+
 // The counts at the start of a phase, taken once the render that was running at the switch has ended.
 void rows_speed_mark()
 {
@@ -268,7 +310,7 @@ void rows_speed_tick()
   ++rs_k;
 }
 
-// scene: "boxes", "spheres", "geo" or "clouds", n of them; empty for the scene of a macro run before this one.
+// scene: "boxes", "spheres", "geo", "clouds" or "boards", n of them; empty for the scene of a macro run before this one.
 void rows_speed(int secs = 10, const char* scene = "", int n = 0)
 {
   ASSERT_MACRO(sun_demos);
@@ -285,6 +327,8 @@ void rows_speed(int secs = 10, const char* scene = "", int n = 0)
     rs_geo(n > 0 ? n : 4);
   else if (s == "clouds")
     rs_clouds(n > 0 ? n : 3000);
+  else if (s == "boards")
+    rs_boards(n > 0 ? n : 3000);
   else if ( ! s.IsNull())
     printf("rows_speed: no scene '%s'; switching the scene already made.\n", s.Data());
 

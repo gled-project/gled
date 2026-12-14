@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
 #include "SMorph_GL_Rnr.h"
+#include "ZImage_GL_Rnr.h"
 #include <Rnr/GL/GLRnrDriver.h>
 #include <Rnr/GL/TubeTvor_GL_Rnr.h>
 #include <RnrBase/ResExtensa.h>
@@ -36,7 +37,8 @@ namespace
   { static auto *m = new std::map<Key_t, std::weak_ptr<SMorphRexMesh>>; return *m; }
 
   // The tube's quad strips as triangles, as GL splits them: both triangles of a quad end on its last vertex, so one
-  // index list serves smooth and flat shading. False for rings of one vertex or of unequal sizes.
+  // index list serves smooth and flat shading; the tube's texture coordinates, when it has them, in uv. False for
+  // rings of one vertex or of unequal sizes.
   bool tube_mesh(REveRenderData& rd, const TubeTvor& t)
   {
     typedef REveRenderData RD;
@@ -49,6 +51,11 @@ namespace
     RD::Entry &pos = rd.NewEntry("pos", RD::EType::kF32, 3).Role(RD::ERole::kVertex);
     RD::Entry &nrm = rd.NewEntry("nrm", RD::EType::kF32, 3).Role(RD::ERole::kVertex);
     RD::Entry &idx = rd.NewEntry("idx", RD::EType::kU32, 3).Role(RD::ERole::kIndex).Prim(RD::EPrim::kTriangles);
+    if (t.bTexP)
+    {
+      RD::Entry &uv = rd.NewEntry("uv", RD::EType::kF32, 2).Role(RD::ERole::kVertex);
+      uv.Push(t.mT, 2 * t.mI);
+    }
     for (Int_t i = 0; i < t.mI; ++i)
     {
       // The tube's normal is the point; GL_NORMALIZE makes it a unit vector.
@@ -137,13 +144,14 @@ void SMorph_GL_Rnr::Triangulate(RnrDriver* rd)
 bool SMorph_GL_Rnr::Fabricate(RnrDriver* rd)
 {
   SMorph &M = *mSMorph;
-  // Textures come with a later slice; until then Draw draws a textured morph.
-  if (M.mTexture != 0 || M.bTextured || M.pTuber == 0 || mStampTring == 0) return false;
+  if (M.pTuber == 0 || mStampTring == 0) return false;
   if ( ! mRexMesh) mRexMesh = rex_mesh(mRexKey, *M.pTuber);
   if (mRexMesh->fStamp == 0) return false;
   ResExtensa rex(&mRexMesh->fMesh, ResExtensa::K_LitTriangles, this);
   rex.fMeshStamp = mRexMesh->fStamp;
   rex.fColor     = M.mColor;
+  // A tube made before the link was set has no uv, and the driver refuses its texture.
+  if (M.mTexture.is_set()) rex.fTex[ResExtensa::TR_Color] = ZImage_GL_Rnr::TextureOf(rd, M.mTexture.get());
   return rd->DrawResExtensa(rex);
 }
 

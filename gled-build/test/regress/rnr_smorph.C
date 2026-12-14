@@ -658,7 +658,7 @@ void rnr_smorph(const char* keep_dir = 0, const char* only = 0, const char* pov_
     changing.push_back(m);
   }
 
-  // A textured morph between morphs of its shape: drawn the old way, and not handed to the driver or a receiver.
+  // A textured morph between morphs of its shape: a mesh of its own, with the tube's texture coordinates.
   ZImage *checker = rm_lens<ZImage>("Checker");
   checker->SetFile(GForm("%s/demos/Geom1/checker_4.png", gSystem->Getenv("GLEDSYS")));
   checker->Load();
@@ -747,6 +747,61 @@ void rnr_smorph(const char* keep_dir = 0, const char* only = 0, const char* pov_
                          0.3 + 0.15 * k, 0.5);
     m->SetPos(-2.4 + 1.2 * k, 0.5 * k, 0.3 * (k % 2));
     m->SetScales(1.6, 1.4, 1.5);
+  }
+
+  // Textured morphs: images.C's Earth by MODULATE, its checker morphs twisted, converging and rotated, coaster.C's
+  // cart shell by DECAL lit on both sides, and a piece of its sky by REPLACE, unlit, blended in order.
+  const TString demos = GForm("%s/demos/Geom1", gSystem->Getenv("GLEDSYS"));
+  auto image = [&](const char* name, const char* file, Int_t env, bool linear)
+  {
+    ZImage *im = rm_lens<ZImage>(name);
+    im->SetFile(demos + "/" + file);
+    im->SetEnvMode(env);
+    if (linear)
+    {
+      im->SetMagFilter(GL_LINEAR);
+      im->SetMinFilter(GL_LINEAR);
+    }
+    im->Load();
+    return im;
+  };
+  ZImage *earth_img   = image("Earth map", "earth.png", GL_MODULATE, false);
+  ZImage *checker_mod = image("Checker modulate", "checker_4.png", GL_MODULATE, false);
+  ZImage *cart_img    = image("Cart texture", "checker_4.png", GL_DECAL, false);
+  ZImage *sky_img     = image("Sky gradient", "sky_gradient.png", GL_REPLACE, true);
+  ZGlBlending *sky_dome = rm_blending("SkyDomeBlend", ZGlBlending::RA_Ordered, true);
+  ZNode *texmorphs = rm_group("Texmorphs", 1500);
+  {
+    SMorph *e = rm_morph(texmorphs, "Earth", 20, 20, 1, 1, 1);
+    e->SetScale(1.4);
+    e->SetPos(-7, 0, 0);
+    e->SetRotByAngles(0, TMath::Pi() / 2, 0);
+    e->SetTexture(earth_img);
+    const Float_t tx[3] = { 1, 0, -1 }, cx[3] = { 0.5, -0.5, 0.25 }, rz[3] = { -0.25, 0.25, 0.25 };
+    for (int i = 0; i < 3; ++i)
+    {
+      SMorph *m = rm_morph(texmorphs, GForm("Checker morph %d", i), 20, 20, 1, 1, 1);
+      m->SetScale(1.2);
+      m->SetPos(-3.8 + 2.9 * i, 0, 1.6);
+      m->SetTx(tx[i]); m->SetCx(cx[i]); m->SetRz(rz[i]);
+      m->SetTexture(checker_mod);
+    }
+    ZNode *shell = rm_node(texmorphs, "Cart shell scope", cloud_mod);
+    shell->SetPos(5, 0, 0);
+    SMorph *c = rm_morph(shell, "Cart shell", 16, 16, 1, 0.3, 0.2);
+    c->SetScales(2.4, 1.5, 0.9);
+    c->SetPhiMean(0.75); c->SetPhiRange(0.5);
+    c->SetRotByDegrees(20, 0, 0);
+    c->SetTexXC(2);
+    c->SetTexture(cart_img);
+    ZNode *sky = rm_node(texmorphs, "Sky scope");
+    sky->MakeRnrModList(sky_mod);
+    sky->MakeRnrModList(sky_dome);
+    sky->SetPos(0, 3, -2.4);
+    SMorph *d = rm_morph(sky, "Sky piece", 24, 48, 1, 1, 1);
+    d->RotateLF(1, 3, TMath::PiOver2());
+    d->SetScales(9, 2, 1.6);
+    d->SetTexture(sky_img);
   }
 
   // Morphs of one shape under a clip plane, which the driver refuses: drawn the old way, cut in both pictures.
@@ -840,13 +895,15 @@ void rnr_smorph(const char* keep_dir = 0, const char* only = 0, const char* pov_
       c->SetColor(0.9, 0.2, 0.2);
     }
   }, 6, 3);
-  // The textured morph lets go on both sides, through its image's ops: the morph before it and the two after are rows.
-  rm_both("textured", [=]() { reset(); rm_show(texts); rm_look(800, -11, 4, 90, -18); }, 3, 2, 0, 3);
+  // The image's ops are safe: one row of the three untextured morphs, one of the textured.
+  rm_both("textured", [=]() { reset(); rm_show(texts); rm_look(800, -11, 4, 90, -18); }, 4, 2, 0, 4);
   rm_both("halos", [=]() { reset(); rm_show(sun_group); rm_look(900, -26, 0, 90, 0); }, 4, 1, RM_NoRows);
   rm_both("kinds", [=]() { reset(); rm_show(kinds); rm_look(1000, -2, 0, 90, 88); }, n_puffs, 3, RM_NoRows);
   rm_both("sorted", [=]() { reset(); rm_show(sorted_group); rm_look(1100, -16, 1, 90, -2); }, 12, 4, RM_NoRows);
   rm_both("inplace", [=]() { reset(); rm_show(inplace_group); rm_look(1200, -9, 3, 90, -15); }, 5, 2, RM_NoRows);
   rm_both("clipped", [=]() { reset(); rm_show(clipped_group); rm_look(1400, -9, 3, 90, -15); }, 0, 0);
+  // Each textured morph in a hold of its own; the sky's in the blended pass is a draw, not a row.
+  rm_both("texmorphs", [=]() { reset(); rm_show(texmorphs); rm_look(1500, -12, 4, 90, -15); }, 6, 5);
   // The last scene goes to POV-Ray.
   rm_both("pov", [=]() { reset(); rm_show(pov); rm_look(1300, -13, 8, 90, -30); }, n_pov + 2, n_pov + 1);
 

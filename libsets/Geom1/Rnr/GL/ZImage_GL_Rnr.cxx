@@ -3,10 +3,14 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
 #include "ZImage_GL_Rnr.h"
+#include <Rnr/GL/GLRnrDriver.h>
 #include <Eye/Eye.h>
 #include <Stones/ZMIR.h> // Required by gcc-3.2 (not by gcc-4)
 
 #include <TMath.h>
+
+#include <cstdio>
+#include <vector>
 
 using namespace gled;
 
@@ -19,6 +23,8 @@ void ZImage_GL_Rnr::_init()
 {
   mStampTexture = 0;
   mTexture = 0;
+  // Its PreDraw and PostDraw set GL 1's unit 0, which the ResExtensas do not read, and tell the driver.
+  bRexSafe = true;
 }
 
 ZImage_GL_Rnr::~ZImage_GL_Rnr()
@@ -82,6 +88,8 @@ Int_t ZImage_GL_Rnr::nearest_pow2(Int_t d)
 
 void ZImage_GL_Rnr::Triangulate(RnrDriver* rd)
 {
+  // An open row may name the texture made again or deleted here.
+  rd->ReleaseRex();
   if (mImage->IsBindable())
   {
     if (mTexture == 0)
@@ -107,6 +115,9 @@ void ZImage_GL_Rnr::Triangulate(RnrDriver* rd)
     {
       glGenerateMipmapEXT(GL_TEXTURE_2D);
     }
+    mTex.fTexels = TexelsOf(mImage->mIntFmt);
+    mTex.fWidth  = mImage->mW;
+    mTex.fHeight = mImage->mH;
   }
   else
   {
@@ -116,6 +127,62 @@ void ZImage_GL_Rnr::Triangulate(RnrDriver* rd)
       mTexture = 0;
     }
   }
+  mTex.fName  = mTexture;
+  mTex.fStamp = NewMeshStamp();
+}
+
+bool ZImageTexture::WriteImage(const char* file) const
+{
+  if (fName == 0 || fWidth <= 0 || fHeight <= 0) return false;
+  std::vector<UChar_t> px(4 * (size_t) fWidth * fHeight);
+  glPixelStorei(GL_PACK_ALIGNMENT, 4);
+  glGetTextureImage(fName, 0, GL_RGBA, GL_UNSIGNED_BYTE, px.size(), px.data());
+  // GL returns luminance and intensity in red alone; spread them as a shader samples them.
+  for (size_t i = 0; i < px.size(); i += 4)
+  {
+    UChar_t *p = &px[i];
+    if (fTexels == T_Luminance || fTexels == T_LuminanceAlpha || fTexels == T_Intensity) p[1] = p[2] = p[0];
+    if (fTexels == T_Intensity) p[3] = p[0];
+    if (fTexels == T_Alpha)     p[0] = p[1] = p[2] = 0;
+    std::swap(p[0], p[2]);
+  }
+  // A TGA of 32 bits, rows from the bottom as GL's t.
+  FILE *f = fopen(file, "wb");
+  if ( ! f) return false;
+  UChar_t hd[18] = { 0 };
+  hd[2]  = 2;
+  hd[12] = fWidth & 0xff; hd[13] = fWidth >> 8; hd[14] = fHeight & 0xff; hd[15] = fHeight >> 8;
+  hd[16] = 32; hd[17] = 8;
+  const bool ok = fwrite(hd, 1, 18, f) == 18 && fwrite(px.data(), 1, px.size(), f) == px.size();
+  return fclose(f) == 0 && ok;
+}
+
+RnrTexture::Texels_e ZImage_GL_Rnr::TexelsOf(Int_t int_fmt)
+{
+  switch (int_fmt)
+  {
+    case 3: case GL_RGB: case GL_R3_G3_B2: case GL_RGB4: case GL_RGB5: case GL_RGB8: case GL_RGB10: case GL_RGB12:
+    case GL_RGB16:
+      return RnrTexture::T_RGB;
+    case 1: case GL_LUMINANCE: case GL_LUMINANCE4: case GL_LUMINANCE8: case GL_LUMINANCE12: case GL_LUMINANCE16:
+      return RnrTexture::T_Luminance;
+    case 2: case GL_LUMINANCE_ALPHA: case GL_LUMINANCE4_ALPHA4: case GL_LUMINANCE6_ALPHA2: case GL_LUMINANCE8_ALPHA8:
+    case GL_LUMINANCE12_ALPHA4: case GL_LUMINANCE12_ALPHA12: case GL_LUMINANCE16_ALPHA16:
+      return RnrTexture::T_LuminanceAlpha;
+    case GL_INTENSITY: case GL_INTENSITY4: case GL_INTENSITY8: case GL_INTENSITY12: case GL_INTENSITY16:
+      return RnrTexture::T_Intensity;
+    case GL_ALPHA: case GL_ALPHA4: case GL_ALPHA8: case GL_ALPHA12: case GL_ALPHA16:
+      return RnrTexture::T_Alpha;
+    default:
+      return RnrTexture::T_RGBA;
+  }
+}
+
+const RnrTexture* ZImage_GL_Rnr::TextureOf(RnrDriver* rd, ZImage* image)
+{
+  if ( ! image) return 0;
+  ZImage_GL_Rnr *r = dynamic_cast<ZImage_GL_Rnr*>(rd->GetLensRnr(image));
+  return r ? &r->mTex : 0;
 }
 
 /**************************************************************************/
@@ -132,6 +199,12 @@ void ZImage_GL_Rnr::PreDraw(RnrDriver* rd)
   } else {
     glDisable(GL_TEXTURE_2D);
   }
+  // The same as a value, for the ResExtensas that name this texture, and for the driver, which compares them.
+  const Int_t e = mImage->mEnvMode;
+  mTex.fEnv = e == GL_DECAL ? RnrTexture::E_Decal : e == GL_BLEND ? RnrTexture::E_Blend :
+              e == GL_REPLACE ? RnrTexture::E_Replace : RnrTexture::E_Modulate;
+  for (int i = 0; i < 4; ++i) mTex.fEnvColor[i] = mImage->mEnvColor()[i];
+  rd->GL()->PushTexture(&mTex);
 }
 
 void ZImage_GL_Rnr::Draw(RnrDriver* rd)
@@ -140,5 +213,6 @@ void ZImage_GL_Rnr::Draw(RnrDriver* rd)
 void ZImage_GL_Rnr::PostDraw(RnrDriver* rd)
 {
   glPopAttrib();
+  rd->GL()->PopTexture(&mTex);
   ZGlass_GL_Rnr::PostDraw(rd);
 }

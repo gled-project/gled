@@ -21,7 +21,8 @@ namespace gled {
 // include file in meshes/ beside the scene, named by the MD5 of its entries. A stroke is first made into
 // triangles by MakeStrokeMesh, with twice the steps GL takes. A mesh with a colour per vertex is a macro whose
 // faces take their textures from GledTex, which the scene file defines for each object. Lines are left out; points
-// without an index entry are spheres in the scene file, as wide as GL's points at their distance.
+// without an index entry are spheres in the scene file, as wide as GL's points at their distance. A colour texture
+// goes once to an image file in meshes/, named by its MD5, mapped by the mesh's uv.
 class PovWriter : public RnrRexReceiver
 {
 public:
@@ -63,6 +64,9 @@ protected:
     bool    bColours; // A colour per vertex.
     std::vector<Double_t> fPoints;    // Of a mesh of points, in the global frame; fMesh is then empty.
     Float_t               fPointSize; // In pixels.
+    TString               fImage;     // The colour texture's file; empty for none.
+    Int_t                 fEnv, fTexels; // As RnrTexture's.
+    Float_t               fUV[4];     // U and V's scale, then offset.
   };
   struct MeshFile
   {
@@ -71,6 +75,7 @@ protected:
     TString                         fComment;
     bool                            bNormals;
     bool                            bColours;
+    bool                            bUV;      // Texture coordinates, two floats a vertex.
     std::shared_ptr<REveRenderData> fStroke;  // A stroke's triangles, made here.
   };
 
@@ -87,6 +92,8 @@ protected:
   // By address; hashed again only when the stamp moves. A mesh deleted and another made at its address
   // with an equal stamp would be taken for it.
   std::map<const REveRenderData*, MeshFile> mMeshes;
+  // By texture and stamp: the image file in meshes/, empty when it could not be written.
+  std::map<std::pair<const RnrTexture*, TimeStamp_t>, TString> mImages;
   std::atomic<ULong64_t> mFramesWritten;
 
   Label&          label(const ResExtensa& rex, const RnrLabelState& st);
@@ -94,7 +101,13 @@ protected:
   TString         include_mesh(const MeshFile& m, const REveRenderData& rd, bool flat);
   bool            write_mesh(const TString& path, const TString& id, const MeshFile& m,
                              const REveRenderData& rd, bool normals, bool flat);
+  const TString&  image_file(const RnrTexture& t);
+  // A face's colour and transmit, as its pigment has them, and its finish.
+  void            face_parts(const Label& L, Int_t face, const Object& o, TString& notes, Double_t* rgbt,
+                             TString& finish);
   TString         face_texture(const Label& L, Int_t face, const Object& o, TString& notes);
+  // The texture of a face with the object's colour texture, by its env; empty to write the face untextured.
+  TString         image_texture(const Label& L, Int_t face, const Object& o, TString& notes);
   // The body of GledTex(C), a face's texture with the colour C, <r, g, b, a>, where face_texture has the object's.
   TString         colour_texture(const Label& L, Int_t face, const Object& o);
   void            write_lamp(FILE* f, const RnrLamp& l, const Double_t* centre, Label& L);

@@ -1,12 +1,26 @@
 // $#Header$
 #include "RectTerrain_GL_Rnr.h"
 #include "TringTvor_GL_Rnr.h"
+#include "ZImage_GL_Rnr.h"
 #include <Rnr/GL/GLRnrDriver.h>
+#include <RnrBase/ResExtensa.h>
 
 using namespace gled;
 
 
 #define PARENT ZNode_GL_Rnr
+
+/**************************************************************************/
+
+RectTerrain_GL_Rnr::RectTerrain_GL_Rnr(RectTerrain* rt) :
+  ZNode_GL_Rnr(rt), mTerrain(rt), mRexReq(0), mRexStamp(0), bRexSmooth(false), bRexCol(false), bRexUV(false)
+{
+  // ZNode_GL_Rnr's PreDraw and PostDraw draw nothing, but the node markup, which lets go first.
+  bRexSafe = true;
+}
+
+RectTerrain_GL_Rnr::~RectTerrain_GL_Rnr()
+{}
 
 /**************************************************************************/
 
@@ -75,6 +89,47 @@ void RectTerrain_GL_Rnr::Draw(RnrDriver* rd)
     PARENT::Draw(rd);
     if (shift) glPopMatrix();
   }
+}
+
+/**************************************************************************/
+
+bool RectTerrain_GL_Rnr::Fabricate(RnrDriver* rd)
+{
+  RectTerrain &T = *mTerrain;
+  const bool smooth = T.mRnrMode == RectTerrain::RM_SmoothTring;
+  if ( ! smooth && T.mRnrMode != RectTerrain::RM_FlatTring) return false;
+  if (T.bUseTringStrips || T.bStudySize || T.mNx == 0 || T.mNy == 0) return false;
+
+  if ( ! mRexMesh || mRexReq != T.mStampReqTring || bRexSmooth != smooth)
+  {
+    // As MakeTringTvor makes it for Render, without writing the lens.
+    std::unique_ptr<TringTvor> tt(T.SpawnTringTvor(smooth, ! smooth, T.mColSep != 0, T.mTexture.is_set()));
+    TringTvor_GL_Rnr::Arrays a;
+    if ( ! TringTvor_GL_Rnr::MakeRenderArrays(*tt, smooth, a)) return false;
+    // An open row names the mesh by its address and stamp.
+    rd->ReleaseRex();
+    const bool col = ! a.fCol.empty(), uv = ! a.fTex.empty();
+    if ( ! mRexMesh || col != bRexCol || uv != bRexUV)
+      mRexMesh.reset(new REveRenderData("RectTerrain"));
+    TringTvor_GL_Rnr::FillRexMesh(*mRexMesh, a, true);
+    mRexStamp  = NewMeshStamp();
+    mRexReq    = T.mStampReqTring;
+    bRexSmooth = smooth;
+    bRexCol    = col;
+    bRexUV     = uv;
+  }
+
+  ResExtensa rex(mRexMesh.get(), ResExtensa::K_LitTriangles, this);
+  rex.fMeshStamp = mRexStamp;
+  rex.fShade     = smooth ? ResExtensa::S_Smooth : ResExtensa::S_Flat;
+  rex.fColor     = T.mMinCol;
+  if (T.mTexture.is_set()) rex.fTex[ResExtensa::TR_Color] = ZImage_GL_Rnr::TextureOf(rd, T.mTexture.get());
+  // As Draw shifts the origin, in floats.
+  if (T.mOriginMode == RectTerrain::OM_Border)
+    rex.fLocal.SetPos((Float_t) T.mDx, (Float_t) T.mDy, 0);
+  else if (T.mOriginMode == RectTerrain::OM_Center)
+    rex.fLocal.SetPos((Float_t) (-0.5*T.mNx*T.mDx), (Float_t) (-0.5*T.mNy*T.mDy), 0);
+  return rd->DrawResExtensa(rex);
 }
 
 /**************************************************************************/

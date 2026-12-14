@@ -365,7 +365,8 @@ the other ops of renderers not marked `RexSafe`, at the end of the walk and
 in the blended pass before each replay. It refuses a ResExtensa in
 picking, in a display-list compile, without GL 4.5, and in a state the
 shader does not draw: a face in line or point mode that can show, a clip
-plane, a texture, a program, fog, or a colour that colour material froze.
+plane, a texture other than the draw's own (below), a program, fog, or a
+colour that colour material froze.
 Check mode prints `... vertex array bound at the draw of <Glass>` when a
 `Draw` finds the ResExtensa program or vertex array bound, which
 `run_demos.sh` counts as a failure, and at exit, per driver, the
@@ -425,14 +426,18 @@ segment between two points an instance of a unit patch, placed by the vertex
 shader with the cubics of `WSPoint::Coff` and the ring of `WSSeed::ring`, its
 frame mixed from the two points' up vectors as `WSSeed::TransAtTime` does.
 A point's y and z scales, which the old tube ignores, make the sheath an
-ellipse. `EvalStroke` evaluates the same on the CPU. Thin seeds, and seeds with a
-texture, which the driver refuses, are drawn the old way, and only then is
+ellipse. `EvalStroke` evaluates the same on the CPU. A textured seed's U and
+V are interpolated from those its points reached, V a turn further around,
+times the seed's scale plus its offset, as the old draw's texture matrix
+has them. Thin seeds are drawn the old way, and only then is
 the old tube built. **`rnr_stroke.C`** compares strokes with the old tube
 scene by scene (widths and opening angles, also at points with unequal
 distances to their neighbours, curves, tensions, `UpFromPoints`, a scaled
 parent, lamps and materials, blending, a row of seeds, a seed under a
 scope of line width 3 and a flat box after it, whose back face shows as
-lines of the width the seed's draw gave back, an edit): at
+lines of the width the seed's draw gave back, an edit, textured seeds, one
+with stretch and twist at its points and one with its length renormalised,
+their offset and scale of U and V changed between renders): at
 most 0.05% of the pixels may differ by more than 2 levels, 0.2% where a seed
 leaves its plane and the mixed frame turns the sheath against the slid one.
 Most of the rest is an open end seen from outside: the pupil draws back
@@ -614,8 +619,9 @@ are those of `rnr_geo.C`; the last scene goes to POV-Ray.
 **`rows_speed.C(secs, scene, n)`** draws a scene the old way, as
 ResExtensas without rows and with rows, in six phases of `secs` seconds;
 its scenes are `boxes`, `spheres` at LOD 8, `geo`, `n` copies of
-`simple_geo.root` filled, and `clouds`, `n` puffs of the three kinds of
-`coaster.C` under its mods, all in the blended pass, and with none it
+`simple_geo.root` filled, `clouds`, `n` puffs of the three kinds of
+`coaster.C` under its mods, all in the blended pass, and `boards`, `n`
+boards of one shape textured by two images in turn, and with none it
 switches the scene of a macro run before it:
 
 ```sh
@@ -630,6 +636,7 @@ GLED_RNR_STATS=10 gled --noprompt --auto-exit --pupil-only tringula.C "$GLEDSYS/
 cd $GLEDSYS/demos/Geom1
 GLED_RNR_STATS=50 gled --noprompt --auto-exit --pupil-only coaster.C "$GLEDSYS/test/regress/rows_speed.C(20)"
 GLED_RNR_STATS=5 gled --noprompt --auto-exit --pupil-only "$GLEDSYS/test/regress/rows_speed.C(20, \"clouds\", 3000)"
+GLED_RNR_STATS=5 gled --noprompt --auto-exit --pupil-only "$GLEDSYS/test/regress/rows_speed.C(20, \"boards\", 3000)"
 ```
 
 An `SMorph` (Geom1) hands its tube as lit triangles: the tube's vertices,
@@ -642,18 +649,19 @@ triangulates, so that a member changed between the walk and the blended
 pass does not file a tube under another shape. A mesh goes with the last
 morph of its shape; a morph whose shape changes lets go first, so that no
 open row names the mesh. A change of colour makes nothing again. A
-textured morph is drawn the old way and is not handed to the driver or a
-receiver. **`rnr_smorph.C`** compares the two ways in scenes of morphs:
+textured morph's mesh holds the tube's texture coordinates as `uv`.
+**`rnr_smorph.C`** compares the two ways in scenes of morphs:
 squashed lakes, one morph linked three times, the half shell of
 `coaster.C` lit on both sides, twisted, converging, rotated, open and
 equal-area morphs under scales that are not uniform, large morphs under a
 lamp close by, smooth and flat, two shapes in turn under a fader, ten
 pairs each differing in one member of the shape, a twist, a level and a
 colour changed between renders, a textured morph among its equals, whose
-render writes a POV-Ray file that must hold only the others, the sun disc
+render writes a POV-Ray file that must hold it and the others, the sun disc
 and additive halos of `coaster.C`, its three kinds of cloud seen from
 below, two shapes in a pattern of runs in one sorted scope, and adjacent
-equal morphs blended in place. The scenes with rows in order are also
+equal morphs blended in place, and textured morphs: `images.C`'s Earth and
+checker morphs and `coaster.C`'s cart shell and sky. The scenes with rows in order are also
 drawn without rows, by the same program, and the two pictures must be
 equal. Morphs under a clip plane, which the driver refuses, are drawn the
 old way and cut in both pictures. Each scene must make its number of
@@ -664,6 +672,70 @@ ResExtensas and of row draws per render. The arguments are those of
 cd $GLEDSYS/demos/Geom1
 GLED_RNR_CHECK=1 gled --noprompt --auto-exit $GLEDSYS/test/regress/rnr_smorph.C
 gled --noprompt --auto-exit "$GLEDSYS/test/regress/rnr_smorph.C(\"/tmp/rm\", \"\", \"/tmp/rm\")"
+```
+
+A `RectTerrain` (Geom1) in `RM_SmoothTring` or `RM_FlatTring` hands its
+triangles: the renderer spawns a TringTvor of its own when the terrain's
+request stamp moves and makes the arrays as the old `Render` draws them,
+with colours per vertex from the terrain's colours or its ribbon. The
+shift of the border and centre origin modes is in the ResExtensa's
+transform; the old `Draw` pushes the shift, so that it does not reach the
+terrain's children. The quad modes, triangle strips and the size study
+are drawn the old way. The renderer makes its mesh anew when colours or
+texture coordinates appear or go, and lets go before it refills the mesh.
+In check mode a row keeps a hash of its mesh, and the driver prints
+`... of a row changed before the row was drawn` when a mesh was refilled
+while an open row named it, which `run_demos.sh` counts as a failure.
+
+A `Board`, `RectTerrain`, `SMorph` or `WSSeed` names its image's texture
+in its ResExtensa: a value (`RnrTexture`, `RnrBase/ResExtensa.h`) that the
+image's renderer fills, with the GL texture's name, what its texels hold,
+the env mode and colour, a stamp and the size, and a vertex entry `uv` in
+the mesh. The image's `PreDraw` and `PostDraw` tell the GL driver what GL 1
+applies on unit 0 (`PushTexture`, `PopTexture`), and the driver takes a
+draw only when that is its own texture or none; a `ZImage` over a subtree,
+as a node's mod, stays the old way's for the lenses below it. The shader
+samples the texture on unit 1, bound by `glBindTextureUnit`, and combines
+it by GL 1's four env modes for each kind of texels, the secondary colour
+added after it; a let-go binds 0 on the units it used. A texture without
+`uv`, and DECAL on texels without colour, which GL leaves undefined, are
+refused. The images' ops are `RexSafe`, so textured draws share holds and
+rows, the texture's name and its block in the row's key. Check mode
+compares GL's unit 0 with what the driver took it to hold, and the units of
+the textures with what it bound, and prints `... differs from GL`; it
+prints `... pushed and not popped` and `PopTexture pops ...` when the
+images' pushes and pops do not pair. `PovWriter` writes `uv` and each
+texture once, read back from GL, into `meshes/` as a TGA named by its MD5:
+REPLACE and DECAL of RGB texels as the image emitting, MODULATE as the
+image filtered by the face's colour, DECAL of RGBA texels as the image over
+the face. A texture of BLEND, and one on a mesh with a colour per vertex,
+are left out with a note.
+
+**`rnr_tex.C`** compares the two ways in scenes of terrains and textures:
+flat and smooth terrains with colours and without, under a lamp close by
+and under a fader, the three origin modes with a box as each terrain's
+child, the modes left to the old way, heights and colours changed between
+renders, one terrain in the lists of three spheres; four env modes by six
+kinds of texels blended in place, a separate specular colour, flat
+shading over a checker of single texels, an image changed between renders
+in its texels, env mode, link and loading, an image over a subtree as a
+node's mod, magnification and mipmaps, `coaster.C`'s light map, images in
+the order A, B, B, A, textured terrains in the blended pass, `images.C`'s
+boards, three wraps, boards under a lamp close by, smooth and flat, Text
+between textured boards, boards of one shape in two images in rows, and a
+textured board then an untextured one of its shape. Each scene must make
+its number of ResExtensas and of row draws per render. It starts with a
+stress for check mode: a terrain in the lists of three spheres with 800
+spheres between them, its colour changed by a timer while the pupil
+renders. The arguments are those of `rnr_box.C`; the last scene goes to
+POV-Ray, compared by coverage and by the mean colour in cells, and a
+second frame with a board moved must write no image file:
+
+```sh
+cd $GLEDSYS/demos/Geom1
+GLED_RNR_CHECK=1 gled --noprompt --auto-exit $GLEDSYS/test/regress/rnr_tex.C
+gled --noprompt --auto-exit "$GLEDSYS/test/regress/rnr_tex.C(\"/tmp/rt\", \"\", \"/tmp/rt\")"
+GLED_RNR_STATS=5 gled --noprompt --auto-exit --pupil-only coaster.C "$GLEDSYS/test/regress/rows_speed.C(20)"
 ```
 
 **`xr_rig.C`** checks `XrRig`, the placement of a scene in a headset's space,
