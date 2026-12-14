@@ -7,6 +7,8 @@
 #include <Glasses/Eventor.h>
 #include <TSystem.h>
 
+#include <set>
+
 //#include <unistd.h>
 #include <signal.h>
 #include <errno.h>
@@ -226,17 +228,21 @@ void* Mountain::DancerBeat(DancerInfo* di)
     }
   }
 
-  bool exc_p = false, exit_p = false, suspend_p = false;
+  bool exc_p = false, exit_p = false, suspend_p = false, suspend_now = false;
 
-  if (di->fShouldSuspend)
   {
-    // Hack: allows connecting moons to properly initialize multix
-    // suspended threads.
-    // Time difference is wrong, but this shouldn't matter for multixen.
-    op_arg->fBeatStart.SetNow();
-    op_arg->fBeatStart -= GTime::MiliSec(di->fEventor->GetInterBeatMS() / 2);
-    goto suspend_exit_check;
+    GMutexHolder lck(di->fOpArg->fSuspendidor);
+    if (di->fShouldSuspend)
+    {
+      // Hack: allows connecting moons to properly initialize multix
+      // suspended threads.
+      // Time difference is wrong, but this shouldn't matter for multixen.
+      op_arg->fBeatStart.SetNow();
+      op_arg->fBeatStart -= GTime::MiliSec(di->fEventor->GetInterBeatMS() / 2);
+    }
   }
+  // A Stop or a Suspend that came before the first beat acts before it.
+  goto suspend_exit_check;
 
   while (true)
   {
@@ -339,34 +345,35 @@ void* Mountain::DancerBeat(DancerInfo* di)
     }
 
   suspend_exit_check:
-    di->fOpArg->fSuspendidor.Lock();
-    if (exit_p || di->fShouldExit)
     {
-      di->fOpArg->fSuspendidor.Unlock();
-      return 0;
+      GMutexHolder lck(di->fOpArg->fSuspendidor);
+      if (exit_p || di->fShouldExit)
+        return 0;
+      suspend_now = suspend_p || di->fShouldSuspend;
+      if (suspend_now)
+        di->fSuspended = true;
     }
 
-    if (suspend_p || di->fShouldSuspend)
+    if (suspend_now)
     {
-      di->fEventor->OnSuspend(op_arg);
-      di->fSuspended = true;
+      // The state is decided; the eventor's flag only reflects it, and reads it back.
+      {
+        GLensWriteHolder wrlck(di->fEventor);
+        di->fEventor->OnSuspend(op_arg);
+      }
       if (op_arg->fSignalSafe)
-      {
-        di->fOpArg->fSuspendidor.Unlock();
         di->fThread->Kill(GThread::SigUSR1);
-      } else {
-        di->fOpArg->fSuspendidor.Wait();
-        di->fOpArg->fSuspendidor.Unlock();
-      }
-      // Check again for exit during suspend
-      if (di->fShouldExit)
+
+      GMutexHolder lck(di->fOpArg->fSuspendidor);
+      if ( ! op_arg->fSignalSafe)
       {
-        return 0;
+        while (di->fSuspended && ! di->fShouldExit)
+          di->fOpArg->fSuspendidor.Wait();
       }
-    }
-    else
-    {
-      di->fOpArg->fSuspendidor.Unlock();
+      if (di->fShouldExit)
+        return 0;
+      // The eventor's own wait, from OE_Wait, is over.
+      suspend_p = false;
     }
 
     GTime since_start(GTime::I_Now);
@@ -381,12 +388,21 @@ void* Mountain::DancerBeat(DancerInfo* di)
       }
       else
       {
-        di->fOpArg->fSuspendidor.Lock();
-        di->fSleeping = true;
-        int timed_out = di->fOpArg->fSuspendidor.TimedWait(GTime::MiliSec(sleep_time));
-        di->fSleeping = false;
-        di->fOpArg->fSuspendidor.Unlock();
-        if (!timed_out)
+        // Sleeps until the next beat, unless a stop or a suspend comes.
+        const GTime wake = GTime::Now() + GTime::MiliSec(sleep_time);
+        bool woken;
+        {
+          GMutexHolder lck(di->fOpArg->fSuspendidor);
+          di->fSleeping = true;
+          while ( ! di->fShouldExit && ! di->fShouldSuspend)
+          {
+            if (di->fOpArg->fSuspendidor.TimedWaitUntil(wake))
+              break;
+          }
+          woken = di->fShouldExit || di->fShouldSuspend;
+          di->fSleeping = false;
+        }
+        if (woken)
         {
           goto suspend_exit_check;
         }
@@ -458,24 +474,33 @@ void Mountain::Start(Eventor* e, bool suspend_immediately)
 
 /**************************************************************************/
 
+namespace
+{
+  // Asks a dancer to stop, with its fSuspendidor held.
+  void stop_thread_l(DancerInfo* di)
+  {
+    if(di->fOpArg->fSignalSafe) {
+      if(di->fSuspended) {
+        di->fShouldExit = true;
+        di->fThread->Kill(GThread::SigUSR2);
+      } else {
+        di->fOpArg->fSignalodor.Lock();
+        di->fThread->Cancel();
+        di->fOpArg->fSignalodor.Unlock();
+      }
+    } else {
+      di->fShouldExit = true;
+      if(di->fSuspended || di->fSleeping) {
+        di->fOpArg->fSuspendidor.Signal();
+      }
+    }
+  }
+}
+
 void Mountain::stop_thread(DancerInfo* di)
 {
   di->fOpArg->fSuspendidor.Lock();
-  if(di->fOpArg->fSignalSafe) {
-    if(di->fSuspended) {
-      di->fShouldExit = true;
-      di->fThread->Kill(GThread::SigUSR2);
-    } else {
-      di->fOpArg->fSignalodor.Lock();
-      di->fThread->Cancel();
-      di->fOpArg->fSignalodor.Unlock();
-    }
-  } else {
-    di->fShouldExit = true;
-    if(di->fSuspended || di->fSleeping) {
-      di->fOpArg->fSuspendidor.Signal();
-    }
-  }
+  stop_thread_l(di);
   di->fOpArg->fSuspendidor.Unlock();
 }
 
@@ -505,15 +530,14 @@ void Mountain::Suspend(Eventor* e)
                 e->GetName()));
     return;
   }
+  DancerInfo* di = i->second;
   hStageLock.Unlock();
 
-  DancerInfo* di = i->second;
   di->fOpArg->fSuspendidor.Lock();
   if(di->fOpArg->fSignalSafe) {
     di->fOpArg->fSignalodor.Lock();
     di->fThread->Kill(GThread::SigUSR1);
     di->fOpArg->fSignalodor.Unlock();
-    di->fEventor->OnSuspend(di->fOpArg);
     di->fSuspended = true;
   } else {
     di->fShouldSuspend = true;
@@ -522,6 +546,11 @@ void Mountain::Suspend(Eventor* e)
     }
   }
   di->fOpArg->fSuspendidor.Unlock();
+
+  // OnSuspend posts a MIR, so it runs outside fSuspendidor, under the caller's write lock.
+  if(di->fOpArg->fSignalSafe) {
+    di->fEventor->OnSuspend(di->fOpArg);
+  }
 }
 
 void Mountain::Resume(Eventor* e)
@@ -534,19 +563,21 @@ void Mountain::Resume(Eventor* e)
                 e->GetName()));
     return;
   }
+  DancerInfo* di = i->second;
   hStageLock.Unlock();
 
-  DancerInfo* di = i->second;
   di->fOpArg->fSuspendidor.Lock();
   di->fSuspended = false;
   di->fShouldSuspend = false;
-  di->fEventor->OnResume(di->fOpArg);
   if(di->fOpArg->fSignalSafe) {
     di->fThread->Kill(GThread::SigUSR2);
   } else {
     di->fOpArg->fSuspendidor.Signal();
   }
   di->fOpArg->fSuspendidor.Unlock();
+
+  // Outside fSuspendidor, under the caller's write lock, as in Suspend.
+  di->fEventor->OnResume(di->fOpArg);
 }
 
 void Mountain::Cancel(Eventor* e)
@@ -563,6 +594,27 @@ void Mountain::Cancel(Eventor* e)
   hStageLock.Unlock();
 
   di->fThread->Cancel();
+}
+
+/**************************************************************************/
+
+bool Mountain::IsDancing(Eventor* e, bool* suspended)
+{
+  // The caller holds the eventor's write lock, which keeps a dancer from leaving.
+  hStageLock.Lock();
+  hEv2DI_i i = hOnStage.find(e);
+  if(i == hOnStage.end() || i->second==0) {
+    hStageLock.Unlock();
+    return false;
+  }
+  DancerInfo* di = i->second;
+  hStageLock.Unlock();
+
+  if(suspended) {
+    GMutexHolder lck(di->fOpArg->fSuspendidor);
+    *suspended = di->fSuspended;
+  }
+  return true;
 }
 
 /**************************************************************************/
@@ -665,15 +717,27 @@ void Mountain::ConsiderSuspend(DancerInfo* di)
 void Mountain::Shutdown()
 {
   // Called from Saturn on shutdown. Kills all threads.
+  // hStageLock keeps the dancers on stage, so under it a dancer's fSuspendidor
+  // is only tried; a dancer whose lock is busy is asked in a later round.
+
+  std::set<DancerInfo*> asked;
+  auto ask = [&]() {
+    for(hEv2DI_i i=hOnStage.begin(); i!=hOnStage.end(); ++i) {
+      DancerInfo* di = i->second;
+      if(asked.count(di) == 0 && di->fOpArg->fSuspendidor.TryLock() == GMutex::ok) {
+        stop_thread_l(di);
+        di->fOpArg->fSuspendidor.Unlock();
+        asked.insert(di);
+      }
+    }
+  };
 
   hStageLock.Lock();
   if(hOnStage.size() == 0) {
     hStageLock.Unlock();
     return;
   }
-  for(hEv2DI_i i=hOnStage.begin(); i!=hOnStage.end(); ++i) {
-    stop_thread(i->second);
-  }
+  ask();
   hStageLock.Unlock();
 
   int  count = 0;
@@ -681,6 +745,7 @@ void Mountain::Shutdown()
     gSystem->Sleep(100);
     hStageLock.Lock();
     int n = hOnStage.size();
+    ask();
     if(n > 0 && count > 10) {
       for(hEv2DI_i i=hOnStage.begin(); i!=hOnStage.end(); ++i) {
         i->second->fThread->Cancel();

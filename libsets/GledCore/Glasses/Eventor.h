@@ -41,7 +41,7 @@ protected:
 
   // Thread running status
   Bool_t        bRunning;       //  X{gS} 7 BoolOut(-join=>1)
-  Bool_t        bSuspended;     //  X{gS} 7 BoolOut()
+  Bool_t        bSuspended;     //  X{gE} 7 BoolOut()
   Bool_t        bPerforming;    //! X{gS} 7 BoolOut(-join=>1)
   Bool_t        bXMultix;       //  X{gS} 7 BoolOut()
 
@@ -85,6 +85,7 @@ public:
   virtual void ResetRecursively(); // X{E} 7 MButt()
 
   void SetHost(SaturnInfo* host);
+  void SetSuspended(Bool_t suspended);
 
   void SetTrapAll(); // X{E} 7 MButt()
 

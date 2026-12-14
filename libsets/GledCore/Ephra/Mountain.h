@@ -66,6 +66,9 @@ public:
   void Resume(Eventor* e);
   void Cancel(Eventor* e);
 
+  // Whether e's dancer is on stage here and, if so, whether it is suspended.
+  bool IsDancing(Eventor* e, bool* suspended=0);
+
   DancerInfo* UnregisterThread(Eventor* e);
   void WipeThread(Eventor* e);
 

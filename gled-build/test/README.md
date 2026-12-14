@@ -913,8 +913,14 @@ right after a start while another thread holds the write lock; it starts a
 WarmAmoeba without a master, whose PreDance fails, twice; it starts an
 eventor with the limit of processes at 1, so that the thread cannot be
 spawned, and then again; and it runs a Spheror's WarmAmoeba started
-through a MIR. `which` is `stop`, `suspend`, `predance`, `spawn`, `amoeba`,
-`shutdown` or `all`, the default. It must print `dancers: all passed`;
+through a MIR. A stopped dancer must not run a beat. A Suspend and then a
+Stop, from a thread that holds the write lock or as two MIRs shot back to
+back to 300 dancers in turn, must let the dancer leave. After a Resume that
+comes while the dancer is about to suspend, and after a plain suspend and
+resume, the eventor's suspended flag must settle to the dancer's state, with
+the beats stopped or advancing to match. `which` is `stop`, `suspend`,
+`predance`, `spawn`, `amoeba`, `suspend_stop`, `suspend_stop_mir`,
+`resume`, `shutdown` or `all`, the default. It must print `dancers: all passed`;
 under `--auto-exit` it ends by itself, with status 1 when a check failed:
 
 ```sh

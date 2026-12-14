@@ -389,6 +389,18 @@ void Eventor::SetHost(SaturnInfo* host)
   WriteUnlock();
 }
 
+void Eventor::SetSuspended(Bool_t suspended)
+{
+  // Reflects the dancer: where it dances, its state wins over the argument,
+  // so that the flag ends equal to it whatever the order of these calls.
+
+  bool dancer_suspended;
+  if (mSaturn && mSaturn->GetChaItOss()->IsDancing(this, &dancer_suspended))
+    suspended = dancer_suspended;
+  bSuspended = suspended;
+  Stamp(FID());
+}
+
 void Eventor::SetTrapAll()
 {
   bTrapILL = bTrapBUS = bTrapFPE = bTrapSEGV = true;
