@@ -393,10 +393,12 @@ void WSSeed::ring(ZTrans& lcf, WSPoint* f, Double_t t)
   }
   Double_t w = f->mCoffs(3, 0) + f->mCoffs(3, 1)*t +
     f->mCoffs(3, 2)*t2 + f->mCoffs(3, 3)*t3;
-  Double_t dwdt = TMath::ATan(f->mCoffs(3, 1) + 2*f->mCoffs(3, 2)*t +
-                              3*f->mCoffs(3, 3)*t2);
-  Double_t dwc = TMath::Cos(dwdt);
-  Double_t dws = TMath::Sin(dwdt);
+  // The normal's tilt: the width's slope per unit of length, its derivative in t over the axis's.
+  const Double_t speed = TMath::Sqrt(Axe[0]*Axe[0] + Axe[1]*Axe[1] + Axe[2]*Axe[2]);
+  Double_t tilt = TMath::ATan((f->mCoffs(3, 1) + 2*f->mCoffs(3, 2)*t +
+                               3*f->mCoffs(3, 3)*t2) / speed);
+  Double_t dwc = TMath::Cos(tilt);
+  Double_t dws = TMath::Sin(tilt);
 
   lcf.OrtoNorm3();
 

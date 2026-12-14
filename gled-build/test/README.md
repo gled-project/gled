@@ -418,6 +418,39 @@ cd $GLEDSYS/demos/GledCore
 gled --noprompt --auto-exit "$GLEDSYS/test/regress/rnr_pov.C(\"/tmp/pov\")"
 ```
 
+A fat `WSSeed` is drawn as a stroke, a second kind of ResExtensa: one
+`StrokePoint` of sixteen floats per point (`RnrBase/ResExtensa.h`), each
+segment between two points an instance of a unit patch, placed by the vertex
+shader with the cubics of `WSPoint::Coff` and the ring of `WSSeed::ring`, its
+frame mixed from the two points' up vectors as `WSSeed::TransAtTime` does.
+A point's y and z scales, which the old tube ignores, make the sheath an
+ellipse. `EvalStroke` evaluates the same on the CPU. Thin seeds, and seeds with a
+texture, which the driver refuses, are drawn the old way, and only then is
+the old tube built. **`rnr_stroke.C`** compares strokes with the old tube
+scene by scene (widths and opening angles, also at points with unequal
+distances to their neighbours, curves, tensions, `UpFromPoints`, a scaled
+parent, lamps and materials, blending, a row of seeds, an edit): at
+most 0.05% of the pixels may differ by more than 2 levels, 0.2% where a seed
+leaves its plane and the mixed frame turns the sheath against the slid one.
+Most of the rest is an open end seen from outside: the pupil draws back
+faces as lines, and a stroke's show the diagonals of its triangles.
+It also checks that no tube is built while strokes are drawn, and the two
+degenerate cases: a segment of length zero draws nothing, and a hairpin
+draws. Its second argument names the scenes; `row` alone in check mode shows
+the program and the unit patch bound once per render. **`rnr_pov_stroke.C`**
+compares the coverage of GL's strokes with POV-Ray's, which `PovWriter`
+evaluates on the CPU with twice GL's steps, and checks that a moved point
+writes one new mesh file; its third argument gives the points scales. **`stroke_speed.C(n, m, tl, pl, secs, moving)`**
+times `n` seeds of `m` points as the old tube and as strokes, in four phases,
+with `moving` a point of every seed moved every 10 ms:
+
+```sh
+cd $GLEDSYS/demos/GledCore
+GLED_RNR_CHECK=1 gled --noprompt --auto-exit $GLEDSYS/test/regress/rnr_stroke.C
+gled --noprompt --auto-exit "$GLEDSYS/test/regress/rnr_pov_stroke.C(\"/tmp/povs\")"
+gled --noprompt --auto-exit --pupil-only "$GLEDSYS/test/regress/stroke_speed.C(100, 50, 8, 12, 0, true)"
+```
+
 **`xr_rig.C`** checks `XrRig`, the placement of a scene in a headset's space,
 without a headset: recentering puts the ridden frame at the head, facing the
 gaze; the head keeps its place in a ridden frame that turns and moves; one
@@ -457,6 +490,18 @@ tan b = v² / (r g). It must print `ws_motion: all passed`:
 ```sh
 cd $GLEDSYS/demos/Geom1
 timeout 60 saturn --noprompt $GLEDSYS/test/regress/ws_motion.C < /dev/null
+```
+
+**`ws_opening.C`** checks that a point's spread `S` is the sheath's opening
+angle, in radians: along a straight seed the half-width grows by tan(S/2)
+per unit of length at the point, for distances to the next point from 0.25
+to 20 and tensions from 0.5 to 2.5, in `WSPoint::Coff`'s cubic and in the
+stroke's `EvalStroke`, whose normal tilts by S/2. Half the angle is held
+below 80 degrees. It must print `ws_opening: all passed`:
+
+```sh
+cd $GLEDSYS/demos/Geom1
+timeout 60 saturn --noprompt --auto-exit $GLEDSYS/test/regress/ws_opening.C < /dev/null
 ```
 
 **`patches.C`** builds terrain patches on three GTS spheres with

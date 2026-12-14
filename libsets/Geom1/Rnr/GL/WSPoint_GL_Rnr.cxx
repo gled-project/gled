@@ -14,6 +14,20 @@ using namespace gled;
 
 /**************************************************************************/
 
+WSPoint_GL_Rnr::WSPoint_GL_Rnr(WSPoint* idol) : ZNode_GL_Rnr(idol), mWSPoint(idol)
+{
+  // ZNode_GL_Rnr's PreDraw and PostDraw draw nothing, but the node markup, which lets go first.
+  bRexSafe = true;
+}
+
+bool WSPoint_GL_Rnr::Fabricate(RnrDriver* rd)
+{
+  // Without a handle a point draws nothing, so the seed's stroke stays bound across its points.
+  // A handle is drawn the old way, by Render.
+  obtain_rnrmod(rd, mHandleRMS);
+  return dynamic_cast<WSSeed*>(mWSPoint->GetParent()) == 0 || mHandleRMS.rnr()->HandleR() <= 0;
+}
+
 void WSPoint_GL_Rnr::Render(RnrDriver* rd)
 {
   // A handle when the handle style above asks for one (ZRlHandleStyle): a

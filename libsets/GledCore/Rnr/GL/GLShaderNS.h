@@ -17,9 +17,9 @@ class ZGlass;
 class ZGlBlending;
 class ZGlLightModel;
 
-// Lit triangles through GL 4.5 shaders that compute GL 1.x per-vertex lighting from the resolved lenses
-// and the lamps: the GLSL, its std140 uniform blocks and what fills them, the meshes in GL buffers. Used
-// by the GL driver's ResExtensa draws and by Tmp1's ShaderRnrMod.
+// Lit triangles and strokes through GL 4.5 shaders that compute GL 1.x per-vertex lighting from the resolved
+// lenses and the lamps: the GLSL, its std140 uniform blocks and what fills them, the meshes in GL buffers.
+// Used by the GL driver's ResExtensa draws and by Tmp1's ShaderRnrMod.
 namespace GLShaderNS
 {
   //----------------------------------------------------------------------------
@@ -85,9 +85,10 @@ namespace GLShaderNS
   // Programs
   //----------------------------------------------------------------------------
 
-  // Variants by shade model and by where lighting is evaluated; state, when given, holds GlslConstants in
-  // place of the scope, lights and glass blocks. 0 when it does not build.
-  GLuint BuildProgram(bool flat, bool per_fragment, const std::string& state = "");
+  // Variants by shade model, by where lighting is evaluated and by the kind of drawing; state, when given,
+  // holds GlslConstants in place of the scope, lights and glass blocks. 0 when it does not build.
+  GLuint BuildProgram(bool flat, bool per_fragment, const std::string& state = "",
+                      ResExtensa::Kind_e kind = ResExtensa::K_LitTriangles);
   // The scope, lights and glass blocks as GLSL constants, which the compiler can fold into the lighting.
   std::string GlslConstants(const BlockScope& s, const BlockLights& l, const BlockGlass& g);
 
@@ -99,7 +100,7 @@ namespace GLShaderNS
   struct GLEntry
   {
     std::string           fTag;
-    REveRenderData::ERole fRole;
+    REveRenderData::ERole fRole;   // Vertex, index or instance.
     GLenum                fType;
     GLint                 fItemSize;
     GLsizei               fNElements;
@@ -109,16 +110,28 @@ namespace GLShaderNS
   struct GLMesh
   {
     std::vector<GLEntry> fEntries;
+    TimeStamp_t          fStamp = 0; // ResExtensa::fMeshStamp of the arrays uploaded.
 
     const GLEntry* Find(const char* tag) const;
     const GLEntry* Index() const;
+    const GLEntry* Instances() const;
   };
 
-  // Binds no vertex array state. Other roles than vertex and index are not used yet.
+  // Binds no vertex array state. Entries of role data are left out.
   GLMesh Upload(const REveRenderData& rd);
   void   Delete(GLMesh& m);
   // The vertex shader's location of an entry, by tag; -1 for none.
   GLint  AttribLocation(const std::string& tag);
+
+  //----------------------------------------------------------------------------
+  // Strokes: a segment between two StrokePoints is the instance, a unit patch the mesh
+  //----------------------------------------------------------------------------
+
+  // Entries patch, at location 0, and idx: along by around steps, triangles as GL splits WSSeed's quad strips.
+  void MakeStrokePatch(REveRenderData& rd, Int_t along, Int_t around);
+  // The two points of a segment at locations 2 to 9, from vertex buffer bindings 2 and 3, one per instance.
+  void StrokeFormat(GLuint vao);
+  void BindStrokePoints(GLuint vao, GLuint buffer);
 }
 
 } // endnamespace gled

@@ -10,6 +10,7 @@
 
 #include <atomic>
 #include <map>
+#include <memory>
 #include <mutex>
 #include <set>
 #include <vector>
@@ -17,7 +18,8 @@
 namespace gled {
 
 // Writes the ResExtensas of a render as a POV-Ray 3.7 scene, a file per render. Each mesh goes once to an
-// include file in meshes/ beside the scene, named by the MD5 of its entries.
+// include file in meshes/ beside the scene, named by the MD5 of its entries. A stroke is first made into
+// triangles by MakeStrokeMesh, with twice the steps GL takes.
 class PovWriter : public RnrRexReceiver
 {
 public:
@@ -58,10 +60,11 @@ protected:
   };
   struct MeshFile
   {
-    TimeStamp_t fStamp;
-    TString     fHash;    // Empty for a mesh that cannot be written.
-    TString     fComment;
-    bool        bNormals;
+    TimeStamp_t                     fStamp;
+    TString                         fHash;    // Empty for a mesh that cannot be written.
+    TString                         fComment;
+    bool                            bNormals;
+    std::shared_ptr<REveRenderData> fStroke;  // A stroke's triangles, made here.
   };
 
   std::mutex             mFileMutex;

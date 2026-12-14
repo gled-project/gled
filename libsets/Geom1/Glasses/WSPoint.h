@@ -22,7 +22,7 @@ private:
 
 protected:
   Float_t       mW; // Width   X{GS} 7 Value(-range=>[-1e3,1e3,1,1000], -width=>6, -join=>1)
-  Float_t       mS; // Spread  X{GS} 7 Value(-range=>[-1e3,1e3,1,1000], -width=>6, -join=>1)
+  Float_t       mS; // Opening angle of the sheath, radians X{GS} 7 Value(-range=>[-3.14159265,3.14159265,1,1000], -width=>6, -join=>1)
   Float_t       mT; // Tension X{GS} 7 Value(-range=>[-1e3,1e3,1,1000], -width=>6)
 
   Float_t       mTwist;   // Texture wraps X{GS} 7 Value(-range=>[-1e3,1e3,1,1000], -join=>1)

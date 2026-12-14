@@ -128,8 +128,16 @@ void shade(vec3 V, vec3 n, out vec4 fp, out vec4 fs, out vec4 bp, out vec4 bs)
 )glsl";
 
   const char* const s_glsl_vertex = R"glsl(
+#if STROKE
+// The unit patch: t along the segment, the fraction of a turn around it, the angle's cosine and sine.
+layout(location = 0) in vec4 aPatch;
+// The segment's two StrokePoints.
+layout(location = 2) in vec4 aA[4];
+layout(location = 6) in vec4 aB[4];
+#else
 layout(location = 0) in vec3 aPos;
 layout(location = 1) in vec3 aNrm;
+#endif
 
 #if PER_FRAGMENT
 layout(location = 0) INTERP out vec3 vEyePos;
@@ -141,10 +149,10 @@ layout(location = 2) INTERP out vec4 vBackPri;
 layout(location = 3) INTERP out vec4 vBackSec;
 #endif
 
-void main()
+void emit(vec3 pos, vec3 nrm)
 {
-  vec4 eye = uModelView * vec4(aPos, 1.0);
-  vec3 n   = normalize(mat3(uNormalMatrix) * aNrm);
+  vec4 eye = uModelView * vec4(pos, 1.0);
+  vec3 n   = normalize(mat3(uNormalMatrix) * nrm);
   gl_Position = uProj * eye;
 #if PER_FRAGMENT
   vEyePos = eye.xyz;
@@ -153,6 +161,64 @@ void main()
   shade(eye.xyz, n, vFrontPri, vFrontSec, vBackPri, vBackSec);
 #endif
 }
+
+#if STROKE
+// As EvalStroke in RnrBase/ResExtensa.cxx, which the backends without a shader use.
+float width_slope(vec4 tan_s, float d)
+{
+  return tan(clamp(0.5 * tan_s.w, -MAX_HALF_OPENING, MAX_HALF_OPENING)) * length(tan_s.xyz) * d;
+}
+
+vec3 normal_to(vec3 x)
+{
+  vec3 a = abs(x);
+  vec3 e = a.x <= a.y && a.x <= a.z ? vec3(1.0, 0.0, 0.0) : a.y <= a.z ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0);
+  return normalize(e - x * dot(e, x));
+}
+
+void main()
+{
+  vec3  P = aB[0].xyz - aA[0].xyz;
+  float d = length(P);
+  // A segment of length zero draws nothing: its vertices go outside the view.
+  if (d == 0.0)
+  {
+    gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
+    return;
+  }
+  float t  = aPatch.x, t2 = t * t, t3 = t2 * t;
+  vec3  Q  = aA[1].xyz * d, R = aB[1].xyz * d - 2.0 * P + Q, C = P - Q - R;
+  vec3  p  = aA[0].xyz + Q * t + C * t2 + R * t3;
+  vec3  x  = Q + 2.0 * C * t + 3.0 * R * t2;
+  float wa = aA[0].w, wb = aB[0].w, sa = width_slope(aA[1], d), sb = width_slope(aB[1], d);
+  float Aw = sb - 2.0 * (wb - wa) + sa, Cw = (wb - wa) - sa - Aw;
+  float w  = wa + sa * t + Cw * t2 + Aw * t3;
+  float dw = sa + 2.0 * Cw * t + 3.0 * Aw * t2;
+  float speed = max(length(x), 1e-12);
+  if (dot(x, x) < 1e-30) x = mix(aA[1].xyz, aB[1].xyz, t);
+  if (dot(x, x) < 1e-30) x = P;
+  x = normalize(x);
+  vec3 z = mix(aA[2].xyz, aB[2].xyz, t);
+  z -= x * dot(z, x);
+  z = dot(z, z) < 1e-12 ? normal_to(x) : normalize(z);
+  vec3  y  = cross(z, x);
+  // The half-widths w sy and w sz along y and z; the normal of that ellipse, tilted by their slopes.
+  float sy = mix(aA[3].y, aB[3].y, t), sz = mix(aA[3].z, aB[3].z, t);
+  float dsy = aB[3].y - aA[3].y, dsz = aB[3].z - aA[3].z;
+  float c  = aPatch.z, s = aPatch.w;
+  // Tilted by the slopes per unit of length, their derivatives in t over the axis's.
+  float tilt = -(dw * sy * sz + w * (dsy * sz * c * c + sy * dsz * s * s)) / speed;
+  vec3  n    = tilt * x + sz * c * y + sy * s * z;
+  // A scale of zero makes a ribbon, whose edges have no normal: there the radial direction.
+  if (dot(n, n) < 1e-20) n = c * y + s * z;
+  emit(p + w * (sy * c * y + sz * s * z), n);
+}
+#else
+void main()
+{
+  emit(aPos, aNrm);
+}
+#endif
 )glsl";
 
   const char* const s_glsl_fragment = R"glsl(
@@ -437,10 +503,12 @@ bool GLShaderNS::HasGL45(const char* who)
 // Programs
 //==============================================================================
 
-GLuint GLShaderNS::BuildProgram(bool flat, bool per_fragment, const std::string& state)
+GLuint GLShaderNS::BuildProgram(bool flat, bool per_fragment, const std::string& state, ResExtensa::Kind_e kind)
 {
   const std::string common = std::string("#version 450 core\n#define FLAT ") + (flat ? "1" : "0") +
-                             "\n#define PER_FRAGMENT " + (per_fragment ? "1" : "0") + "\n" + s_glsl_types +
+                             "\n#define PER_FRAGMENT " + (per_fragment ? "1" : "0") +
+                             "\n#define STROKE " + (kind == ResExtensa::K_Stroke ? "1" : "0") +
+                             GForm("\n#define MAX_HALF_OPENING %.9g\n", StrokePoint::sMaxHalfOpening) + s_glsl_types +
                              (state.empty() ? std::string(s_glsl_state_blocks) : state) + s_glsl_lighting;
   GLuint vs = compile_stage(GL_VERTEX_SHADER,   common + s_glsl_vertex,   "vertex");
   GLuint fs = compile_stage(GL_FRAGMENT_SHADER, common + s_glsl_fragment, "fragment");
@@ -505,6 +573,13 @@ const GLShaderNS::GLEntry* GLShaderNS::GLMesh::Index() const
   return 0;
 }
 
+const GLShaderNS::GLEntry* GLShaderNS::GLMesh::Instances() const
+{
+  for (const GLEntry &e : fEntries)
+    if (e.fRole == RD::ERole::kInstance) return &e;
+  return 0;
+}
+
 namespace
 {
   GLenum gl_type(RD::EType t)
@@ -529,7 +604,7 @@ GLShaderNS::GLMesh GLShaderNS::Upload(const REveRenderData& rd)
   GLMesh g;
   for (const RD::Entry &e : rd.RefEntries())
   {
-    if (e.GetRole() != RD::ERole::kVertex && e.GetRole() != RD::ERole::kIndex) continue;
+    if (e.GetRole() == RD::ERole::kData) continue;
     GLEntry x { e.Tag(), e.GetRole(), gl_type(e.GetType()), e.GetItemSize(), (GLsizei) e.NElements(), 0 };
     glGenBuffers(1, &x.fBuffer);
     glBindBuffer(GL_ARRAY_BUFFER, x.fBuffer);
@@ -548,5 +623,51 @@ void GLShaderNS::Delete(GLMesh& m)
 
 GLint GLShaderNS::AttribLocation(const std::string& tag)
 {
-  return tag == "pos" ? 0 : tag == "nrm" ? 1 : -1;
+  return tag == "pos" || tag == "patch" ? 0 : tag == "nrm" ? 1 : -1;
+}
+
+//==============================================================================
+// Strokes
+//==============================================================================
+
+void GLShaderNS::MakeStrokePatch(REveRenderData& rd, Int_t along, Int_t around)
+{
+  RD::Entry &patch = rd.NewEntry("patch", RD::EType::kF32, 4).Role(RD::ERole::kVertex);
+  RD::Entry &idx   = rd.NewEntry("idx", RD::EType::kU32, 3).Role(RD::ERole::kIndex).Prim(RD::EPrim::kTriangles);
+  for (Int_t i = 0; i <= along; ++i)
+  {
+    for (Int_t j = 0; j <= around; ++j)
+    {
+      const Double_t phi = -TMath::TwoPi() * j / around;
+      patch.Push((Float_t) ((Double_t) i / along), (Float_t) ((Double_t) j / around),
+                 (Float_t) std::cos(phi), (Float_t) std::sin(phi));
+    }
+  }
+  // A quad of rings i and i + 1 as GL splits it in a quad strip: both triangles end on its last vertex.
+  for (UInt_t i = 0; i < (UInt_t) along; ++i)
+  {
+    const UInt_t r0 = i * (around + 1), r1 = r0 + around + 1;
+    for (UInt_t j = 0; j < (UInt_t) around; ++j)
+    {
+      idx.Push(r0 + j + 1, r0 + j, r1 + j + 1);
+      idx.Push(r0 + j, r1 + j, r1 + j + 1);
+    }
+  }
+}
+
+void GLShaderNS::StrokeFormat(GLuint vao)
+{
+  for (GLuint k = 0; k < 8; ++k)
+  {
+    glVertexArrayAttribFormat(vao, 2 + k, 4, GL_FLOAT, GL_FALSE, 4 * sizeof(Float_t) * (k % 4));
+    glVertexArrayAttribBinding(vao, 2 + k, k < 4 ? 2 : 3);
+  }
+  glVertexArrayBindingDivisor(vao, 2, 1);
+  glVertexArrayBindingDivisor(vao, 3, 1);
+}
+
+void GLShaderNS::BindStrokePoints(GLuint vao, GLuint buffer)
+{
+  glVertexArrayVertexBuffer(vao, 2, buffer, 0, sizeof(StrokePoint));
+  glVertexArrayVertexBuffer(vao, 3, buffer, sizeof(StrokePoint), sizeof(StrokePoint));
 }

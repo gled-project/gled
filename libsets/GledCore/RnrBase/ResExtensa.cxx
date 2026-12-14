@@ -5,6 +5,9 @@
 #include "ResExtensa.h"
 #include <Glasses/ZGlass.h>
 
+#include <TMath.h>
+
+#include <algorithm>
 #include <cmath>
 #include <map>
 
@@ -102,6 +105,137 @@ void gled::MakeSphereMesh(REveRenderData& rd, Double_t radius, Int_t slices, Int
     {
       idx.Push(a + i + 1, a + i, b + i + 1);
       idx.Push(a + i, b + i, b + i + 1);
+    }
+  }
+}
+
+//==============================================================================
+// Strokes on the CPU
+//==============================================================================
+
+namespace
+{
+  Double_t dot3(const Double_t* a, const Double_t* b) { return a[0]*b[0] + a[1]*b[1] + a[2]*b[2]; }
+  Double_t len3(const Float_t* a)
+  { return std::sqrt((Double_t) a[0]*a[0] + (Double_t) a[1]*a[1] + (Double_t) a[2]*a[2]); }
+
+  void normalise3(Double_t* v)
+  {
+    const Double_t l = std::sqrt(dot3(v, v));
+    for (int i = 0; i < 3; ++i) v[i] /= l;
+  }
+
+  // The width's slope in t at a point, from the slope per unit of length, tan(S/2), as WSPoint::Coff makes it.
+  Double_t width_slope(const StrokePoint& p, Double_t d)
+  {
+    const Double_t h = std::clamp(0.5 * p.fS, -StrokePoint::sMaxHalfOpening, StrokePoint::sMaxHalfOpening);
+    return std::tan(h) * len3(p.fTan) * d;
+  }
+
+  // A unit vector normal to the unit x, for a frame that has nothing else to turn by.
+  void normal_to(const Double_t* x, Double_t* z)
+  {
+    int k = 0;
+    for (int i = 1; i < 3; ++i) if (std::abs(x[i]) < std::abs(x[k])) k = i;
+    for (int i = 0; i < 3; ++i) z[i] = (i == k) - x[i] * x[k];
+    normalise3(z);
+  }
+}
+
+bool gled::EvalStroke(const StrokePoint& a, const StrokePoint& b, Double_t t, Double_t around, StrokeSample& s)
+{
+  Double_t P[3], x[3], y[3], z[3], d2 = 0;
+  for (int i = 0; i < 3; ++i)
+  {
+    P[i] = b.fPos[i] - a.fPos[i];
+    d2  += P[i] * P[i];
+  }
+  if (d2 == 0) return false;
+
+  const Double_t d = std::sqrt(d2), t2 = t * t, t3 = t2 * t;
+  for (int i = 0; i < 3; ++i)
+  {
+    const Double_t Q = a.fTan[i] * d, R = b.fTan[i] * d - 2 * P[i] + Q, C = P[i] - Q - R;
+    s.fPos[i] = a.fPos[i] + Q * t + C * t2 + R * t3;
+    x[i]      = Q + 2 * C * t + 3 * R * t2;
+  }
+  const Double_t sa = width_slope(a, d), sb = width_slope(b, d);
+  const Double_t A  = sb - 2 * (b.fW - a.fW) + sa, C = (b.fW - a.fW) - sa - A;
+  const Double_t w  = a.fW + sa * t + C * t2 + A * t3;
+  const Double_t dw = sa + 2 * C * t + 3 * A * t2;
+  const Double_t speed = std::max(std::sqrt(dot3(x, x)), 1e-12);
+
+  // Where the tangent vanishes, the end tangents without the distance, then the chord.
+  if (dot3(x, x) < 1e-30) for (int i = 0; i < 3; ++i) x[i] = (1 - t) * a.fTan[i] + t * b.fTan[i];
+  if (dot3(x, x) < 1e-30) for (int i = 0; i < 3; ++i) x[i] = P[i];
+  normalise3(x);
+  // The up vectors mixed and made normal to the tangent, as WSSeed::TransAtTime under UpFromPoints.
+  for (int i = 0; i < 3; ++i) z[i] = (1 - t) * a.fUp[i] + t * b.fUp[i];
+  const Double_t zx = dot3(z, x);
+  for (int i = 0; i < 3; ++i) z[i] -= x[i] * zx;
+  if (dot3(z, z) < 1e-12)
+    normal_to(x, z);
+  else
+    normalise3(z);
+  y[0] = z[1] * x[2] - z[2] * x[1];
+  y[1] = z[2] * x[0] - z[0] * x[2];
+  y[2] = z[0] * x[1] - z[1] * x[0];
+
+  // The half-widths w sy and w sz along y and z; the normal of that ellipse, tilted by their slopes.
+  const Double_t sy  = (1 - t) * a.fSy + t * b.fSy, sz = (1 - t) * a.fSz + t * b.fSz;
+  const Double_t dsy = b.fSy - a.fSy, dsz = b.fSz - a.fSz;
+  const Double_t phi = -2 * TMath::Pi() * around, c = std::cos(phi), sn = std::sin(phi);
+  // Tilted by the slopes per unit of length, their derivatives in t over the axis's.
+  const Double_t tilt = -(dw * sy * sz + w * (dsy * sz * c * c + sy * dsz * sn * sn)) / speed;
+  for (int i = 0; i < 3; ++i)
+  {
+    s.fPos[i] += w * (sy * c * y[i] + sz * sn * z[i]);
+    s.fNrm[i]  = tilt * x[i] + sz * c * y[i] + sy * sn * z[i];
+  }
+  // A scale of zero makes a ribbon, whose edges have no normal: there the radial direction.
+  if (dot3(s.fNrm, s.fNrm) < 1e-20)
+    for (int i = 0; i < 3; ++i) s.fNrm[i] = c * y[i] + sn * z[i];
+  normalise3(s.fNrm);
+  s.fU = a.fU + t * (b.fU - a.fU);
+  s.fV = a.fV + t * (b.fV - a.fV) + around;
+  return true;
+}
+
+void gled::MakeStrokeMesh(REveRenderData& rd, const StrokePoint* p, Int_t n, Int_t along, Int_t around)
+{
+  typedef REveRenderData RD;
+
+  RD::Entry &pos = rd.NewEntry("pos", RD::EType::kF32, 3).Role(RD::ERole::kVertex);
+  RD::Entry &nrm = rd.NewEntry("nrm", RD::EType::kF32, 3).Role(RD::ERole::kVertex);
+  RD::Entry &uv  = rd.NewEntry("uv",  RD::EType::kF32, 2).Role(RD::ERole::kVertex);
+  RD::Entry &idx = rd.NewEntry("idx", RD::EType::kU32, 3).Role(RD::ERole::kIndex).Prim(RD::EPrim::kTriangles);
+  if (along < 1 || around < 1) return;
+
+  UInt_t       n_vert = 0;
+  StrokeSample s;
+  for (Int_t k = 0; k + 1 < n; ++k)
+  {
+    if ( ! EvalStroke(p[k], p[k + 1], 0, 0, s)) continue;
+    const UInt_t first = n_vert;
+    for (Int_t i = 0; i <= along; ++i)
+    {
+      for (Int_t j = 0; j <= around; ++j, ++n_vert)
+      {
+        EvalStroke(p[k], p[k + 1], (Double_t) i / along, (Double_t) j / around, s);
+        pos.Push((Float_t) s.fPos[0], (Float_t) s.fPos[1], (Float_t) s.fPos[2]);
+        nrm.Push((Float_t) s.fNrm[0], (Float_t) s.fNrm[1], (Float_t) s.fNrm[2]);
+        uv.Push((Float_t) s.fU, (Float_t) s.fV);
+      }
+    }
+    // A quad of rings i and i + 1 as GL splits it in a quad strip: both triangles end on its last vertex.
+    for (Int_t i = 0; i < along; ++i)
+    {
+      const UInt_t r0 = first + i * (around + 1), r1 = r0 + around + 1;
+      for (UInt_t j = 0; j < (UInt_t) around; ++j)
+      {
+        idx.Push(r0 + j + 1, r0 + j, r1 + j + 1);
+        idx.Push(r0 + j, r1 + j, r1 + j + 1);
+      }
     }
   }
 }

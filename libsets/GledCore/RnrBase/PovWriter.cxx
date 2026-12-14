@@ -108,15 +108,16 @@ void PovWriter::ReceiveRex(const ResExtensa& rex, const RnrLabelState& st)
   ZGlass *lens = rex.fRnr ? rex.fRnr->fImg->fLens : 0;
   TString who  = lens ? TString::Format("%s %s", lens->VGlassInfo()->fName.Data(), lens->Identify().Data())
                       : TString("an unknown lens");
-  const MeshFile *m = rex.fKind == ResExtensa::K_LitTriangles && rex.fMesh ? &mesh_file(rex) : 0;
+  const bool      known = rex.fKind == ResExtensa::K_LitTriangles || rex.fKind == ResExtensa::K_Stroke;
+  const MeshFile *m     = known && rex.fMesh ? &mesh_file(rex) : 0;
   if ( ! m || m->fHash.IsNull())
   {
-    mSkipped.push_back(who + (m ? ": " + m->fComment : TString(": not lit triangles")));
+    mSkipped.push_back(who + (m ? ": " + m->fComment : TString(": neither lit triangles nor a stroke")));
     return;
   }
   Label &L = label(rex, st);
   Object o;
-  o.fMesh   = include_mesh(*m, *rex.fMesh, L.bFlat);
+  o.fMesh   = include_mesh(*m, m->fStroke ? *m->fStroke : *rex.fMesh, L.bFlat);
   o.fGlobal = rex.fGlobal;
   o.fColor  = rex.fColor;
   o.fWho    = who;
@@ -226,14 +227,34 @@ const PovWriter::MeshFile& PovWriter::mesh_file(const ResExtensa& rex)
   m.fStamp   = rex.fMeshStamp;
   m.fHash    = "";
   m.bNormals = false;
+  m.fStroke.reset();
 
-  const RD &rd = *rex.fMesh;
+  if (rex.fKind == ResExtensa::K_Stroke)
+  {
+    const RD::Entry *pts = 0;
+    for (const RD::Entry &e : rex.fMesh->RefEntries())
+      if (e.GetRole() == RD::ERole::kInstance) { pts = &e; break; }
+    if ( ! pts || pts->GetType() != RD::EType::kF32 || pts->GetItemSize() != 16)
+    {
+      m.fComment = "a stroke without its points as 16 floats";
+      return m;
+    }
+    m.fStroke = std::make_shared<RD>("stroke");
+    MakeStrokeMesh(*m.fStroke, reinterpret_cast<const StrokePoint*>(pts->RawData()), pts->Count(),
+                   2 * rex.fAlong, 2 * rex.fAround);
+  }
+  const RD &rd = m.fStroke ? *m.fStroke : *rex.fMesh;
   const RD::Entry *pos = rd.Find("pos"), *nrm = rd.Find("nrm"), *idx = rd.Find("idx");
   if ( ! pos || pos->GetType() != RD::EType::kF32 || pos->GetItemSize() != 3 ||
        ! idx || idx->GetType() != RD::EType::kU32 || idx->GetItemSize() != 3 ||
        idx->GetPrim() != RD::EPrim::kTriangles)
   {
     m.fComment = "a mesh without pos as 3 floats and idx as unsigned triangles";
+    return m;
+  }
+  if (idx->Count() == 0)
+  {
+    m.fComment = "a mesh without triangles";
     return m;
   }
   m.bNormals = nrm && nrm->GetType() == RD::EType::kF32 && nrm->GetItemSize() == 3 && nrm->Count() == pos->Count();

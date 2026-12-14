@@ -7,8 +7,8 @@
 //
 // Weaver Symbol Point. Represents one control point of a Weaver
 // Symbol.  Its effect is determined by its position and orientation
-// (from ZNode) and by three real parameters: mW (width), mS (spread)
-// and mT (tension).
+// (from ZNode) and by three real parameters: mW (width), mS (the
+// sheath's opening angle) and mT (tension).
 
 #include "WSPoint.h"
 #include "WSSeed.h"
@@ -36,6 +36,14 @@ void WSPoint::_init()
 namespace
 {
   inline Double_t sqr(Double_t x) { return x*x; }
+
+  // Half of an opening angle is held below this, as its tangent grows without bound; a blunt end needs
+  // another generator.
+  const Double_t s_max_half_opening = 80 * TMath::DegToRad();
+
+  // The slope of the half-width per unit of length along the axis: the tangent of half the opening angle.
+  Double_t opening_slope(Double_t s)
+  { return TMath::Tan(TMath::Range(-s_max_half_opening, s_max_half_opening, 0.5 * s)); }
 }
 
 void WSPoint::Coff(WSPoint* f)
@@ -65,13 +73,14 @@ void WSPoint::Coff(WSPoint* f)
     row[2] = P - Q - R;
     row[3] = R;
   }
-  // Widths
+  // Widths; the slopes in t are those per unit of length times the tangents' lengths, T d.
   {
-    const Double_t A = f->mS - 2*(f->mW - mW) + mS;
+    const Double_t Sa = opening_slope(mS) * T1, Sb = opening_slope(f->mS) * T2;
+    const Double_t A  = Sb - 2*(f->mW - mW) + Sa;
     TMatrixDRow row( mCoffs[3] );
     row[0] = mW;
-    row[1] = mS;
-    row[2] = (f->mW - mW) - mS - A;
+    row[1] = Sa;
+    row[2] = (f->mW - mW) - Sa - A;
     row[3] = A;
   }
 

@@ -20,23 +20,50 @@ class ZGlass;
 // One draw of a lens, as its renderer's Fabricate hands it to the driver; nothing of a backend in it.
 struct ResExtensa
 {
-  enum Kind_e { K_LitTriangles };
+  // Lit triangles: fMesh has the vertex entries pos and nrm and an index entry. A stroke: fMesh has one
+  // instance entry of StrokePoints, and each two consecutive points are a segment.
+  enum Kind_e { K_LitTriangles, K_Stroke };
 
   const REveRenderData *fMesh;     // Shared by lenses of one shape; the backends keep copies by its address.
   TimeStamp_t           fMeshStamp; // Moves when the mesh's arrays are rebuilt; 0 for a mesh that never changes.
   Kind_e                fKind;
+  Int_t                 fAlong, fAround; // A stroke's steps per segment; each backend makes the patch they describe.
   ZTrans                fLocal;    // From the mesh to the lens's frame.
-  // Point size and line width will be values of the ResExtensa too: GL multiplies them by the colour fader.
   ZColor                fColor;
+  Float_t               fLineWidth; // Of its lines, as of faces in line mode; 0 leaves the width as it is.
   A_Rnr                *fRnr;      // Who it is, for picking, as the name stack holds it.
   void                 *fUserData;
-  // Set by the driver: fLocal in the global frame, the colour times the fader, the state label.
+  // Set by the driver: fLocal in the global frame, the colour and the line width times the fader, the label.
   ZTrans                fGlobal;
   Int_t                 fLabel;
 
   ResExtensa(const REveRenderData* mesh, Kind_e kind, A_Rnr* rnr, void* ud = 0) :
-    fMesh(mesh), fMeshStamp(0), fKind(kind), fRnr(rnr), fUserData(ud), fLabel(-1) {}
+    fMesh(mesh), fMeshStamp(0), fKind(kind), fAlong(0), fAround(0), fLineWidth(0), fRnr(rnr), fUserData(ud),
+    fLabel(-1) {}
 };
+
+// A point of a stroke, sixteen floats. A segment is the cubic Hermite curve between two points with a sheath of
+// the width around it, as WSPoint::Coff and WSSeed::ring make it, an ellipse by the scales; its frame mixes
+// the two up vectors.
+struct StrokePoint
+{
+  // Half the opening angle is held below this, as in WSPoint::Coff.
+  static constexpr Double_t sMaxHalfOpening = 80 * 3.14159265358979323846 / 180;
+
+  Float_t fPos[3], fW;          // Position and width.
+  Float_t fTan[3], fS;          // Tension times the point's x axis; the opening angle times the tension's sign.
+  Float_t fUp[3],  fU;          // The frame's z axis at the point; the texture's U reached there.
+  Float_t fV, fSy, fSz, fSpare; // The texture's V reached there; the sheath's scales along the frame's y and z.
+};
+
+// The sheath of the segment from a to b at t along it and at a fraction of a turn around it, from the frame's y
+// axis towards -z as WSSeed::ring winds. False for a segment of length zero, which draws nothing.
+struct StrokeSample { Double_t fPos[3], fNrm[3], fU, fV; };
+bool EvalStroke(const StrokePoint& a, const StrokePoint& b, Double_t t, Double_t around, StrokeSample& s);
+
+// The sheath of n points as triangles, in entries pos, nrm, uv and idx: along and around steps per segment,
+// GL's front faces outside. For a backend that runs no shader, and for an export as a mesh.
+void MakeStrokeMesh(REveRenderData& rd, const StrokePoint* p, Int_t n, Int_t along, Int_t around);
 
 // A lamp that is on, as plain values; fPos and fSpotDir in the global frame, the Eye ones in the eye's.
 struct RnrLamp

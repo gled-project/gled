@@ -188,8 +188,8 @@ protected:
   // blocks. The meshes' buffers and the programs are the Eye's (mRexStore), shared by its pupils' contexts.
   enum RexRefusal_e { RR_Picking, RR_DisplayList, RR_NoShader, RR_NoFold, RR_FrozenColour,
                        RR_PolygonMode, RR_ClipPlane, RR_Texture, RR_Program, RR_Fog, RR_N };
-  enum RexCount_e   { RC_Renders, RC_Drawn, RC_ProgramBinds, RC_MeshBinds, RC_LabelBinds, RC_LetGo,
-                       RC_RenderUploads, RC_DrawUploads, RC_ScopeUploads, RC_LightsUploads, RC_N };
+  enum RexCount_e   { RC_Renders, RC_Drawn, RC_ProgramBinds, RC_MeshBinds, RC_PointBinds, RC_LabelBinds, RC_LetGo,
+                       RC_RenderUploads, RC_DrawUploads, RC_ScopeUploads, RC_LightsUploads, RC_MeshUploads, RC_N };
 
   // Per label of a render, from its first ResExtensa: its state, what refuses it, its blocks.
   struct RexLabel
@@ -209,9 +209,11 @@ protected:
   UInt_t                mRexRender;     // mRnrCount at the last render's first ResExtensa.
   ZTrans                mRexProj;       // In the render block.
   GLuint                mHeldProgram;
-  const REveRenderData *mHeldMesh;
-  Int_t                 mHeldLabel, mHeldIndexCount;
+  const REveRenderData *mHeldMesh, *mHeldPoints; // The mesh or a stroke's patch; a stroke's points.
+  TimeStamp_t           mHeldMeshStamp, mHeldPointsStamp;
+  Int_t                 mHeldLabel, mHeldIndexCount, mHeldSegments;
   GLenum                mHeldIndexType;
+  Float_t               mBaseLineWidth; // GL's at the hold.
   Float_t               mRexColour[4];  // Of the last ResExtensa since the hold, for release_rex.
   bool                  bRexColour;
   std::deque<RexLabel> mRexLabels;     // Indexed by label; kept over renders as storage.

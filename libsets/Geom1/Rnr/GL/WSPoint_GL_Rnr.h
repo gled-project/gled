@@ -19,9 +19,10 @@ protected:
   RnrModStoreT<ZRlHandleStyle, ZRlHandleStyle_GL_Rnr> mHandleRMS;
 
 public:
-  WSPoint_GL_Rnr(WSPoint* idol) : ZNode_GL_Rnr(idol), mWSPoint(idol) {}
+  WSPoint_GL_Rnr(WSPoint* idol);
 
   virtual void Render(RnrDriver* rd);
+  virtual bool Fabricate(RnrDriver* rd);
 
 }; // endclass WSPoint_GL_Rnr
 
