@@ -313,7 +313,7 @@ namespace
     rx_sphere(sc, "O4", 2, -2, 1, 1.4, 24);
   }
 
-  // Spheres interleaved with lenses of renderers that draw with fixed function, under mods.
+  // Spheres interleaved with boxes, cylinders and text, which draws with fixed function, under mods.
   void rx_old_scene(ZNode* sc)
   {
     ZGlMaterial *mat = rx_lens<ZGlMaterial>("Shiny");

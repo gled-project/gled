@@ -383,8 +383,8 @@ materials, blending and the light model in sibling scopes; lamps turned on
 in scopes (`GlobalLamps` as a node's mod); lamps (`LampLink`) and mods that
 change between consecutive spheres of one list; blended spheres among
 opaque ones, drawn in the blended pass; spheres between `Box`,
-`Cylinder` and `Text` lenses under mods, which fails when the driver does
-not let go; and spheres of radius 0 and under nodes of scale 0, which the
+`Cylinder` and `Text` lenses under mods, the text drawn the old way, which
+fails when the driver does not let go; and spheres of radius 0 and under nodes of scale 0, which the
 driver refuses, in one list with spheres and a box that must all be drawn.
 It switches the ResExtensa draws through `SetRnrRex`, declared
 in the macro, as a macro cannot see the driver, and a scene also fails
@@ -798,8 +798,8 @@ GLED_RNR_REX=1 GLED_RNR_CENSUS=5 timeout 22 gled --noprompt coaster.C
 **`rnr_census.C`** checks the census in still scenes, each count exactly
 per render: a sphere and a box, taken, among the empty draws of nodes, in
 pure renders; a sphere under an image in scope, refused, a box with a side
-of 0, declined, and a cylinder, without `Fabricate`, each emitting; a
-blended sphere, taken, and a blended cylinder, whose draw is old in the
+of 0, declined, and a rect, without `Fabricate`, each emitting; a
+blended sphere, taken, and a blended rect, whose draw is old in the
 blended pass with the group's own empty draw; and the first scene again
 while pointer moves over the pupil, which has a sphere in its overlay,
 make pick renders, none of which may be counted. The pointer moves come

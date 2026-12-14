@@ -10,7 +10,12 @@
 
 #include <GL/glew.h>
 
+#include <array>
+#include <memory>
+
 namespace gled {
+
+struct CylinderRexMesh;
 
 class Cylinder_GL_Rnr : public ZNode_GL_Rnr {
  private:
@@ -19,6 +24,9 @@ class Cylinder_GL_Rnr : public ZNode_GL_Rnr {
  protected:
   Cylinder*      mCylinder;
   GLUquadricObj* mQuadric;
+  // The shared mesh of the cylinder's shape, and its key: the radii over the largest, slices, stacks, disks.
+  std::array<UInt_t, 7>            mRexKey;
+  std::shared_ptr<CylinderRexMesh> mRexMesh;
 
  public:
   Cylinder_GL_Rnr(Cylinder* idol) :
@@ -26,6 +34,7 @@ class Cylinder_GL_Rnr : public ZNode_GL_Rnr {
   virtual ~Cylinder_GL_Rnr();
 
   virtual void Render(RnrDriver* rd);
+  virtual bool Fabricate(RnrDriver* rd);
 };
 
 } // endnamespace gled

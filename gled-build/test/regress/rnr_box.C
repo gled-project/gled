@@ -609,8 +609,8 @@ void rnr_box(const char* keep_dir = 0, const char* only = 0, const char* pov_dir
   // An opaque box behind them.
   rb_box(glass, "Glass back", 9, 1, 4, 0.8, 0.8, 0.8)->SetPos(0, 6, 0);
 
-  // A box, a scope with depth GL_ALWAYS holding a cylinder drawn the old way and a box, both behind the first, and a
-  // box: a row must not span the scope, nor wait for the next ResExtensa drawn at once.
+  // A box, a scope with depth GL_ALWAYS holding a cylinder and a box, both behind the first, and a box: a row must not
+  // span the scope, nor wait for the next ResExtensa drawn at once.
   ZNode *fence = rb_group("Fence");
   fence->SetPos(700, 0, 0);
   rb_box(fence, "Fence front", 3, 1, 3, 0.9, 0.6, 0.2)->SetPos(-1, -2, 0);
@@ -711,7 +711,7 @@ void rnr_box(const char* keep_dir = 0, const char* only = 0, const char* pov_dir
   // Adjacent in the blended pass, the glass boxes make rows; the scope's own draw, sorted among them, lets go between
   // two rows of three. The box behind them is a row of its own.
   rb_both("blended", [=]() { reset(); rb_show({ glass }); rb_look(600, -12, 6, 90, -25); }, 7, 3);
-  rb_both("fence", [=]() { reset(); rb_show({ fence }); rb_look(700, -10, 4, 90, -20); }, 3, 2);
+  rb_both("fence", [=]() { reset(); rb_show({ fence }); rb_look(700, -10, 4, 90, -20); }, 4, 2);
   rb_both("scaled", [=]()
   {
     reset();
