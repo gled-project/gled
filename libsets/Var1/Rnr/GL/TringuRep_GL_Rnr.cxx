@@ -261,7 +261,8 @@ void TringuRep_GL_Rnr::Triangulate(RnrDriver* rd)
   mPatchStamp = mTTvor->mPatchStamp;
 
   const TringTvor &TT = * T.GetMesh()->GetTTvor();
-  if (TT.HasPatches() && getenv("GLED_RNR_STATS"))
+  const char *stats = getenv("GLED_RNR_STATS");
+  if (TT.HasPatches() && stats && atoi(stats) > 0)
   {
     Double_t sum = 0;
     for (auto &p : TT.mPatches) sum += p.fConeSin;

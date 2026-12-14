@@ -273,7 +273,7 @@ bool TringTvor_GL_Rnr::MakeArrays(Arrays& a, bool last_corner) const
     if (mCArr) for (Int_t i = 0; i < 4; ++i) col[4*v + i] = mCArr[4*o + i];
   }
 
-  if (getenv("GLED_RNR_CHECK") && ! owner.empty())
+  if (RnrEnvFlag("GLED_RNR_CHECK", false) && ! owner.empty())
   {
     // Same corners in the same cyclic order; the last carries the triangle's attributes.
     for (Int_t t = 0; t < NT; ++t)
@@ -296,8 +296,7 @@ void TringTvor_GL_Rnr::BuildBuffers()
 {
   if (bBuffers || bTriangleStrips || (mRenderMode != RM_Smooth && mRenderMode != RM_Flat))
     return;
-  const char* env = getenv("GLED_RNR_VBO");
-  if (env && env[0] == '0')
+  if ( ! RnrEnvFlag("GLED_RNR_VBO", true))
     return;
 
   Arrays a;

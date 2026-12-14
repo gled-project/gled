@@ -460,6 +460,9 @@ inline bool RnrDriver::find_rnrmod(FID_t fid)
   _typ_ ## _GL_Rnr* _var_ ## _rnr = (_typ_ ## _GL_Rnr*) _rnrmod_->fRnr
 
 
+// Reads an on-off switch from the environment. Unset gives dflt; empty or "0" means off, any other value on.
+bool RnrEnvFlag(const char* name, bool dflt);
+
 // For tests: hold every driver's frame time at t, released by t < 0, and its head at (x, y, z), released by on false.
 void SetRnrFrameTime(Double_t t);
 void SetRnrHead(Bool_t on, Double_t x = 0, Double_t y = 0, Double_t z = 0);

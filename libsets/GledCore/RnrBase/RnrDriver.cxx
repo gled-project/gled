@@ -20,6 +20,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <cstring>
 #include <mutex>
 
 using namespace gled;
@@ -47,7 +48,7 @@ RnrDriver::RnrDriver(Eye* e, const TString& r) : mEye(e), mRnrName(r)
 
   mBotPMSE.bTo = true; mBotPMSE.bFrom = true; // Bottom PMSE holds the identity.
 
-  bCheckPrograms = getenv("GLED_RNR_CHECK") != 0;
+  bCheckPrograms = RnrEnvFlag("GLED_RNR_CHECK", false);
   bMeasureDraws  = false;
   mOpRnr         = 0;
   bRexOn         = bFabricate = bRexHeld = false;
@@ -66,8 +67,7 @@ RnrDriver::RnrDriver(Eye* e, const TString& r) : mEye(e), mRnrName(r)
     check_drivers().insert(this);
   }
 
-  const char* cull = getenv("GLED_RNR_CULL");
-  bCulling   = ! (cull && cull[0] == '0');
+  bCulling   = RnrEnvFlag("GLED_RNR_CULL", true);
   mCullCount = mCullPartCount = 0;
   bFrustumOK = false;
   mEyePos[0] = mEyePos[1] = mEyePos[3] = 0; mEyePos[2] = 1;
@@ -75,8 +75,7 @@ RnrDriver::RnrDriver(Eye* e, const TString& r) : mEye(e), mRnrName(r)
   mFrameTime = mRenderTime = 0;
   bHeadSet = bFrameTimeSet = false;
 
-  const char* blended = getenv("GLED_RNR_BLENDED");
-  bBlendedPass  = ! (blended && blended[0] == '0');
+  bBlendedPass  = RnrEnvFlag("GLED_RNR_BLENDED", true);
   bDeferBlended = false;
   mBlendedCount = mReplayCount = 0;
   mNoteTarget   = -1;
@@ -84,8 +83,9 @@ RnrDriver::RnrDriver(Eye* e, const TString& r) : mEye(e), mRnrName(r)
 
   mTraceFile = 0;
   mRnrDepth  = 0;
-  if (const char* prefix = getenv("GLED_RNR_TRACE"))
+  if (RnrEnvFlag("GLED_RNR_TRACE", false))
   {
+    const char *prefix = getenv("GLED_RNR_TRACE");
     static int s_count = 0;
     mTraceFile = fopen(GForm("%s.%d.trace", prefix, s_count++), "w");
   }
@@ -623,6 +623,12 @@ namespace
   Double_t         s_test_time = -1;
   bool             s_test_head = false;
   Double_t         s_test_head_pos[3];
+}
+
+bool gled::RnrEnvFlag(const char* name, bool dflt)
+{
+  const char *v = getenv(name);
+  return v ? v[0] != 0 && strcmp(v, "0") != 0 : dflt;
 }
 
 void gled::SetRnrFrameTime(Double_t t)

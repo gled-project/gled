@@ -191,11 +191,9 @@ GLRnrDriver::GLRnrDriver(Eye* e, const TString& r) : RnrDriver(e, r)
   mLabel        = -1;
   bLabelUsed    = false;
 
-  const char* rex = getenv("GLED_RNR_REX");
-  bRexOn          = rex && rex[0] == '1';
+  bRexOn          = RnrEnvFlag("GLED_RNR_REX", false);
   mRexStore       = 0;
-  const char* rows = getenv("GLED_RNR_ROWS");
-  bRowsOn         = ! (rows && rows[0] == '0');
+  bRowsOn         = RnrEnvFlag("GLED_RNR_ROWS", true);
   mRows           = new GLRexRows;
   mRexParts       = new std::vector<GLRexPart>;
   bSceneRender    = true;

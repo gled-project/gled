@@ -123,7 +123,8 @@ one ZNodeLink. With `GLED_RNR_CHECK=1` the render driver reassembles every
 program each frame and compares it with the cached one, printing `stale
 program` for each invalidation that was missed. `GLED_RNR_TRACE=<prefix>`
 writes each distinct frame, the lenses and calls in order, to
-`<prefix>.<driver>.trace`:
+`<prefix>.<driver>.trace`. A `GLED_RNR_` switch that is on or off is off
+when set to `0` or to nothing, and on when set to anything else:
 
 ```sh
 cd $GLEDSYS/demos/GledCore
