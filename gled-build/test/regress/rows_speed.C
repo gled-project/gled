@@ -3,6 +3,7 @@
 // binds and row draws per render. Not a pass or fail test; GLED_RNR_STATS has to be set when gled starts. See
 // test/README.md.
 //   GLED_RNR_STATS=50 gled --noprompt --auto-exit --pupil-only 'rows_speed.C(10, "boxes", 10000)'
+//   GLED_RNR_STATS=20 gled --noprompt --auto-exit --pupil-only 'rows_speed.C(10, "cylinders", 5000)'
 //   GLED_RNR_STATS=10 gled --noprompt --auto-exit --pupil-only tringula.C 'rows_speed.C(20)'
 //   GLED_RNR_STATS=5 gled --noprompt --auto-exit --pupil-only 'rows_speed.C(20, "clouds", 3000)'
 //   GLED_RNR_STATS=5 gled --noprompt --auto-exit --pupil-only 'rows_speed.C(20, "boards", 3000)'
@@ -121,6 +122,31 @@ namespace
       }
     }
     printf("rows_speed: %d boxes, ties and pillars\n", n);
+  }
+
+  // n cylinders of three shapes in turn, a plain one, a cone and a hollow one, at 12 slices, in a square, under one
+  // node; the old way draws them from display lists.
+  void rs_cylinders(int n)
+  {
+    Scene *sc   = rs_scene();
+    const int   side = (int) std::ceil(std::sqrt((double) n));
+    const float off  = 0.5f * (side - 1);
+    ZNode *top = rs_holder(sc, 1.1f * side);
+    for (int i = 0; i < n; ++i)
+    {
+      const float x = i % side - off, y = i / side - off;
+      Cylinder *c = new Cylinder(GForm("C%d", i));
+      c->SetHeight(0.8);
+      c->SetROutBase(0.35);
+      c->SetROutTop(i % 3 == 1 ? 0.15 : 0.35);
+      if (i % 3 == 2) { c->SetRInBase(0.2); c->SetRInTop(0.2); }
+      c->SetLodPhi(12);
+      c->SetColor(0.5 + 0.5 * x / side, 0.6, 0.5 - 0.5 * y / side, 1);
+      c->SetPos(x, y, 0);
+      g_queen->CheckIn(c);
+      top->Add(c);
+    }
+    printf("rows_speed: %d cylinders of three shapes\n", n);
   }
 
   // n spheres at LOD 8 in a square, under one node.
@@ -310,7 +336,8 @@ void rows_speed_tick()
   ++rs_k;
 }
 
-// scene: "boxes", "spheres", "geo", "clouds" or "boards", n of them; empty for the scene of a macro run before this one.
+// scene: "boxes", "cylinders", "spheres", "geo", "clouds" or "boards", n of them; empty for the scene of a macro run
+// before this one.
 void rows_speed(int secs = 10, const char* scene = "", int n = 0)
 {
   ASSERT_MACRO(sun_demos);
@@ -321,6 +348,8 @@ void rows_speed(int secs = 10, const char* scene = "", int n = 0)
   const TString s(scene ? scene : "");
   if (s == "boxes")
     rs_boxes(n > 0 ? n : 10000);
+  else if (s == "cylinders")
+    rs_cylinders(n > 0 ? n : 5000);
   else if (s == "spheres")
     rs_spheres(n > 0 ? n : 5000);
   else if (s == "geo")

@@ -641,7 +641,8 @@ make its number of ResExtensas and of row draws per render. The arguments
 are those of `rnr_geo.C`; the last scene goes to POV-Ray.
 **`rows_speed.C(secs, scene, n)`** draws a scene the old way, as
 ResExtensas without rows and with rows, in six phases of `secs` seconds;
-its scenes are `boxes`, `spheres` at LOD 8, `geo`, `n` copies of
+its scenes are `boxes`, `cylinders`, `n` cylinders of three shapes, drawn
+the old way from display lists, `spheres` at LOD 8, `geo`, `n` copies of
 `simple_geo.root` filled, `clouds`, `n` puffs of the three kinds of
 `coaster.C` under its mods, all in the blended pass, and `boards`, `n`
 boards of one shape textured by two images in turn, and with none it
@@ -652,6 +653,7 @@ cd $GLEDSYS/demos/GledCore
 GLED_RNR_CHECK=1 gled --noprompt --auto-exit $GLEDSYS/test/regress/rnr_box.C
 gled --noprompt --auto-exit "$GLEDSYS/test/regress/rnr_box.C(\"/tmp/rb\", \"\", \"/tmp/rb\")"
 GLED_RNR_STATS=50 gled --noprompt --auto-exit --pupil-only "$GLEDSYS/test/regress/rows_speed.C(10, \"boxes\", 10000)"
+GLED_RNR_STATS=20 gled --noprompt --auto-exit --pupil-only "$GLEDSYS/test/regress/rows_speed.C(10, \"cylinders\", 5000)"
 GLED_RNR_STATS=10 gled --noprompt --auto-exit --pupil-only "$GLEDSYS/test/regress/rows_speed.C(10, \"spheres\", 5000)"
 GLED_RNR_STATS=50 gled --noprompt --auto-exit --pupil-only "$GLEDSYS/test/regress/rows_speed.C(10, \"geo\", 4)"
 cd $GLEDSYS/demos/Var1
@@ -841,6 +843,33 @@ GL's by more than 12 levels in 1% and by 6 levels in the mean of a 16 by
 cd $GLEDSYS/demos/Geom1
 GLED_RNR_CHECK=1 gled --noprompt --auto-exit $GLEDSYS/test/regress/rnr_sky.C
 gled --noprompt --auto-exit "$GLEDSYS/test/regress/rnr_sky.C(\"/tmp/rs\", \"\", \"/tmp/rs\")"
+```
+
+A `Cylinder` (GledCore) hands its walls and disks as one mesh, made on the
+CPU as GLU makes them (`MakeCylinderMesh` and `MakeDiskMesh`,
+`RnrBase/ResExtensa.h`) and shared by every cylinder of its proportions:
+the largest radius and the height scale it. A cylinder of height 0 is its
+top disk, in both ways. A `Lamp`'s marker, an unlit bulb in the lamp's
+colour and for a spot a flared tube along its direction, is a ResExtensa
+too, unless the draw turns the lamp on. A `CosmicBall` (Var1) is drawn by
+`Sphere`'s renderer and lets go before it draws its history the old way.
+**`rnr_solids.C`** compares the two ways: the cylinders of `arc.C` and
+`al_test.C` with GLU's corners, seen from above and from below; large
+ones under a lamp close by, smooth and flat; under a scale that is not
+uniform; pairs differing in one member of the mesh's key; one linked three
+times; under a fader; those GLU draws in part or not at all; open
+surfaces and a board with back faces as lines, refused, and culled; disks
+of height 0 the same two ways and from below; markers of a positional
+lamp, a spot, a lamp at infinity and one in a flat scope, with and without
+a fill lamp; a lamp that turns itself on; CosmicBalls with histories among
+spheres; and node markup. Each scene must make its number of ResExtensas
+and of row draws per render. The arguments are those of `rnr_box.C`; the
+last scene goes to POV-Ray, nothing culled:
+
+```sh
+cd $GLEDSYS/demos/GledCore
+GLED_RNR_CHECK=1 gled --noprompt --auto-exit $GLEDSYS/test/regress/rnr_solids.C
+gled --noprompt --auto-exit "$GLEDSYS/test/regress/rnr_solids.C(\"/tmp/rd\", \"\", \"/tmp/rd\")"
 ```
 
 **`yr_rig.C`** checks `YrRig`, the placement of a scene in a headset's space,
