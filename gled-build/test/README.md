@@ -578,9 +578,15 @@ into a shader storage buffer in one upload, and each row reads its own
 from its base instance, so rows need `GL_ARB_shader_draw_parameters`. One
 instanced program serves meshes with a colour per vertex and without. The
 stats line of `GLED_RNR_STATS` gives the row draws, the draw calls and
-the uploads of Draw blocks and of rows per render. Every other ResExtensa, the whole blended pass among them, first draws the open
-rows and then itself. So opaque draws may change their order within a run
-of safe ops, which decides a pixel only where faces lie on each other.
+the uploads of Draw blocks and of rows per render. Under any other label,
+the blended pass among them, a ResExtensa joins only the row of the
+ResExtensas just before it, when they are equal; the row is drawn before
+the next ResExtensa that does not join it, and a row of one is drawn as
+without rows. An instanced call draws its instances in order, so these
+rows keep the order of the draws. Strokes and ResExtensas with index
+ranges draw the open rows and then themselves. So opaque draws may change
+their order within a run of safe ops, which decides a pixel only where
+faces lie on each other.
 `GLED_RNR_ROWS=0` turns the rows off; `SetRnrRows`, declared in a macro as
 `SetRnrRex` is, turns them on or off from the next render and returns the
 row draws made by then. In check mode the driver reports a row drawn under
@@ -590,7 +596,8 @@ and pillars as `coaster.C` has them, large boxes under a lamp close by,
 smooth and flat, pairs of boxes on each other in two colours, where the
 first drawn must win in both ways, boxes of many colours between spheres
 and under a fader, a box with a child linked three times, boxes and spheres
-under depth `GL_ALWAYS`, boxes at alpha 0.5 in the blended pass, a box on
+under depth `GL_ALWAYS`, boxes at alpha 0.5 in the blended pass, two rows
+there, as the scope's own draw sorts between them and lets go, a box on
 each side of a scope with depth `GL_ALWAYS`, a scale that is not uniform,
 changes between renders, and a box with a side of 0 among the ties. Back
 faces are culled, as the pupil draws them as lines. Each scene must also
@@ -598,9 +605,10 @@ make its number of ResExtensas and of row draws per render. The arguments
 are those of `rnr_geo.C`; the last scene goes to POV-Ray.
 **`rows_speed.C(secs, scene, n)`** draws a scene the old way, as
 ResExtensas without rows and with rows, in six phases of `secs` seconds;
-its scenes are `boxes`, `spheres` at LOD 8 and `geo`, `n` copies of
-`simple_geo.root` filled, and with none it switches the scene of a macro
-run before it:
+its scenes are `boxes`, `spheres` at LOD 8, `geo`, `n` copies of
+`simple_geo.root` filled, and `clouds`, `n` puffs of the three kinds of
+`coaster.C` under its mods, all in the blended pass, and with none it
+switches the scene of a macro run before it:
 
 ```sh
 cd $GLEDSYS/demos/GledCore
@@ -613,6 +621,40 @@ cd $GLEDSYS/demos/Var1
 GLED_RNR_STATS=10 gled --noprompt --auto-exit --pupil-only tringula.C "$GLEDSYS/test/regress/rows_speed.C(20)"
 cd $GLEDSYS/demos/Geom1
 GLED_RNR_STATS=50 gled --noprompt --auto-exit --pupil-only coaster.C "$GLEDSYS/test/regress/rows_speed.C(20)"
+GLED_RNR_STATS=5 gled --noprompt --auto-exit --pupil-only "$GLEDSYS/test/regress/rows_speed.C(20, \"clouds\", 3000)"
+```
+
+An `SMorph` (Geom1) hands its tube as lit triangles: the tube's vertices,
+its normals made unit vectors, and each quad of its quad strips as two
+triangles, split as GL splits a quad strip, both ending on the quad's last
+vertex, so that one mesh serves smooth and flat shading. The morphs of one
+shape share their mesh, in all Eyes, through a table keyed by the members
+the tube is made from. The renderer takes the key with the tube when it
+triangulates, so that a member changed between the walk and the blended
+pass does not file a tube under another shape. A mesh goes with the last
+morph of its shape; a morph whose shape changes lets go first, so that no
+open row names the mesh. A change of colour makes nothing again. A
+textured morph is drawn the old way and is not handed to the driver or a
+receiver. **`rnr_smorph.C`** compares the two ways in scenes of morphs:
+squashed lakes, one morph linked three times, the half shell of
+`coaster.C` lit on both sides, twisted, converging, rotated, open and
+equal-area morphs under scales that are not uniform, large morphs under a
+lamp close by, smooth and flat, two shapes in turn under a fader, ten
+pairs each differing in one member of the shape, a twist, a level and a
+colour changed between renders, a textured morph among its equals, whose
+render writes a POV-Ray file that must hold only the others, the sun disc
+and additive halos of `coaster.C`, its three kinds of cloud seen from
+below, two shapes in a pattern of runs in one sorted scope, and adjacent
+equal morphs blended in place. The scenes with rows in order are also
+drawn without rows; the two may differ only by the rounding of the two
+programs, no pixel by more than 2 levels. Each scene must make its number
+of ResExtensas and of row draws per render. The arguments are those of
+`rnr_box.C`; the last scene goes to POV-Ray:
+
+```sh
+cd $GLEDSYS/demos/Geom1
+GLED_RNR_CHECK=1 gled --noprompt --auto-exit $GLEDSYS/test/regress/rnr_smorph.C
+gled --noprompt --auto-exit "$GLEDSYS/test/regress/rnr_smorph.C(\"/tmp/rm\", \"\", \"/tmp/rm\")"
 ```
 
 **`xr_rig.C`** checks `XrRig`, the placement of a scene in a headset's space,

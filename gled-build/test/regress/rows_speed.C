@@ -4,6 +4,7 @@
 // test/README.md.
 //   GLED_RNR_STATS=50 gled --noprompt --auto-exit --pupil-only 'rows_speed.C(10, "boxes", 10000)'
 //   GLED_RNR_STATS=10 gled --noprompt --auto-exit --pupil-only tringula.C 'rows_speed.C(20)'
+//   GLED_RNR_STATS=5 gled --noprompt --auto-exit --pupil-only 'rows_speed.C(20, "clouds", 3000)'
 #include <Gled/GledNS.h>
 #include <gl_defines.h>
 
@@ -171,6 +172,72 @@ namespace
     }
     printf("rows_speed: %d copies of simple_geo.root, filled\n", n);
   }
+
+  // n puffs of coaster.C's three kinds under its mods, a kind a layer: a quarter cumuli, a quarter altocumuli, half
+  // cirri. All are drawn in the blended pass, and the turning holder changes their sorted order.
+  void rs_clouds(int n)
+  {
+    Gled::theOne->AssertLibSet("Geom1");
+    Scene *sc = rs_scene();
+    auto light_model = [](const char* name, bool lit)
+    {
+      ZGlLightModel *lm = new ZGlLightModel(name);
+      g_queen->CheckIn(lm);
+      lm->SetLightModelOp(lit ? ZRnrModBase::O_On : ZRnrModBase::O_Off);
+      if (lit) lm->SetLiMoTwoSide(true);
+      lm->SetShadeModelOp(ZRnrModBase::O_On);
+      lm->SetFaceCullOp(ZRnrModBase::O_Off);
+      return lm;
+    };
+    auto blending = [](const char* name, bool depth_writes)
+    {
+      ZGlBlending *b = new ZGlBlending(name);
+      g_queen->CheckIn(b);
+      b->SetBlendOp(ZRnrModBase::O_On);
+      b->SetRnrAlgo(ZGlBlending::RA_Sorted);
+      b->SetDepthMaskOp(depth_writes ? ZRnrModBase::O_On : ZRnrModBase::O_Off);
+      return b;
+    };
+    ZGlLightModel *lm[3] = { light_model("CumulusLightModel", true), light_model("CloudLightModel", true),
+                             light_model("SkyLightModel", false) };
+    lm[0]->SetLiMoAmbient(0.55, 0.55, 0.6);
+    ZGlBlending *bl[3] = { blending("CumulusBlend", true), blending("SkyBlending", false), 0 };
+    bl[2] = bl[1];
+    const char   *names[3] = { "Cumuli", "Altocumuli", "Cirri" };
+    const ZColor  cols[3]  = { ZColor(1, 1, 1), ZColor(0.97, 0.97, 1, 0.85), ZColor(1, 1, 1, 0.16) };
+    const float   side     = 1.5f * std::sqrt((float) n);
+    ZNode *top = rs_holder(sc, side);
+    ZNode *dirs[3];
+    for (int k = 0; k < 3; ++k)
+    {
+      dirs[k] = new ZNode(names[k]);
+      g_queen->CheckIn(dirs[k]);
+      top->Add(dirs[k]);
+      dirs[k]->MakeRnrModList(lm[k]);
+      dirs[k]->MakeRnrModList(bl[k]);
+    }
+    for (int i = 0; i < n; ++i)
+    {
+      const int   k = i % 4 < 2 ? i % 4 : 2;
+      const float x = side * (0.5f * std::sin(1.7f * i) + 0.3f * std::sin(0.31f * i));
+      const float y = side * (0.5f * std::cos(1.3f * i) + 0.3f * std::cos(0.23f * i));
+      SMorph *p = new SMorph(GForm("Puff %d", i));
+      p->SetPos(x, y, 1 + 2 * k + 0.3f * std::sin(2.9f * i));
+      p->RotateLF(1, 2, 0.5f * i);
+      if (k == 2)
+        p->SetScales(2.5, 0.7, 0.15);
+      else if (k == 1)
+        p->SetScales(1.2, 1, 0.35);
+      else
+        p->SetScales(1, 1, 0.8);
+      p->SetTLevel(k == 2 ? 6 : 8);
+      p->SetPLevel(k == 2 ? 8 : 12);
+      p->SetColor(cols[k].r(), cols[k].g(), cols[k].b(), cols[k].a());
+      g_queen->CheckIn(p);
+      dirs[k]->Add(p);
+    }
+    printf("rows_speed: %d puffs, coaster's three kinds\n", n);
+  }
 }
 
 // The counts at the start of a phase, taken once the render that was running at the switch has ended.
@@ -201,7 +268,7 @@ void rows_speed_tick()
   ++rs_k;
 }
 
-// scene: "boxes", "spheres" or "geo", n of them; empty for the scene of a macro run before this one.
+// scene: "boxes", "spheres", "geo" or "clouds", n of them; empty for the scene of a macro run before this one.
 void rows_speed(int secs = 10, const char* scene = "", int n = 0)
 {
   ASSERT_MACRO(sun_demos);
@@ -216,6 +283,8 @@ void rows_speed(int secs = 10, const char* scene = "", int n = 0)
     rs_spheres(n > 0 ? n : 5000);
   else if (s == "geo")
     rs_geo(n > 0 ? n : 4);
+  else if (s == "clouds")
+    rs_clouds(n > 0 ? n : 3000);
   else if ( ! s.IsNull())
     printf("rows_speed: no scene '%s'; switching the scene already made.\n", s.Data());
 

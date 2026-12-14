@@ -59,6 +59,7 @@ namespace gled
   {
     std::vector<GLRexRow> fRows;
     Int_t                 fN = 0;
+    bool                  bInOrder = false; // The open row is one of adjacent draws under a label that is not opaque.
   };
 }
 
@@ -1527,10 +1528,11 @@ bool GLRnrDriver::DrawResExtensa(ResExtensa& rex)
   }
   ++mRexCounts[RC_Drawn];
 
-  // Under an opaque label the order of draws decides only where faces lie on each other.
-  if (bRowsOn && mRowsGL > 0 && ! bMeasureDraws && ! stroke && ! rex.fRanges && L.bOpaque)
+  // Under an opaque label the order of draws decides only where faces lie on each other; under any other label
+  // only adjacent draws join, which an instanced call draws in their order.
+  if (bRowsOn && mRowsGL > 0 && ! bMeasureDraws && ! stroke && ! rex.fRanges)
   {
-    add_to_row(rex, label, variant, bd);
+    add_to_row(rex, label, variant, bd, L.bOpaque);
     return true;
   }
   draw_rows();
@@ -1685,19 +1687,28 @@ void GLRnrDriver::draw_single(int variant, Int_t label, const REveRenderData* me
   ++mRexCounts[RC_DrawCalls];
 }
 
-void GLRnrDriver::add_to_row(const ResExtensa& rex, Int_t label, int variant, const BlockDraw& bd)
+void GLRnrDriver::add_to_row(const ResExtensa& rex, Int_t label, int variant, const BlockDraw& bd, bool opaque)
 {
   GLRexRows &R = *mRows;
-  for (Int_t i = R.fN - 1; i >= 0; --i)
+  auto equal = [&](const GLRexRow& r)
   {
-    GLRexRow &r = R.fRows[i];
-    if (r.fMesh == rex.fMesh && r.fMeshStamp == rex.fMeshStamp && r.fLabel == label && r.fVariant == variant &&
-        r.fLineWidth == rex.fLineWidth && r.fPointSize == rex.fPointSize)
+    return r.fMesh == rex.fMesh && r.fMeshStamp == rex.fMeshStamp && r.fLabel == label && r.fVariant == variant &&
+           r.fLineWidth == rex.fLineWidth && r.fPointSize == rex.fPointSize;
+  };
+  // An opaque draw joins any equal opaque row; one that is not opaque only the in-order row, which is open alone and
+  // holds the draws just before it.
+  const bool may_join = opaque ? ! R.bInOrder : R.bInOrder;
+  for (Int_t i = R.fN - 1; i >= 0 && may_join; --i)
+  {
+    if (equal(R.fRows[i]))
     {
-      r.fDraws.push_back(bd);
+      R.fRows[i].fDraws.push_back(bd);
       return;
     }
   }
+  // The open rows came before this draw: an in-order row is drawn before any draw that does not join it.
+  if (R.bInOrder || ! opaque) draw_rows();
+  R.bInOrder = ! opaque;
   if (R.fN == (Int_t) R.fRows.size()) R.fRows.emplace_back();
   GLRexRow &r = R.fRows[R.fN++];
   r.fMesh      = rex.fMesh;
@@ -1713,13 +1724,32 @@ void GLRnrDriver::add_to_row(const ResExtensa& rex, Int_t label, int variant, co
 void GLRnrDriver::draw_rows()
 {
   GLRexRows &R = *mRows;
-  const Int_t n_rows = R.fN;
+  const Int_t n_rows   = R.fN;
+  const bool  in_order = R.bInOrder;
   if (n_rows == 0) return;
-  R.fN = 0;
+  R.fN       = 0;
+  R.bInOrder = false;
   // A walk that throws ends with its rows undrawn.
   if (std::uncaught_exceptions() > 0) return;
   GLRexStore &store = *mRexStore;
   const Int_t now = bCheckPrograms ? StateLabel() : -1;
+  auto check_label = [&](const GLRexRow& r)
+  {
+    if ( ! bCheckPrograms || (r.fLabel == now && ! bInPicking && ! bInDLRebuild)) return;
+    const TString msg = TString::Format("GLRnrDriver::draw_rows the label of a row differs from GL's state at "
+                                        "its draw: label %d, now %d, picking %d, in a list %d.", r.fLabel, now,
+                                        bInPicking, bInDLRebuild);
+    if (mRexWarned.insert(msg).second) printf("%s\n", msg.Data());
+  };
+
+  // An in-order row of one is drawn as without rows, with no records to upload.
+  if (in_order && R.fRows[0].fDraws.size() == 1)
+  {
+    const GLRexRow &r = R.fRows[0];
+    check_label(r);
+    draw_single(r.fVariant, r.fLabel, r.fMesh, r.fMeshStamp, r.fDraws[0], r.fLineWidth, r.fPointSize, 0, 0);
+    return;
+  }
 
   // The records of all rows in one upload, each row's after the row before's, at an aligned offset of the render's
   // store, which grows by a new store. A region is written once in a render, so no draw before waits for it.
@@ -1751,13 +1781,7 @@ void GLRnrDriver::draw_rows()
   for (Int_t i = 0; i < n_rows; ++i)
   {
     GLRexRow &r = R.fRows[i];
-    if (bCheckPrograms && (r.fLabel != now || bInPicking || bInDLRebuild))
-    {
-      const TString msg = TString::Format("GLRnrDriver::draw_rows the label of a row differs from GL's state at "
-                                          "its draw: label %d, now %d, picking %d, in a list %d.", r.fLabel, now,
-                                          bInPicking, bInDLRebuild);
-      if (mRexWarned.insert(msg).second) printf("%s\n", msg.Data());
-    }
+    check_label(r);
     const Int_t  n    = r.fDraws.size();
     const GLuint prog = dst ? rex_program(store, false, (r.fVariant & ~2) | 8) : 0;
     if ( ! prog)

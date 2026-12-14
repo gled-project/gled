@@ -229,7 +229,8 @@ protected:
   bool                  bRexColour;
   std::deque<RexLabel> mRexLabels;     // Indexed by label; kept over renders as storage.
   // Rows: ResExtensas of an opaque label, equal in mesh, program and widths, drawn as one instanced call at the
-  // let-go, in the order of their first ResExtensas. The records of a let-go's rows go in one upload to an SSBO.
+  // let-go, in the order of their first ResExtensas; under any other label, adjacent equal ones only, drawn before
+  // the next draw. The records of a let-go's rows go in one upload to an SSBO.
   GLRexRows            *mRows;
   std::atomic<Int_t>    mRowsAsked;     // -1, or the switch from SetRowsOn for the next render.
   bool                  bRowsOn;
@@ -260,7 +261,8 @@ protected:
   void         draw_single(int variant, Int_t label, const REveRenderData* mesh, TimeStamp_t stamp,
                            const GLShaderNS::BlockDraw& bd, Float_t line_width, Float_t point_size,
                            const UInt_t* ranges, Int_t n_ranges);
-  void         add_to_row(const ResExtensa& rex, Int_t label, int variant, const GLShaderNS::BlockDraw& bd);
+  void         add_to_row(const ResExtensa& rex, Int_t label, int variant, const GLShaderNS::BlockDraw& bd,
+                          bool opaque);
   // Draws the open rows; during an exception drops them.
   void         draw_rows();
   virtual void check_let_go(A_Rnr* rnr);
