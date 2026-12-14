@@ -42,6 +42,9 @@ void RectTerrain_GL_Rnr::Draw(RnrDriver* rd)
   RectTerrain& T = *mTerrain;
   if(T.mNx && T.mNy) {
 
+    // The shift of the origin is the terrain's own, not its children's.
+    const bool shift = T.mOriginMode == RectTerrain::OM_Border || T.mOriginMode == RectTerrain::OM_Center;
+    if (shift) glPushMatrix();
     switch(mTerrain->mOriginMode) {
     case RectTerrain::OM_Border:
       glTranslatef(T.mDx, T.mDy, 0);
@@ -70,6 +73,7 @@ void RectTerrain_GL_Rnr::Draw(RnrDriver* rd)
     }
 
     PARENT::Draw(rd);
+    if (shift) glPopMatrix();
   }
 }
 
