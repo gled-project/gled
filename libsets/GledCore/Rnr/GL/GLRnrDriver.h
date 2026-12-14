@@ -198,6 +198,7 @@ protected:
     UInt_t        fRender   = 0; // mRnrCount when taken.
     UInt_t        fUploaded = 0; // mRnrCount when its blocks were uploaded.
     Int_t         fRefusal  = -1;
+    bool          bUnfilled = false; // Faces in line or point mode can show: draws of faces are refused.
     bool          bFlat     = false;
     GLuint        fUBO[2]   = {}; // The scope and lights blocks.
   };
@@ -359,6 +360,7 @@ public:
   Int_t StateLabel();
   // From the resolved ZGlLightModel on top of its stack.
   virtual bool BackFacesCulled();
+  virtual bool FacesAsLines();
 
   // GLED_RNR_REX=1 turns the ResExtensa draws on, SetRexOn from the next render. Refused in picking, in a
   // display-list compile, without GL 4.5 and in the states GLShaderNS does not draw; the walk then

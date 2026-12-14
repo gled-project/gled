@@ -117,6 +117,41 @@ void gled::MakeSphereMesh(REveRenderData& rd, Double_t radius, Int_t slices, Int
 }
 
 //==============================================================================
+// Flat triangles and their edges
+//==============================================================================
+
+void gled::MakeFlatMesh(REveRenderData& rd, const Double_t* pos, const UInt_t* idx, Int_t stride,
+                        const Double_t* nrm, Int_t n_tri, const UChar_t* flags)
+{
+  typedef REveRenderData RD;
+
+  RD::Entry &p = rd.NewEntry("pos", RD::EType::kF32, 3).Role(RD::ERole::kVertex);
+  RD::Entry &n = rd.NewEntry("nrm", RD::EType::kF32, 3).Role(RD::ERole::kVertex);
+  RD::Entry &x = flags ? rd.NewEntry("idx", RD::EType::kU32, 2).Role(RD::ERole::kIndex).Prim(RD::EPrim::kLines) :
+                         rd.NewEntry("idx", RD::EType::kU32, 3).Role(RD::ERole::kIndex).Prim(RD::EPrim::kTriangles);
+  for (Int_t t = 0; t < n_tri; ++t)
+  {
+    const Double_t *tn = nrm + 3 * t;
+    for (Int_t k = 0; k < 3; ++k)
+    {
+      const Double_t *v = pos + 3 * idx[stride * t + k];
+      p.Push((Float_t) v[0], (Float_t) v[1], (Float_t) v[2]);
+      n.Push((Float_t) tn[0], (Float_t) tn[1], (Float_t) tn[2]);
+    }
+    const UInt_t v0 = 3 * t;
+    if (flags)
+    {
+      for (UInt_t k = 0; k < 3; ++k)
+        if (flags[3 * t + k]) x.Push(v0 + k, v0 + (k + 1) % 3);
+    }
+    else
+    {
+      x.Push(v0, v0 + 1, v0 + 2);
+    }
+  }
+}
+
+//==============================================================================
 // Strokes on the CPU
 //==============================================================================
 

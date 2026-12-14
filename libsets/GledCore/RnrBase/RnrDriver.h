@@ -303,6 +303,9 @@ public:
   // True when faces that turn clockwise on the screen are not drawn: back faces culled, front faces
   // counter-clockwise. False when the backend cannot say.
   virtual bool BackFacesCulled() { return false; }
+  // True when every face is drawn as its edges, and lines along the edges draw the same: both faces in line mode,
+  // none culled, and lighting off, or one-sided and smooth. False when the backend cannot say.
+  virtual bool FacesAsLines() { return false; }
 
   virtual void BeginRender();
   virtual void EndRender();

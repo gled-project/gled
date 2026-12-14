@@ -16,6 +16,7 @@
 
 #include <GL/glu.h>
 
+#include <atomic>
 #include <deque>
 
 using namespace gled;
@@ -163,6 +164,8 @@ namespace
 GeoMesh::GeoMesh(const TBuffer3D& buffer) :
   fNPolys(0)
 {
+  static std::atomic<ULong64_t> s_serial { 0 };
+  fSerial = ++s_serial;
   set_from_buffer(buffer);
   enforce_triangles();
   calculate_normals();

@@ -133,6 +133,12 @@ public:
   virtual void EndRender() = 0;
 };
 
+// Triangles of shared vertices as three vertices each with the triangle's normal, in entries pos, nrm and idx;
+// corner k of triangle t is vertex idx[stride * t + k] of pos. With flags, idx holds as lines the edges from each
+// corner whose flag is set to the next corner, as GL draws faces in line mode by their edge flags.
+void MakeFlatMesh(REveRenderData& rd, const Double_t* pos, const UInt_t* idx, Int_t stride, const Double_t* nrm,
+                  Int_t n_tri, const UChar_t* flags = 0);
+
 // GLU's gluSphere for GLU_FILL, GLU_SMOOTH and GLU_OUTSIDE, without texture coordinates, in entries
 // pos, nrm and idx: its vertices and normals bit for bit, its fans and quad strips as triangles.
 void MakeSphereMesh(REveRenderData& rd, Double_t radius, Int_t slices, Int_t stacks);

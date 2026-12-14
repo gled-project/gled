@@ -490,6 +490,40 @@ gled --noprompt --auto-exit "$GLEDSYS/test/regress/rnr_tringula.C(\"/tmp/rt\", \
 GLED_RNR_STATS=50 gled --noprompt --auto-exit --pupil-only tringula.C "$GLEDSYS/test/regress/tringula_speed.C(10)"
 ```
 
+A `ZGeoNode` (RootGeo) hands the triangles of its volume's mesh, three
+vertices each with the triangle's normal, kept once for all nodes of the
+volume. When the label draws both faces as lines, none culled, unlit or lit
+one-sided and smooth (`RnrDriver::FacesAsLines`), it hands instead the edges
+of its polygons as lines, those the mesh's edge flags mark. The driver
+refuses a face in line or point mode only for draws of faces, so lines are
+drawn under any polygon mode. A node with alpha below 1, after the colour
+fader, is drawn the old way, blended in place, and so are lines lit
+two-sided or flat, faces in line mode partly culled or partly filled, and
+`ZGeoOvl`. **`rnr_geo.C`** compares the two ways on `simple_geo.root` with
+the lamps and camera of `alice_simple.C`: unlit and lit lines, smooth
+lines, the four cases that fall back, filled volumes smooth and flat, a
+subtree as lines among filled volumes, a colour fader, alpha below 1, a
+scale that is not uniform, a lamp close by, and a colour, a node's
+visibility and a node's volume changed between renders. Lines of volumes
+that touch lie on each other, and which of them shows turns on the last bit
+of depth: a far plane moved by 0.1% changes about 1000 pixels of the old
+way's own picture. Under the depth test only the pixels covered count, and
+the colours are compared with the depth test always passing. Smooth lines
+may differ by 5 levels, as llvmpipe smooths the edges of faces in line mode
+and lines apart. Each scene must also draw its ResExtensas, a whole number
+of times the nodes it draws. The arguments are those of `rnr_tringula.C`;
+the last scene goes to POV-Ray, which draws faces and leaves the lines out.
+**`geo_speed.C(secs, filled, copies)`** times `copies` imports of the
+geometry, as unlit lines or filled, in four phases as `tringula_speed.C`
+does:
+
+```sh
+cd $GLEDSYS/demos/GledCore
+GLED_RNR_CHECK=1 gled --noprompt --auto-exit $GLEDSYS/test/regress/rnr_geo.C
+gled --noprompt --auto-exit "$GLEDSYS/test/regress/rnr_geo.C(\"/tmp/rg\", \"\", \"/tmp/rg\")"
+GLED_RNR_STATS=50 gled --noprompt --auto-exit --pupil-only "$GLEDSYS/test/regress/geo_speed.C(10, false, 4)"
+```
+
 **`xr_rig.C`** checks `XrRig`, the placement of a scene in a headset's space,
 without a headset: recentering puts the ridden frame at the head, facing the
 gaze; the head keeps its place in a ridden frame that turns and moves; one

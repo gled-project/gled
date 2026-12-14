@@ -22,6 +22,8 @@ public:
   ZGeoOvl_GL_Rnr(ZGeoOvl* idol) : ZGeoNode_GL_Rnr(idol), mZGeoOvl(idol) { _init(); }
 
   virtual void Draw(RnrDriver* rd);
+  // The node with its overlap marks is drawn the old way.
+  virtual bool Fabricate(RnrDriver* rd) { return false; }
 }; // endclass ZGeoOvl_GL_Rnr
 
 } // endnamespace gled

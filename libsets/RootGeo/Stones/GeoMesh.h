@@ -29,6 +29,7 @@ public:
   std::vector<UInt_t>   fPolyDesc; // per polygon: n, then n vertex indices
   std::vector<UChar_t>  fEdgeFlags; // per triangle vertex: its edge to the next vertex is on the polygon boundary
   Int_t                 fNPolys;
+  ULong64_t             fSerial;    // Unique in the process: an address can be used again by another mesh
 
   GeoMesh(const TBuffer3D& buffer);
 };

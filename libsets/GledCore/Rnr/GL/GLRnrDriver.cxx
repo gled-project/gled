@@ -1196,6 +1196,19 @@ namespace
     return mi->second;
   }
 
+  // As GLShaderNS draws a mesh: faces unless its index entry names points or lines.
+  bool draws_faces(const REveRenderData& rd)
+  {
+    typedef REveRenderData::EPrim P;
+    for (const REveRenderData::Entry &e : rd.RefEntries())
+    {
+      if (e.GetRole() != REveRenderData::ERole::kIndex) continue;
+      const P p = e.GetPrim();
+      return p != P::kPoints && p != P::kLines && p != P::kLineStrip && p != P::kLineLoop;
+    }
+    return true;
+  }
+
   const REveRenderData* stroke_patch(GLRexStore& store, Int_t along, Int_t around)
   {
     auto pi = store.fPatches.find({ along, around });
@@ -1240,7 +1253,8 @@ GLRnrDriver::RexLabel& GLRnrDriver::rex_label(Int_t label)
   ZGlass* const *mat = st.Lenses(ZGlMaterial::GlassInfo());
   st.fTracked[0] = st.fTracked[1] = 0;
   if (mat) TrackedColours(mat, st.fTracked);
-  L.fRefusal = -1;
+  L.fRefusal  = -1;
+  L.bUnfilled = false;
   if ( ! bl || ! lm || ! mat)
   {
     L.fRefusal = RR_NoFold;
@@ -1250,8 +1264,9 @@ GLRnrDriver::RexLabel& GLRnrDriver::rex_label(Int_t label)
   const ZGlLightModel &limo  = *static_cast<ZGlLightModel*>(lm[0]);
   PipelineState ps;
   GetPipelineState(blend, limo, ps);
-  if (ps.UnfilledFacesShow())                     L.fRefusal = RR_PolygonMode;
-  else if (blend.GetFogOp() == ZRnrModBase::O_On) L.fRefusal = RR_Fog;
+  // Polygon mode acts on faces only: DrawResExtensa refuses draws of faces.
+  L.bUnfilled = ps.UnfilledFacesShow();
+  if (blend.GetFogOp() == ZRnrModBase::O_On)      L.fRefusal = RR_Fog;
   // Only GL holds a frozen colour, and the draws of another label can change it.
   else if (HasFrozenColour(mat))                  L.fRefusal = RR_FrozenColour;
   L.bFlat = limo.GetShadeModel() == GL_FLAT;
@@ -1394,6 +1409,7 @@ bool GLRnrDriver::DrawResExtensa(ResExtensa& rex)
   if (label < 0) return refuse_rex(RR_NoFold);
   RexLabel &L = rex_label(label);
   if (L.fRefusal >= 0) return refuse_rex(L.fRefusal);
+  if (L.bUnfilled && (stroke || draws_faces(*rex.fMesh))) return refuse_rex(RR_PolygonMode);
 
   if ( ! mRexStore)
   {
@@ -1572,6 +1588,17 @@ bool GLRnrDriver::BackFacesCulled()
   if ( ! lm) return false;
   const ZGlLightModel &l = *static_cast<ZGlLightModel*>(lm[0]);
   return l.GetFaceCullOp() == ZRnrModBase::O_On && l.GetFaceCullMode() != GL_FRONT && l.GetFrontFace() == GL_CCW;
+}
+
+bool GLRnrDriver::FacesAsLines()
+{
+  ZGlass* const *lm = FoldTop(ZGlLightModel::GlassInfo());
+  if ( ! lm) return false;
+  const ZGlLightModel &l = *static_cast<ZGlLightModel*>(lm[0]);
+  // Lines face the viewer, so they cannot take the back faces' lighting, nor a face's last corner's colour.
+  const bool lit = l.GetLightModelOp() == ZRnrModBase::O_On;
+  return l.GetFrontMode() == GL_LINE && l.GetBackMode() == GL_LINE && l.GetFaceCullOp() != ZRnrModBase::O_On &&
+         ( ! lit || ( ! l.GetLiMoTwoSide() && l.GetShadeModel() == GL_SMOOTH));
 }
 
 void GLRnrDriver::check_let_go(A_Rnr* rnr)
