@@ -872,6 +872,42 @@ GLED_RNR_CHECK=1 gled --noprompt --auto-exit $GLEDSYS/test/regress/rnr_solids.C
 gled --noprompt --auto-exit "$GLEDSYS/test/regress/rnr_solids.C(\"/tmp/rd\", \"\", \"/tmp/rd\")"
 ```
 
+A ResExtensa can set its own cull, blending by alpha, depth writes and
+filled faces in place of its label's (`fCull`, `fBlend`, `fDepthWrite`,
+`bFilled`). The driver sets them around the draw, refuses the draw by the
+state in effect, and puts it in no row; `PovWriter` writes it under a label
+of its own. The pupil hands the driver the head and one time for each
+frame, the same for both eyes, and releases them after the frame
+(`SetFrameHead`, `SetFrameTime`, `ReleaseFrame`); a renderer reads the head
+in its lens's frame with `GetLocalHeadPos` and the time with `FrameTime`. Without a head from the pupil the head is the render's eye: in
+a headset the head is each eye's until `PupilXr` sets it. A `WGlMarker`
+(GledCore) hands its sphere and, when its region shows, the region's wall
+and ring as ResExtensas. In both ways the sphere culls back faces and writes
+depth, also in the blended pass; the wall and the ring are unlit, blended by
+alpha and write no depth; the wall culls back faces, and the ring culls none
+and is filled. Both ways test inside at the head and pulse by the frame
+time. **`rnr_marker.C`** compares the two ways: markers seen from outside
+and from inside a region; the head put inside a region, the camera outside;
+a later frame time; regions not shown; no pulse; under a fader; in a frame
+of unequal scales, the camera inside the region by the scale only, then the
+head put outside; the ring from below; a large sphere over its ring with a
+marker behind it; markers among sorted blended puffs; the camera inside a
+sphere; a marker without a region in the opaque pass, under a scope that
+culls nothing and writes no depth, before an open tube and two spheres,
+which show any of the sphere's own state not given back. It holds the frame
+time with `SetRnrFrameTime` and puts the head with `SetRnrHead`, declared
+in a macro as `SetRnrRex` is. Each scene must make its number of
+ResExtensas and of row draws per render. The scenes of the head, of the
+later time and of the head outside the scaled region must differ from the
+scenes they change. The arguments are those of `rnr_box.C`; the last scene
+goes to POV-Ray, whose mean colour must be within 3 levels of GL's:
+
+```sh
+cd $GLEDSYS/demos/GledCore
+GLED_RNR_CHECK=1 gled --noprompt --auto-exit $GLEDSYS/test/regress/rnr_marker.C
+gled --noprompt --auto-exit "$GLEDSYS/test/regress/rnr_marker.C(\"/tmp/rm\", \"\", \"/tmp/rm\")"
+```
+
 **`yr_rig.C`** checks `YrRig`, the placement of a scene in a headset's space,
 without a headset: recentering puts the ridden frame at the head, facing the
 gaze; the head keeps its place in a ridden frame that turns and moves; one
