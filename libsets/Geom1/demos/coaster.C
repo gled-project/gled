@@ -577,6 +577,7 @@ namespace
       lake->SetScales(1.05*c.r*m, 1.05*c.r*m, 0.02*m);
       lake->SetTLevel(6); lake->SetPLevel(48);
       lake->SetColor(0.1, 0.62, 0.75);
+      lake->MakeRnrModList(C.sky_mod);  // unlit: a squashed sphere's rim bands under the sun
     }
   }
 
