@@ -126,6 +126,7 @@ void PovWriter::BeginRender(const RnrView& view)
   mView = view;
   mLabels.clear();
   mObjects.clear();
+  mSky = Sky();
   mIncludes.clear();
   mChecked.clear();
   mSkipped.clear();
@@ -139,6 +140,25 @@ void PovWriter::ReceiveRex(const ResExtensa& rex, const RnrLabelState& st)
   ZGlass *lens = rex.fRnr ? rex.fRnr->fImg->fLens : 0;
   TString who  = lens ? one_line(TString::Format("%s %s", lens->VGlassInfo()->fName.Data(), lens->Identify().Data()))
                       : TString("an unknown lens");
+  if (rex.fPlace == ResExtensa::P_Sky)
+  {
+    if (mSky.bOn)
+    {
+      mSkipped.push_back(who + ": a second sky");
+      return;
+    }
+    mSky.bOn    = true;
+    mSky.fRot   = rex.fGlobal;
+    mSky.fColor = rex.fColor;
+    mSky.fWho   = who;
+    const RnrTexture *tex = rex.fTex[ResExtensa::TR_Color];
+    if (tex && tex->fName)
+    {
+      mSky.fImage = image_file(*tex, true);
+      mSky.fEnv   = tex->fEnv;
+    }
+    return;
+  }
   if (rex.fKind == ResExtensa::K_LitTriangles && rex.fMesh && ! rex.fMesh->Find("idx"))
   {
     const RD::Entry *pos = rex.fMesh->Find("pos");
@@ -873,6 +893,40 @@ void PovWriter::write_label(FILE* f, Int_t id, Label& L)
   for (const TString &n : L.fNotes) fprintf(f, "// Not as GL: %s.\n", n.Data());
 }
 
+void PovWriter::write_sky(FILE* f)
+{
+  const Sky &k = mSky;
+  // POV-Ray's spherical map at p, its pole along y and u from +x towards +z, is the sky's at s with
+  // p = (-s.x, s.z, s.y): the image's middle column along the sky's +x, its top row at the zenith.
+  ZTrans a;
+  for (int i = 0; i < 3; ++i)
+    for (int j = 0; j < 3; ++j) a.CM(i, j) = 0;
+  a.CM(0, 0) = -1;
+  a.CM(1, 2) = a.CM(2, 1) = 1;
+  ZTrans  t(k.fRot);
+  t *= a;
+  TString matrix;
+  if ( ! pov_matrix(t, matrix))
+  {
+    fprintf(f, "// Not drawn: the sky of %s, a rotation POV-Ray cannot invert.\n", k.fWho.Data());
+    return;
+  }
+  fprintf(f, "// The sky: %s, colour <%.6g, %.6g, %.6g>.\n", k.fWho.Data(), k.fColor.r(), k.fColor.g(),
+          k.fColor.b());
+  TString pigment = TString::Format("pigment { rgb %s }", col(k.fColor).Data()), emission;
+  if ( ! k.fImage.IsNull())
+  {
+    pigment = "pigment { image_map { tga \"" + k.fImage + "\" gamma 1.0 map_type 1 interpolate 2 } }";
+    if (k.fEnv == RnrTexture::E_Modulate)
+      emission = TString::Format("emission rgb %s", col(k.fColor).Data());
+    else if (k.fEnv != RnrTexture::E_Replace)
+      fprintf(f, "// Not as GL: the sky's image is written alone, its env not.\n");
+  }
+  fprintf(f, "sky_sphere\n{\n  %s\n", pigment.Data());
+  if ( ! emission.IsNull()) fprintf(f, "  %s\n", emission.Data());
+  fprintf(f, "  matrix <%s>\n}\n", matrix.Data());
+}
+
 bool PovWriter::write_scene(const TString& path)
 {
   std::error_code ec;
@@ -907,6 +961,7 @@ bool PovWriter::write_scene(const TString& path)
           v.fZFov > 0 ? "perspective" : "orthographic", vec(loc).Data(), vec(ez).Data(), vec(ey).Data(),
           vec(ex).Data());
   fprintf(f, "background { rgb %s }\n", col(v.fBackground).Data());
+  if (mSky.bOn) write_sky(f);
 
   for (auto &[id, L] : mLabels) write_label(f, id, L);
   for (const TString &s : mSkipped) fprintf(f, "\n// Not written: %s.", s.Data());

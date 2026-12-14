@@ -19,7 +19,8 @@
 namespace gled {
 
 // Writes the ResExtensas of a render as a POV-Ray 3.7 scene, a file per render, each mesh and texture once into
-// meshes/ beside it, named by an MD5. Lines are left out; points are spheres as wide as GL's points.
+// meshes/ beside it, named by an MD5. Lines are left out; points are spheres as wide as GL's points; a sky is the
+// sky_sphere.
 class PovWriter : public RnrRexReceiver
 {
 public:
@@ -65,6 +66,14 @@ protected:
     Int_t                 fEnv, fTexels; // As RnrTexture's.
     Float_t               fUV[4];     // U and V's scale, then offset.
   };
+  struct Sky
+  {
+    bool    bOn = false;
+    ZTrans  fRot;            // From the sky's frame to the global one.
+    ZColor  fColor;
+    TString fImage, fWho;    // The colour texture's file; empty for none.
+    Int_t   fEnv = 0;        // As RnrTexture's.
+  };
   struct MeshFile
   {
     TimeStamp_t                     fStamp;
@@ -83,6 +92,7 @@ protected:
   RnrView                mView;
   std::map<Int_t, Label> mLabels;
   std::vector<Object>    mObjects;
+  Sky                    mSky;
   std::map<TString, TString> mIncludes; // Mesh file to its comment.
   std::map<TString, bool> mChecked;     // Mesh files of this render, and whether they are there.
   std::vector<TString>   mSkipped;
@@ -113,6 +123,7 @@ protected:
   void            write_lamp(FILE* f, const RnrLamp& l, const Double_t* centre, Label& L);
   void            write_points(FILE* f, const Label& L, const Object& o);
   void            write_label(FILE* f, Int_t id, Label& L);
+  void            write_sky(FILE* f);
   bool            write_scene(const TString& path);
 };
 
