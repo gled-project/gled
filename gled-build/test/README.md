@@ -80,7 +80,7 @@ perl regress/dictsig.pl $GLEDSYS/../libsets/{GledCore,Numerica,Audio1,Geom1,Gled
   | diff regress/dictsig.baseline -
 ```
 
-The baseline covers the six base libsets (426 lines, 2026-10-09).
+The baseline covers the six base libsets (428 lines, 2026-12-13).
 
 **`ckdump.C`** writes the class version and checksum of the 150 glasses of
 the six base libsets to `CKDUMP.txt` in the current directory:
