@@ -13,20 +13,17 @@
 #include <memory>
 #include <mutex>
 #include <set>
+#include <tuple>
 #include <vector>
 
 namespace gled {
 
-// Writes the ResExtensas of a render as a POV-Ray 3.7 scene, a file per render. Each mesh goes once to an
-// include file in meshes/ beside the scene, named by the MD5 of its entries. A stroke is first made into
-// triangles by MakeStrokeMesh, with twice the steps GL takes. A mesh with a colour per vertex is a macro whose
-// faces take their textures from GledTex, which the scene file defines for each object. Lines are left out; points
-// without an index entry are spheres in the scene file, as wide as GL's points at their distance. A colour texture
-// goes once to an image file in meshes/, named by its MD5, mapped by the mesh's uv.
+// Writes the ResExtensas of a render as a POV-Ray 3.7 scene, a file per render, each mesh and texture once into
+// meshes/ beside it, named by an MD5. Lines are left out; points are spheres as wide as GL's points.
 class PovWriter : public RnrRexReceiver
 {
 public:
-  PovWriter() : bInRender(false), mFramesWritten(0) {}
+  PovWriter() : bInRender(false), bWriteFailed(false), mFramesWritten(0) {}
   virtual ~PovWriter() {}
 
   // The scene file of the next render received; from any thread.
@@ -87,21 +84,24 @@ protected:
   std::map<Int_t, Label> mLabels;
   std::vector<Object>    mObjects;
   std::map<TString, TString> mIncludes; // Mesh file to its comment.
-  std::set<TString>      mChecked;      // Mesh files known to exist in this render.
+  std::map<TString, bool> mChecked;     // Mesh files of this render, and whether they are there.
   std::vector<TString>   mSkipped;
-  // By address; hashed again only when the stamp moves. A mesh deleted and another made at its address
+  bool                   bWriteFailed;  // A file of this render could not be written: the frame is not counted.
+  // By address and a stroke's steps; hashed again only when the stamp moves, so a mesh made at a dead one's address
   // with an equal stamp would be taken for it.
-  std::map<const REveRenderData*, MeshFile> mMeshes;
-  // By texture and stamp: the image file in meshes/, empty when it could not be written.
-  std::map<std::pair<const RnrTexture*, TimeStamp_t>, TString> mImages;
+  std::map<std::tuple<const REveRenderData*, Int_t, Int_t>, MeshFile> mMeshes;
+  // By texture, stamp and opaque: the image file in meshes/, empty when it could not be written.
+  std::map<std::tuple<const RnrTexture*, TimeStamp_t, bool>, TString> mImages;
   std::atomic<ULong64_t> mFramesWritten;
 
   Label&          label(const ResExtensa& rex, const RnrLabelState& st);
   const MeshFile& mesh_file(const ResExtensa& rex);
+  // The mesh's identifier, written into meshes/ when it is not there; empty when it cannot be written.
   TString         include_mesh(const MeshFile& m, const REveRenderData& rd, bool flat);
   bool            write_mesh(const TString& path, const TString& id, const MeshFile& m,
                              const REveRenderData& rd, bool normals, bool flat);
-  const TString&  image_file(const RnrTexture& t);
+  // With alpha 1 when opaque, for a label that does not blend.
+  const TString&  image_file(const RnrTexture& t, bool opaque);
   // A face's colour and transmit, as its pigment has them, and its finish.
   void            face_parts(const Label& L, Int_t face, const Object& o, TString& notes, Double_t* rgbt,
                              TString& finish);

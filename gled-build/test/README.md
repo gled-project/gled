@@ -405,9 +405,10 @@ ResExtensa that a `Fabricate` hands over, with the state of its label, and
 the render's camera and background, also those the GL driver refuses; not
 in picking and not in a display-list compile. `PovWriter` (`RnrBase`)
 writes them as a POV-Ray 3.7 scene; each mesh goes once to `meshes/`
-beside it, in a file named by the MD5 of its entries. An object whose
-transform POV-Ray could not invert is left out with a comment.
-`SetRnrPov(file)`,
+beside it, in a file named by the MD5 of its entries and the writer's
+format version. An object whose transform POV-Ray could not invert is left
+out with a comment, and a frame whose mesh or image file could not be
+written is not counted. `SetRnrPov(file)`,
 declared in a macro as `SetRnrRex` is, makes the next render of a GL
 driver that is not a pick write the file, and returns the number written.
 **`rnr_pov.C`** draws spheres under several materials, an unlit and a flat
@@ -727,8 +728,10 @@ images' pushes and pops do not pair. `PovWriter` writes `uv` and each
 texture once, read back from GL, into `meshes/` as a TGA named by its MD5:
 REPLACE and DECAL of RGB texels as the image emitting, MODULATE as the
 image filtered by the face's colour, DECAL of RGBA texels as the image over
-the face. A texture of BLEND, and one on a mesh with a colour per vertex,
-are left out with a note.
+the face. Under a label that does not blend, the image of REPLACE and
+MODULATE is written opaque, as GL shows it, and texels of alpha alone leave
+the face untextured. A texture of BLEND, DECAL of other texels, and a
+texture on a mesh with a colour per vertex, are left out with a note.
 
 **`rnr_tex.C`** compares the two ways in scenes of terrains and textures:
 flat and smooth terrains with colours and without, under a lamp close by

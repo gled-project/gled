@@ -78,6 +78,18 @@ namespace
 
   Double_t mean3(const Float_t* c) { return (c[0] + c[1] + c[2]) / 3; }
 
+  // In the names of the mesh files, so that a file an older writer wrote is not taken.
+  const char* const s_mesh_format = "_v2";
+
+  // For a comment: control characters, newlines among them, as spaces.
+  TString one_line(const TString& s)
+  {
+    TString o(s);
+    for (Ssiz_t i = 0; i < o.Length(); ++i)
+      if ((UChar_t) o[i] < 0x20) o[i] = ' ';
+    return o;
+  }
+
   // POV-Ray's matrix, a row vector times it: its rows are GL's columns, the translation last. False when POV-Ray,
   // which refuses the whole scene for one matrix it cannot invert, could find it singular as written.
   bool pov_matrix(const ZTrans& t, TString& m)
@@ -117,14 +129,15 @@ void PovWriter::BeginRender(const RnrView& view)
   mIncludes.clear();
   mChecked.clear();
   mSkipped.clear();
-  bInRender = ! mFile.IsNull();
+  bWriteFailed = false;
+  bInRender    = ! mFile.IsNull();
 }
 
 void PovWriter::ReceiveRex(const ResExtensa& rex, const RnrLabelState& st)
 {
   if ( ! bInRender) return;
   ZGlass *lens = rex.fRnr ? rex.fRnr->fImg->fLens : 0;
-  TString who  = lens ? TString::Format("%s %s", lens->VGlassInfo()->fName.Data(), lens->Identify().Data())
+  TString who  = lens ? one_line(TString::Format("%s %s", lens->VGlassInfo()->fName.Data(), lens->Identify().Data()))
                       : TString("an unknown lens");
   if (rex.fKind == ResExtensa::K_LitTriangles && rex.fMesh && ! rex.fMesh->Find("idx"))
   {
@@ -167,6 +180,11 @@ void PovWriter::ReceiveRex(const ResExtensa& rex, const RnrLabelState& st)
   const bool flat = rex.fShade == ResExtensa::S_Label ? L.bFlat : rex.fShade == ResExtensa::S_Flat;
   Object o;
   o.fMesh    = include_mesh(*m, m->fStroke ? *m->fStroke : *rex.fMesh, flat);
+  if (o.fMesh.IsNull())
+  {
+    mSkipped.push_back(who + ": its mesh file could not be written");
+    return;
+  }
   o.fGlobal  = rex.fGlobal;
   o.fColor   = rex.fColor;
   o.fWho     = who;
@@ -177,7 +195,8 @@ void PovWriter::ReceiveRex(const ResExtensa& rex, const RnrLabelState& st)
   {
     if (m->bUV)
     {
-      o.fImage  = image_file(*tex);
+      // Without blending GL shows the texels opaque, but for DECAL, and POV-Ray takes an image's alpha as transmit.
+      o.fImage  = image_file(*tex, ! L.bBlend && tex->fEnv != RnrTexture::E_Decal);
       o.fEnv    = tex->fEnv;
       o.fTexels = tex->fTexels;
       o.fUV[0]  = rex.fUVScale[0];
@@ -195,28 +214,40 @@ void PovWriter::ReceiveRex(const ResExtensa& rex, const RnrLabelState& st)
   mObjects.push_back(o);
 }
 
-const TString& PovWriter::image_file(const RnrTexture& t)
+const TString& PovWriter::image_file(const RnrTexture& t, bool opaque)
 {
-  // Written again for a scene in another directory, as the meshes are.
-  TString &name = mImages[{ &t, t.fStamp }];
-  if ( ! name.IsNull() && fs::exists((mDir + "/" + name).Data())) return name;
-  name = "";
+  // Written again for a scene in another directory, as the meshes are. The name is the MD5 of the file's own bytes.
+  TString &name = mImages[{ &t, t.fStamp, opaque }];
   std::error_code ec;
+  if ( ! name.IsNull() && fs::exists((mDir + "/" + name).Data(), ec)) return name;
+  name = "";
   fs::create_directories((mDir + "/meshes").Data(), ec);
   const TString tmp = mDir + TString::Format("/meshes/image.%d.tmp.tga", (int) getpid());
-  if ( ! t.WriteImage(tmp)) return name;
-  std::unique_ptr<TMD5> md5(TMD5::FileChecksum(tmp));
+  std::unique_ptr<TMD5> md5(t.WriteImage(tmp, opaque) ? TMD5::FileChecksum(tmp) : 0);
   if ( ! md5)
   {
+    printf("PovWriter can not write the image of texture %u to '%s'.\n", t.fName, tmp.Data());
     fs::remove(tmp.Data(), ec);
+    bWriteFailed = true;
     return name;
   }
-  name = TString("meshes/") + md5->AsString() + ".tga";
-  const TString path = mDir + "/" + name;
-  if (fs::exists(path.Data()))
+  const TString file = TString("meshes/") + md5->AsString() + ".tga", path = mDir + "/" + file;
+  if (fs::exists(path.Data(), ec))
+  {
     fs::remove(tmp.Data(), ec);
+  }
   else
+  {
     fs::rename(tmp.Data(), path.Data(), ec);
+    if (ec)
+    {
+      printf("PovWriter can not write '%s'.\n", path.Data());
+      fs::remove(tmp.Data(), ec);
+      bWriteFailed = true;
+      return name;
+    }
+  }
+  name = file;
   return name;
 }
 
@@ -224,7 +255,10 @@ void PovWriter::EndRender()
 {
   if ( ! bInRender) return;
   bInRender = false;
-  if (write_scene(mFile)) ++mFramesWritten;
+  const bool ok = write_scene(mFile);
+  if (ok && ! bWriteFailed) ++mFramesWritten;
+  else if (ok) printf("PovWriter wrote '%s' without a mesh or image it could not write; the frame is not counted.\n",
+                      mFile.Data());
   mLabels.clear();
   mObjects.clear();
 }
@@ -315,16 +349,19 @@ PovWriter::Label& PovWriter::label(const ResExtensa& rex, const RnrLabelState& s
 
 const PovWriter::MeshFile& PovWriter::mesh_file(const ResExtensa& rex)
 {
-  auto mi = mMeshes.find(rex.fMesh);
+  // A stroke's triangles depend on its steps too.
+  const bool stroke = rex.fKind == ResExtensa::K_Stroke;
+  const auto key    = std::make_tuple(rex.fMesh, stroke ? rex.fAlong : 0, stroke ? rex.fAround : 0);
+  auto mi = mMeshes.find(key);
   if (mi != mMeshes.end() && mi->second.fStamp == rex.fMeshStamp) return mi->second;
 
-  MeshFile &m = mMeshes[rex.fMesh];
+  MeshFile &m = mMeshes[key];
   m.fStamp   = rex.fMeshStamp;
   m.fHash    = "";
   m.bNormals = m.bColours = m.bUV = false;
   m.fStroke.reset();
 
-  if (rex.fKind == ResExtensa::K_Stroke)
+  if (stroke)
   {
     const RD::Entry *pts = 0;
     for (const RD::Entry &e : rex.fMesh->RefEntries())
@@ -371,7 +408,8 @@ const PovWriter::MeshFile& PovWriter::mesh_file(const ResExtensa& rex)
   }
   md5.Final();
   m.fHash    = md5.AsString();
-  m.fComment = TString::Format("%s, %zu vertices, %zu triangles", rd.GetRnrFunc().c_str(), pos->Count(), idx->Count());
+  m.fComment = one_line(TString::Format("%s, %zu vertices, %zu triangles", rd.GetRnrFunc().c_str(), pos->Count(),
+                                        idx->Count()));
   return m;
 }
 
@@ -380,12 +418,17 @@ TString PovWriter::include_mesh(const MeshFile& m, const REveRenderData& rd, boo
   // Flat drops the normals, and takes a face's colour from its last vertex.
   const bool    variant = flat && (m.bNormals || m.bColours);
   const TString id      = "M_" + m.fHash + (variant ? "_f" : "");
-  const TString name    = "meshes/" + m.fHash + (variant ? "_flat" : "") + ".inc";
-  if (mChecked.insert(name).second)
+  const TString name    = "meshes/" + m.fHash + (variant ? "_flat" : "") + s_mesh_format + ".inc";
+  auto ci = mChecked.find(name);
+  if (ci == mChecked.end())
   {
-    const TString path = mDir + "/" + name;
-    if ( ! fs::exists(path.Data())) write_mesh(path, id, m, rd, m.bNormals && ! flat, flat);
+    const TString   path = mDir + "/" + name;
+    std::error_code ec;
+    const bool      ok = fs::exists(path.Data(), ec) || write_mesh(path, id, m, rd, m.bNormals && ! flat, flat);
+    ci = mChecked.emplace(name, ok).first;
+    if ( ! ok) bWriteFailed = true;
   }
+  if ( ! ci->second) return "";
   mIncludes[name] = m.fComment + (variant ? (m.bNormals ? ", without normals" : ", flat") : "");
   return m.bColours ? id + "()" : id;
 }
@@ -505,6 +548,13 @@ TString PovWriter::image_texture(const Label& L, Int_t face, const Object& o, TS
     notes += " The texture is left out: a colour per vertex times an image is not written.";
     return "";
   }
+  // Texels of alpha alone leave the colour as it is under REPLACE and MODULATE; their alpha shows only blended.
+  const bool alpha_only = o.fTexels == RnrTexture::T_Alpha;
+  if (alpha_only && (o.fEnv == RnrTexture::E_Replace || o.fEnv == RnrTexture::E_Modulate))
+  {
+    if (L.bBlend) notes += " The texture's alpha is left out.";
+    return "";
+  }
   // U and V's scale and offset: the pattern at s uv + o.
   // POV-Ray layers no texture over one that is mapped as a whole, so the pigment is mapped; gamma 1, as GL's texels.
   TString img = "pigment { uv_mapping image_map { tga \"" + o.fImage + "\" gamma 1.0 interpolate 2 }";
@@ -515,12 +565,20 @@ TString PovWriter::image_texture(const Label& L, Int_t face, const Object& o, TS
   img += " }";
   const char *emit = "finish { ambient 0 diffuse 0 specular 0 emission 1 }";
   const bool  rgba = o.fTexels == RnrTexture::T_RGBA;
-  if (L.bBlend) notes += " Blended: the texture's alpha is not written.";
+  // REPLACE takes the alpha of texels that have one; GL's other cases blend by the colour's alpha.
+  const bool  tex_alpha = o.fTexels != RnrTexture::T_RGB && o.fTexels != RnrTexture::T_Luminance;
+  if (L.bBlend && ! (o.fEnv == RnrTexture::E_Replace && tex_alpha))
+    notes += " Blended: the colour's alpha is not applied to the texture.";
   switch (o.fEnv)
   {
     case RnrTexture::E_Replace:
       return TString::Format("texture { %s %s }", img.Data(), emit);
     case RnrTexture::E_Decal:
+      if ( ! rgba && o.fTexels != RnrTexture::T_RGB)
+      {
+        notes += " The texture is left out: GL leaves DECAL undefined for these texels.";
+        return "";
+      }
       // The image over the lit colour by its alpha, which POV-Ray takes as transmit.
       if ( ! rgba) return TString::Format("texture { %s %s }", img.Data(), emit);
       return face_texture(L, face, o, notes) + TString::Format(" texture { %s %s }", img.Data(), emit);

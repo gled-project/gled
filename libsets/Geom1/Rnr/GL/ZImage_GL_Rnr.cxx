@@ -131,9 +131,11 @@ void ZImage_GL_Rnr::Triangulate(RnrDriver* rd)
   mTex.fStamp = NewMeshStamp();
 }
 
-bool ZImageTexture::WriteImage(const char* file) const
+bool ZImageTexture::WriteImage(const char* file, bool opaque) const
 {
   if (fName == 0 || fWidth <= 0 || fHeight <= 0) return false;
+  // A receiver can be fed with the ResExtensa draws off, so without GL 4.5 checked.
+  if ( ! GLEW_VERSION_4_5 && ! GLEW_ARB_direct_state_access) return false;
   std::vector<UChar_t> px(4 * (size_t) fWidth * fHeight);
   glPixelStorei(GL_PACK_ALIGNMENT, 4);
   glGetTextureImage(fName, 0, GL_RGBA, GL_UNSIGNED_BYTE, px.size(), px.data());
@@ -144,6 +146,7 @@ bool ZImageTexture::WriteImage(const char* file) const
     if (fTexels == T_Luminance || fTexels == T_LuminanceAlpha || fTexels == T_Intensity) p[1] = p[2] = p[0];
     if (fTexels == T_Intensity) p[3] = p[0];
     if (fTexels == T_Alpha)     p[0] = p[1] = p[2] = 0;
+    if (opaque)                 p[3] = 255;
     std::swap(p[0], p[2]);
   }
   // A TGA of 32 bits, rows from the bottom as GL's t.

@@ -16,7 +16,7 @@ namespace gled {
 // The texture of a ZImage's renderer, which writes its level 0 as GL holds it.
 struct ZImageTexture : public RnrTexture
 {
-  virtual bool WriteImage(const char* file) const;
+  virtual bool WriteImage(const char* file, bool opaque) const;
 };
 
 class ZImage_GL_Rnr : public ZGlass_GL_Rnr

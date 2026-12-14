@@ -38,8 +38,8 @@ struct RnrTexture
 
   // GL leaves DECAL undefined but for RGB and RGBA texels.
   bool DecalDefined() const { return fTexels == T_RGB || fTexels == T_RGBA; }
-  // Writes level 0 to an image file, for a backend that reads files; false when it cannot.
-  virtual bool WriteImage(const char* file) const { return false; }
+  // Writes level 0 to an image file, for a backend that reads files, with alpha 1 when opaque; false when it cannot.
+  virtual bool WriteImage(const char* file, bool opaque) const { return false; }
 };
 
 // One draw of a lens, as its renderer's Fabricate hands it to the driver; nothing of a backend in it.
