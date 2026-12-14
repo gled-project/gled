@@ -38,6 +38,9 @@ struct Light    { vec4 pos; vec4 amb; vec4 dif; vec4 spe; vec4 spot; vec4 atten;
 
 layout(std140, binding = 0) uniform Render { mat4 uProj; };
 layout(std140, binding = 1) uniform Draw   { mat4 uModelView; mat4 uNormalMatrix; vec4 uColor; };
+
+// The colour lit or shown: uColor, or the vertex's with VERTEX_COLOUR.
+vec4 sColor;
 )glsl";
 
   // In place of these a program can be built with GlslConstants.
@@ -52,7 +55,7 @@ layout(std140, binding = 4) uniform Glass  { ivec4 uGlass; };
 
   const char* const s_glsl_lighting = R"glsl(vec4 tracked(int face, int bit, vec4 v)
 {
-  return uCmFlags.x != 0 && (uCmFlags.y & (1 << face)) != 0 && (uCmFlags.z & bit) != 0 ? uColor : v;
+  return uCmFlags.x != 0 && (uCmFlags.y & (1 << face)) != 0 && (uCmFlags.z & bit) != 0 ? sColor : v;
 }
 
 // One face at eye position V with unit normal n; the terms in the order Mesa's fixed function adds them.
@@ -107,9 +110,9 @@ void shade(vec3 V, vec3 n, out vec4 fp, out vec4 fs, out vec4 bp, out vec4 bs)
   {
     fp = bp = vec4(n * 0.5 + 0.5, 1.0);
   }
-  else if (uLmFlags.x == 0)
+  else if (uLmFlags.x == 0 || UNLIT != 0)
   {
-    fp = bp = clamp(uColor, 0.0, 1.0);
+    fp = bp = clamp(sColor, 0.0, 1.0);
   }
   else
   {
@@ -137,6 +140,9 @@ layout(location = 6) in vec4 aB[4];
 #else
 layout(location = 0) in vec3 aPos;
 layout(location = 1) in vec3 aNrm;
+#endif
+#if VERTEX_COLOUR
+layout(location = 10) in vec4 aCol;
 #endif
 
 #if PER_FRAGMENT
@@ -178,6 +184,7 @@ vec3 normal_to(vec3 x)
 
 void main()
 {
+  sColor = uColor;
   vec3  P = aB[0].xyz - aA[0].xyz;
   float d = length(P);
   // A segment of length zero draws nothing: its vertices go outside the view.
@@ -216,6 +223,11 @@ void main()
 #else
 void main()
 {
+#if VERTEX_COLOUR
+  sColor = aCol;
+#else
+  sColor = uColor;
+#endif
   emit(aPos, aNrm);
 }
 #endif
@@ -237,6 +249,7 @@ layout(location = 0) out vec4 oColor;
 void main()
 {
 #if PER_FRAGMENT
+  sColor = uColor;
   vec4 fp, fs, bp, bs;
   shade(vEyePos, normalize(vEyeNrm), fp, fs, bp, bs);
 #else
@@ -503,11 +516,14 @@ bool GLShaderNS::HasGL45(const char* who)
 // Programs
 //==============================================================================
 
-GLuint GLShaderNS::BuildProgram(bool flat, bool per_fragment, const std::string& state, ResExtensa::Kind_e kind)
+GLuint GLShaderNS::BuildProgram(bool flat, bool per_fragment, const std::string& state, ResExtensa::Kind_e kind,
+                                bool vertex_colour, bool unlit)
 {
   const std::string common = std::string("#version 450 core\n#define FLAT ") + (flat ? "1" : "0") +
                              "\n#define PER_FRAGMENT " + (per_fragment ? "1" : "0") +
                              "\n#define STROKE " + (kind == ResExtensa::K_Stroke ? "1" : "0") +
+                             "\n#define VERTEX_COLOUR " + (vertex_colour && ! per_fragment ? "1" : "0") +
+                             "\n#define UNLIT " + (unlit ? "1" : "0") +
                              GForm("\n#define MAX_HALF_OPENING %.9g\n", StrokePoint::sMaxHalfOpening) + s_glsl_types +
                              (state.empty() ? std::string(s_glsl_state_blocks) : state) + s_glsl_lighting;
   GLuint vs = compile_stage(GL_VERTEX_SHADER,   common + s_glsl_vertex,   "vertex");
@@ -596,6 +612,18 @@ namespace
     }
     return GL_NONE;
   }
+
+  GLenum gl_prim(RD::EPrim p)
+  {
+    switch (p)
+    {
+      case RD::EPrim::kPoints:    return GL_POINTS;
+      case RD::EPrim::kLines:     return GL_LINES;
+      case RD::EPrim::kLineStrip: return GL_LINE_STRIP;
+      case RD::EPrim::kLineLoop:  return GL_LINE_LOOP;
+      default:                    return GL_TRIANGLES;
+    }
+  }
 }
 
 // Through GL_ARRAY_BUFFER also the index entry, as GL_ELEMENT_ARRAY_BUFFER belongs to the bound vertex array.
@@ -605,7 +633,8 @@ GLShaderNS::GLMesh GLShaderNS::Upload(const REveRenderData& rd)
   for (const RD::Entry &e : rd.RefEntries())
   {
     if (e.GetRole() == RD::ERole::kData) continue;
-    GLEntry x { e.Tag(), e.GetRole(), gl_type(e.GetType()), e.GetItemSize(), (GLsizei) e.NElements(), 0 };
+    GLEntry x { e.Tag(), e.GetRole(), gl_type(e.GetType()), e.GetItemSize(), (GLsizei) e.NElements(), 0,
+                gl_prim(e.GetPrim()) };
     glGenBuffers(1, &x.fBuffer);
     glBindBuffer(GL_ARRAY_BUFFER, x.fBuffer);
     glBufferData(GL_ARRAY_BUFFER, e.Bytes(), e.RawData(), GL_STATIC_DRAW);
@@ -623,7 +652,7 @@ void GLShaderNS::Delete(GLMesh& m)
 
 GLint GLShaderNS::AttribLocation(const std::string& tag)
 {
-  return tag == "pos" || tag == "patch" ? 0 : tag == "nrm" ? 1 : -1;
+  return tag == "pos" || tag == "patch" ? 0 : tag == "nrm" ? 1 : tag == "col" ? MaxAttribLocation : -1;
 }
 
 //==============================================================================

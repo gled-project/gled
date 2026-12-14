@@ -15,8 +15,9 @@ class Crawler_GL_Rnr : public Extendio_GL_Rnr
 protected:
   Crawler*        mCrawler;
 
-  Float_t       mLastLaserUpDn, mLastLaserLtRt;
-  HPointF       mLaserEnd;
+  // The laser cannon's barrel: a lit box in the Crawler's colour, flat or smooth as its body.
+  void barrel_frame(ZTrans& t) const;
+  void draw_barrel(RnrDriver* rd, bool flat);
 
 public:
   Crawler_GL_Rnr(Crawler* idol);
@@ -25,6 +26,8 @@ public:
   // virtual void PreDraw(RnrDriver* rd);
   virtual void Draw(RnrDriver* rd);
   // virtual void PostDraw(RnrDriver* rd);
+  // The mesh as Extendio_GL_Rnr gives it, then the barrel, flat or smooth as the mesh.
+  virtual bool Fabricate(RnrDriver* rd);
 
   // virtual void Render(RnrDriver* rd);
 

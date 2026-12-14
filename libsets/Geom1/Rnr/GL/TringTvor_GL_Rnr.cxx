@@ -8,6 +8,7 @@
 #include <Rnr/GL/ZGlass_GL_Rnr.h>
 #include <Rnr/GL/SphereTrings.h>
 #include <RnrBase/RnrDriver.h>
+#include <RnrBase/REveRenderData.h>
 
 #include <cmath>
 #include <cstdlib>
@@ -204,22 +205,20 @@ void TringTvor_GL_Rnr::EndSetup()
 
 //==============================================================================
 
-void TringTvor_GL_Rnr::BuildBuffers()
+bool TringTvor_GL_Rnr::MakeArrays(Arrays& a, bool last_corner) const
 {
-  if (bBuffers || bTriangleStrips || (mRenderMode != RM_Smooth && mRenderMode != RM_Flat))
-    return;
-  const char* env = getenv("GLED_RNR_VBO");
-  if (env && env[0] == '0')
-    return;
+  if (bTriangleStrips || (mRenderMode != RM_Smooth && mRenderMode != RM_Flat))
+    return false;
 
   const Int_t    NT = mTT.mNTrings;
-  const Int_t   *T  = mTT.Trings();
-  const Float_t *P  = mTT.Verts();
+  const Int_t   *T  = mTT.mTrings.data();
+  const Float_t *P  = mTT.mVerts.data();
 
-  // src: the TringTvor vertex of each buffer vertex; owner: its flat triangle.
-  std::vector<Int_t>   src(mTT.mNVerts), owner, idx;
-  std::vector<Float_t> pos, nrm, tex;
-  std::vector<UChar_t> col;
+  // src: the TringTvor vertex of each array vertex; owner: its flat triangle.
+  std::vector<Int_t>    src(mTT.mNVerts), owner;
+  std::vector<Int_t>   &idx = a.fIdx;
+  std::vector<Float_t> &pos = a.fPos, &nrm = a.fNrm, &tex = a.fTex;
+  std::vector<UChar_t> &col = a.fCol;
   for (Int_t v = 0; v < mTT.mNVerts; ++v) src[v] = v;
   if (mRenderMode == RM_Smooth)
   {
@@ -234,19 +233,20 @@ void TringTvor_GL_Rnr::BuildBuffers()
     for (Int_t t = 0; t < NT; ++t)
     {
       const Int_t *X = T + 3*t;
-      Int_t k = 0;
-      while (k < 3 && owner[X[k]] >= 0) ++k;
+      Int_t k = last_corner ? 2 : 0;
+      if ( ! last_corner)
+        while (k < 3 && owner[X[k]] >= 0) ++k;
       Int_t pv;
-      if (k < 3)
+      if (k < 3 && owner[X[k]] < 0)
       {
         pv = X[k];
         owner[pv] = t;
       }
       else
       {
-        k  = 0;
+        if ( ! last_corner) k = 0;
         pv = src.size();
-        src.push_back(X[0]);
+        src.push_back(X[k]);
         owner.push_back(t);
       }
       idx[3*t]     = X[(k + 1) % 3];
@@ -258,6 +258,8 @@ void TringTvor_GL_Rnr::BuildBuffers()
   const Int_t nv = src.size();
   pos.resize(3*nv);
   nrm.assign(3*nv, 0);
+  col.clear();
+  tex.clear();
   if (mCArr) col.assign(4*nv, 255);
   if (mTArr) tex.resize(2*nv);
   for (Int_t v = 0; v < nv; ++v)
@@ -265,10 +267,10 @@ void TringTvor_GL_Rnr::BuildBuffers()
     const Int_t s = src[v];
     for (Int_t i = 0; i < 3; ++i) pos[3*v + i] = P[3*s + i];
     if (mTArr) for (Int_t i = 0; i < 2; ++i) tex[2*v + i] = mTArr[2*s + i];
-    const Int_t a = owner.empty() ? s : owner[v];
-    if (a < 0) continue;
-    for (Int_t i = 0; i < 3; ++i) nrm[3*v + i] = mNArr[3*a + i];
-    if (mCArr) for (Int_t i = 0; i < 4; ++i) col[4*v + i] = mCArr[4*a + i];
+    const Int_t o = owner.empty() ? s : owner[v];
+    if (o < 0) continue;
+    for (Int_t i = 0; i < 3; ++i) nrm[3*v + i] = mNArr[3*o + i];
+    if (mCArr) for (Int_t i = 0; i < 4; ++i) col[4*v + i] = mCArr[4*o + i];
   }
 
   if (getenv("GLED_RNR_CHECK") && ! owner.empty())
@@ -280,13 +282,29 @@ void TringTvor_GL_Rnr::BuildBuffers()
       bool cyc = false;
       for (Int_t r = 0; r < 3; ++r)
         cyc = cyc || (src[Y[r]] == X[0] && src[Y[(r+1)%3]] == X[1] && src[Y[(r+2)%3]] == X[2]);
-      if (owner[Y[2]] != t || ! cyc)
+      if (owner[Y[2]] != t || ! cyc || (last_corner && src[Y[2]] != X[2]))
       {
-        printf("TringTvor_GL_Rnr::BuildBuffers flat triangle %d not confirmed.\n", t);
+        printf("TringTvor_GL_Rnr::MakeArrays flat triangle %d not confirmed.\n", t);
         break;
       }
     }
   }
+  return true;
+}
+
+void TringTvor_GL_Rnr::BuildBuffers()
+{
+  if (bBuffers || bTriangleStrips || (mRenderMode != RM_Smooth && mRenderMode != RM_Flat))
+    return;
+  const char* env = getenv("GLED_RNR_VBO");
+  if (env && env[0] == '0')
+    return;
+
+  Arrays a;
+  MakeArrays(a, false);
+  const std::vector<Float_t> &pos = a.fPos, &nrm = a.fNrm, &tex = a.fTex;
+  const std::vector<UChar_t> &col = a.fCol;
+  const std::vector<Int_t>   &idx = a.fIdx;
 
   glGenBuffers(B_N, mBufs);
   glBindBuffer(GL_ARRAY_BUFFER, mBufs[B_Pos]);
@@ -539,18 +557,27 @@ void TringTvor_GL_Rnr::check_away(const TringTvor::Patch& p, const Double_t* e,
 void TringTvor_GL_Rnr::SelectVisiblePatches(RnrDriver* rd, std::vector<Int_t>& vis,
                                             const TString& what)
 {
+  bool cone = false;
+  if (rd->CullingActive())
+  {
+    GLint cull_mode, front_face;
+    glGetIntegerv(GL_CULL_FACE_MODE, &cull_mode);
+    glGetIntegerv(GL_FRONT_FACE,     &front_face);
+    cone = glIsEnabled(GL_CULL_FACE) && cull_mode != GL_FRONT && front_face == GL_CCW;
+  }
+  rd->AddCulledParts(SelectPatches(rd, vis, what, cone));
+}
+
+Int_t TringTvor_GL_Rnr::SelectPatches(RnrDriver* rd, std::vector<Int_t>& vis, const TString& what, bool cone)
+{
   const Int_t np = mTT.mPatches.size();
   vis.clear();
   if ( ! rd->CullingActive())
   {
     for (Int_t i = 0; i < np; ++i) vis.push_back(i);
-    return;
+    return 0;
   }
 
-  GLint cull_mode, front_face;
-  glGetIntegerv(GL_CULL_FACE_MODE, &cull_mode);
-  glGetIntegerv(GL_FRONT_FACE,     &front_face);
-  const bool cone = glIsEnabled(GL_CULL_FACE) && cull_mode != GL_FRONT && front_face == GL_CCW;
   Double_t eye[4];
   if (cone) rd->GetLocalEyePos(eye);
 
@@ -573,7 +600,28 @@ void TringTvor_GL_Rnr::SelectVisiblePatches(RnrDriver* rd, std::vector<Int_t>& v
       vis.push_back(i);
     }
   }
-  rd->AddCulledParts(n_culled);
+  return n_culled;
+}
+
+void TringTvor_GL_Rnr::PatchRuns(const std::vector<Int_t>& vis, std::vector<std::array<Int_t, 4>>& runs,
+                                 bool strips) const
+{
+  runs.clear();
+  for (Int_t k : vis)
+  {
+    const TringTvor::Patch &p = mTT.mPatches[k];
+    if ( ! runs.empty())
+    {
+      std::array<Int_t, 4> &r = runs.back();
+      if (r[1] > 0 && p.fFirstT == r[0] + r[1] && ( ! strips || p.fFirstStrip == r[2] + r[3]))
+      {
+        r[1] += p.fNT;
+        r[3] += p.fNStrips;
+        continue;
+      }
+    }
+    runs.push_back({ p.fFirstT, p.fNT, p.fFirstStrip, p.fNStrips });
+  }
 }
 
 void TringTvor_GL_Rnr::RenderPatches(const std::vector<Int_t>& vis)
@@ -582,28 +630,19 @@ void TringTvor_GL_Rnr::RenderPatches(const std::vector<Int_t>& vis)
   const bool strips = bTriangleStrips;
   mCounts.clear();
   mOffsets.clear();
-  Int_t t0 = 0, nt = 0, s0 = 0, ns = 0;
-  for (size_t k = 0; k <= vis.size(); ++k)
+  PatchRuns(vis, mRuns, strips);
+  for (const std::array<Int_t, 4> &r : mRuns)
   {
-    const TringTvor::Patch *p = k < vis.size() ? &mTT.mPatches[vis[k]] : 0;
-    if (p && nt > 0 && p->fFirstT == t0 + nt && ( ! strips || p->fFirstStrip == s0 + ns))
+    const Int_t t0 = r[0], nt = r[1], s0 = r[2], ns = r[3];
+    if (nt <= 0) continue;
+    if ((mRenderMode == RM_Smooth && ! strips) || bBuffers)
     {
-      nt += p->fNT;
-      ns += p->fNStrips;
-      continue;
+      mCounts.push_back(3*nt);
+      mOffsets.push_back(tring_ptr(t0));
     }
-    if (nt > 0)
-    {
-      if ((mRenderMode == RM_Smooth && ! strips) || bBuffers)
-      {
-        mCounts.push_back(3*nt);
-        mOffsets.push_back(tring_ptr(t0));
-      }
-      else if (mRenderMode == RM_Smooth) render_smooth(t0, nt, s0, ns);
-      else if (mRenderMode == RM_Flat)   render_flat  (t0, nt, s0, ns);
-      else                               render_mixed (t0, nt);
-    }
-    if (p) { t0 = p->fFirstT; nt = p->fNT; s0 = p->fFirstStrip; ns = p->fNStrips; }
+    else if (mRenderMode == RM_Smooth) render_smooth(t0, nt, s0, ns);
+    else if (mRenderMode == RM_Flat)   render_flat  (t0, nt, s0, ns);
+    else                               render_mixed (t0, nt);
   }
   if ( ! mCounts.empty())
   {
@@ -648,6 +687,43 @@ void TringTvor_GL_Rnr::Render(TringTvor* ttvor, Bool_t smoothp, Bool_t colp, Boo
   rnr.BeginRender();
   rnr.Render();
   rnr.EndRender();
+}
+
+bool TringTvor_GL_Rnr::MakeStandardArrays(TringTvor& ttvor, Arrays& a, bool& flat)
+{
+  TringTvor_GL_Rnr rnr(&ttvor);
+  try
+  {
+    rnr.BeginSetup();
+    rnr.SetupStandard();
+    rnr.EndSetup();
+  }
+  catch (Exc_t&)
+  {
+    return false;
+  }
+  flat = rnr.IsFlat();
+  return rnr.MakeArrays(a, true);
+}
+
+void TringTvor_GL_Rnr::FillRexMesh(REveRenderData& rd, const Arrays& a)
+{
+  typedef REveRenderData RD;
+  auto entry = [&](const char* tag, RD::EType type, int item) -> RD::Entry&
+  {
+    RD::Entry *e = rd.Find(tag);
+    return e ? *e : rd.NewEntry(tag, type, item);
+  };
+  RD::Entry &pos = entry("pos", RD::EType::kF32, 3), &nrm = entry("nrm", RD::EType::kF32, 3);
+  std::copy(a.fPos.begin(), a.fPos.end(), pos.Alloc<Float_t>(a.fPos.size() / 3).begin());
+  std::copy(a.fNrm.begin(), a.fNrm.end(), nrm.Alloc<Float_t>(a.fNrm.size() / 3).begin());
+  if ( ! a.fCol.empty())
+  {
+    RD::Entry &col = entry("col", RD::EType::kU8, 4);
+    std::copy(a.fCol.begin(), a.fCol.end(), col.Alloc<UChar_t>(a.fCol.size() / 4).begin());
+  }
+  RD::Entry &idx = entry("idx", RD::EType::kU32, 3).Role(RD::ERole::kIndex).Prim(RD::EPrim::kTriangles);
+  std::copy(a.fIdx.begin(), a.fIdx.end(), idx.Alloc<UInt_t>(a.fIdx.size() / 3).begin());
 }
 
 //------------------------------------------------------------------------------

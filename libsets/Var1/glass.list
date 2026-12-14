@@ -1,7 +1,7 @@
 # glass	              class     location                        rnr-class
 # name	                 id                                     []~parent, [.]~own rnr, [<glass>]
 
-TriMesh                   1     Glasses/TriMesh
+TriMesh                   1     Glasses/TriMesh                 .
 TriMeshField	          2     Glasses/TriMeshField
 TriMeshLightField         3     Glasses/TriMeshLightField
 HTriMesh		  4	Glasses/HTriMesh

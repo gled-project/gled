@@ -7,6 +7,7 @@
 
 #include <Glasses/Extendio.h>
 #include <Rnr/GL/ZGlass_GL_Rnr.h>
+#include <RnrBase/PMSEntry.h>
 
 namespace gled {
 
@@ -18,6 +19,9 @@ private:
 protected:
   Extendio*        mExtendio;
   Bool_t        bRnrBBoxes;
+  PMSEntry      mPMSE;      // The last transform, a frame of the driver's stack while the Extendio draws.
+  bool          bRexHanded; // The last Fabricate handed the mesh to the driver, which drew or refused it,
+  bool          bRexFlat;   // as flat arrays.
 
 public:
   Extendio_GL_Rnr(Extendio* idol);
@@ -29,6 +33,8 @@ public:
   virtual void Draw(RnrDriver* rd);
   virtual void Render(RnrDriver* rd);
   virtual void PostDraw(RnrDriver* rd);
+  // The mesh from the TriMesh's renderer; false when the Tringula draws debug boxes.
+  virtual bool Fabricate(RnrDriver* rd);
 
 }; // endclass Extendio_GL_Rnr
 

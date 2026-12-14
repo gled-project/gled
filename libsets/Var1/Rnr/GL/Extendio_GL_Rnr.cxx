@@ -3,11 +3,13 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
 #include "Extendio_GL_Rnr.h"
+#include "TriMesh_GL_Rnr.h"
 
 #include <Glasses/Tringula.h>
 
 #include <Rnr/GL/TringTvor_GL_Rnr.h>
 #include <Rnr/GL/GLRnrDriver.h>
+#include <RnrBase/ResExtensa.h>
 
 #include <GL/glew.h>
 
@@ -21,6 +23,9 @@ using namespace gled;
 void Extendio_GL_Rnr::_init()
 {
   bRnrBBoxes = false;
+  bRexHanded = bRexFlat = false;
+  // PreDraw draws nothing; PostDraw lets go before the debug boxes.
+  bRexSafe = true;
 }
 
 Extendio_GL_Rnr::Extendio_GL_Rnr(Extendio* idol) :
@@ -50,6 +55,11 @@ void Extendio_GL_Rnr::PreDraw(RnrDriver* rd)
   PARENT::PreDraw(rd);
   glPushMatrix();
   glMultMatrixf(mExtendio->RefLastTrans().Array());
+  // The same frame on the driver's stack, which places what is drawn in it.
+  mPMSE.fNode = rd->TopPMNode();
+  mPMSE.fLocal.SetFromArray(mExtendio->RefLastTrans().Array());
+  mPMSE.bTo = mPMSE.bFrom = false;
+  rd->PushPM(mPMSE);
 }
 
 void Extendio_GL_Rnr::Draw(RnrDriver* rd)
@@ -79,14 +89,40 @@ void Extendio_GL_Rnr::Render(RnrDriver* rd)
   TringTvor_GL_Rnr::Render(mesh->GetTTvor());
 }
 
+bool Extendio_GL_Rnr::Fabricate(RnrDriver* rd)
+{
+  Extendio &E    = * mExtendio;
+  TriMesh  *mesh = E.GetMesh();
+  bRexHanded = false;
+  if ( ! mesh || (E.mTringula && E.mTringula->GetRnrBBoxes())) return false;
+
+  TriMesh_GL_Rnr       *mr     = dynamic_cast<TriMesh_GL_Rnr*>(rd->GetLensRnr(mesh));
+  TimeStamp_t           stamp  = 0;
+  bool                  flat   = false;
+  const REveRenderData *arrays = mr ? mr->RexMesh(stamp, flat) : 0;
+  if ( ! arrays) return false;
+
+  ResExtensa rex(arrays, ResExtensa::K_LitTriangles, this);
+  rex.fMeshStamp = stamp;
+  rex.fShade     = flat ? ResExtensa::S_Flat : ResExtensa::S_Smooth;
+  rex.fColor     = E.mColor;
+  bRexHanded     = true;
+  bRexFlat       = flat;
+  if ( ! rd->DrawResExtensa(rex)) return false;
+  bRnrBBoxes = false;
+  return true;
+}
+
 void Extendio_GL_Rnr::PostDraw(RnrDriver* rd)
 {
   glPopMatrix();
+  rd->PopPM();
 
   Extendio &E = * mExtendio;
 
   if (bRnrBBoxes)
   {
+    rd->ReleaseRex();
     GL_Capability_Switch ligt_off(GL_LIGHTING, false);
     glColor3f(0, 0, 1);
     TringTvor_GL_Rnr::RenderCEBBox((Float_t*)&E.RefLastAABB(), 1.01f);

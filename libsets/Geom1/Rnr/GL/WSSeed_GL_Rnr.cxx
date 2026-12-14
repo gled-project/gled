@@ -21,7 +21,6 @@ using namespace gled;
 namespace
 {
   std::atomic<ULong64_t>   s_tubes_built   { 0 };
-  std::atomic<TimeStamp_t> s_stroke_serial { 0 };
 
   struct PointCopy
   {
@@ -288,7 +287,7 @@ bool WSSeed_GL_Rnr::Fabricate(RnrDriver* rd)
     {
       mStrokeStamp  = stamp;
       bStrokeUp     = s.bUpFromPoints;
-      mStrokeSerial = ++s_stroke_serial;
+      mStrokeSerial = NewMeshStamp();
     }
     else if (mStrokeSerial == 0)
     {

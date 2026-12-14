@@ -85,10 +85,12 @@ namespace GLShaderNS
   // Programs
   //----------------------------------------------------------------------------
 
-  // Variants by shade model, by where lighting is evaluated and by the kind of drawing; state, when given,
-  // holds GlslConstants in place of the scope, lights and glass blocks. 0 when it does not build.
+  // Variants by shade model, by where lighting is evaluated, by the kind of drawing, by a colour per vertex,
+  // which per-fragment lighting does not take, and unlit; state, when given, holds GlslConstants in place of the
+  // scope, lights and glass blocks. 0 when it does not build.
   GLuint BuildProgram(bool flat, bool per_fragment, const std::string& state = "",
-                      ResExtensa::Kind_e kind = ResExtensa::K_LitTriangles);
+                      ResExtensa::Kind_e kind = ResExtensa::K_LitTriangles, bool vertex_colour = false,
+                      bool unlit = false);
   // The scope, lights and glass blocks as GLSL constants, which the compiler can fold into the lighting.
   std::string GlslConstants(const BlockScope& s, const BlockLights& l, const BlockGlass& g);
 
@@ -105,6 +107,7 @@ namespace GLShaderNS
     GLint                 fItemSize;
     GLsizei               fNElements;
     GLuint                fBuffer;
+    GLenum                fPrim;   // Of an index entry: GL_TRIANGLES unless the entry says another.
   };
 
   struct GLMesh
@@ -120,8 +123,9 @@ namespace GLShaderNS
   // Binds no vertex array state. Entries of role data are left out.
   GLMesh Upload(const REveRenderData& rd);
   void   Delete(GLMesh& m);
-  // The vertex shader's location of an entry, by tag; -1 for none.
+  // The vertex shader's location of an entry, by tag; -1 for none. Locations 2 to 9 are a stroke's points.
   GLint  AttribLocation(const std::string& tag);
+  const GLint MaxAttribLocation = 10;
 
   //----------------------------------------------------------------------------
   // Strokes: a segment between two StrokePoints is the instance, a unit patch the mesh

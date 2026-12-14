@@ -212,19 +212,24 @@ protected:
   const REveRenderData *mHeldMesh, *mHeldPoints; // The mesh or a stroke's patch; a stroke's points.
   TimeStamp_t           mHeldMeshStamp, mHeldPointsStamp;
   Int_t                 mHeldLabel, mHeldIndexCount, mHeldSegments;
-  GLenum                mHeldIndexType;
+  GLenum                mHeldIndexType, mHeldPrim;
+  bool                  bHeldColours;   // The held mesh has a colour per vertex.
+  std::vector<GLsizei>      mRangeCounts;  // A ResExtensa's index ranges, as glMultiDrawElements takes them.
+  std::vector<const void*>  mRangeOffsets;
   Float_t               mBaseLineWidth; // GL's at the hold.
   Float_t               mRexColour[4];  // Of the last ResExtensa since the hold, for release_rex.
   bool                  bRexColour;
   std::deque<RexLabel> mRexLabels;     // Indexed by label; kept over renders as storage.
   ULong64_t             mRexCounts[RC_N], mRexRefusals[RR_N];
   std::atomic<ULong64_t> mRexDrawn;    // Published at EndRender for SetRnrRex.
+  ULong64_t             mStatsRex[RC_N]; // mRexCounts at the last GLED_RNR_STATS line.
   std::set<TString>     mRexWarned;
 
   RexLabel&   rex_label(Int_t label);
   bool         refuse_rex(Int_t reason);
-  // The driver's values of a ResExtensa: its label, its global transform, the colour times the fader.
-  void         place_rex(ResExtensa& rex, Int_t label);
+  // The driver's values of a ResExtensa: its label, its global transform, the colour times the fader. The fader
+  // is not read for a mesh with a colour per vertex, which it leaves as it is.
+  void         place_rex(ResExtensa& rex, Int_t label, bool fade);
   // Takes the receiver asked for and gives it the camera; the ResExtensas follow, but not in a display-list
   // compile, whose content later renders replay without the walk.
   void         begin_receiver();
@@ -352,6 +357,8 @@ public:
   // Equal within a render exactly when the stack tops have equal content and equal lamps and clip planes
   // are on; -1 outside a render. Not the colour fader.
   Int_t StateLabel();
+  // From the resolved ZGlLightModel on top of its stack.
+  virtual bool BackFacesCulled();
 
   // GLED_RNR_REX=1 turns the ResExtensa draws on, SetRexOn from the next render. Refused in picking, in a
   // display-list compile, without GL 4.5 and in the states GLShaderNS does not draw; the walk then

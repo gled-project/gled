@@ -20,14 +20,22 @@ class ZGlass;
 // One draw of a lens, as its renderer's Fabricate hands it to the driver; nothing of a backend in it.
 struct ResExtensa
 {
-  // Lit triangles: fMesh has the vertex entries pos and nrm and an index entry. A stroke: fMesh has one
+  // Lit triangles: fMesh has the vertex entries pos and nrm and an index entry, whose primitive says triangles
+  // or lines; a vertex entry col, four bytes a vertex, takes the place of fColor. A stroke: fMesh has one
   // instance entry of StrokePoints, and each two consecutive points are a segment.
   enum Kind_e { K_LitTriangles, K_Stroke };
+  // As the label's light model says, or as the arrays were made: flat takes a triangle's colour and normal
+  // from its last vertex.
+  enum Shade_e { S_Label, S_Smooth, S_Flat };
 
   const REveRenderData *fMesh;     // Shared by lenses of one shape; the backends keep copies by its address.
   TimeStamp_t           fMeshStamp; // Moves when the mesh's arrays are rebuilt; 0 for a mesh that never changes.
   Kind_e                fKind;
+  Shade_e               fShade;
+  bool                  bUnlit;    // Coloured as GL colours with lighting off.
   Int_t                 fAlong, fAround; // A stroke's steps per segment; each backend makes the patch they describe.
+  const UInt_t         *fRanges;   // fNRanges pairs of first index and index count, the parts drawn; 0 for all.
+  Int_t                 fNRanges;
   ZTrans                fLocal;    // From the mesh to the lens's frame.
   ZColor                fColor;
   Float_t               fLineWidth; // Of its lines, as of faces in line mode; 0 leaves the width as it is.
@@ -38,9 +46,13 @@ struct ResExtensa
   Int_t                 fLabel;
 
   ResExtensa(const REveRenderData* mesh, Kind_e kind, A_Rnr* rnr, void* ud = 0) :
-    fMesh(mesh), fMeshStamp(0), fKind(kind), fAlong(0), fAround(0), fLineWidth(0), fRnr(rnr), fUserData(ud),
-    fLabel(-1) {}
+    fMesh(mesh), fMeshStamp(0), fKind(kind), fShade(S_Label), bUnlit(false), fAlong(0), fAround(0), fRanges(0),
+    fNRanges(0), fLineWidth(0), fRnr(rnr), fUserData(ud), fLabel(-1) {}
 };
+
+// A mesh stamp not given out before in the process, for arrays that are made again: the backends keep meshes
+// by address, and an address can be used again.
+TimeStamp_t NewMeshStamp();
 
 // A point of a stroke, sixteen floats. A segment is the cubic Hermite curve between two points with a sheath of
 // the width around it, as WSPoint::Coff and WSSeed::ring make it, an ellipse by the scales; its frame mixes

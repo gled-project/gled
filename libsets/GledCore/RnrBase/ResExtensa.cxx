@@ -8,10 +8,17 @@
 #include <TMath.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <map>
 
 using namespace gled;
+
+TimeStamp_t gled::NewMeshStamp()
+{
+  static std::atomic<TimeStamp_t> s_stamp { 0 };
+  return ++s_stamp;
+}
 
 //==============================================================================
 // RnrLabelState

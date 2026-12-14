@@ -15,7 +15,9 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <filesystem>
+#include <map>
 #include <unistd.h>
 
 using namespace gled;
@@ -116,11 +118,14 @@ void PovWriter::ReceiveRex(const ResExtensa& rex, const RnrLabelState& st)
     return;
   }
   Label &L = label(rex, st);
+  const bool flat = rex.fShade == ResExtensa::S_Label ? L.bFlat : rex.fShade == ResExtensa::S_Flat;
   Object o;
-  o.fMesh   = include_mesh(*m, m->fStroke ? *m->fStroke : *rex.fMesh, L.bFlat);
-  o.fGlobal = rex.fGlobal;
-  o.fColor  = rex.fColor;
-  o.fWho    = who;
+  o.fMesh    = include_mesh(*m, m->fStroke ? *m->fStroke : *rex.fMesh, flat);
+  o.fGlobal  = rex.fGlobal;
+  o.fColor   = rex.fColor;
+  o.fWho     = who;
+  o.bUnlit   = rex.bUnlit;
+  o.bColours = m->bColours;
   L.fObjects.push_back(mObjects.size());
   mObjects.push_back(o);
 }
@@ -226,7 +231,7 @@ const PovWriter::MeshFile& PovWriter::mesh_file(const ResExtensa& rex)
   MeshFile &m = mMeshes[rex.fMesh];
   m.fStamp   = rex.fMeshStamp;
   m.fHash    = "";
-  m.bNormals = false;
+  m.bNormals = m.bColours = false;
   m.fStroke.reset();
 
   if (rex.fKind == ResExtensa::K_Stroke)
@@ -258,6 +263,8 @@ const PovWriter::MeshFile& PovWriter::mesh_file(const ResExtensa& rex)
     return m;
   }
   m.bNormals = nrm && nrm->GetType() == RD::EType::kF32 && nrm->GetItemSize() == 3 && nrm->Count() == pos->Count();
+  const RD::Entry *col = rd.Find("col");
+  m.bColours = col && col->GetType() == RD::EType::kU8 && col->GetItemSize() == 4 && col->Count() == pos->Count();
 
   TMD5 md5;
   auto add = [&](const void* p, size_t n) { md5.Update(static_cast<const UChar_t*>(p), n); };
@@ -278,20 +285,21 @@ const PovWriter::MeshFile& PovWriter::mesh_file(const ResExtensa& rex)
 
 TString PovWriter::include_mesh(const MeshFile& m, const REveRenderData& rd, bool flat)
 {
-  const bool    variant = flat && m.bNormals;
+  // Flat drops the normals, and takes a face's colour from its last vertex.
+  const bool    variant = flat && (m.bNormals || m.bColours);
   const TString id      = "M_" + m.fHash + (variant ? "_f" : "");
   const TString name    = "meshes/" + m.fHash + (variant ? "_flat" : "") + ".inc";
   if (mChecked.insert(name).second)
   {
     const TString path = mDir + "/" + name;
-    if ( ! fs::exists(path.Data())) write_mesh(path, id, m, rd, m.bNormals && ! flat);
+    if ( ! fs::exists(path.Data())) write_mesh(path, id, m, rd, m.bNormals && ! flat, flat);
   }
-  mIncludes[name] = m.fComment + (variant ? ", without normals" : "");
-  return id;
+  mIncludes[name] = m.fComment + (variant ? (m.bNormals ? ", without normals" : ", flat") : "");
+  return m.bColours ? id + "()" : id;
 }
 
 bool PovWriter::write_mesh(const TString& path, const TString& id, const MeshFile& m, const REveRenderData& rd,
-                           bool normals)
+                           bool normals, bool flat)
 {
   std::error_code ec;
   fs::create_directories(fs::path(path.Data()).parent_path(), ec);
@@ -308,7 +316,16 @@ bool PovWriter::write_mesh(const TString& path, const TString& id, const MeshFil
   fprintf(f, "// A mesh of Gled: %s. The file is named by the MD5 of its entries.\n", m.fComment.Data());
   // POV-Ray takes a triangle's outside from its normals, or without them from the winding opposite to GL's.
   if ( ! normals) fprintf(f, "// Without normals: each triangle written in the reverse order, so that GL's front is POV-Ray's outside.\n");
-  fprintf(f, "#declare %s = mesh2\n{\n  vertex_vectors\n  {\n    %zu", id.Data(), pos.Count());
+  if (m.bColours)
+  {
+    fprintf(f, "// A colour per vertex: the faces' textures come from GledTex(<r, g, b, a>), defined where the mesh is "
+               "used; %s.\n", flat ? "a face takes the colour of its last vertex" : "a face blends its vertices' colours");
+    fprintf(f, "#macro %s()\nmesh2\n{\n  vertex_vectors\n  {\n    %zu", id.Data(), pos.Count());
+  }
+  else
+  {
+    fprintf(f, "#declare %s = mesh2\n{\n  vertex_vectors\n  {\n    %zu", id.Data(), pos.Count());
+  }
   for (size_t i = 0; i < pos.Count(); ++i) fprintf(f, ",\n    <%.9g, %.9g, %.9g>", p[3*i], p[3*i + 1], p[3*i + 2]);
   fprintf(f, "\n  }\n");
   if (normals)
@@ -318,13 +335,42 @@ bool PovWriter::write_mesh(const TString& path, const TString& id, const MeshFil
     for (size_t i = 0; i < pos.Count(); ++i) fprintf(f, ",\n    <%.9g, %.9g, %.9g>", n[3*i], n[3*i + 1], n[3*i + 2]);
     fprintf(f, "\n  }\n");
   }
+  // Each distinct colour the faces use once: flat, their last vertices'.
+  std::vector<Int_t> tex;
+  if (m.bColours)
+  {
+    const UChar_t *c = reinterpret_cast<const UChar_t*>(rd.Find("col")->RawData());
+    std::map<UInt_t, Int_t> ids;
+    std::vector<UInt_t>     list;
+    tex.assign(pos.Count(), -1);
+    for (size_t i = 0; i < 3 * idx.Count(); ++i)
+    {
+      const UInt_t v = t[i];
+      if (tex[v] >= 0 || (flat && i % 3 != 2)) continue;
+      UInt_t key;
+      std::memcpy(&key, c + 4*v, 4);
+      auto ki = ids.try_emplace(key, (Int_t) list.size()).first;
+      if (ki->second == (Int_t) list.size()) list.push_back(key);
+      tex[v] = ki->second;
+    }
+    fprintf(f, "  texture_list\n  {\n    %zu", list.size());
+    for (UInt_t key : list)
+    {
+      const UChar_t *k = reinterpret_cast<const UChar_t*>(&key);
+      fprintf(f, ",\n    GledTex(<%.6g, %.6g, %.6g, %.6g>)", k[0] / 255.0, k[1] / 255.0, k[2] / 255.0, k[3] / 255.0);
+    }
+    fprintf(f, "\n  }\n");
+  }
   fprintf(f, "  face_indices\n  {\n    %zu", idx.Count());
   for (size_t i = 0; i < idx.Count(); ++i)
   {
-    if (normals) fprintf(f, ",\n    <%u, %u, %u>", t[3*i], t[3*i + 1], t[3*i + 2]);
-    else         fprintf(f, ",\n    <%u, %u, %u>", t[3*i], t[3*i + 2], t[3*i + 1]);
+    const UInt_t a = t[3*i], b = normals ? t[3*i + 1] : t[3*i + 2], d = normals ? t[3*i + 2] : t[3*i + 1];
+    fprintf(f, ",\n    <%u, %u, %u>", a, b, d);
+    if (m.bColours && flat) fprintf(f, ", %d", tex[t[3*i + 2]]);
+    else if (m.bColours)    fprintf(f, ", %d, %d, %d", tex[a], tex[b], tex[d]);
   }
   fprintf(f, "\n  }\n}\n");
+  if (m.bColours) fprintf(f, "#end\n");
   const bool ok = fclose(f) == 0;
   std::error_code rc;
   if (ok) fs::rename(tmp.Data(), path.Data(), rc);
@@ -345,7 +391,7 @@ TString PovWriter::face_texture(const Label& L, Int_t face, const Object& o, TSt
 {
   if ( ! L.bShow[face]) return s_invisible;
   const ZColor &c = o.fColor;
-  if ( ! L.bLit)
+  if ( ! L.bLit || o.bUnlit)
   {
     const Double_t t = L.bBlend ? 1 - clamp01(c.a()) : 0;
     return TString::Format("texture { pigment { rgbt <%.6g, %.6g, %.6g, %.6g> } "
@@ -391,6 +437,43 @@ TString PovWriter::face_texture(const Label& L, Int_t face, const Object& o, TSt
   return TString::Format("texture { pigment { rgbt <%.6g, %.6g, %.6g, %.6g> } "
                          "finish { ambient rgb %s emission rgb %s diffuse 1 %s } }",
                          P[0], P[1], P[2], t, col(A).Data(), col(E).Data(), spec.Data());
+}
+
+TString PovWriter::colour_texture(const Label& L, Int_t face, const Object& o)
+{
+  // As face_texture, with C in place of the colours colour material tracks and of the frozen ones.
+  if ( ! L.bLit)
+    return TString("texture { pigment { rgbt <min(max(C.x, 0), 1), min(max(C.y, 0), 1), min(max(C.z, 0), 1), ") +
+           (L.bBlend ? "1 - min(max(C.t, 0), 1)" : "0") + "> } finish { ambient 0 diffuse 0 specular 0 emission 1 } }";
+  static const char* const s_c[4] = { "C.x", "C.y", "C.z", "C.t" };
+  const Face &F = L.fFace[L.bTwoSide ? face : 0];
+  auto pick = [&](const ZColor& x, int bit, int i) -> TString
+  {
+    if ((F.fTracked & bit) || std::isnan(x.r())) return s_c[i];
+    return TString::Format("%.6g", x()[i]);
+  };
+  TString P[3], A[3], E[3], S = "0";
+  Double_t centre[3], asum[3] = { L.fLmAmbient.r(), L.fLmAmbient.g(), L.fLmAmbient.b() }, ssum[3] = { 0, 0, 0 };
+  Double_t den = 0;
+  for (int i = 0; i < 3; ++i) centre[i] = o.fGlobal.CM(i, 3);
+  for (const RnrLamp &l : L.fLamps)
+  {
+    const Double_t att = gl_att(l, centre);
+    for (int i = 0; i < 3; ++i) { asum[i] += att * l.fAmbient[i]; ssum[i] += att * l.fSpecular[i]; }
+    den += att * mean3(l.fDiffuse);
+  }
+  for (int i = 0; i < 3; ++i)
+  {
+    P[i] = "max(" + pick(F.fDif, 2, i) + ", 1e-4)";
+    A[i] = TString::Format("(%s)*%.6g/%s", pick(F.fAmb, 1, i).Data(), asum[i], P[i].Data());
+    E[i] = TString::Format("(%s)/%s", pick(F.fEmi, 8, i).Data(), P[i].Data());
+    if (den > 0) S += TString::Format(" + (%s)*%.6g", pick(F.fSpe, 4, i).Data(), ssum[i] / (3 * den));
+  }
+  const TString t = L.bBlend ? "1 - min(max(" + pick(F.fDif, 2, 3) + ", 0), 1)" : TString("0");
+  return TString::Format("texture { pigment { rgbt <%s, %s, %s, %s> } finish { ambient rgb <%s, %s, %s> "
+                         "emission rgb <%s, %s, %s> diffuse 1 specular %s roughness %.6g } }",
+                         P[0].Data(), P[1].Data(), P[2].Data(), t.Data(), A[0].Data(), A[1].Data(), A[2].Data(),
+                         E[0].Data(), E[1].Data(), E[2].Data(), S.Data(), F.fShin >= 1 ? 1 / F.fShin : 1.0);
 }
 
 void PovWriter::write_lamp(FILE* f, const RnrLamp& l, const Double_t* centre, Label& L)
@@ -505,6 +588,13 @@ void PovWriter::write_label(FILE* f, Int_t id, Label& L)
     const Int_t out = L.bCW ? 1 : 0;
     TString     notes;
     TString     tex_out = face_texture(L, out, o, notes), tex_in = face_texture(L, 1 - out, o, notes);
+    if (o.bColours)
+    {
+      Label U = L;
+      U.bLit = L.bLit && ! o.bUnlit;
+      notes += " Inside as outside: the faces carry their textures.";
+      fprintf(f, "  #macro GledTex(C) %s #end\n", colour_texture(U, out, o).Data());
+    }
     if ( ! notes.IsNull()) fprintf(f, "  //%s\n", notes.Data());
     const ZTrans &t = o.fGlobal;
     fprintf(f, "  object\n  {\n    %s\n", o.fMesh.Data());
@@ -512,6 +602,11 @@ void PovWriter::write_label(FILE* f, Int_t id, Label& L)
     fprintf(f, "    matrix <%.9g, %.9g, %.9g,  %.9g, %.9g, %.9g,  %.9g, %.9g, %.9g,  %.9g, %.9g, %.9g>\n",
             t.CM(0,0), t.CM(1,0), t.CM(2,0), t.CM(0,1), t.CM(1,1), t.CM(2,1), t.CM(0,2), t.CM(1,2), t.CM(2,2),
             t.CM(0,3), t.CM(1,3), t.CM(2,3));
+    if (o.bColours)
+    {
+      fprintf(f, "    no_shadow\n  }\n  #undef GledTex\n");
+      continue;
+    }
     fprintf(f, "    no_shadow\n    %s\n", tex_out.Data());
     if (tex_in != tex_out) fprintf(f, "    interior_%s\n", tex_in.Data());
     fprintf(f, "  }\n");

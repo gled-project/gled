@@ -10,6 +10,7 @@
 #include <Glasses/Tringula.h>
 #include <Glasses/TriMesh.h>
 #include <RnrBase/RnrDriver.h>
+#include <RnrBase/ResExtensa.h>
 #include <Rnr/GL/TringTvor_GL_Rnr.h>
 
 #include <Eye/Eye.h>
@@ -36,6 +37,8 @@ TringuRep_GL_Rnr::TringuRep_GL_Rnr(TringuRep* idol) :
   mTTvorRnr(0),
   mTTvor(0),
   mPatchStamp(0),
+  mRexTvor(0), mRexNVerts(0), mRexNTrings(0), mRexPatchStamp(0), mRexStampTring(0), mRexMeshStampTring(0),
+  mRexStamp(0), bRexSmooth(false),
   mSoundDir(0)
 {}
 
@@ -134,6 +137,87 @@ void TringuRep_GL_Rnr::Draw(RnrDriver* rd)
     }
   }
 
+  move_sounds(rd);
+}
+
+bool TringuRep_GL_Rnr::Fabricate(RnrDriver* rd)
+{
+  TringuRep   &TR = * mTringuRep;
+  Tringula    *T  = TR.GetTringula();
+  TringTvor   *TT = T && T->GetMesh() ? T->GetMesh()->GetTTvor() : 0;
+  TSPupilInfo *PI = TR.GetPupilInfo();
+  ZList       *sel = PI ? PI->GetSelection() : 0;
+  // The selection's boxes and triangle strips are drawn the old way.
+  if ( ! TT || ! PI || (sel && ! sel->IsEmpty()) || (TR.bTringStrips && TT->HasTrianlgeStrips()))
+    return false;
+
+  if (TT != mRexTvor || TT->mNVerts != mRexNVerts || TT->mNTrings != mRexNTrings ||
+      TT->mPatchStamp != mRexPatchStamp || TR.GetStampReqTring() != mRexStampTring ||
+      T->GetMesh()->GetStampReqTring() != mRexMeshStampTring || TR.bSmoothShading != bRexSmooth)
+  {
+    make_rex_mesh(TT);
+  }
+  if (mRexStamp == 0) return false;
+
+  ResExtensa rex(mRexMesh.get(), ResExtensa::K_LitTriangles, this);
+  rex.fMeshStamp = mRexStamp;
+  rex.fShade     = TR.bSmoothShading ? ResExtensa::S_Smooth : ResExtensa::S_Flat;
+  rex.bUnlit     = *TR.mLightField != 0;
+  Int_t n_culled = 0;
+  if (TT->HasPatches())
+  {
+    static const UInt_t s_none[2] = { 0, 0 };
+    n_culled = mRexTvorRnr->SelectPatches(rd, mVisPatches, TR.Identify(), rd->BackFacesCulled());
+    mRexTvorRnr->PatchRuns(mVisPatches, mRexRuns, false);
+    mRexRanges.clear();
+    for (const std::array<Int_t, 4> &r : mRexRuns)
+    {
+      if (r[1] <= 0) continue;
+      mRexRanges.push_back(3 * r[0]);
+      mRexRanges.push_back(3 * r[1]);
+    }
+    rex.fRanges  = mRexRanges.empty() ? s_none : mRexRanges.data();
+    rex.fNRanges = mRexRanges.size() / 2;
+  }
+  if ( ! rd->DrawResExtensa(rex)) return false;
+  rd->AddCulledParts(n_culled);
+
+  move_sounds(rd);
+  return true;
+}
+
+void TringuRep_GL_Rnr::make_rex_mesh(TringTvor* TT)
+{
+  TringuRep &TR = * mTringuRep;
+  mRexTvor           = TT;
+  mRexNVerts         = TT->mNVerts;
+  mRexNTrings        = TT->mNTrings;
+  mRexPatchStamp     = TT->mPatchStamp;
+  mRexStampTring     = TR.GetStampReqTring();
+  mRexMeshStampTring = TR.GetTringula()->GetMesh()->GetStampReqTring();
+  bRexSmooth         = TR.bSmoothShading;
+  mRexStamp          = 0;
+
+  mRexTvorRnr.reset(new TringTvor_GL_Rnr(TT));
+  TringTvor_GL_Rnr::Arrays a;
+  try
+  {
+    setup_tvor_rnr(*mRexTvorRnr);
+  }
+  catch (Exc_t&)
+  {
+    return;
+  }
+  if ( ! mRexTvorRnr->MakeArrays(a, false) || a.fCol.empty()) return;
+  if ( ! mRexMesh) mRexMesh.reset(new REveRenderData("TringuRep"));
+  TringTvor_GL_Rnr::FillRexMesh(*mRexMesh, a);
+  mRexStamp = NewMeshStamp();
+}
+
+void TringuRep_GL_Rnr::move_sounds(RnrDriver* rd)
+{
+  TSPupilInfo &PI = * mTringuRep->GetPupilInfo();
+
   // Handle Extendio sound-effects.
   {
     hExt2AlSrc_i i = mExtendioSounds.begin();
@@ -181,26 +265,33 @@ void TringuRep_GL_Rnr::Triangulate(RnrDriver* rd)
            (Int_t) TT.mPatches.size(), (Double_t) TT.mNTrings / TT.mPatches.size(),
            sum / TT.mPatches.size());
   }
-  mTTvorRnr->BeginSetup();
+  setup_tvor_rnr(*mTTvorRnr);
+  mTTvorRnr->BuildBuffers();
+}
+
+void TringuRep_GL_Rnr::setup_tvor_rnr(TringTvor_GL_Rnr& r)
+{
+  TringuRep &TR = * mTringuRep;
+
+  r.BeginSetup();
 
   if (TR.bSmoothShading)
   {
-    mTTvorRnr->SetupStandardSmooth();
-    mTTvorRnr->SetColorArray(TringTvor::M_PerVertex, TR.GetVertexColorArray());
+    r.SetupStandardSmooth();
+    r.SetColorArray(TringTvor::M_PerVertex, TR.GetVertexColorArray());
   }
   else
   {
-    mTTvorRnr->SetupStandardFlat();
-    mTTvorRnr->SetColorArray(TringTvor::M_PerTriangle, TR.GetTriangleColorArray());
+    r.SetupStandardFlat();
+    r.SetColorArray(TringTvor::M_PerTriangle, TR.GetTriangleColorArray());
   }
 
   if (TR.bTringStrips)
   {
-    mTTvorRnr->RequestTriangleStrips();
+    r.RequestTriangleStrips();
   }
 
-  mTTvorRnr->EndSetup();
-  mTTvorRnr->BuildBuffers();
+  r.EndSetup();
 }
 
 void TringuRep_GL_Rnr::Render(RnrDriver* rd)

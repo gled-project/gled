@@ -176,7 +176,8 @@ confirms each cone cull triangle by triangle. Smooth and flat shading draw from
 vertex buffers; `GLED_RNR_VBO=0` turns them off. Check mode confirms the flat
 buffers when they are built and reports GL errors after each render.
 `GLED_RNR_STATS=<n>` prints the
-mean and maximum render time and the culled lenses and parts every n renders.
+mean and maximum render time and the culled lenses and parts every n renders,
+and when ResExtensas were drawn, their draws, binds and uploads per render.
 It calls `glFinish`, so measure with vsync off (`__GL_SYNC_TO_VBLANK=0` on
 NVIDIA). The terrain draws flat by default; `regress/tringula_shading.C`, run
 after it, switches to smooth shading, and with `strips=1` to triangle strips:
@@ -449,6 +450,44 @@ cd $GLEDSYS/demos/GledCore
 GLED_RNR_CHECK=1 gled --noprompt --auto-exit $GLEDSYS/test/regress/rnr_stroke.C
 gled --noprompt --auto-exit "$GLEDSYS/test/regress/rnr_pov_stroke.C(\"/tmp/povs\")"
 gled --noprompt --auto-exit --pupil-only "$GLEDSYS/test/regress/stroke_speed.C(100, 50, 8, 12, 0, true)"
+```
+
+Tringula's terrain (`TringuRep`) and its Extendios hand ResExtensas too. The
+terrain's arrays are its view's, with a colour per vertex, flat or smooth as
+the view says, unlit while a light field is on, the visible patches as index
+ranges; with a selection or triangle strips it is drawn the old way. An
+Extendio's mesh comes from the renderer of its `TriMesh`, which keeps one set
+of arrays for all lenses of the mesh and makes it again when the mesh's
+triangulation stamp moves; with the Tringula's debug boxes on, Extendios are
+drawn the old way, and LandMarks always are. A Crawler's laser cannon is a
+lit box, one mesh for all Crawlers, aimed by the turret's two angles and in
+the Crawler's colour. It is drawn by its body's program: the driver draws a
+mesh without colours by a held program that reads a colour per vertex, with
+the draw's colour as the attribute's value.
+**`rnr_tringula.C`** builds two planets with hills from a fixed
+function, so that every run draws the same, one with patches of 300
+triangles, and compares the two ways scene by scene: flat, smooth, a light
+field, both, meshes changed in place; the patched planet whole and close to
+the camera, where patches are culled by the frustum and by their normal
+cones, with Staticos, Crawlers, Airplanes, Choppers and a smooth Statico with
+a colour per vertex; there smooth, with a light field, with debug boxes and
+with a selection, which fall back, and under a positional lamp close by. At
+most 0.05% of the pixels may differ by more than 2 levels. It also checks
+that smooth shading, the light field and the changed meshes change the
+pictures of the ResExtensa way. Its second argument names the scenes; `flat`
+alone in check mode shows the binds of a row of Staticos sharing a mesh. Its
+third, a directory, gets the last scene written by `PovWriter`, with the
+terrain's and the meshes' colours per vertex, rendered there by `povray` and
+compared with GL's picture.
+**`tringula_speed.C(secs)`**, run after `tringula.C`, switches its scene
+between the old way and ResExtensas in four phases; `GLED_RNR_STATS` must be
+set when gled starts:
+
+```sh
+cd $GLEDSYS/demos/Var1
+GLED_RNR_CHECK=1 gled --noprompt --auto-exit $GLEDSYS/test/regress/rnr_tringula.C
+gled --noprompt --auto-exit "$GLEDSYS/test/regress/rnr_tringula.C(\"/tmp/rt\", \"nearlamp\", \"/tmp/rt\")"
+GLED_RNR_STATS=50 gled --noprompt --auto-exit --pupil-only tringula.C "$GLEDSYS/test/regress/tringula_speed.C(10)"
 ```
 
 **`xr_rig.C`** checks `XrRig`, the placement of a scene in a headset's space,

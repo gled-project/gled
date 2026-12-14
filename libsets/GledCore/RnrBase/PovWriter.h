@@ -19,7 +19,8 @@ namespace gled {
 
 // Writes the ResExtensas of a render as a POV-Ray 3.7 scene, a file per render. Each mesh goes once to an
 // include file in meshes/ beside the scene, named by the MD5 of its entries. A stroke is first made into
-// triangles by MakeStrokeMesh, with twice the steps GL takes.
+// triangles by MakeStrokeMesh, with twice the steps GL takes. A mesh with a colour per vertex is a macro whose
+// faces take their textures from GledTex, which the scene file defines for each object. Lines are left out.
 class PovWriter : public RnrRexReceiver
 {
 public:
@@ -53,10 +54,12 @@ protected:
   };
   struct Object
   {
-    TString fMesh;  // The identifier of the declared mesh.
+    TString fMesh;  // The identifier of the declared mesh, or the call of its macro.
     ZTrans  fGlobal;
     ZColor  fColor;
     TString fWho;
+    bool    bUnlit;
+    bool    bColours; // A colour per vertex.
   };
   struct MeshFile
   {
@@ -64,6 +67,7 @@ protected:
     TString                         fHash;    // Empty for a mesh that cannot be written.
     TString                         fComment;
     bool                            bNormals;
+    bool                            bColours;
     std::shared_ptr<REveRenderData> fStroke;  // A stroke's triangles, made here.
   };
 
@@ -86,8 +90,10 @@ protected:
   const MeshFile& mesh_file(const ResExtensa& rex);
   TString         include_mesh(const MeshFile& m, const REveRenderData& rd, bool flat);
   bool            write_mesh(const TString& path, const TString& id, const MeshFile& m,
-                             const REveRenderData& rd, bool normals);
+                             const REveRenderData& rd, bool normals, bool flat);
   TString         face_texture(const Label& L, Int_t face, const Object& o, TString& notes);
+  // The body of GledTex(C), a face's texture with the colour C, <r, g, b, a>, where face_texture has the object's.
+  TString         colour_texture(const Label& L, Int_t face, const Object& o);
   void            write_lamp(FILE* f, const RnrLamp& l, const Double_t* centre, Label& L);
   void            write_label(FILE* f, Int_t id, Label& L);
   bool            write_scene(const TString& path);

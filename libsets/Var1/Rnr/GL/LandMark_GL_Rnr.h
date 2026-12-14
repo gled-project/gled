@@ -29,6 +29,8 @@ public:
   //virtual void Draw(RnrDriver* rd);
   virtual void Render(RnrDriver* rd);
   virtual void PostDraw(RnrDriver* rd);
+  // Drawn the old way, blended and with its line.
+  virtual bool Fabricate(RnrDriver* rd) { return false; }
 
 }; // endclass LandMark_GL_Rnr
 

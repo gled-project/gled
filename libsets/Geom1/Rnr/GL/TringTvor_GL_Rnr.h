@@ -7,11 +7,13 @@
 
 #include <Stones/TringTvor.h>
 
+#include <array>
 #include <vector>
 
 namespace gled {
 
 class RnrDriver;
+class REveRenderData;
 
 class TringTvor_GL_Rnr
 {
@@ -37,6 +39,7 @@ protected:
 
   std::vector<Int_t>        mCounts;
   std::vector<const void*>  mOffsets;
+  std::vector<std::array<Int_t, 4>> mRuns;
 
   enum Buffer_e { B_Pos, B_Nrm, B_Col, B_Tex, B_Idx, B_N };
   UInt_t       mBufs[B_N];
@@ -71,6 +74,19 @@ public:
 
   void EndSetup();
 
+  // The arrays BuildBuffers uploads, made without GL.
+  struct Arrays
+  {
+    std::vector<Float_t> fPos, fNrm, fTex;
+    std::vector<UChar_t> fCol;
+    std::vector<Int_t>   fIdx;
+  };
+  // False for strips and mixed mode. Flat: each triangle's last vertex, one of its own, carries its normal and
+  // colour. With last_corner that is the triangle's last corner, copied where another triangle has it, as
+  // GL_FLAT lights the immediate draws; otherwise a corner not yet taken is turned last, as BuildBuffers does.
+  bool MakeArrays(Arrays& a, bool last_corner) const;
+  bool IsFlat() const { return mRenderMode == RM_Flat; }
+
   // Uploads the arrays into vertex buffers; not for strips or mixed mode.
   void BuildBuffers();
 
@@ -84,6 +100,10 @@ public:
 
   // Patches in the frustum and, while GL culls back faces, not facing away.
   void SelectVisiblePatches(RnrDriver* rd, std::vector<Int_t>& vis, const TString& what);
+  // The same without GL, the cone test when cone is true; returns the patches culled, which it does not count.
+  Int_t SelectPatches(RnrDriver* rd, std::vector<Int_t>& vis, const TString& what, bool cone);
+  // Adjacent patches of vis joined: first triangle, triangles, first strip, strips.
+  void PatchRuns(const std::vector<Int_t>& vis, std::vector<std::array<Int_t, 4>>& runs, bool strips) const;
   void RenderPatches(const std::vector<Int_t>& vis);
   void EndRender();
 
@@ -91,6 +111,11 @@ public:
 
   static void Render(TringTvor* ttvor);
   static void Render(TringTvor* ttvor, Bool_t smoothp, Bool_t colp=true, Bool_t texp=true);
+
+  // The arrays of Render(ttvor), by the TringTvor's own modes; false when it draws none of them. Reads no GL.
+  static bool MakeStandardArrays(TringTvor& ttvor, Arrays& a, bool& flat);
+  // Entries pos, nrm, col when a has colours, and idx of triangles, in rd, made or refilled.
+  static void FillRexMesh(REveRenderData& rd, const Arrays& a);
 
   static void RenderCEBBox(const Float_t* x, Float_t f=1.0f, Bool_t pushpop=true);
 

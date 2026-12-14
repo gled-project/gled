@@ -7,6 +7,10 @@
 
 #include <Glasses/TringuRep.h>
 #include <Rnr/GL/ZNode_GL_Rnr.h>
+#include <RnrBase/REveRenderData.h>
+
+#include <array>
+#include <memory>
 
 namespace gled {
 
@@ -41,6 +45,22 @@ protected:
   UInt_t            mPatchStamp;
   std::vector<Int_t> mVisPatches;
 
+  // The terrain as a ResExtensa: arrays with the view's colours, and what they were made of.
+  std::unique_ptr<REveRenderData>   mRexMesh;
+  std::unique_ptr<TringTvor_GL_Rnr> mRexTvorRnr; // Set up as for the old draw; selects the patches.
+  TringTvor                        *mRexTvor;
+  Int_t                             mRexNVerts, mRexNTrings;
+  UInt_t                            mRexPatchStamp;
+  TimeStamp_t                       mRexStampTring, mRexMeshStampTring;
+  TimeStamp_t                       mRexStamp;   // ResExtensa::fMeshStamp; 0 when none could be made.
+  bool                              bRexSmooth;
+  std::vector<std::array<Int_t, 4>> mRexRuns;
+  std::vector<UInt_t>               mRexRanges;
+
+  void setup_tvor_rnr(TringTvor_GL_Rnr& r);
+  void make_rex_mesh(TringTvor* tt);
+  void move_sounds(RnrDriver* rd);
+
   typedef std::unordered_multimap<Extendio*, AlSource*> hExt2AlSrc_t;
   typedef hExt2AlSrc_t::iterator                        hExt2AlSrc_i;
   typedef std::pair<hExt2AlSrc_i, hExt2AlSrc_i>         hExt2AlSrc_ip;
@@ -61,6 +81,8 @@ public:
   //virtual void PreDraw(RnrDriver* rd);
   virtual void Draw(RnrDriver* rd);
   //virtual void PostDraw(RnrDriver* rd);
+  // The terrain, its visible patches as index ranges; then the sound sources. False with a selection or strips.
+  virtual bool Fabricate(RnrDriver* rd);
 
   virtual void Triangulate(RnrDriver* rd);
   virtual void Render(RnrDriver* rd);

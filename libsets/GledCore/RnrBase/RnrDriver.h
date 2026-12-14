@@ -300,6 +300,9 @@ public:
 
   void SetEyePos(const Double_t* eye) { for (int i = 0; i < 4; ++i) mEyePos[i] = eye[i]; }
   void GetLocalEyePos(Double_t* eye);
+  // True when faces that turn clockwise on the screen are not drawn: back faces culled, front faces
+  // counter-clockwise. False when the backend cannot say.
+  virtual bool BackFacesCulled() { return false; }
 
   virtual void BeginRender();
   virtual void EndRender();
