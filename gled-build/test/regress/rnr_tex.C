@@ -1028,9 +1028,11 @@ void rnr_tex(const char* keep_dir = 0, const char* only = 0, const char* pov_dir
   }
 
   // For POV-Ray: boards by REPLACE, MODULATE lit, DECAL of RGB and of RGBA, an untextured board, and a terrain by
-  // MODULATE; lit on one side, nothing culled, as PovWriter makes culled faces an invisible interior.
+  // MODULATE; lit on one side, nothing culled, as PovWriter makes culled faces an invisible interior. Both faces are
+  // filled: the driver refuses a board whose back faces are drawn as lines.
   ZGlLightModel *uncull = tx_lens<ZGlLightModel>("Uncull");
   uncull->SetFaceCullOp(ZRnrModBase::O_Off);
+  uncull->SetShadeModelOp(ZRnrModBase::O_On);
   ZNode *pov = tx_group("Pov", 2600);
   pov->SetRnrMod(uncull);
   ZImage *pov_rgba  = tx_image("Pov RGBA", 0, GL_RGBA8, GL_DECAL, 32);

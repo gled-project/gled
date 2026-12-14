@@ -521,7 +521,10 @@ volume. When the label draws both faces as lines, none culled, unlit or lit
 one-sided and smooth (`RnrDriver::FacesAsLines`), it hands instead the edges
 of its polygons as lines, those the mesh's edge flags mark. The driver
 refuses a face in line or point mode only for draws of faces, so lines are
-drawn under any polygon mode. A node below alpha 1 blends as its label
+drawn under any polygon mode. Filled front faces are taken to hide the back
+faces, as they do on a closed mesh; a draw of an open surface
+(`ResExtensa::bOpen`), such as a `Board`, is refused whenever its label
+draws back faces unfilled and does not cull them. A node below alpha 1 blends as its label
 says, as every glass does: under a sorted `ZGlBlending` it is drawn in the
 blended pass, in both ways, and without blending in its label it is drawn
 opaque. Lines lit two-sided or flat, faces in line mode partly culled or

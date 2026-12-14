@@ -145,6 +145,7 @@ bool Board_GL_Rnr::Fabricate(RnrDriver* rd)
   ResExtensa rex(&mRexMesh->fMesh, ResExtensa::K_LitTriangles, this);
   rex.fMeshStamp = mRexMesh->fStamp;
   rex.fColor     = B.mColor;
+  rex.bOpen      = true;
   if (B.mTexture.is_set()) rex.fTex[ResExtensa::TR_Color] = ZImage_GL_Rnr::TextureOf(rd, B.mTexture.get());
   return rd->DrawResExtensa(rex);
 }

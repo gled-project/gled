@@ -62,6 +62,7 @@ struct ResExtensa
   Kind_e                fKind;
   Shade_e               fShade;
   bool                  bUnlit;    // Coloured as GL colours with lighting off.
+  bool                  bOpen;     // A surface whose back faces can be seen: its front faces do not hide them.
   Place_e               fPlace;
   Int_t                 fAlong, fAround; // A stroke's steps per segment; each backend makes the patch they describe.
   const UInt_t         *fRanges;   // fNRanges pairs of first index and index count, the parts drawn; 0 for all.
@@ -82,7 +83,7 @@ struct ResExtensa
   Int_t                 fLabel;
 
   ResExtensa(const REveRenderData* mesh, Kind_e kind, A_Rnr* rnr, void* ud = 0) :
-    fMesh(mesh), fMeshStamp(0), fKind(kind), fShade(S_Label), bUnlit(false), fPlace(P_Lens), fAlong(0), fAround(0),
+    fMesh(mesh), fMeshStamp(0), fKind(kind), fShade(S_Label), bUnlit(false), bOpen(false), fPlace(P_Lens), fAlong(0), fAround(0),
     fRanges(0), fNRanges(0), fLineWidth(0), fPointSize(0), fTex{}, fUVScale{1, 1}, fUVOffset{0, 0}, fRnr(rnr),
     fUserData(ud), fLabel(-1) {}
 };

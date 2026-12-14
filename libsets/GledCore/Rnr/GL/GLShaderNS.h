@@ -75,7 +75,7 @@ namespace GLShaderNS
 
     // A triangle mesh shows its diagonals in line mode and draws its points in another order in point
     // mode. Filled front faces of a closed mesh hide its back faces but for a few pixels at the outline.
-    bool UnfilledFacesShow() const;
+    bool UnfilledFacesShow(bool open = false) const;
   };
   void GetPipelineState(const ZGlBlending& b, const ZGlLightModel& l, PipelineState& p);
 

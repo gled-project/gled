@@ -1677,7 +1677,7 @@ GLRnrDriver::RexLabel& GLRnrDriver::rex_label(Int_t label)
   st.fTracked[0] = st.fTracked[1] = 0;
   if (mat) TrackedColours(mat, st.fTracked);
   L.fRefusal  = -1;
-  L.bUnfilled = false;
+  L.bUnfilled = L.bUnfilledOpen = false;
   L.bOpaque   = false;
   if ( ! bl || ! lm || ! mat)
   {
@@ -1689,7 +1689,8 @@ GLRnrDriver::RexLabel& GLRnrDriver::rex_label(Int_t label)
   PipelineState ps;
   GetPipelineState(blend, limo, ps);
   // Polygon mode acts on faces only: DrawResExtensa refuses draws of faces.
-  L.bUnfilled = ps.UnfilledFacesShow();
+  L.bUnfilled     = ps.UnfilledFacesShow();
+  L.bUnfilledOpen = ps.UnfilledFacesShow(true);
   if (blend.GetFogOp() == ZRnrModBase::O_On)      L.fRefusal = RR_Fog;
   // Only GL holds a frozen colour, and the draws of another label can change it.
   else if (HasFrozenColour(mat))                  L.fRefusal = RR_FrozenColour;
@@ -2001,7 +2002,8 @@ int GLRnrDriver::check_part(ResExtensa& rex, const RexLabel& L, GLRexPart& p)
   if (p.bStroke && (rex.fAlong < 1 || rex.fAround < 1)) return RR_NoSteps;
   // A sky fills its faces itself.
   const bool sky = rex.fPlace == ResExtensa::P_Sky;
-  if (L.bUnfilled && ! sky && (p.bStroke || draws_faces(*rex.fMesh))) return RR_PolygonMode;
+  if ((rex.bOpen ? L.bUnfilledOpen : L.bUnfilled) && ! sky && (p.bStroke || draws_faces(*rex.fMesh)))
+    return RR_PolygonMode;
   // A colour per vertex takes the place of the draw's colour. The mesh held was looked at when it was bound.
   p.bColours = ! p.bStroke && (bRexHeld && rex.fMesh == mHeldMesh && rex.fMeshStamp == mHeldMeshStamp ?
                                bHeldColours : rex.fMesh->Find("col") != 0);

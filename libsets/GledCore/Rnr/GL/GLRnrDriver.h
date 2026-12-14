@@ -206,6 +206,7 @@ protected:
     UInt_t        fUploaded = 0; // mRnrCount when its blocks were uploaded.
     Int_t         fRefusal  = -1;
     bool          bUnfilled = false; // Faces in line or point mode can show: draws of faces are refused.
+    bool          bUnfilledOpen = false; // So too, for the faces of an open surface.
     bool          bFlat     = false;
     // Blending off, the depth test less or less-equal, depth writes on: the order of draws decides only where
     // faces lie on each other, so its ResExtensas join rows.

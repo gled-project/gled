@@ -562,11 +562,12 @@ void GLShaderNS::ReadLamps(std::vector<RnrLamp>& lamps, const ZTrans* view, UInt
 
 const char* const GLShaderNS::FallbackNames[F_N] = { "polygon-mode", "clip-plane", "texture", "program", "fog" };
 
-bool GLShaderNS::PipelineState::UnfilledFacesShow() const
+bool GLShaderNS::PipelineState::UnfilledFacesShow(bool open) const
 {
   const bool front  = ! fCull || fCullMode == GL_BACK;
   const bool back   = ! fCull || fCullMode == GL_FRONT;
-  const bool hidden = front && fDepthTest && fDepthWrite && (fDepthFunc == GL_LESS || fDepthFunc == GL_LEQUAL);
+  const bool hidden = ! open && front && fDepthTest && fDepthWrite &&
+                      (fDepthFunc == GL_LESS || fDepthFunc == GL_LEQUAL);
   return (front && fFrontMode != GL_FILL) || (back && ! hidden && fBackMode != GL_FILL);
 }
 
