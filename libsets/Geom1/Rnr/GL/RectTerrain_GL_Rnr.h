@@ -12,8 +12,8 @@ class RectTerrain_GL_Rnr : public ZNode_GL_Rnr
 protected:
   RectTerrain*          mTerrain;
 
-  void MkBox(Int_t i, Int_t j);
-  void MkVN(Int_t i, Int_t j);
+  void MkBox(RnrDriver* rd, Int_t i, Int_t j);
+  void MkVN(RnrDriver* rd, Int_t i, Int_t j);
   void MkCol(Float_t z);
 
   void check(double,double,GLdouble*,GLdouble*,GLint*);

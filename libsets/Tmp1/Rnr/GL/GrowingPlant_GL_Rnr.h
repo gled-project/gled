@@ -27,8 +27,8 @@ protected:
   bool              mIAsForward;
   
   virtual void ProcessExpression(RnrDriver* rd);
-  virtual void DrawStep(Turtle& turtle, GrowingPlant::Segment& p);
-  virtual void DrawSymbol(Turtle& turtle, GrowingPlant::Segment& p) ;
+  virtual void DrawStep(RnrDriver* rd, Turtle& turtle, GrowingPlant::Segment& p);
+  virtual void DrawSymbol(RnrDriver* rd, Turtle& turtle, GrowingPlant::Segment& p) ;
   
   virtual void ComputeBBox() {}  
 public:

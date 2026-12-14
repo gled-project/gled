@@ -1,0 +1,4 @@
+# Render rules of GledGTS for the GL backend.
+
+# The mod classes each renderer reads.
+GTSurf.uses = ZGlColorFader

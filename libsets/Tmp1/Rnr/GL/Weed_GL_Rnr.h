@@ -27,12 +27,12 @@ protected:
   
   void _init();  
   
-  void ProcessExpression() const;
+  void ProcessExpression(RnrDriver* rd) const;
   
   virtual void SetStepSize();
-  virtual void DrawStep(Turtle& t) const;
-  virtual void DrawLeaf(Turtle& t) const;
-  virtual void DrawFlower(Turtle& t) const;
+  virtual void DrawStep(RnrDriver* rd, Turtle& t) const;
+  virtual void DrawLeaf(RnrDriver* rd, Turtle& t) const;
+  virtual void DrawFlower(RnrDriver* rd, Turtle& t) const;
   virtual void DecreaseWidth(Turtle& t) const;
     
   Weed*        mWeed;

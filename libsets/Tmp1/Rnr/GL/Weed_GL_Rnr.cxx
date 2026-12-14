@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
 #include "Weed_GL_Rnr.h"
+#include <Rnr/GL/GLRnrDriver.h>
 #include <GL/glew.h>
 #include "TMath.h"
 #include "TVector3.h"
@@ -28,10 +29,10 @@ Weed_GL_Rnr::~Weed_GL_Rnr()
 
 void Weed_GL_Rnr::Render(RnrDriver* rd) 
 {
-  glColor4fv(mWeed->mLineColor.array());
+  rd->GL()->Color(mWeed->mLineColor);
   SetStepSize();
   glBegin(GL_LINES);
-  ProcessExpression();
+  ProcessExpression(rd);
   glEnd();
 }
 
@@ -41,7 +42,7 @@ void Weed_GL_Rnr::Triangulate(RnrDriver* rd)
 }
 
 //-------------------------------------------------------------------------------
-void Weed_GL_Rnr::ProcessExpression() const
+void Weed_GL_Rnr::ProcessExpression(RnrDriver* rd) const
 {
   std::stack<Turtle> stack;  Turtle init;
   Turtle& turtle = init;  
@@ -91,13 +92,13 @@ void Weed_GL_Rnr::ProcessExpression() const
         turtle.trans.Move3LF(mStepSize, 0, 0);
         break;  
       case 'F':
-        DrawStep(turtle);
+        DrawStep(rd, turtle);
         break;
       case 'L':
-        DrawLeaf(turtle);
+        DrawLeaf(rd, turtle);
         break;
       case 'O':
-        DrawFlower(turtle);
+        DrawFlower(rd, turtle);
         break;        
       case '@':
         DecreaseWidth(turtle);
@@ -121,7 +122,7 @@ void Weed_GL_Rnr::SetStepSize()
 }  
 
 //-------------------------------------------------------------------------------
-void Weed_GL_Rnr::DrawStep(Turtle& turtle) const
+void Weed_GL_Rnr::DrawStep(RnrDriver* rd, Turtle& turtle) const
 {
   double x, y, z;
   turtle.trans.GetPos(x, y, z);
@@ -133,12 +134,12 @@ void Weed_GL_Rnr::DrawStep(Turtle& turtle) const
 }
 
 //-------------------------------------------------------------------------------
-void Weed_GL_Rnr::DrawLeaf(Turtle& turtle) const
+void Weed_GL_Rnr::DrawLeaf(RnrDriver* rd, Turtle& turtle) const
 {
 }
 
 //-------------------------------------------------------------------------------
-void Weed_GL_Rnr::DrawFlower(Turtle& turtle) const
+void Weed_GL_Rnr::DrawFlower(RnrDriver* rd, Turtle& turtle) const
 {
 }
 

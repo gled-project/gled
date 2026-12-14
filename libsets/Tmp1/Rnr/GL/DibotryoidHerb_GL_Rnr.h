@@ -18,8 +18,8 @@ private:
 protected:
   DibotryoidHerb*       mDibotryoidHerb;
   
-  virtual void DrawSymbol(Turtle& turtle, GrowingPlant::Segment& p);
-  virtual void DrawStep(Turtle& turtle, GrowingPlant::Segment& p);
+  virtual void DrawSymbol(RnrDriver* rd, Turtle& turtle, GrowingPlant::Segment& p);
+  virtual void DrawStep(RnrDriver* rd, Turtle& turtle, GrowingPlant::Segment& p);
   
 public:
   DibotryoidHerb_GL_Rnr(DibotryoidHerb* idol);

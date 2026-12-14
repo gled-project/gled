@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
 #include "Spheror_GL_Rnr.h"
+#include <Rnr/GL/GLRnrDriver.h>
 #include <Rnr/GL/SphereTrings.h>
 #include <GL/glew.h>
 
@@ -18,11 +19,11 @@ void Spheror_GL_Rnr::Draw(RnrDriver* rd)
   TVectorF* v = mSpheror->GimmeXYZ(mSpheror->mState);
   glPushMatrix(); // Scaling!
   glScalef(mSpheror->mScale, mSpheror->mScale, mSpheror->mScale);
-  glColor4fv(mSpheror->mColor());
+  rd->GL()->Color(mSpheror->mColor);
   if(mSpheror->bBeautyP) {
     glEnable(GL_NORMALIZE);
   } else{
-    glPointSize(mSpheror->mSize);
+    rd->GL()->PointSize(mSpheror->mSize);
     glBegin(GL_POINTS);
   }
   Int_t i=0;

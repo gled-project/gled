@@ -20,6 +20,7 @@ protected:
   TimeStamp_t  mStampTring;
   GLuint       mDispList;
   bool         bRebuildDL;
+  Float_t      mDLFader[6]; // The colour fader's factors at the list's compile: colour, point size, line width.
 
   bool         bUsesSubPicking;
   bool         bSuppressNameLabel;

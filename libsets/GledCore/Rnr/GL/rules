@@ -15,6 +15,7 @@ Text.Font        = wrap-self
 ZNode.uses        = ZRlNodeMarkup ZRlFont
 Box.uses          = ZGlColorFader
 Cylinder.uses     = ZGlColorFader
+Lamp.uses         = ZGlColorFader
 ScreenText.uses   = ZRlFont
 Sphere.uses       = ZGlColorFader
 Text.uses         = ZRlFont ZGlColorFader

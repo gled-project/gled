@@ -5,6 +5,7 @@
 #include "SEvTaskState_GL_Rnr.h"
 #include <Stones/ZColor.h>
 #include <Rnr/GL/SphereTrings.h>
+#include <Rnr/GL/GLRnrDriver.h>
 
 #include <GL/glew.h>
 
@@ -22,7 +23,7 @@ namespace {
 
 /**************************************************************************/
 
-void SEvTaskState_GL_Rnr::RenderHisto(const SEvTaskState& ts, ZColor* cols)
+void SEvTaskState_GL_Rnr::RenderHisto(RnrDriver* rd, const SEvTaskState& ts, ZColor* cols)
 {
   if(cols == 0) cols = def_cols;
 
@@ -34,7 +35,7 @@ void SEvTaskState_GL_Rnr::RenderHisto(const SEvTaskState& ts, ZColor* cols)
   glPushMatrix();
   glTranslatef(0.5, 0.5, 0);
 
-  glColor4fv(cols[0]());
+  rd->GL()->Color(cols[0]);
   glPushMatrix();
   glScalef(ak, ak, ak);
   glTranslatef(0, 0, ah);
@@ -43,7 +44,7 @@ void SEvTaskState_GL_Rnr::RenderHisto(const SEvTaskState& ts, ZColor* cols)
 
   glTranslatef(1, 0, 0);
 
-  glColor4fv(cols[1]());
+  rd->GL()->Color(cols[1]);
   glPushMatrix();
   glScalef(ak, ak, ak * ts.mNOK / nall);
   glTranslatef(0, 0, ah);
@@ -52,7 +53,7 @@ void SEvTaskState_GL_Rnr::RenderHisto(const SEvTaskState& ts, ZColor* cols)
 
   glTranslatef(1, 0, 0);
 
-  glColor4fv(cols[2]());
+  rd->GL()->Color(cols[2]);
   glPushMatrix();
   glScalef(ak, ak, ak * ts.mNFail / nall);
   glTranslatef(0, 0, ah);
@@ -61,7 +62,7 @@ void SEvTaskState_GL_Rnr::RenderHisto(const SEvTaskState& ts, ZColor* cols)
 
   glTranslatef(1, 0, 0);
 
-  glColor4fv(cols[3]());
+  rd->GL()->Color(cols[3]);
   glPushMatrix();
   glScalef(ak, ak, ak * ts.mNProc / nall);
   glTranslatef(0, 0, ah);
@@ -71,7 +72,7 @@ void SEvTaskState_GL_Rnr::RenderHisto(const SEvTaskState& ts, ZColor* cols)
   glPopMatrix();
 }
 
-void SEvTaskState_GL_Rnr::RenderBar(const SEvTaskState& ts, ZColor* cols)
+void SEvTaskState_GL_Rnr::RenderBar(RnrDriver* rd, const SEvTaskState& ts, ZColor* cols)
 {
   if(cols == 0) cols = def_cols;
 
@@ -84,7 +85,7 @@ void SEvTaskState_GL_Rnr::RenderBar(const SEvTaskState& ts, ZColor* cols)
 
   // If NAll==0, render outline & RETURN.
   if(ts.mNAll == 0) {
-    glColor4fv(cols[0]());
+    rd->GL()->Color(cols[0]);
     glBegin(GL_LINE_LOOP);
     glVertex2i(0,0); glVertex2i(1,0); glVertex2i(1,1); glVertex2i(0,1);
     glEnd();
@@ -97,7 +98,7 @@ void SEvTaskState_GL_Rnr::RenderBar(const SEvTaskState& ts, ZColor* cols)
   // Failed
   if(ts.mNFail > 0) {
     yc = ts.mNFail / nall;
-    glColor4fv(cols[2]());
+    rd->GL()->Color(cols[2]);
     glPushMatrix();
     glScalef(ak, ak, ak * yc);
     glTranslatef(0, 0, ah);
@@ -109,7 +110,7 @@ void SEvTaskState_GL_Rnr::RenderBar(const SEvTaskState& ts, ZColor* cols)
   // OK
   if(ts.mNOK > 0) {
     yc = ts.mNOK / nall;
-    glColor4fv(cols[1]());
+    rd->GL()->Color(cols[1]);
     glPushMatrix();
     glScalef(ak, ak, ak * yc);
     glTranslatef(0, 0, ah);
@@ -121,7 +122,7 @@ void SEvTaskState_GL_Rnr::RenderBar(const SEvTaskState& ts, ZColor* cols)
   // Processing
   if(ts.mNProc > 0) {
     yc = ts.mNProc / nall;
-    glColor4fv(cols[3]());
+    rd->GL()->Color(cols[3]);
     glPushMatrix();
     glScalef(ak, ak, ak * yc);
     glTranslatef(0, 0, ah);
@@ -133,7 +134,7 @@ void SEvTaskState_GL_Rnr::RenderBar(const SEvTaskState& ts, ZColor* cols)
   // The remaining
   if(ts.GetNLeft() > 0) {
     yc = 1 - y;
-    glColor4fv(cols[0]());
+    rd->GL()->Color(cols[0]);
     glPushMatrix();
     glScalef(ak, ak, ak * yc);
     glTranslatef(0, 0, ah);

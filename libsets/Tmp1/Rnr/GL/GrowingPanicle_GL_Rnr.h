@@ -17,11 +17,11 @@ private:
 
 protected:
   GrowingPanicle*       mGrowingPanicle;
-  virtual void DrawSymbol(Turtle& turtle, GrowingPlant::Segment& p);
-  virtual void DrawStep(Turtle& turtle, GrowingPlant::Segment& p);
+  virtual void DrawSymbol(RnrDriver* rd, Turtle& turtle, GrowingPlant::Segment& p);
+  virtual void DrawStep(RnrDriver* rd, Turtle& turtle, GrowingPlant::Segment& p);
   
   
-  virtual void DrawSignal(float);
+  virtual void DrawSignal(RnrDriver* rd, float);
   
 public:
   GrowingPanicle_GL_Rnr(GrowingPanicle* idol);

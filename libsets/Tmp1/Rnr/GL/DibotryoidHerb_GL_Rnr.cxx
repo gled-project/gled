@@ -4,6 +4,7 @@
 
 #include "TVector3.h"
 #include "DibotryoidHerb_GL_Rnr.h"
+#include <Rnr/GL/GLRnrDriver.h>
 #include <GL/glew.h>
 
 using namespace gled;
@@ -40,21 +41,21 @@ void DibotryoidHerb_GL_Rnr::Render(RnrDriver* rd) {}
 */
 
 //-------------------------------------------------------------------------------
-void DibotryoidHerb_GL_Rnr::DrawStep(Turtle& turtle, GrowingPlant::Segment& p) 
+void DibotryoidHerb_GL_Rnr::DrawStep(RnrDriver* rd, Turtle& turtle, GrowingPlant::Segment& p) 
 { 
-  glColor4fv(mDibotryoidHerb->GetLineColor().array());
+  rd->GL()->Color(mDibotryoidHerb->GetLineColor());
   
   ZPoint pos0 = turtle.mTrans.GetPos();
   ZPoint dir  = turtle.mTrans.GetBaseVec(1);
   ZPoint pos1 = pos0 + dir;
   
-  glLineWidth(kLineWidth);
+  rd->GL()->LineWidth(kLineWidth);
   glBegin(GL_LINES);
   glVertex3dv(&pos0[0]);   
   glVertex3dv(&pos1[0]);
   glEnd();
   
-  glLineWidth(kLineWidthB);
+  rd->GL()->LineWidth(kLineWidthB);
   glBegin(GL_LINES);
   glVertex3dv(&pos0[0]);
   
@@ -69,7 +70,7 @@ void DibotryoidHerb_GL_Rnr::DrawStep(Turtle& turtle, GrowingPlant::Segment& p)
   turtle.mTrans.Move3LF(1, 0, 0);
 }
 
-void DibotryoidHerb_GL_Rnr::DrawSymbol(Turtle& turtle, GrowingPlant::Segment& p) 
+void DibotryoidHerb_GL_Rnr::DrawSymbol(RnrDriver* rd, Turtle& turtle, GrowingPlant::Segment& p) 
 {
   // Debug   
   glPushMatrix( );
@@ -120,7 +121,7 @@ void DibotryoidHerb_GL_Rnr::DrawSymbol(Turtle& turtle, GrowingPlant::Segment& p)
   //  glColor3f(1, 0, 0);
     glRotatef(90, 1, 1, 0);
 
-    glColor4fv(mDibotryoidHerb->GetLColor().array());
+    rd->GL()->Color(mDibotryoidHerb->GetLColor());
     float x = 0.21;
     gluCylinder(mQuadric, 0 , x*0.2, x, 8, 4);
     // printf("Draw L \n");
@@ -131,23 +132,23 @@ void DibotryoidHerb_GL_Rnr::DrawSymbol(Turtle& turtle, GrowingPlant::Segment& p)
     float s = 0;
     if (p.mType == 'a') 
     {      
-      glColor4fv(mDibotryoidHerb->GetAColor().array());
+      rd->GL()->Color(mDibotryoidHerb->GetAColor());
       s = p.mParam1*1.f/mDibotryoidHerb->mPlastocronMainAxis;
     }
     else
     {
-      glColor4fv(mDibotryoidHerb->GetBColor().array());
+      rd->GL()->Color(mDibotryoidHerb->GetBColor());
       s = p.mParam1*1.f/mDibotryoidHerb->mPlastocronLateralAxis;
     }
     
     
-    glLineWidth(kLineWidth);    
+    rd->GL()->LineWidth(kLineWidth);
     glBegin(GL_LINES);
     glVertex3f(0, 0, 0);
     glVertex3f(1, 0, 0);
     glEnd();
     
-    glLineWidth(kLineWidthB);    
+    rd->GL()->LineWidth(kLineWidthB);
     glBegin(GL_LINES);
     glVertex3f(0, 0, 0);
     glVertex3f(s, 0, 0);

@@ -5,9 +5,22 @@
 #include "ZGlass_GL_Rnr.h"
 #include <Rnr/GL/GLRnrDriver.h>
 #include <Rnr/GL/SphereTrings.h>
+#include <Glasses/ZGlColorFader.h>
 #include <Ephra/Saturn.h>
 
+#include <algorithm>
+
 using namespace gled;
+
+namespace
+{
+  void fader_factors(const ZGlColorFader& f, Float_t* x)
+  {
+    for (int i = 0; i < 4; ++i) x[i] = f.RefColorFac()[i];
+    x[4] = f.GetPointSizeFac();
+    x[5] = f.GetLineWidthFac();
+  }
+}
 
 
 
@@ -18,6 +31,7 @@ ZGlass_GL_Rnr::ZGlass_GL_Rnr(ZGlass* d) : A_Rnr(), mGlass(d)
   mStampTring = 0;
   mDispList   = glGenLists(1);
   bRebuildDL         = true;
+  std::fill(mDLFader, mDLFader + 6, 1.0f);
 
   bUsesSubPicking    = false;
   bSuppressNameLabel = false;
@@ -86,8 +100,13 @@ void ZGlass_GL_Rnr::Draw(RnrDriver* rd)
     if (bUsesSubPicking && glrd->PickingP())
     {
       Render(rd);
+      return;
     }
-    else if (bRebuildDL)
+    // A list holds what the colour fader in scope scaled at its compile; another fader needs another list.
+    Float_t fader[6];
+    fader_factors(glrd->PeekColorFader(), fader);
+    if ( ! std::equal(fader, fader + 6, mDLFader)) bRebuildDL = true;
+    if (bRebuildDL)
     {
       if (glrd->GetInDLRebuild())
       {
@@ -103,6 +122,7 @@ void ZGlass_GL_Rnr::Draw(RnrDriver* rd)
         glEndList();
         glrd->SetInDLRebuild(false);
         bRebuildDL = false;
+        std::copy(fader, fader + 6, mDLFader);
         glCallList(mDispList);
       }
     }

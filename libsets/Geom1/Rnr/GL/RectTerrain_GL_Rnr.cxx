@@ -1,6 +1,7 @@
 // $#Header$
 #include "RectTerrain_GL_Rnr.h"
 #include "TringTvor_GL_Rnr.h"
+#include <Rnr/GL/GLRnrDriver.h>
 
 using namespace gled;
 
@@ -81,11 +82,11 @@ void RectTerrain_GL_Rnr::Render(RnrDriver* rd)
 
   case RectTerrain::RM_Histo: {
     setup_coltex_vars();
-    glColor4fv(T.mMinCol());
+    rd->GL()->Color(T.mMinCol);
     glBegin(GL_QUADS);
     for(Int_t i=mMinX; i<=mMaxX; ++i) {
       for(Int_t j=mMinY; j<=mMaxY; ++j) {
-        MkBox(i, j);
+        MkBox(rd, i, j);
       }
     }
     glEnd();
@@ -95,11 +96,11 @@ void RectTerrain_GL_Rnr::Render(RnrDriver* rd)
   case RectTerrain::RM_SmoothSquare: {
     setup_coltex_vars();
     glEnable(GL_NORMALIZE);
-    glColor4fv(mTerrain->mMinCol());
+    rd->GL()->Color(mTerrain->mMinCol);
     for(Int_t i=mMinX; i<mMaxX; ++i) {
       glBegin(GL_QUAD_STRIP);
       for(Int_t j=mMinY; j<=mMaxY; ++j) {
-        MkVN(i, j); MkVN(i+1, j);
+        MkVN(rd, i, j); MkVN(rd, i+1, j);
       }
       glEnd();
     }
@@ -112,7 +113,7 @@ void RectTerrain_GL_Rnr::Render(RnrDriver* rd)
   {
     if (T.mTTvorStamp < T.mStampReqTring)
       T.MakeTringTvor();
-    glColor4fv(T.mMinCol());
+    rd->GL()->Color(T.mMinCol);
     TringTvor_GL_Rnr::Render(T.pTTvor, T.mRnrMode == RectTerrain::RM_SmoothTring);
     break;
   }
@@ -122,7 +123,7 @@ void RectTerrain_GL_Rnr::Render(RnrDriver* rd)
 
 /**************************************************************************/
 
-void RectTerrain_GL_Rnr::MkBox(Int_t i, Int_t j)
+void RectTerrain_GL_Rnr::MkBox(RnrDriver* rd, Int_t i, Int_t j)
 {
   RectTerrain& T = *mTerrain;
 
@@ -130,7 +131,7 @@ void RectTerrain_GL_Rnr::MkBox(Int_t i, Int_t j)
 
   glNormal3f(0, 0, 1);
   if(bColP)
-    glColor4fv(T.make_color(z)());
+    rd->GL()->Color(T.make_color(z));
 
   if(bTexP) {
     Float_t tx = mTexFx*(i-mMinX), ty = mTexFy*(j-mMinY);
@@ -146,7 +147,7 @@ void RectTerrain_GL_Rnr::MkBox(Int_t i, Int_t j)
   }
 }
 
-void RectTerrain_GL_Rnr::MkVN(Int_t i, Int_t j)
+void RectTerrain_GL_Rnr::MkVN(RnrDriver* rd, Int_t i, Int_t j)
 {
   RectTerrain& T = *mTerrain;
 
@@ -161,7 +162,7 @@ void RectTerrain_GL_Rnr::MkVN(Int_t i, Int_t j)
   Float_t ny[] = { 0, (jh-jl)*T.mDy, T.mP(i,jh) - T.mP(i,jl) };
 
   glNormal3f(-ny[1]*nx[2], -nx[0]*ny[2], nx[0]*ny[1]);
-  if(bColP) glColor4fv(T.make_color(z)());
+  if(bColP) rd->GL()->Color(T.make_color(z));
   if(bTexP) glTexCoord2f(mTexFx*(i-mMinX), mTexFy*(j-mMinY));
   glVertex3f(x, y, z);
 }

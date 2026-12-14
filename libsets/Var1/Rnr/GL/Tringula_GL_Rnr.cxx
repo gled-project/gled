@@ -6,6 +6,7 @@
 
 #include <Glasses/TriMesh.h>
 #include <Rnr/GL/TringTvor_GL_Rnr.h>
+#include <Rnr/GL/GLRnrDriver.h>
 
 #include <Opcode/Opcode.h>
 
@@ -45,7 +46,7 @@ void Tringula_GL_Rnr::Render(RnrDriver* rd)
 {
   Tringula  &T  = *mTringula;
   TringTvor &TT = *T.mMesh->GetTTvor();
-  glColor4fv(T.mColor());
+  rd->GL()->Color(T.mColor);
 
   assert(TT.HasNorms());
   TringTvor_GL_Rnr::Render(&TT, true);

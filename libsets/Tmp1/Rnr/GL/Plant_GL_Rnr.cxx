@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
 #include "Plant_GL_Rnr.h"
+#include <Rnr/GL/GLRnrDriver.h>
 #include <GL/glew.h>
 #include "TMath.h"
 
@@ -34,7 +35,7 @@ void Plant_GL_Rnr::Render(RnrDriver* rd)
   glPushAttrib(GL_CURRENT_BIT | GL_POLYGON_BIT);
   glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
   
-  ProcessExpression();
+  ProcessExpression(rd);
   glPopAttrib();
 }
 
@@ -56,10 +57,10 @@ void Plant_GL_Rnr::DecreaseWidth(Turtle& turtle) const
 }
 
 //-------------------------------------------------------------------------------
-void Plant_GL_Rnr::DrawStep(Turtle& turtle) const
+void Plant_GL_Rnr::DrawStep(RnrDriver* rd, Turtle& turtle) const
 {  
   // cylinder
-  glColor4fv(mPlant->GetLineColor().array());
+  rd->GL()->Color(mPlant->GetLineColor());
   glPushMatrix( );
   glMultMatrixd(turtle.trans.Array());
   glRotatef(90, 0, 1, 0);
@@ -83,7 +84,7 @@ void Plant_GL_Rnr::DrawStep(Turtle& turtle) const
 }
 
 //-------------------------------------------------------------------------------
-void Plant_GL_Rnr::DrawLeaf(Turtle& turtle) const
+void Plant_GL_Rnr::DrawLeaf(RnrDriver* rd, Turtle& turtle) const
 {
   glColor3f(1, 0, 1);
   float ang = 2*mPlant->mAngle;
@@ -96,13 +97,13 @@ void Plant_GL_Rnr::DrawLeaf(Turtle& turtle) const
   float s = mPlant->mLeafSize*mStepSize;
   
   
-  glColor3f(0, 1, 0);
+  rd->GL()->Color(0, 1, 0);
   glPushMatrix();
   glRotatef(90, 0, 1, 0);
   gluCylinder(mQuadric, w , w, s, 8, 4); 
   glPopMatrix();
   
-  glColor4fv(mPlant->GetLeafColor().array());
+  rd->GL()->Color(mPlant->GetLeafColor());
   glTranslatef(s, 0, 0);
   glBegin(GL_POLYGON);
   glVertex3f(0    , 0, 0);  
@@ -118,9 +119,9 @@ void Plant_GL_Rnr::DrawLeaf(Turtle& turtle) const
 }
 
 //-------------------------------------------------------------------------------
-void Plant_GL_Rnr::DrawFlower(Turtle& turtle) const
+void Plant_GL_Rnr::DrawFlower(RnrDriver* rd, Turtle& turtle) const
 {
-  glColor4fv(mPlant->GetFlowerColor().array());
+  rd->GL()->Color(mPlant->GetFlowerColor());
   glPushMatrix( );
   glMultMatrixd(turtle.trans.Array());
   glRotatef(90, 0, 1, 0);

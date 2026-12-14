@@ -45,11 +45,11 @@ void ExtendioExplosion_GL_Rnr::Draw(RnrDriver* rd)
   glTranslatef(bb[0], bb[1], 0.0f);
 
   glScalef(bf*bb[3], bf*bb[4], 2.0f*bf*bb[5]);
-  glColor4f(1.0f - 0.5f*nt, 1.0f - nt, 0.0f, 1.0f - nt);
+  rd->GL()->Color(1.0f - 0.5f*nt, 1.0f - nt, 0.0f, 1.0f - nt);
   PARENT::Draw(rd);
 
   glScalef(sf, sf, sf);
-  glColor4f(1.0f - nt, 0.0f, 0.0f, 0.5f - 0.5f*nt);
+  rd->GL()->Color(1.0f - nt, 0.0f, 0.0f, 0.5f - 0.5f*nt);
   PARENT::Draw(rd);
 }
 

@@ -1,0 +1,5 @@
+# Render rules of Numerica for the GL backend.
+
+# The mod classes each renderer reads.
+Moonraker.uses = ZGlColorFader
+Spheror.uses   = ZGlColorFader

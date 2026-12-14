@@ -9,12 +9,13 @@
 
 namespace gled {
 class ZColor;
+class RnrDriver;
 
 class SEvTaskState_GL_Rnr {
 
 public:
-  static void RenderHisto(const SEvTaskState& ts, ZColor* cols);
-  static void RenderBar(const SEvTaskState& ts, ZColor* cols);
+  static void RenderHisto(RnrDriver* rd, const SEvTaskState& ts, ZColor* cols);
+  static void RenderBar(RnrDriver* rd, const SEvTaskState& ts, ZColor* cols);
 
 }; // endclass SEvTaskState_GL_Rnr
 

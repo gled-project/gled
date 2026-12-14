@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
 #include "GrowingPanicle_GL_Rnr.h"
+#include <Rnr/GL/GLRnrDriver.h>
 #include <GL/glew.h>
 
 using namespace gled;
@@ -25,7 +26,7 @@ GrowingPanicle_GL_Rnr::~GrowingPanicle_GL_Rnr()
 
 //==============================================================================
 
-void GrowingPanicle_GL_Rnr::DrawSymbol(Turtle& turtle, GrowingPlant::Segment& p) 
+void GrowingPanicle_GL_Rnr::DrawSymbol(RnrDriver* rd, Turtle& turtle, GrowingPlant::Segment& p) 
 {
   glPushMatrix( );
   glMultMatrixd(turtle.mTrans.Array());
@@ -34,7 +35,7 @@ void GrowingPanicle_GL_Rnr::DrawSymbol(Turtle& turtle, GrowingPlant::Segment& p)
   { 
 //    glColor3f(TMath::Min(0.1f*p.mParam1, 1.f), 0.6 ,0.6);
  //   gluSphere(mQuadric, 0.05*TMath::Min(p.mParam2, 5) ,4, 4); 
-    glColor3f(0.2*p.mParam1, 1 , 1);
+    rd->GL()->Color(0.2*p.mParam1, 1 , 1);
     
     gluSphere(mQuadric, 0.1*TMath::Min(p.mParam2, 5) ,4, 4); 
     
@@ -43,13 +44,13 @@ void GrowingPanicle_GL_Rnr::DrawSymbol(Turtle& turtle, GrowingPlant::Segment& p)
   }
   else if(p.mType == 'G')
   {
-    glColor3f(0, 1 ,0);
+    rd->GL()->Color(0, 1 ,0);
     gluSphere(mQuadric, 0.1 ,4, 4); 
   }
   
   else if(p.mType == 'A')
   {    
-    glColor4fv(mGrowingPanicle->mLineColor.array());
+    rd->GL()->Color(mGrowingPanicle->mLineColor);
     gluSphere(mQuadric, 0.1 ,4, 4); 
   }
 
@@ -58,8 +59,8 @@ void GrowingPanicle_GL_Rnr::DrawSymbol(Turtle& turtle, GrowingPlant::Segment& p)
   {
    // glPushAttrib(GL_ENABLE_BIT | GL_LINE_BIT);
     glRotatef(30, 0, 1, 0);
-    glColor4fv(mGrowingPanicle->mSColor.array());
-    DrawSignal(mGrowingPanicle->mSSize);
+    rd->GL()->Color(mGrowingPanicle->mSColor);
+    DrawSignal(rd, mGrowingPanicle->mSSize);
     //glPopAttrib();
   }
   
@@ -67,24 +68,24 @@ void GrowingPanicle_GL_Rnr::DrawSymbol(Turtle& turtle, GrowingPlant::Segment& p)
   {
     
     glRotatef(30, 0, 0, 1);
-    glColor4fv(mGrowingPanicle->mTColor.array());
-    DrawSignal(mGrowingPanicle->mTSize);
+    rd->GL()->Color(mGrowingPanicle->mTColor);
+    DrawSignal(rd, mGrowingPanicle->mTSize);
   }
   else if(p.mType == 'U')
   {
     glRotatef(50, 1, 1, 0);
-    glColor4fv(mGrowingPanicle->mUColor.array());
-    DrawSignal(mGrowingPanicle->mUSize);
+    rd->GL()->Color(mGrowingPanicle->mUColor);
+    DrawSignal(rd, mGrowingPanicle->mUSize);
   }
   
   
   glPopMatrix();
 }
 
-void GrowingPanicle_GL_Rnr::DrawSignal(float a) 
+void GrowingPanicle_GL_Rnr::DrawSignal(RnrDriver* rd, float a) 
 {
   
-  glLineWidth(2);
+  rd->GL()->LineWidth(2);
   glBegin(GL_LINES);
 
   glVertex3f( -a,  0, 0);
@@ -100,12 +101,12 @@ void GrowingPanicle_GL_Rnr::DrawSignal(float a)
 }
 
 //-------------------------------------------------------------------------------
-void GrowingPanicle_GL_Rnr::DrawStep(Turtle& turtle, GrowingPlant::Segment& p) 
+void GrowingPanicle_GL_Rnr::DrawStep(RnrDriver* rd, Turtle& turtle, GrowingPlant::Segment& p) 
 {
   if(p.mType == 'G')
-    glColor3f(0, 1 , 1);
+    rd->GL()->Color(0, 1 , 1);
   else
-    glColor3f(1, 1 , 0);
+    rd->GL()->Color(1, 1 , 0);
   
   bool linemode = true;
   if (linemode) glBegin(GL_LINES);

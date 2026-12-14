@@ -4,6 +4,7 @@
 
 #include "GTSurf_GL_Rnr.h"
 #include <GTS/GTS.h>
+#include <Rnr/GL/GLRnrDriver.h>
 #include <GL/glew.h>
 
 using namespace gled;
@@ -26,7 +27,7 @@ void GTSurf_GL_Rnr::Render(RnrDriver* rd)
 
   const gts::Geometrium& g = m->geo();
 
-  glColor4fv(mGTSurf->mColor());
+  rd->GL()->Color(mGTSurf->mColor);
   glBegin(GL_TRIANGLES);
   for (gts::FaceId f : m->surf().faces())
   {
@@ -41,7 +42,7 @@ void GTSurf_GL_Rnr::Render(RnrDriver* rd)
   {
     glPushAttrib(GL_ENABLE_BIT);
     glDisable(GL_LIGHTING);
-    glColor4fv(mGTSurf->mPointColor());
+    rd->GL()->Color(mGTSurf->mPointColor);
     glBegin(GL_POINTS);
     for (gts::VertexId v : m->surf().vertices())
       glVertex3dv(&g.vertex(v).p.x);

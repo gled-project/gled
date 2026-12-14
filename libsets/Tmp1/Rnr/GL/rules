@@ -1,8 +1,11 @@
 # Render rules of Tmp1 for the GL backend.
 
 # The mod classes each renderer reads.
-TabletReader.uses = TabletRnrMod ZGlColorFader
-TabletStroke.uses = TabletRnrMod ZGlColorFader
+GrowingPlant.uses     = ZGlColorFader
+ParametricSystem.uses = ZGlColorFader
+TabletReader.uses     = TabletRnrMod ZGlColorFader
+TabletStroke.uses     = TabletRnrMod ZGlColorFader
+Weed.uses             = ZGlColorFader
 
 # Provisional: the test of a Sphere drawn from buffers and through a shader.
 ShaderRnrMod.self = mod

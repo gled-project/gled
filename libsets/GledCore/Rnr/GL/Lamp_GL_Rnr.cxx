@@ -28,7 +28,7 @@ void Lamp_GL_Rnr::Draw(RnrDriver* rd)
     glPushMatrix();
     glPushAttrib(GL_CURRENT_BIT | GL_TRANSFORM_BIT);
     glEnable(GL_NORMALIZE);
-    glColor4fv(mLamp->mDiffuse());
+    rd->GL()->Color(mLamp->mDiffuse);
     glScalef(1, 0.5, 0.5);
     SphereTrings::EnableGL(0);
     SphereTrings::DrawAndDisableGL(0);

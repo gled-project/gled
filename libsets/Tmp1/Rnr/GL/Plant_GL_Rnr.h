@@ -18,9 +18,9 @@ private:
   GLUquadricObj* mQuadric; 
   
 protected:  
-  virtual void DrawStep(Turtle& t) const;
-  virtual void DrawLeaf(Turtle& t) const;
-  virtual void DrawFlower(Turtle& t) const;
+  virtual void DrawStep(RnrDriver* rd, Turtle& t) const;
+  virtual void DrawLeaf(RnrDriver* rd, Turtle& t) const;
+  virtual void DrawFlower(RnrDriver* rd, Turtle& t) const;
   virtual void DecreaseWidth(Turtle& t) const;
 
   virtual void SetStepSize();

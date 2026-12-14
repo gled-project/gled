@@ -39,7 +39,7 @@ void GrowingPlant_GL_Rnr::Render(RnrDriver* rd)
   glEnable(GL_NORMALIZE);
 
   glPushAttrib(GL_LINE_BIT);
-  glColor4fv(mModel->GetLineColor().array());
+  rd->GL()->Color(mModel->GetLineColor());
   if (!mLighting) glDisable(GL_LIGHTING);
   ProcessExpression(rd);
   glPopAttrib();
@@ -81,7 +81,7 @@ void GrowingPlant_GL_Rnr::ProcessExpression(RnrDriver* rd)
           continue;
         
         
-        glColor4fv(mModel->GetLineColor().array());
+        rd->GL()->Color(mModel->GetLineColor());
       }
       else if ((*i).mType == '%')
       {
@@ -106,7 +106,7 @@ void GrowingPlant_GL_Rnr::ProcessExpression(RnrDriver* rd)
         break;
       case ']':
         //   printf("__ stack [%d]\n", stack.size());
-        glColor4fv(mModel->GetLineColor().array());
+        rd->GL()->Color(mModel->GetLineColor());
         turtle = stack.top();
         stack.pop();
         cutBranch = false;
@@ -156,22 +156,22 @@ void GrowingPlant_GL_Rnr::ProcessExpression(RnrDriver* rd)
         turtle.mTrans.Move3LF((*i).mParam1, 0, 0);
         break;  
       case 'F':
-        DrawStep(turtle, *i);
+        DrawStep(rd, turtle, *i);
         break;
         
       case 'I':
         if (mIAsForward)
-           DrawStep(turtle, *i);
+           DrawStep(rd, turtle, *i);
         break;
         
       case 'G':
-        DrawSymbol(turtle, *i);
+        DrawSymbol(rd, turtle, *i);
 
         turtle.mTrans.Move3LF(1, 0, 0);        // DrawStep(turtle, *i);
         break;
         
       case '\'':
-        glColor4fv(mModel->GetFlowerColor().array());
+        rd->GL()->Color(mModel->GetFlowerColor());
         break; 
         
       case '{':
@@ -195,7 +195,7 @@ void GrowingPlant_GL_Rnr::ProcessExpression(RnrDriver* rd)
         break;
       
       default:
-        DrawSymbol(turtle, *i);
+        DrawSymbol(rd, turtle, *i);
         break;
     }
     
@@ -204,7 +204,7 @@ void GrowingPlant_GL_Rnr::ProcessExpression(RnrDriver* rd)
 }
 
 //-------------------------------------------------------------------------------
-void GrowingPlant_GL_Rnr::DrawStep(Turtle& turtle, GrowingPlant::Segment& p) 
+void GrowingPlant_GL_Rnr::DrawStep(RnrDriver* rd, Turtle& turtle, GrowingPlant::Segment& p) 
 {
   if (linemode) glBegin(GL_LINES);
   float pos[3];
@@ -216,7 +216,7 @@ void GrowingPlant_GL_Rnr::DrawStep(Turtle& turtle, GrowingPlant::Segment& p)
   if (linemode) glEnd();
 }
 
-void GrowingPlant_GL_Rnr::DrawSymbol(Turtle& turtle, GrowingPlant::Segment& p) 
+void GrowingPlant_GL_Rnr::DrawSymbol(RnrDriver* rd, Turtle& turtle, GrowingPlant::Segment& p) 
 {
   // Debug 
   /*

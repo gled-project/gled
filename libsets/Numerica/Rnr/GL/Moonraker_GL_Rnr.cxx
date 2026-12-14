@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
 #include "Moonraker_GL_Rnr.h"
+#include <Rnr/GL/GLRnrDriver.h>
 
 #include <TMath.h>
 
@@ -31,7 +32,7 @@ void Moonraker_GL_Rnr::Draw(RnrDriver* rd)
   glPushAttrib(GL_CURRENT_BIT | GL_LINE_BIT | GL_LIGHTING_BIT);
   glPushMatrix();
   glScalef(M.mScale, M.mScale, M.mScale);
-  glColor4fv(M.mEColor());
+  rd->GL()->Color(M.mEColor);
 
   gluSphere(mQuadric, 1, M.mLOD, M.mLOD);
 
@@ -39,7 +40,7 @@ void Moonraker_GL_Rnr::Draw(RnrDriver* rd)
   glPushMatrix();
   Double_t mp[3]; M.MoonPos(mp, T);
   glTranslated(mp[0], mp[1], mp[2]);
-  glColor4fv(M.mMColor());
+  rd->GL()->Color(M.mMColor);
   gluSphere(mQuadric, M.mRMoon, M.mLOD, M.mLOD);
   glPopMatrix();
 
@@ -66,7 +67,7 @@ void Moonraker_GL_Rnr::Draw(RnrDriver* rd)
           if (X[m] <= T) l = m; else h = m;
         }
         Float_t f = (T - X[l]) / (X[h] - X[l]); // assume linear
-        glColor4fv(M.mSColor());
+        rd->GL()->Color(M.mSColor);
         glPushMatrix();
         HPointD yl(S->GetY(l)), p(S->GetY(h));
         p -= yl; p *= f; p += yl;
@@ -77,8 +78,8 @@ void Moonraker_GL_Rnr::Draw(RnrDriver* rd)
 
       // Trajectory
       glDisable(GL_LIGHTING);
-      glLineWidth(M.mTWidth);
-      glColor4fv(M.mTColor());
+      rd->GL()->LineWidth(M.mTWidth);
+      rd->GL()->Color(M.mTColor);
       glBegin(GL_LINE_STRIP);
       for (UInt_t i=0; i<N; ++i)
       {

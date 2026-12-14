@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
 #include "ParametricSystem_GL_Rnr.h"
+#include <Rnr/GL/GLRnrDriver.h>
 #include "TRandom.h"
 #include <GL/glew.h>
 #include <stack>
@@ -44,7 +45,7 @@ void ParametricSystem_GL_Rnr::Render(RnrDriver* rd)
   glEnable(GL_NORMALIZE);
   glPushMatrix();
   glScalef(mScale, mScale, mScale);
-  glColor4fv(mPS->GetLineColor().array());
+  rd->GL()->Color(mPS->GetLineColor());
   ProcessExpression(true);
 
   glPopMatrix();
