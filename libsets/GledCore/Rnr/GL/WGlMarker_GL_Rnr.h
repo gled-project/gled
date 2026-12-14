@@ -24,6 +24,10 @@ protected:
   WGlMarker*     mWGlMarker;
   GLUquadricObj* mQuadric;
 
+  // Tests the frame's head against the region, and takes the pulse in [0, 1] and the colour from the frame time.
+  void marker_state(RnrDriver* rd, bool& inside, Float_t& pulse, ZColor& col);
+  bool region_shows() const;
+
 public:
   WGlMarker_GL_Rnr(WGlMarker* idol) :
     ZNode_GL_Rnr(idol), mWGlMarker(idol)
@@ -31,6 +35,8 @@ public:
   virtual ~WGlMarker_GL_Rnr();
 
   virtual void Draw(RnrDriver* rd);
+  // The sphere, wall and ring, each with the GL state that Draw sets for it.
+  virtual bool Fabricate(RnrDriver* rd);
   // The region is seen through, so the whole draw waits for the blended pass.
   virtual bool IsBlended(RnrDriver* rd);
 

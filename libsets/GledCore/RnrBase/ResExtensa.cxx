@@ -11,6 +11,7 @@
 #include <atomic>
 #include <cmath>
 #include <map>
+#include <mutex>
 
 using namespace gled;
 
@@ -114,6 +115,20 @@ void gled::MakeSphereMesh(REveRenderData& rd, Double_t radius, Int_t slices, Int
       idx.Push(a + i, b + i, b + i + 1);
     }
   }
+}
+
+const REveRenderData* gled::UnitSphereMesh(Int_t lod)
+{
+  static std::mutex                      s_mutex;
+  static std::map<Int_t, REveRenderData> s_meshes;
+  std::lock_guard<std::mutex> lock(s_mutex);
+  auto i = s_meshes.find(lod);
+  if (i == s_meshes.end())
+  {
+    i = s_meshes.try_emplace(lod, "sphere").first;
+    MakeSphereMesh(i->second, 1, lod, lod);
+  }
+  return &i->second;
 }
 
 //==============================================================================

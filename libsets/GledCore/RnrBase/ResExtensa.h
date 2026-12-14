@@ -190,6 +190,8 @@ void MakeFlatMesh(REveRenderData& rd, const Double_t* pos, const UInt_t* idx, In
 // GLU's gluSphere for GLU_FILL, GLU_SMOOTH and GLU_OUTSIDE, without texture coordinates, in entries
 // pos, nrm and idx: its vertices and normals bit for bit, its fans and quad strips as triangles.
 void MakeSphereMesh(REveRenderData& rd, Double_t radius, Int_t slices, Int_t stacks);
+// The sphere of radius 1 with lod slices and stacks, one for all renderers; never freed.
+const REveRenderData* UnitSphereMesh(Int_t lod);
 
 // GLU's gluCylinder and gluPartialDisk for GLU_FILL, GLU_SMOOTH and either orientation, without texture coordinates,
 // appended to entries pos, nrm and idx, moved by z0 along z; false, appending nothing, where GLU draws nothing.

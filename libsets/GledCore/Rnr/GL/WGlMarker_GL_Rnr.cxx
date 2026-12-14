@@ -4,19 +4,43 @@
 
 #include "WGlMarker_GL_Rnr.h"
 #include <Rnr/GL/GLRnrDriver.h>
-#include <Gled/GTime.h>
+#include <RnrBase/ResExtensa.h>
 
 #include <TMath.h>
 #include <algorithm>
 #include <cmath>
+#include <map>
+#include <mutex>
 
 using namespace gled;
+
+namespace
+{
+  // The region's unit wall (radius and height 1) and ring, one pair per level of detail; never freed.
+  const REveRenderData* region_mesh(Int_t lod, bool ring)
+  {
+    static std::mutex                      s_mutex;
+    static std::map<Int_t, REveRenderData> s_meshes;
+    std::lock_guard<std::mutex> lock(s_mutex);
+    const Int_t key = 2 * lod + ring;
+    auto i = s_meshes.find(key);
+    if (i == s_meshes.end())
+    {
+      i = s_meshes.try_emplace(key, ring ? "WGlMarker ring" : "WGlMarker wall").first;
+      if (ring) MakeDiskMesh(i->second, 0.93, 1, 4 * lod, 1, 0, 360, false);
+      else      MakeCylinderMesh(i->second, 1, 1, 1, 2 * lod, 1, false);
+    }
+    return &i->second;
+  }
+}
 
 void WGlMarker_GL_Rnr::_init()
 {
   mQuadric = gluNewQuadric();
   gluQuadricDrawStyle(mQuadric, GLU_FILL);
   gluQuadricNormals(mQuadric, GLU_SMOOTH);
+  // ZNode_GL_Rnr's PreDraw and PostDraw draw nothing, but the node markup, which lets go first.
+  bRexSafe = true;
 }
 
 WGlMarker_GL_Rnr::~WGlMarker_GL_Rnr()
@@ -26,10 +50,33 @@ WGlMarker_GL_Rnr::~WGlMarker_GL_Rnr()
 
 /**************************************************************************/
 
+bool WGlMarker_GL_Rnr::region_shows() const
+{
+  const WGlMarker &M = *mWGlMarker;
+  return M.mRegionAlpha > 0 && M.mRegion > M.mRadius;
+}
+
 bool WGlMarker_GL_Rnr::IsBlended(RnrDriver* rd)
 {
+  return region_shows() || ZNode_GL_Rnr::IsBlended(rd);
+}
+
+void WGlMarker_GL_Rnr::marker_state(RnrDriver* rd, bool& inside, Float_t& s, ZColor& c)
+{
   WGlMarker &M = *mWGlMarker;
-  return (M.mRegionAlpha > 0 && M.mRegion > M.mRadius) || ZNode_GL_Rnr::IsBlended(rd);
+  // The head in the marker's frame: the camera, or the midpoint of a headset's eyes.
+  Double_t h[3];
+  rd->GetLocalHeadPos(h);
+  inside = std::sqrt(h[0]*h[0] + h[1]*h[1]) < M.mRegion && h[2] > -M.mRegionBelow && h[2] < M.mRegionAbove;
+
+  s = 0;
+  if (M.mPulse > 0)
+  {
+    const Double_t f = (inside ? 2 : 1) / M.mPulse;
+    s = 0.5 + 0.5 * std::sin(TMath::TwoPi() * std::fmod(rd->FrameTime() * f, 1.0));
+  }
+  c = M.mColor;
+  if (inside) c = 0.5f * (c + ZColor(1, 1, 1, c.a()));
 }
 
 void WGlMarker_GL_Rnr::Draw(RnrDriver* rd)
@@ -43,35 +90,23 @@ void WGlMarker_GL_Rnr::Draw(RnrDriver* rd)
     return;
   }
 
-  // The camera in the marker's frame.
-  GLdouble mv[16];
-  glGetDoublev(GL_MODELVIEW_MATRIX, mv);
-  ZTrans t;
-  t.SetFromArray(mv);
-  t.Invert();
-  const ZPoint cam = t.GetPos();
-  const bool inside = std::sqrt(cam.x*cam.x + cam.y*cam.y) < M.mRegion &&
-                      cam.z > -M.mRegionBelow && cam.z < M.mRegionAbove;
-
-  Float_t s = 0;   // The pulse, in [0, 1].
-  if (M.mPulse > 0)
-  {
-    const Double_t f = (inside ? 2 : 1) / M.mPulse;
-    s = 0.5 + 0.5 * std::sin(TMath::TwoPi() * std::fmod(GTime::Now().ToDouble() * f, 1.0));
-  }
-  ZColor c = M.mColor;
-  if (inside) c = 0.5f * (c + ZColor(1, 1, 1, c.a()));
+  bool    inside;
+  Float_t s;
+  ZColor  c;
+  marker_state(rd, inside, s, c);
 
   glPushAttrib(GL_CURRENT_BIT | GL_ENABLE_BIT | GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT |
                GL_LIGHTING_BIT | GL_POLYGON_BIT);
   glEnable(GL_CULL_FACE);
   glCullFace(GL_BACK);
+  // The sphere writes depth even in the blended pass, so it hides the ring and walls behind it.
+  glDepthMask(GL_TRUE);
   rd->GL()->Color(c);
   gluSphere(mQuadric, M.mRadius * (1 + 0.15 * s), M.mLOD, M.mLOD);
 
   // The region, unlit: a faint wall seen from outside, and a ring on its
   // floor seen from both sides, brighter inside.
-  if (M.mRegionAlpha > 0 && M.mRegion > M.mRadius)
+  if (region_shows())
   {
     glDisable(GL_LIGHTING);
     glEnable(GL_BLEND);
@@ -82,10 +117,48 @@ void WGlMarker_GL_Rnr::Draw(RnrDriver* rd)
     rd->GL()->Color(c.r(), c.g(), c.b(), M.mRegionAlpha * (0.7 + 0.3 * s));
     gluCylinder(mQuadric, M.mRegion, M.mRegion, M.mRegionBelow + M.mRegionAbove, 2 * M.mLOD, 1);
     glDisable(GL_CULL_FACE);
+    glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
     const Float_t ring = std::min(1.0f, M.mRegionAlpha * (inside ? 6 : 4)) * (0.8 + 0.2 * s);
     rd->GL()->Color(c.r(), c.g(), c.b(), ring);
     gluDisk(mQuadric, 0.93 * M.mRegion, M.mRegion, 4 * M.mLOD, 1);
     glPopMatrix();
   }
   glPopAttrib();
+}
+
+bool WGlMarker_GL_Rnr::Fabricate(RnrDriver* rd)
+{
+  WGlMarker &M = *mWGlMarker;
+  bool    inside;
+  Float_t s;
+  ZColor  c;
+  marker_state(rd, inside, s, c);
+
+  typedef ResExtensa R;
+  R sphere(UnitSphereMesh(M.mLOD), R::K_LitTriangles, this);
+  const Double_t r = M.mRadius * (1 + 0.15 * s);
+  sphere.fLocal.Scale(r, r, r);
+  sphere.fColor      = c;
+  sphere.fCull       = R::C_Back;
+  sphere.fDepthWrite = R::D_On;
+  if ( ! region_shows()) return rd->DrawResExtensa(sphere);
+
+  R wall(region_mesh(M.mLOD, false), R::K_LitTriangles, this), ring(region_mesh(M.mLOD, true), R::K_LitTriangles, this);
+  for (R *x : { &wall, &ring })
+  {
+    x->bUnlit      = true;
+    x->bOpen       = true;
+    x->fBlend      = R::B_Alpha;
+    x->fDepthWrite = R::D_Off;
+    x->fLocal.MoveLF(3, -M.mRegionBelow);
+  }
+  wall.fCull = R::C_Back;
+  wall.fLocal.Scale(M.mRegion, M.mRegion, M.mRegionBelow + M.mRegionAbove);
+  wall.fColor.rgba(c.r(), c.g(), c.b(), M.mRegionAlpha * (0.7 + 0.3 * s));
+  ring.fCull   = R::C_None;
+  ring.bFilled = true;
+  ring.fLocal.Scale(M.mRegion, M.mRegion, 1);
+  ring.fColor.rgba(c.r(), c.g(), c.b(), std::min(1.0f, M.mRegionAlpha * (inside ? 6 : 4)) * (0.8 + 0.2 * s));
+  R *parts[3] = { &sphere, &wall, &ring };
+  return rd->DrawResExtensas(parts, 3);
 }
