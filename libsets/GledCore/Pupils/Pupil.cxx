@@ -1212,6 +1212,9 @@ void Pupil::draw()
     return;
   }
 
+  // All renders of this frame, both stereo eyes and every tile, share one time and one head.
+  mDriver->SetFrameTime(GTime::Now().ToDouble());
+
   if (bDumpImage)
   {
     try {
@@ -1296,6 +1299,8 @@ void Pupil::draw()
     bSignalDumpFinish = false;
   }
 
+  // Released, so that a headset's renders never see this frame's head and time.
+  mDriver->ReleaseFrame();
   check_driver_redraw();
 }
 
@@ -1316,6 +1321,7 @@ void Pupil::rnr_standard(bool rnr_overlay_p, Int_t n_tiles, Int_t x_i, Int_t y_i
   {
     SetAbsRelCamera();
     SetCameraView();
+    mDriver->SetFrameHead(mCamAbsTrans.ArrT());
   }
   catch(Exc_t& exc) {
     std::cerr << _eh << "exception during camera setup: " << exc << std::endl;
@@ -1349,6 +1355,8 @@ void Pupil::rnr_stereo(bool rnr_overlay_p)
   {
     SetAbsRelCamera();
     SetCameraView();
+    // The camera lies between the two eyes, so it is the head for both.
+    mDriver->SetFrameHead(mCamAbsTrans.ArrT());
   }
   catch(Exc_t& exc) {
     std::cerr << _eh << "exception during camera setup: " << exc << std::endl;

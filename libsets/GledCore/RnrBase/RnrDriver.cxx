@@ -15,10 +15,12 @@
 #include <Glasses/ZGlass.h>
 #include <Glasses/ZNode.h>
 #include <Glasses/ZGlBlending.h>
+#include <Gled/GTime.h>
 
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <mutex>
 
 using namespace gled;
 
@@ -69,6 +71,9 @@ RnrDriver::RnrDriver(Eye* e, const TString& r) : mEye(e), mRnrName(r)
   mCullCount = mCullPartCount = 0;
   bFrustumOK = false;
   mEyePos[0] = mEyePos[1] = mEyePos[3] = 0; mEyePos[2] = 1;
+  mHeadPos[0] = mHeadPos[1] = mHeadPos[2] = 0;
+  mFrameTime = mRenderTime = 0;
+  bHeadSet = bFrameTimeSet = false;
 
   const char* blended = getenv("GLED_RNR_BLENDED");
   bBlendedPass  = ! (blended && blended[0] == '0');
@@ -612,6 +617,45 @@ void RnrDriver::GetLocalEyePos(Double_t* e)
   e[3] = mEyePos[3];
 }
 
+namespace
+{
+  std::mutex       s_test_mutex;
+  Double_t         s_test_time = -1;
+  bool             s_test_head = false;
+  Double_t         s_test_head_pos[3];
+}
+
+void gled::SetRnrFrameTime(Double_t t)
+{
+  std::lock_guard<std::mutex> lock(s_test_mutex);
+  s_test_time = t;
+}
+
+void gled::SetRnrHead(Bool_t on, Double_t x, Double_t y, Double_t z)
+{
+  std::lock_guard<std::mutex> lock(s_test_mutex);
+  s_test_head = on;
+  s_test_head_pos[0] = x; s_test_head_pos[1] = y; s_test_head_pos[2] = z;
+}
+
+void RnrDriver::GetLocalHeadPos(Double_t* h)
+{
+  Double_t g[3];
+  {
+    std::lock_guard<std::mutex> lock(s_test_mutex);
+    const Double_t *x = s_test_head ? s_test_head_pos : bHeadSet ? mHeadPos : mEyePos;
+    for (int i = 0; i < 3; ++i) g[i] = x[i];
+  }
+  const ZTrans &t = FromGCS();
+  for (int i = 0; i < 3; ++i) h[i] = t.CM(i,0)*g[0] + t.CM(i,1)*g[1] + t.CM(i,2)*g[2] + t.CM(i,3);
+}
+
+Double_t RnrDriver::FrameTime() const
+{
+  std::lock_guard<std::mutex> lock(s_test_mutex);
+  return s_test_time >= 0 ? s_test_time : bFrameTimeSet ? mFrameTime : mRenderTime;
+}
+
 void RnrDriver::trace_op(A_Rnr* rnr, const char* op)
 {
   ZGlass *lens = rnr->fImg->fLens;
@@ -624,6 +668,7 @@ void RnrDriver::trace_op(A_Rnr* rnr, const char* op)
 
 void RnrDriver::BeginRender()
 {
+  mRenderTime = GTime::Now().ToDouble();
   ++mRnrCount;
   ++sFrameCount;
   mCullCount = mCullPartCount = 0;

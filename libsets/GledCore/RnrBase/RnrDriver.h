@@ -142,6 +142,12 @@ protected:
   Bool_t        bFrustumOK;
   Double_t      mFrustum[6][4]; // Planes in the global frame, normals inwards.
   Double_t      mEyePos[4];     // Global; a point, or with w = 0 the direction to the viewer.
+  // The frame's head and time, set by the pupil for all its renders; when unset, each render's eye and start time.
+  Double_t      mHeadPos[3];    // Global.
+  bool          bHeadSet;
+  Double_t      mFrameTime;     // GTime's seconds.
+  bool          bFrameTimeSet;
+  Double_t      mRenderTime;
 
   static UInt_t sFrameCount;
 
@@ -329,6 +335,13 @@ public:
 
   void SetEyePos(const Double_t* eye) { for (int i = 0; i < 4; ++i) mEyePos[i] = eye[i]; }
   void GetLocalEyePos(Double_t* eye);
+  // Set by the pupil before a frame's renders, so that both eyes use one head and one time.
+  void     SetFrameHead(const Double_t* head) { for (int i = 0; i < 3; ++i) mHeadPos[i] = head[i]; bHeadSet = true; }
+  void     SetFrameTime(Double_t t) { mFrameTime = t; bFrameTimeSet = true; }
+  void     ReleaseFrame() { bHeadSet = bFrameTimeSet = false; }
+  // The head in the current lens's frame, and the frame time; SetRnrHead and SetRnrFrameTime override both.
+  void     GetLocalHeadPos(Double_t* head);
+  Double_t FrameTime() const;
   // True when faces that turn clockwise on the screen are not drawn: back faces culled, front faces
   // counter-clockwise. False when the backend cannot say.
   virtual bool BackFacesCulled() { return false; }
@@ -446,6 +459,10 @@ inline bool RnrDriver::find_rnrmod(FID_t fid)
 #define RNRDRIVER_CAST_RNRMOD_RNR(_var_, _rnrmod_, _typ_) \
   _typ_ ## _GL_Rnr* _var_ ## _rnr = (_typ_ ## _GL_Rnr*) _rnrmod_->fRnr
 
+
+// For tests: hold every driver's frame time at t, released by t < 0, and its head at (x, y, z), released by on false.
+void SetRnrFrameTime(Double_t t);
+void SetRnrHead(Bool_t on, Double_t x = 0, Double_t y = 0, Double_t z = 0);
 
 } // endnamespace gled
 
