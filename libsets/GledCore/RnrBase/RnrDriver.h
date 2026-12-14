@@ -148,6 +148,11 @@ protected:
   // Check mode: the backend's state against the mods in scope, before and after a draw.
   virtual void check_fold(A_Rnr* rnr, bool after) {}
 
+  // Set by a backend for a render whose draws it measures: measure_draw is called before and after
+  // each draw of a renderer without outside effects, in place or in the blended pass.
+  bool          bMeasureDraws;
+  virtual void  measure_draw(A_Rnr* rnr, bool after) {}
+
   //----------------------------------------------------------------
   // Frame trace, written when GLED_RNR_TRACE gives a file prefix.
 

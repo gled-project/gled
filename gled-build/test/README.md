@@ -251,6 +251,35 @@ GLED_RNR_CHECK=1 timeout 22 gled --noprompt $GLEDSYS/test/regress/rnr_fold.C
 the mod reads, the fold of the GL-state mods and the culling of every demo it
 runs.
 
+`GLED_RNR_LABEL_STATS=<n>` measures how often the GL state of the draws
+changes, for a render vector that would sort the draws by state. The GL
+driver gives each draw a state label, equal for two draws of a render
+exactly when the resolved lenses on top of the fold stacks have equal
+content and the same lamps and clip planes are on; a lamp turned on again,
+in another scope or in a replay of the blended pass, counts as another
+lamp. A `GL_PRIMITIVES_GENERATED` query around each draw of a renderer that
+is not a mod, in place or in the blended pass, tells whether the draw
+emitted anything. Every n renders the driver prints, per render, the draw
+ops, the draws that emitted primitives, the primitives, the label changes
+between consecutive emitting draws and the distinct labels among them, the
+same two for the pair of label and glass class, the runs of emitting draws
+with an equal pair and the longest run; then the label changes and labels
+with the lamps and clip planes taken by renderer, which shows what the
+re-lit lamps add; and the emitting draws, label changes and labels of the
+draws in place only, since the blended pass keeps its depth order. At exit
+it prints the ten labels with the most emitting draws in the last render it
+measured, with the mod that pushed the top of each fold stack (`bottom`,
+or `replay` for the blended pass's own entry), the number of lamps and clip
+planes on, and in brackets the number of each part of the label, which
+differs also where an unscoped mod changed an entry. The queries slow the
+render, hence a variable of its own; picking renders and display-list
+compiles are not measured:
+
+```sh
+cd $GLEDSYS/demos/Var1
+GLED_RNR_LABEL_STATS=20 gled --noprompt --auto-exit-ttl-max 40 tringula.C
+```
+
 **`shader_rnr_mod.C`** tests `ShaderRnrMod`, a provisional mod glass of Tmp1
 that draws GledCore's `Sphere` from buffers in place of `gluSphere`, with
 fixed function or through a GL 4.5 shader. The shader computes GL 1.x

@@ -162,6 +162,13 @@ void ZGlLightModel_GL_Rnr::Copy(ZGlLightModel& into, const ZGlLightModel& from)
   into.mFaceCullMode  = from.mFaceCullMode;
 }
 
+void ZGlLightModel_GL_Rnr::Content(const ZGlLightModel& x, std::string& bytes)
+{
+  AppendBytes(bytes, x.mLightModelOp, x.mLiMoAmbient, x.mLiMoColorCtrl, x.bLiMoLocViewer, x.bLiMoTwoSide,
+              x.mShadeModelOp, x.mShadeModel, x.mFrontFace, x.mFrontMode, x.mBackMode,
+              x.mFaceCullOp, x.mFaceCullMode);
+}
+
 void ZGlLightModel_GL_Rnr::FromGL(ZGlLightModel& x, GLRnrDriver* rd)
 {
   GLfloat f[4];

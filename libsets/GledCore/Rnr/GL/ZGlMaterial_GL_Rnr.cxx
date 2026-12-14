@@ -158,6 +158,12 @@ void ZGlMaterial_GL_Rnr::Copy(ZGlMaterial& into, const ZGlMaterial& from)
   into.mModeColor = from.mModeColor;
 }
 
+void ZGlMaterial_GL_Rnr::Content(const ZGlMaterial& x, std::string& bytes)
+{
+  AppendBytes(bytes, x.mMatOp, x.mFace, x.mShininess, x.mAmbient, x.mDiffuse, x.mSpecular, x.mEmission,
+              x.mModeOp, x.mModeFace, x.mModeColor);
+}
+
 void ZGlMaterial_GL_Rnr::FromGL(ZGlMaterial* const* x, GLRnrDriver* rd)
 {
   const bool cm_on = glIsEnabled(GL_COLOR_MATERIAL);

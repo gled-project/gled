@@ -8,6 +8,8 @@
 #include <Glasses/ZGlMaterial.h>
 #include <Rnr/GL/ZRnrModBase_GL_Rnr.h>
 
+#include <string>
+
 namespace gled {
 
 class GLRnrDriver;
@@ -37,6 +39,8 @@ public:
   // of an Off group: a resolved lens holds them as GL had them.
   static void Copy(ZGlMaterial& into, const ZGlMaterial& from);
   static void ToGL(const ZGlMaterial& x, GLRnrDriver* rd);
+  // The bytes of what Copy copies, for the driver's state label; a tracked colour is NaN.
+  static void Content(const ZGlMaterial& x, std::string& bytes);
   // An entry is two lenses, x[0] with the front face and x[1] with the back; both hold the mode.
   static void Fold(ZGlMaterial* const* into, const ZGlMaterial& mod);
   static void FromGL(ZGlMaterial* const* x, GLRnrDriver* rd);

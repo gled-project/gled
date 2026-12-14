@@ -14,6 +14,8 @@
 
 #include <array>
 #include <map>
+#include <string>
+#include <unordered_map>
 
 namespace gled {
 
@@ -39,7 +41,12 @@ struct GLFoldFuncs
   void (*fFromGL)   (ZGlass* const* x, GLRnrDriver* rd);
   void (*fCompareGL)(ZGlass* const* x, GLRnrDriver* rd, GLFoldDiffs& c);
   void (*fToGL)     (ZGlass* const* x, GLRnrDriver* rd);
+  void (*fContent)  (ZGlass* const* x, std::string& bytes); // Appends what Copy copies, for the state label.
 };
+
+// Appends the bytes of each value; equal bytes, not equal values, so a NaN equals itself.
+template<class... T> void AppendBytes(std::string& b, const T&... v)
+{ (b.append(reinterpret_cast<const char*>(&v), sizeof(T)), ...); }
 
 class GLRnrDriver : public RnrDriver
 {
@@ -124,6 +131,9 @@ protected:
     std::vector<ZGlass*> fBase;
     std::vector<ZGlass*> fFirstBottom; // The bottom of the first render, to see what leaks across renders.
     Int_t                fTop;
+    // Per entry the number of its content in fContentIds, -1 once the entry changed; StateLabel fills it.
+    std::vector<Int_t>                     fContent;
+    std::unordered_map<std::string, Int_t> fContentIds; // Per render.
 
     ZGlass** entry(Int_t k) { return &fEntries[k * fFuncs.fNLenses]; }
   };
@@ -156,6 +166,48 @@ protected:
   void       fold_replay_begin();
   void       fold_replay_end();
   void       print_fold();
+
+  // The state label: per render, numbers for the content of the stack tops, for the lamps and clip
+  // planes on, and for the tuple of these. A lamp or clip plane counts by the serial of its Get call.
+  std::vector<UInt_t>                    mLampSerials, mClipSerials;
+  UInt_t                                 mLightsSerial;  // Counts the Get and Return calls of both.
+  UInt_t                                 mLabelLightsAt; // mLightsSerial when the lights' number was made.
+  std::vector<Int_t>                     mLabelKey;      // The number of each stack's top, then the lights'.
+  Int_t                                  mLabel;
+  bool                                   bLabelUsed;     // Since BeginRender; its tables are then cleared.
+  std::unordered_map<std::string, Int_t> mLightsIds, mLabelIds;
+  std::string                            mLabelBytes;
+
+  // GLED_RNR_LABEL_STATS: the draws of a render that emit primitives, by GL_PRIMITIVES_GENERATED queries,
+  // and how often the label changes between them. Not in picking; nothing inside a display-list compile.
+  struct MeasuredDraw
+  {
+    Int_t              fLabel;
+    Int_t              fLabelByRnr; // The label with the lamps and clip planes by renderer, not by serial.
+    GledNS::ClassInfo *fCI;
+    ULong64_t          fPrims;
+    bool               bInPlace;    // Not in the blended pass, whose order is by depth.
+  };
+  Int_t                                  mLabelStatsEvery, mLabelStatsN, mLabelStatsId;
+  Double_t                               mLabelStatsSums[14];
+  std::vector<MeasuredDraw>              mDrawsMeasured;
+  std::vector<std::pair<Int_t, GLuint>>  mDrawQueries;    // Draw and query; a nested draw splits the outer one's.
+  std::vector<Int_t>                     mDrawsOpen;      // Begun and not ended; -1 for one in a display-list compile.
+  bool                                   bQueryOpen;
+  std::vector<GLuint>                    mQueryPool;      // Per driver: query objects belong to one context.
+  UInt_t                                 mQueryPoolUsed;
+  std::vector<TString>                   mLabelPushers;   // Per label of the render, the mods on top of the stacks.
+  std::unordered_map<std::string, Int_t> mLabelByRnrIds;
+  std::vector<TString>                   mLabelStatsTop;  // Of the last render measured.
+  std::vector<TString>                   mLabelStatsByClass; // Of the same render: emitting draws and primitives per glass.
+
+  virtual void measure_draw(A_Rnr* rnr, bool after);
+  void         begin_draw_query(Int_t draw);
+  void         close_draw_queries();
+  TString      label_pushers();
+  void         end_label_stats_render();
+  void         print_label_stats_top();
+  static void  print_label_stats_at_exit();
 
   virtual void check_fold(A_Rnr* rnr, bool after);
   virtual void print_rnrmod_reads();
@@ -241,6 +293,9 @@ public:
   void UnwindFolds();
   // The resolved lenses on top of the stack of the class, fNLenses of them; 0 outside a render.
   ZGlass* const* FoldTop(GledNS::ClassInfo* ci);
+  // Equal within a render exactly when the stack tops have equal content and the same lamps and clip planes
+  // are on; -1 outside a render. Not the colour fader. An equal lamp turned on twice counts as two.
+  Int_t StateLabel();
 
   // One mod class at most. DrawByShader lets its active mod draw the item, and returns false when
   // none is registered, in picking and inside a display-list compile.
@@ -255,7 +310,8 @@ public:
 template<class G, class R, int N = 1>
 struct GLFoldRegistration
 {
-  GLFoldRegistration() { GLRnrDriver::RegisterFold(G::FID(), { N, fold, copy, from_gl, compare_gl, to_gl }); }
+  GLFoldRegistration()
+  { GLRnrDriver::RegisterFold(G::FID(), { N, fold, copy, from_gl, compare_gl, to_gl, content }); }
 
   // The renderer's statics of these names; N is the lenses per entry. Fold, FromGL and CompareGL
   // take one lens, or with N > 1 the array of an entry's lenses.
@@ -285,6 +341,8 @@ struct GLFoldRegistration
   }
   static void to_gl(ZGlass* const* x, GLRnrDriver* rd)
   { for (int i = 0; i < N; ++i) R::ToGL(static_cast<const G&>(*x[i]), rd); }
+  static void content(ZGlass* const* x, std::string& bytes)
+  { for (int i = 0; i < N; ++i) R::Content(static_cast<const G&>(*x[i]), bytes); }
 };
 
 // A static object of this in a mod renderer's source registers its class as the item drawer.

@@ -8,6 +8,8 @@
 #include <Glasses/ZGlBlending.h>
 #include <Rnr/GL/ZRnrModBase_GL_Rnr.h>
 
+#include <string>
+
 namespace gled {
 
 class GLRnrDriver;
@@ -39,6 +41,8 @@ public:
   static void FromGL(ZGlBlending& x, GLRnrDriver* rd);
   static void CompareGL(const ZGlBlending& x, GLRnrDriver* rd, GLFoldDiffs& c);
   static void ToGL(const ZGlBlending& x, GLRnrDriver* rd);
+  // The bytes of what Copy copies, for the driver's state label.
+  static void Content(const ZGlBlending& x, std::string& bytes);
 
 }; // endclass ZGlBlending_GL_Rnr
 

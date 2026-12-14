@@ -46,6 +46,7 @@ RnrDriver::RnrDriver(Eye* e, const TString& r) : mEye(e), mRnrName(r)
   mBotPMSE.bTo = true; mBotPMSE.bFrom = true; // Bottom PMSE holds the identity.
 
   bCheckPrograms = getenv("GLED_RNR_CHECK") != 0;
+  bMeasureDraws  = false;
   mOpRnr         = 0;
   if (bCheckPrograms)
   {
@@ -355,7 +356,9 @@ void RnrDriver::Render(A_Rnr* rnr)
         {
           if (mTraceFile) trace_op(op.fRnr, "draw");
           if (bCheckPrograms) check_fold(op.fRnr, false);
+          if (bMeasureDraws)  measure_draw(op.fRnr, false);
           op.fRnr->Draw(this);
+          if (bMeasureDraws)  measure_draw(op.fRnr, true);
           if (bCheckPrograms) check_fold(op.fRnr, true);
         }
         break;

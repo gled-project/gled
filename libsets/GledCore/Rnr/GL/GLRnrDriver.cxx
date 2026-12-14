@@ -19,9 +19,16 @@
 #include <bit>
 #include <cstdlib>
 #include <mutex>
+#include <numeric>
 #include <vector>
 
 using namespace gled;
+
+namespace
+{
+  // GLED_RNR_LABEL_STATS: the pupils are not deleted at exit, so their drivers print the top labels then.
+  std::set<GLRnrDriver*>& label_stats_drivers() { static std::set<GLRnrDriver*> s; return s; }
+}
 
 
 GLRnrDriver::GLRnrDriver(Eye* e, const TString& r) : RnrDriver(e, r)
@@ -40,6 +47,24 @@ GLRnrDriver::GLRnrDriver(Eye* e, const TString& r) : RnrDriver(e, r)
   mStatsN = 0;
   mStatsSum = mStatsMax = mStatsCulled = mStatsCulledParts = mStatsBlended = mStatsReplays = 0;
 
+  const char* label_stats = getenv("GLED_RNR_LABEL_STATS");
+  mLabelStatsEvery = label_stats ? atoi(label_stats) : 0;
+  mLabelStatsN = mLabelStatsId = 0;
+  std::fill(mLabelStatsSums, mLabelStatsSums + 14, 0);
+  bQueryOpen     = false;
+  mQueryPoolUsed = 0;
+  if (mLabelStatsEvery > 0)
+  {
+    static int s_count = 0;
+    if (s_count == 0)
+    {
+      label_stats_drivers(); // Made first, so destroyed after the handler has run.
+      std::atexit(print_label_stats_at_exit);
+    }
+    mLabelStatsId = s_count++;
+    label_stats_drivers().insert(this);
+  }
+
   bBaseState = bBasePushed = false; mBaseAttribDepth = 0;
 
   bFoldActive = bFoldCheck = bFoldSetUp = bFoldInReplay = false;
@@ -52,6 +77,12 @@ GLRnrDriver::GLRnrDriver(Eye* e, const TString& r) : RnrDriver(e, r)
 
   mMaxClipPlanes = 6;
   mClipPlanes = new A_Rnr* [mMaxClipPlanes];
+
+  mLampSerials.resize(mMaxLamps);
+  mClipSerials.resize(mMaxClipPlanes);
+  mLightsSerial = mLabelLightsAt = 0;
+  mLabel        = -1;
+  bLabelUsed    = false;
 
   bMarkupNodes = false;
 
@@ -69,6 +100,11 @@ GLRnrDriver::~GLRnrDriver()
 {
   // ~RnrDriver prints the mod reads, but its virtual call does not reach print_fold.
   if (bCheckPrograms) print_fold();
+  if (mLabelStatsEvery > 0)
+  {
+    print_label_stats_top();
+    label_stats_drivers().erase(this);
+  }
   for (FoldStack &f : mFold)
   {
     for (ZGlass *g : f.fEntries)     delete g;
@@ -140,7 +176,17 @@ void GLRnrDriver::BeginRender()
   for(int i=0; i<mMaxClipPlanes; ++i) {
     mClipPlanes[i] = 0;
   }
+  ++mLightsSerial;
   bInDLRebuild = false;
+
+  if (bLabelUsed)
+  {
+    for (FoldStack &f : mFold) f.fContentIds.clear();
+    mLightsIds.clear();
+    mLabelIds.clear();
+    mLabelKey.clear();
+    bLabelUsed = false;
+  }
 
   bBasePushed = bBaseState && bDeferBlended && ! bInPicking;
   if (bBasePushed)
@@ -152,6 +198,23 @@ void GLRnrDriver::BeginRender()
   bFoldActive = true;
   bFoldCheck  = bCheckPrograms && ! bInPicking;
   fold_begin();
+
+  bMeasureDraws = mLabelStatsEvery > 0 && ! bInPicking;
+  if (bMeasureDraws && ! GLEW_VERSION_3_0)
+  {
+    printf("GLRnrDriver GLED_RNR_LABEL_STATS needs GL 3.0 for GL_PRIMITIVES_GENERATED; off.\n");
+    mLabelStatsEvery = 0;
+    bMeasureDraws    = false;
+  }
+  if (bMeasureDraws)
+  {
+    mDrawsMeasured.clear();
+    mDrawQueries.clear();
+    mDrawsOpen.clear();
+    mLabelPushers.clear();
+    mLabelByRnrIds.clear();
+    mQueryPoolUsed = 0;
+  }
 }
 
 
@@ -207,6 +270,8 @@ void GLRnrDriver::EndRender()
       mStatsSum = mStatsMax = mStatsCulled = mStatsCulledParts = mStatsBlended = mStatsReplays = 0;
     }
   }
+
+  if (bMeasureDraws) end_label_stats_render();
 }
 
 void GLRnrDriver::FlushBlended()
@@ -219,6 +284,7 @@ void GLRnrDriver::FlushBlended()
   } _clear { this };
 
   bDeferBlended = false;
+  if (bMeasureDraws) close_draw_queries();
   pop_to_base();
   const UInt_t n = mBlended.size();
   if (n == 0) return;
@@ -377,7 +443,9 @@ void GLRnrDriver::draw_blended(UInt_t ob, UInt_t oe)
     mOpRnr = it.fRnr;
     GLensReadHolder _lck(it.fRnr->fImg->fLens);
     if (bCheckPrograms) check_fold(it.fRnr, false);
+    if (bMeasureDraws)  measure_draw(it.fRnr, false);
     it.fRnr->Draw(this);
+    if (bMeasureDraws)  measure_draw(it.fRnr, true);
     if (bCheckPrograms) check_fold(it.fRnr, true);
     PopPM();
   }
@@ -456,9 +524,10 @@ void GLRnrDriver::fold_setup()
                "its mods are not folded.\n", ci->fName.Data());
       continue;
     }
-    FoldStack f { ci, r->second, {}, {}, {}, {}, 0 };
+    FoldStack f { ci, r->second, {}, {}, {}, {}, 0, {}, {} };
     construct_lenses(f.fEntries, ci, f.fFuncs.fNLenses);
     f.fPushers.push_back(0);
+    f.fContent.push_back(-1);
     construct_lenses(f.fBase, ci, f.fFuncs.fNLenses);
     mFold.push_back(f);
     if (ci == ZGlBlending::GlassInfo())
@@ -519,6 +588,7 @@ void GLRnrDriver::fold_begin()
     f.fTop = 0;
     f.fFuncs.fFromGL(f.entry(0), this);
     f.fFuncs.fCopy(f.fBase.data(), f.entry(0));
+    f.fContent[0] = -1;
   }
   if (bFoldCheck)
   {
@@ -614,11 +684,13 @@ void GLRnrDriver::PushFold(A_Rnr* rnr, ZGlass* mod)
   {
     construct_lenses(s->fEntries, s->fCI, s->fFuncs.fNLenses);
     s->fPushers.push_back(0);
+    s->fContent.push_back(-1);
   }
   ZGlass **e = s->entry(s->fTop);
   s->fFuncs.fCopy(e, s->entry(s->fTop - 1));
   s->fFuncs.fFold(e, mod);
   s->fPushers[s->fTop] = mod;
+  s->fContent[s->fTop] = -1;
   if (bFoldCheck) fold_compare(rnr, FW_AfterPre);
 }
 
@@ -628,6 +700,7 @@ void GLRnrDriver::FoldUnscoped(A_Rnr* rnr, ZGlass* mod)
   if ( ! s) return;
   if (bFoldCheck) fold_note_call(*s, "draw", rnr);
   s->fFuncs.fFold(s->entry(s->fTop), mod);
+  s->fContent[s->fTop] = -1;
   if (bFoldCheck) fold_compare(rnr, FW_AfterDraw);
 }
 
@@ -676,6 +749,7 @@ void GLRnrDriver::fold_reset_to_base()
   {
     f.fTop = 0;
     f.fFuncs.fCopy(f.entry(0), f.fBase.data());
+    f.fContent[0] = -1;
   }
 }
 
@@ -689,9 +763,11 @@ void GLRnrDriver::fold_replay_begin()
     {
       construct_lenses(f.fEntries, f.fCI, f.fFuncs.fNLenses);
       f.fPushers.push_back(0);
+      f.fContent.push_back(-1);
     }
     f.fFuncs.fCopy(f.entry(f.fTop), f.entry(f.fTop - 1));
     f.fPushers[f.fTop] = 0;
+    f.fContent[f.fTop] = -1;
     if (f.fCI == ZGlBlending::GlassInfo()) f.fFuncs.fFold(f.entry(f.fTop), mReplayBlending);
   }
 }
@@ -711,10 +787,235 @@ void GLRnrDriver::fold_replay_end()
   }
 }
 
+Int_t GLRnrDriver::StateLabel()
+{
+  // Only what changed since the last call is made again: a stack's top entry that changed, the lights.
+  if ( ! bFoldActive) return -1;
+  bLabelUsed = true;
+  const Int_t ns = mFold.size();
+  if ((Int_t) mLabelKey.size() != ns + 1)
+  {
+    mLabelKey.assign(ns + 1, -1);
+    mLabel         = -1;
+    mLabelLightsAt = mLightsSerial - 1;
+  }
+  bool changed = mLabel < 0;
+  for (Int_t k = 0; k < ns; ++k)
+  {
+    FoldStack &f  = mFold[k];
+    Int_t     &id = f.fContent[f.fTop];
+    if (id < 0)
+    {
+      mLabelBytes.clear();
+      f.fFuncs.fContent(f.entry(f.fTop), mLabelBytes);
+      id = f.fContentIds.emplace(mLabelBytes, f.fContentIds.size()).first->second;
+    }
+    if (mLabelKey[k] != id) { mLabelKey[k] = id; changed = true; }
+  }
+  if (mLabelLightsAt != mLightsSerial)
+  {
+    mLabelLightsAt = mLightsSerial;
+    mLabelBytes.clear();
+    for (Int_t i = 0; i < mMaxLamps; ++i)      AppendBytes(mLabelBytes, mLamps[i]      ? mLampSerials[i] : 0u);
+    for (Int_t i = 0; i < mMaxClipPlanes; ++i) AppendBytes(mLabelBytes, mClipPlanes[i] ? mClipSerials[i] : 0u);
+    const Int_t id = mLightsIds.emplace(mLabelBytes, mLightsIds.size()).first->second;
+    if (mLabelKey[ns] != id) { mLabelKey[ns] = id; changed = true; }
+  }
+  if (changed)
+  {
+    mLabelBytes.assign(reinterpret_cast<const char*>(mLabelKey.data()), mLabelKey.size() * sizeof(Int_t));
+    mLabel = mLabelIds.emplace(mLabelBytes, mLabelIds.size()).first->second;
+  }
+  return mLabel;
+}
+
 void GLRnrDriver::print_rnrmod_reads()
 {
   RnrDriver::print_rnrmod_reads();
   print_fold();
+}
+
+/**************************************************************************/
+// GLED_RNR_LABEL_STATS: how often the state label changes between the draws that emit primitives
+/**************************************************************************/
+
+void GLRnrDriver::measure_draw(A_Rnr* rnr, bool after)
+{
+  if ( ! after)
+  {
+    // A display-list compile draws nothing; the query of a draw around it goes on.
+    const Int_t label = bInDLRebuild ? -1 : StateLabel();
+    if (label < 0) { mDrawsOpen.push_back(-1); return; }
+    if (bQueryOpen) { glEndQuery(GL_PRIMITIVES_GENERATED); bQueryOpen = false; }
+    if (label >= (Int_t) mLabelPushers.size()) mLabelPushers.resize(label + 1);
+    if (mLabelPushers[label].IsNull()) mLabelPushers[label] = label_pushers();
+    // What the serials of the lamps over-count: the label's stack numbers with the lamps' renderers.
+    mLabelBytes.assign(reinterpret_cast<const char*>(mLabelKey.data()), (mLabelKey.size() - 1) * sizeof(Int_t));
+    for (Int_t i = 0; i < mMaxLamps; ++i)      AppendBytes(mLabelBytes, mLamps[i]);
+    for (Int_t i = 0; i < mMaxClipPlanes; ++i) AppendBytes(mLabelBytes, mClipPlanes[i]);
+    const Int_t by_rnr = mLabelByRnrIds.emplace(mLabelBytes, mLabelByRnrIds.size()).first->second;
+    const Int_t d = mDrawsMeasured.size();
+    mDrawsMeasured.push_back({ label, by_rnr, rnr->fImg->GetCI(), 0, ! bFoldInReplay });
+    mDrawsOpen.push_back(d);
+    begin_draw_query(d);
+    return;
+  }
+  if (mDrawsOpen.empty()) return;
+  const Int_t d = mDrawsOpen.back();
+  mDrawsOpen.pop_back();
+  if (d < 0) return;
+  if (bQueryOpen) { glEndQuery(GL_PRIMITIVES_GENERATED); bQueryOpen = false; }
+  // Queries of a target cannot nest: the draw this one was called in counts on in a new one.
+  for (auto i = mDrawsOpen.rbegin(); i != mDrawsOpen.rend(); ++i)
+    if (*i >= 0) { begin_draw_query(*i); break; }
+}
+
+void GLRnrDriver::begin_draw_query(Int_t draw)
+{
+  if (mQueryPoolUsed == mQueryPool.size())
+  {
+    const UInt_t n = mQueryPool.size();
+    mQueryPool.resize(n + 256);
+    glGenQueries(256, &mQueryPool[n]);
+  }
+  const GLuint q = mQueryPool[mQueryPoolUsed++];
+  glBeginQuery(GL_PRIMITIVES_GENERATED, q);
+  mDrawQueries.push_back({ draw, q });
+  bQueryOpen = true;
+}
+
+void GLRnrDriver::close_draw_queries()
+{
+  // Draws left open by a renderer that threw end here.
+  if (bQueryOpen) { glEndQuery(GL_PRIMITIVES_GENERATED); bQueryOpen = false; }
+  mDrawsOpen.clear();
+}
+
+TString GLRnrDriver::label_pushers()
+{
+  // With the numbers of the label's parts in brackets: an unscoped mod changes an entry, not its pusher.
+  TString s;
+  const Int_t ns = mFold.size();
+  for (Int_t k = 0; k < ns; ++k)
+  {
+    const FoldStack &f = mFold[k];
+    ZGlass *p = f.fPushers[f.fTop];
+    s += k ? ", " : "";
+    s += f.fCI->fName + " ";
+    s += p ? TString("'") + p->GetName() + "'" : TString(f.fTop == 0 ? "bottom" : "replay");
+    s += TString::Format(" [%d]", mLabelKey[k]);
+  }
+  Int_t nl = 0, nc = 0;
+  for (Int_t i = 0; i < mMaxLamps; ++i)      if (mLamps[i])      ++nl;
+  for (Int_t i = 0; i < mMaxClipPlanes; ++i) if (mClipPlanes[i]) ++nc;
+  s += TString::Format(", lamps %d, clip planes %d [%d]", nl, nc, mLabelKey[ns]);
+  return s;
+}
+
+void GLRnrDriver::end_label_stats_render()
+{
+  close_draw_queries();
+  bMeasureDraws = false;
+  for (auto &[d, q] : mDrawQueries)
+  {
+    GLuint n = 0;
+    glGetQueryObjectuiv(q, GL_QUERY_RESULT, &n);
+    mDrawsMeasured[d].fPrims += n;
+  }
+
+  // Over the emitting draws in the order drawn: changes of the label and distinct labels, the same for the
+  // pair of label and glass class, and the runs of equal pairs; the labels by lamp renderer; the draws in place.
+  std::vector<UInt_t> per_label(mLabelPushers.size(), 0), per_by_rnr(mLabelByRnrIds.size(), 0);
+  std::vector<UInt_t> per_label_in(mLabelPushers.size(), 0);
+  std::set<std::pair<Int_t, GledNS::ClassInfo*>> pairs;
+  UInt_t n = 0, changes = 0, labels = 0, changes2 = 0, runs = 0, run = 0, longest = 0, changes_r = 0, labels_r = 0;
+  UInt_t n_in = 0, changes_in = 0, labels_in = 0;
+  ULong64_t prims = 0;
+  const MeasuredDraw *prev = 0, *prev_in = 0;
+  for (const MeasuredDraw &m : mDrawsMeasured)
+  {
+    if (m.fPrims == 0) continue;
+    ++n;
+    prims += m.fPrims;
+    if (per_label[m.fLabel]++ == 0) ++labels;
+    if (per_by_rnr[m.fLabelByRnr]++ == 0) ++labels_r;
+    if (prev && prev->fLabelByRnr != m.fLabelByRnr) ++changes_r;
+    if (m.bInPlace)
+    {
+      ++n_in;
+      if (per_label_in[m.fLabel]++ == 0) ++labels_in;
+      if (prev_in && prev_in->fLabel != m.fLabel) ++changes_in;
+      prev_in = &m;
+    }
+    pairs.insert({ m.fLabel, m.fCI });
+    const bool same_label = prev && prev->fLabel == m.fLabel;
+    const bool same_pair  = same_label && prev->fCI == m.fCI;
+    if (prev && ! same_label) ++changes;
+    if (prev && ! same_pair)  ++changes2;
+    if (same_pair) { ++run; } else { ++runs; run = 1; }
+    longest = std::max(longest, run);
+    prev = &m;
+  }
+  const Double_t v[14] = { (Double_t) mDrawsMeasured.size(), (Double_t) n, (Double_t) prims, (Double_t) changes,
+                           (Double_t) labels, (Double_t) changes2, (Double_t) pairs.size(), (Double_t) runs,
+                           (Double_t) longest, (Double_t) changes_r, (Double_t) labels_r, (Double_t) n_in,
+                           (Double_t) changes_in, (Double_t) labels_in };
+  for (int i = 0; i < 14; ++i) mLabelStatsSums[i] += v[i];
+
+  std::vector<Int_t> order(per_label.size());
+  std::iota(order.begin(), order.end(), 0);
+  const size_t ntop = std::min<size_t>(10, order.size());
+  std::partial_sort(order.begin(), order.begin() + ntop, order.end(), [&](Int_t a, Int_t b)
+                    { return per_label[a] != per_label[b] ? per_label[a] > per_label[b] : a < b; });
+  mLabelStatsTop.clear();
+  for (size_t k = 0; k < ntop && per_label[order[k]] > 0; ++k)
+    mLabelStatsTop.push_back(TString::Format("%u draws: %s", per_label[order[k]], mLabelPushers[order[k]].Data()));
+
+  std::map<GledNS::ClassInfo*, std::pair<UInt_t, ULong64_t>> per_class;
+  for (const MeasuredDraw &m : mDrawsMeasured)
+  {
+    if (m.fPrims == 0) continue;
+    auto &c = per_class[m.fCI];
+    ++c.first;
+    c.second += m.fPrims;
+  }
+  std::vector<std::pair<GledNS::ClassInfo*, std::pair<UInt_t, ULong64_t>>> classes(per_class.begin(), per_class.end());
+  std::sort(classes.begin(), classes.end(), [](const auto& x, const auto& y)
+            { return x.second.second != y.second.second ? x.second.second > y.second.second : x.first->fName < y.first->fName; });
+  mLabelStatsByClass.clear();
+  for (const auto &c : classes)
+    mLabelStatsByClass.push_back(TString::Format("%-24s %5u draws %9llu primitives", c.first->fName.Data(), c.second.first,
+                                                 (unsigned long long) c.second.second));
+
+  if (++mLabelStatsN == mLabelStatsEvery)
+  {
+    const Double_t *s = mLabelStatsSums;
+    const Int_t     r = mLabelStatsN;
+    printf("GLRnrDriver label stats, driver %d, %d renders, per render: draw ops %.1f, emitting %.1f, "
+           "primitives %.0f, label changes %.1f, labels %.1f, label-class changes %.1f, label-classes %.1f, "
+           "runs %.1f, longest run %.1f; lamps by renderer: label changes %.1f, labels %.1f; in place: "
+           "emitting %.1f, label changes %.1f, labels %.1f\n",
+           mLabelStatsId, r, s[0] / r, s[1] / r, s[2] / r, s[3] / r, s[4] / r, s[5] / r, s[6] / r, s[7] / r,
+           s[8] / r, s[9] / r, s[10] / r, s[11] / r, s[12] / r, s[13] / r);
+    mLabelStatsN = 0;
+    std::fill(mLabelStatsSums, mLabelStatsSums + 14, 0);
+  }
+}
+
+void GLRnrDriver::print_label_stats_top()
+{
+  if (mLabelStatsTop.empty()) return;
+  printf("GLRnrDriver label stats, driver %d: the labels with the most emitting draws in the last render "
+         "measured, with the mod on top of each fold stack.\n", mLabelStatsId);
+  for (const TString &l : mLabelStatsTop)
+    printf("GLRnrDriver top-label %d %s\n", mLabelStatsId, l.Data());
+  for (const TString &l : mLabelStatsByClass)
+    printf("GLRnrDriver by-class %d %s\n", mLabelStatsId, l.Data());
+}
+
+void GLRnrDriver::print_label_stats_at_exit()
+{
+  for (GLRnrDriver *d : label_stats_drivers()) d->print_label_stats_top();
 }
 
 void GLRnrDriver::print_fold()
@@ -925,7 +1226,7 @@ void GLRnrDriver::PreEventHandling(A_Rnr::Fl_Event& e)
 Int_t GLRnrDriver::GetLamp(A_Rnr* rnr)
 {
   for(Int_t i=0; i<mMaxLamps; ++i) {
-    if(mLamps[i] == 0) { mLamps[i] = rnr; return i; }
+    if(mLamps[i] == 0) { mLamps[i] = rnr; mLampSerials[i] = ++mLightsSerial; return i; }
   }
   return -1;
 }
@@ -933,6 +1234,7 @@ Int_t GLRnrDriver::GetLamp(A_Rnr* rnr)
 void GLRnrDriver::ReturnLamp(Int_t lamp)
 {
   mLamps[lamp] = 0;
+  ++mLightsSerial;
 }
 
 /**************************************************************************/
@@ -940,7 +1242,7 @@ void GLRnrDriver::ReturnLamp(Int_t lamp)
 Int_t GLRnrDriver::GetClipPlane(A_Rnr* rnr)
 {
   for(Int_t i=0; i<mMaxClipPlanes; ++i) {
-    if(mClipPlanes[i] == 0) { mClipPlanes[i] = rnr; return i; }
+    if(mClipPlanes[i] == 0) { mClipPlanes[i] = rnr; mClipSerials[i] = ++mLightsSerial; return i; }
   }
   return -1;
 }
@@ -948,6 +1250,7 @@ Int_t GLRnrDriver::GetClipPlane(A_Rnr* rnr)
 void GLRnrDriver::ReturnClipPlane(Int_t clip)
 {
   mClipPlanes[clip] = 0;
+  ++mLightsSerial;
 }
 
 /**************************************************************************/

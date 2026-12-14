@@ -244,6 +244,14 @@ void ZGlBlending_GL_Rnr::Copy(ZGlBlending& into, const ZGlBlending& from)
   into.mDepthMaskOp = from.mDepthMaskOp;
 }
 
+void ZGlBlending_GL_Rnr::Content(const ZGlBlending& x, std::string& bytes)
+{
+  AppendBytes(bytes, x.mBlendOp, x.mBSrcFac, x.mBDstFac, x.mBEquation, x.mBConstCol,
+              x.mAntiAliasOp, x.bPointSmooth, x.mPointSize, x.mPointHint, x.bLineSmooth, x.mLineWidth, x.mLineHint,
+              x.mFogOp, x.mFogMode, x.mFogHint, x.mFogColor, x.mFogDensity, x.mFogBeg, x.mFogEnd,
+              x.mDepthOp, x.mDepthFunc, x.mDepthMaskOp);
+}
+
 void ZGlBlending_GL_Rnr::FromGL(ZGlBlending& x, GLRnrDriver* rd)
 {
   GLfloat   f[4];
