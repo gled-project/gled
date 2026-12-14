@@ -20,8 +20,9 @@ class ZGlass;
 // One draw of a lens, as its renderer's Fabricate hands it to the driver; nothing of a backend in it.
 struct ResExtensa
 {
-  // Lit triangles: fMesh has the vertex entries pos and nrm and an index entry, whose primitive says triangles
-  // or lines; a vertex entry col, four bytes a vertex, takes the place of fColor. A stroke: fMesh has one
+  // Lit triangles: fMesh has the vertex entries pos and nrm and an index entry, whose primitive says triangles,
+  // lines or points; without an index entry, pos is drawn in order as its primitive says, and an unlit mesh needs
+  // no nrm. A vertex entry col, four bytes a vertex, takes the place of fColor. A stroke: fMesh has one
   // instance entry of StrokePoints, and each two consecutive points are a segment.
   enum Kind_e { K_LitTriangles, K_Stroke };
   // As the label's light model says, or as the arrays were made: flat takes a triangle's colour and normal
@@ -39,15 +40,17 @@ struct ResExtensa
   ZTrans                fLocal;    // From the mesh to the lens's frame.
   ZColor                fColor;
   Float_t               fLineWidth; // Of its lines, as of faces in line mode; 0 leaves the width as it is.
+  Float_t               fPointSize; // Of its points, in pixels; 0 leaves the size as the mods set it.
   A_Rnr                *fRnr;      // Who it is, for picking, as the name stack holds it.
   void                 *fUserData;
-  // Set by the driver: fLocal in the global frame, the colour and the line width times the fader, the label.
+  // Set by the driver: fLocal in the global frame, the colour, the line width and the point size times the fader,
+  // the label. A receiver gets a point size of 0 as the size the backend draws with.
   ZTrans                fGlobal;
   Int_t                 fLabel;
 
   ResExtensa(const REveRenderData* mesh, Kind_e kind, A_Rnr* rnr, void* ud = 0) :
     fMesh(mesh), fMeshStamp(0), fKind(kind), fShade(S_Label), bUnlit(false), fAlong(0), fAround(0), fRanges(0),
-    fNRanges(0), fLineWidth(0), fRnr(rnr), fUserData(ud), fLabel(-1) {}
+    fNRanges(0), fLineWidth(0), fPointSize(0), fRnr(rnr), fUserData(ud), fLabel(-1) {}
 };
 
 // A mesh stamp not given out before in the process, for arrays that are made again: the backends keep meshes

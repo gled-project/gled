@@ -20,7 +20,8 @@ namespace gled {
 // Writes the ResExtensas of a render as a POV-Ray 3.7 scene, a file per render. Each mesh goes once to an
 // include file in meshes/ beside the scene, named by the MD5 of its entries. A stroke is first made into
 // triangles by MakeStrokeMesh, with twice the steps GL takes. A mesh with a colour per vertex is a macro whose
-// faces take their textures from GledTex, which the scene file defines for each object. Lines are left out.
+// faces take their textures from GledTex, which the scene file defines for each object. Lines are left out; points
+// without an index entry are spheres in the scene file, as wide as GL's points at their distance.
 class PovWriter : public RnrRexReceiver
 {
 public:
@@ -60,6 +61,8 @@ protected:
     TString fWho;
     bool    bUnlit;
     bool    bColours; // A colour per vertex.
+    std::vector<Double_t> fPoints;    // Of a mesh of points, in the global frame; fMesh is then empty.
+    Float_t               fPointSize; // In pixels.
   };
   struct MeshFile
   {
@@ -95,6 +98,7 @@ protected:
   // The body of GledTex(C), a face's texture with the colour C, <r, g, b, a>, where face_texture has the object's.
   TString         colour_texture(const Label& L, Int_t face, const Object& o);
   void            write_lamp(FILE* f, const RnrLamp& l, const Double_t* centre, Label& L);
+  void            write_points(FILE* f, const Label& L, const Object& o);
   void            write_label(FILE* f, Int_t id, Label& L);
   bool            write_scene(const TString& path);
 };

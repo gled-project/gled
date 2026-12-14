@@ -110,6 +110,36 @@ void PovWriter::ReceiveRex(const ResExtensa& rex, const RnrLabelState& st)
   ZGlass *lens = rex.fRnr ? rex.fRnr->fImg->fLens : 0;
   TString who  = lens ? TString::Format("%s %s", lens->VGlassInfo()->fName.Data(), lens->Identify().Data())
                       : TString("an unknown lens");
+  if (rex.fKind == ResExtensa::K_LitTriangles && rex.fMesh && ! rex.fMesh->Find("idx"))
+  {
+    const RD::Entry *pos = rex.fMesh->Find("pos");
+    if (pos && pos->GetPrim() == RD::EPrim::kPoints)
+    {
+      if (pos->GetType() != RD::EType::kF32 || pos->GetItemSize() != 3 || rex.fPointSize <= 0)
+      {
+        mSkipped.push_back(who + ": points without pos as 3 floats, or of no size");
+        return;
+      }
+      Label &L = label(rex, st);
+      Object o;
+      o.fGlobal    = rex.fGlobal;
+      o.fColor     = rex.fColor;
+      o.fWho       = who;
+      o.bUnlit     = true;
+      o.bColours   = false;
+      o.fPointSize = rex.fPointSize;
+      const Float_t *x = reinterpret_cast<const Float_t*>(pos->RawData());
+      const ZTrans  &t = rex.fGlobal;
+      o.fPoints.resize(3 * pos->Count());
+      for (size_t i = 0; i < pos->Count(); ++i)
+        for (int j = 0; j < 3; ++j)
+          o.fPoints[3*i + j] = t.CM(j,0) * x[3*i] + t.CM(j,1) * x[3*i + 1] + t.CM(j,2) * x[3*i + 2] + t.CM(j,3);
+      L.fNotes.insert("points as spheres, GL draws them as squares unless smoothed");
+      L.fObjects.push_back(mObjects.size());
+      mObjects.push_back(o);
+      return;
+    }
+  }
   const bool      known = rex.fKind == ResExtensa::K_LitTriangles || rex.fKind == ResExtensa::K_Stroke;
   const MeshFile *m     = known && rex.fMesh ? &mesh_file(rex) : 0;
   if ( ! m || m->fHash.IsNull())
@@ -546,6 +576,36 @@ void PovWriter::write_lamp(FILE* f, const RnrLamp& l, const Double_t* centre, La
   fprintf(f, "  light_source { %s color rgb %s%s%s }\n", vec(p).Data(), col(lc).Data(), fade.Data(), spot.Data());
 }
 
+void PovWriter::write_points(FILE* f, const Label& L, const Object& o)
+{
+  // A pixel's size at distance 1 in front of the eye, or anywhere in an orthographic view.
+  const RnrView  &v     = mView;
+  const bool      persp = v.fZFov > 0;
+  const Double_t  px    = (persp ? 2 * std::tan(0.5 * v.fZFov * TMath::DegToRad()) : v.fZSize) / v.fHeight;
+  TString         spheres;
+  Int_t           n = 0;
+  for (size_t i = 0; i + 2 < o.fPoints.size(); i += 3)
+  {
+    const Double_t *p = &o.fPoints[i];
+    const Double_t  d = persp ? -(v.fView.CM(2,0) * p[0] + v.fView.CM(2,1) * p[1] + v.fView.CM(2,2) * p[2] +
+                                  v.fView.CM(2,3)) : 1;
+    if (d <= 0) continue;
+    spheres += TString::Format("    sphere { %s, %.6g }\n", vec(p).Data(), 0.5 * o.fPointSize * px * d);
+    ++n;
+  }
+  if (n == 0)
+  {
+    fprintf(f, "  // Not drawn: no point in front of the eye.\n");
+    return;
+  }
+  const ZColor   &c = o.fColor;
+  const Double_t  t = L.bBlend ? 1 - clamp01(c.a()) : 0;
+  fprintf(f, "  // %d points of %g pixels.\n  %s\n  {\n%s", n, o.fPointSize, n > 1 ? "union" : "object", spheres.Data());
+  fprintf(f, "    no_shadow\n    texture { pigment { rgbt <%.6g, %.6g, %.6g, %.6g> } "
+             "finish { ambient 0 diffuse 0 specular 0 emission 1 } }\n  }\n",
+          clamp01(c.r()), clamp01(c.g()), clamp01(c.b()), t);
+}
+
 void PovWriter::write_label(FILE* f, Int_t id, Label& L)
 {
   Double_t centre[3] = { 0, 0, 0 };
@@ -579,6 +639,11 @@ void PovWriter::write_label(FILE* f, Int_t id, Label& L)
     const Object &o = mObjects[oi];
     fprintf(f, "  // %s, colour <%.6g, %.6g, %.6g, %.6g>.\n", o.fWho.Data(), o.fColor.r(), o.fColor.g(),
             o.fColor.b(), o.fColor.a());
+    if ( ! o.fPoints.empty())
+    {
+      write_points(f, L, o);
+      continue;
+    }
     if ( ! L.bShow[0] && ! L.bShow[1])
     {
       fprintf(f, "  // Not drawn: both faces culled.\n");

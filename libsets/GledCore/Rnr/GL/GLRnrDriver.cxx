@@ -127,9 +127,9 @@ GLRnrDriver::GLRnrDriver(Eye* e, const TString& r) : RnrDriver(e, r)
   mHeldMesh       = mHeldPoints = 0;
   mHeldMeshStamp  = mHeldPointsStamp = 0;
   mHeldLabel      = -1;
-  mHeldIndexCount = mHeldSegments = 0;
+  mHeldIndexCount = mHeldSegments = mHeldVertexCount = 0;
   mHeldIndexType  = GL_NONE;
-  mBaseLineWidth  = 1;
+  mBaseLineWidth  = mBasePointSize = 1;
   bRexColour      = false;
   std::fill(mRexCounts, mRexCounts + RC_N, 0);
   std::fill(mRexRefusals, mRexRefusals + RR_N, 0);
@@ -1196,17 +1196,21 @@ namespace
     return mi->second;
   }
 
-  // As GLShaderNS draws a mesh: faces unless its index entry names points or lines.
+  // The primitive of a mesh: its index entry's, or without one its entry pos's.
+  REveRenderData::EPrim mesh_prim(const REveRenderData& rd)
+  {
+    for (const REveRenderData::Entry &e : rd.RefEntries())
+      if (e.GetRole() == REveRenderData::ERole::kIndex) return e.GetPrim();
+    const REveRenderData::Entry *pos = rd.Find("pos");
+    return pos ? pos->GetPrim() : REveRenderData::EPrim::kNone;
+  }
+
+  // As GLShaderNS draws a mesh: faces unless it names points or lines.
   bool draws_faces(const REveRenderData& rd)
   {
     typedef REveRenderData::EPrim P;
-    for (const REveRenderData::Entry &e : rd.RefEntries())
-    {
-      if (e.GetRole() != REveRenderData::ERole::kIndex) continue;
-      const P p = e.GetPrim();
-      return p != P::kPoints && p != P::kLines && p != P::kLineStrip && p != P::kLineLoop;
-    }
-    return true;
+    const P p = mesh_prim(rd);
+    return p != P::kPoints && p != P::kLines && p != P::kLineStrip && p != P::kLineLoop;
   }
 
   const REveRenderData* stroke_patch(GLRexStore& store, Int_t along, Int_t around)
@@ -1317,6 +1321,7 @@ void GLRnrDriver::hold_rex()
   glBindBufferBase(GL_UNIFORM_BUFFER, B_Draw,   mRexUBO[1]);
   glBindBufferBase(GL_UNIFORM_BUFFER, B_Glass,  mRexUBO[2]);
   glGetFloatv(GL_LINE_WIDTH, &mBaseLineWidth);
+  glGetFloatv(GL_POINT_SIZE, &mBasePointSize);
   bRexHeld   = true;
   mHeldProgram   = 0;
   mHeldMesh      = mHeldPoints = 0;
@@ -1351,6 +1356,7 @@ void GLRnrDriver::place_rex(ResExtensa& rex, Int_t label, bool fade)
   rex.fColor.rgba(rex.fColor.r() * fac.r(), rex.fColor.g() * fac.g(), rex.fColor.b() * fac.b(),
                   rex.fColor.a() * fac.a());
   rex.fLineWidth *= fader.GetLineWidthFac();
+  rex.fPointSize *= fader.GetPointSizeFac();
 }
 
 void GLRnrDriver::begin_receiver()
@@ -1392,6 +1398,8 @@ void GLRnrDriver::receive_rex(const ResExtensa& rex)
   // A copy, so that the draw places the ResExtensa as before and costs no more without a receiver.
   ResExtensa r(rex);
   place_rex(r, label, r.fKind == ResExtensa::K_Stroke || ! r.fMesh->Find("col"));
+  if (r.fPointSize <= 0 && r.fKind != ResExtensa::K_Stroke && mesh_prim(*r.fMesh) == REveRenderData::EPrim::kPoints)
+    glGetFloatv(GL_POINT_SIZE, &r.fPointSize);
   mRexReceiver->ReceiveRex(r, rex_label(label).fState);
 }
 
@@ -1507,12 +1515,14 @@ bool GLRnrDriver::DrawResExtensa(ResExtensa& rex)
     }
     glBindBuffer(GL_ARRAY_BUFFER, 0);
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, idx ? idx->fBuffer : 0);
-    mHeldIndexCount = idx ? idx->fNElements : 0;
-    mHeldIndexType  = idx ? idx->fType : GL_NONE;
-    mHeldPrim       = idx ? idx->fPrim : GL_TRIANGLES;
-    mHeldMesh       = mesh;
-    mHeldMeshStamp  = mesh_stamp;
-    mHeldPoints     = 0;
+    const GLEntry *pos = idx ? 0 : gm.Find("pos");
+    mHeldIndexCount  = idx ? idx->fNElements : 0;
+    mHeldIndexType   = idx ? idx->fType : GL_NONE;
+    mHeldPrim        = idx ? idx->fPrim : pos ? pos->fPrim : GL_TRIANGLES;
+    mHeldVertexCount = pos ? pos->fNElements / pos->fItemSize : 0;
+    mHeldMesh        = mesh;
+    mHeldMeshStamp   = mesh_stamp;
+    mHeldPoints      = 0;
     ++mRexCounts[RC_MeshBinds];
   }
   if (stroke && (rex.fMesh != mHeldPoints || rex.fMeshStamp != mHeldPointsStamp))
@@ -1537,9 +1547,11 @@ bool GLRnrDriver::DrawResExtensa(ResExtensa& rex)
   DrawBlock(mv, rex.fColor, ZColor(1, 1, 1, 1), bd);
   glNamedBufferSubData(mRexUBO[1], 0, sizeof(bd), &bd);
   ++mRexCounts[RC_DrawUploads];
-  // The line width is the mods' state: given back at once, as the old draws pop it.
+  // The line width and the point size are the mods' state: given back at once, as the old draws pop them.
   const bool line_width = rex.fLineWidth > 0 && rex.fLineWidth != mBaseLineWidth;
+  const bool point_size = rex.fPointSize > 0 && rex.fPointSize != mBasePointSize;
   if (line_width) glLineWidth(rex.fLineWidth);
+  if (point_size) glPointSize(rex.fPointSize);
   if (constant_colour) glVertexAttrib4fv(AttribLocation("col"), bd.fColor);
   // Lit triangles leave their colour for release_rex, as gluSphere leaves it in GL; a stroke leaves the colour
   // as it was, as a seed's old draw pops what it set, and so does a colour per vertex, as arrays leave it.
@@ -1571,6 +1583,10 @@ bool GLRnrDriver::DrawResExtensa(ResExtensa& rex)
     {
       glDrawElements(mHeldPrim, mHeldIndexCount, mHeldIndexType, 0);
     }
+    else if (mHeldVertexCount > 0)
+    {
+      glDrawArrays(mHeldPrim, 0, mHeldVertexCount);
+    }
     if ( ! colours)
     {
       for (int i = 0; i < 4; ++i) mRexColour[i] = bd.fColor[i];
@@ -1578,6 +1594,7 @@ bool GLRnrDriver::DrawResExtensa(ResExtensa& rex)
     }
   }
   if (line_width) glLineWidth(mBaseLineWidth);
+  if (point_size) glPointSize(mBasePointSize);
   ++mRexCounts[RC_Drawn];
   return true;
 }

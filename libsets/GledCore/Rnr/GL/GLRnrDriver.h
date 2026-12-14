@@ -213,11 +213,12 @@ protected:
   const REveRenderData *mHeldMesh, *mHeldPoints; // The mesh or a stroke's patch; a stroke's points.
   TimeStamp_t           mHeldMeshStamp, mHeldPointsStamp;
   Int_t                 mHeldLabel, mHeldIndexCount, mHeldSegments;
+  Int_t                 mHeldVertexCount; // Of a mesh without an index entry, drawn in order.
   GLenum                mHeldIndexType, mHeldPrim;
   bool                  bHeldColours;   // The held mesh has a colour per vertex.
   std::vector<GLsizei>      mRangeCounts;  // A ResExtensa's index ranges, as glMultiDrawElements takes them.
   std::vector<const void*>  mRangeOffsets;
-  Float_t               mBaseLineWidth; // GL's at the hold.
+  Float_t               mBaseLineWidth, mBasePointSize; // GL's at the hold.
   Float_t               mRexColour[4];  // Of the last ResExtensa since the hold, for release_rex.
   bool                  bRexColour;
   std::deque<RexLabel> mRexLabels;     // Indexed by label; kept over renders as storage.

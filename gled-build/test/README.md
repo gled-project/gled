@@ -524,6 +524,34 @@ gled --noprompt --auto-exit "$GLEDSYS/test/regress/rnr_geo.C(\"/tmp/rg\", \"\", 
 GLED_RNR_STATS=50 gled --noprompt --auto-exit --pupil-only "$GLEDSYS/test/regress/geo_speed.C(10, false, 4)"
 ```
 
+A `GTSurf` (GledGTS) hands its faces as triangles, three corners each with
+the face's normal, as `Render` draws them, and its points as a second
+ResExtensa, unlit, in the surface's point colour. Both are made again when
+the surface stamps its triangulation, which a change of the mesh, of a
+colour or of `RnrPoints` does. A surface whose faces the driver refuses,
+such as faces as lines, is drawn the old way with its points.
+**`rnr_gts.C`** compares the two ways on a sphere and the x-wing, tie and
+space station models of `demos/GledGTS`: lit faces one-sided and two-sided,
+points alone and on the surfaces, lit and unlit, smooth, blended and bigger,
+a lamp close by with smooth and flat shading, a colour fader on two of the
+surfaces, a scale that is not uniform, the station blended at alpha 0.5,
+faces as lines, and surfaces made again and a colour changed between
+renders. The scene `holderfader` adds the fader to the mods of the
+surfaces' holder and changes nothing else, so the surfaces keep the display
+lists of the scene before, and those must follow the fader. The arguments are
+those of `rnr_tringula.C`; the last scene goes to POV-Ray, which draws the
+points as spheres, and is compared with GL's picture on the pixels covered
+in one picture only. **`gts_speed.C(secs, order, copies, points)`** times
+`copies` spheres of subdivision `order`, with or without their points, in
+four phases as `tringula_speed.C` does:
+
+```sh
+cd $GLEDSYS/demos/GledGTS
+GLED_RNR_CHECK=1 gled --noprompt --auto-exit $GLEDSYS/test/regress/rnr_gts.C
+gled --noprompt --auto-exit "$GLEDSYS/test/regress/rnr_gts.C(\"/tmp/rs\", \"last\", \"/tmp/rs\")"
+GLED_RNR_STATS=50 gled --noprompt --auto-exit --pupil-only "$GLEDSYS/test/regress/gts_speed.C(10, 5, 9)"
+```
+
 **`xr_rig.C`** checks `XrRig`, the placement of a scene in a headset's space,
 without a headset: recentering puts the ridden frame at the head, facing the
 gaze; the head keeps its place in a ridden frame that turns and moves; one
