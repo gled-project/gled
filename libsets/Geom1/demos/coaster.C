@@ -16,6 +16,8 @@
 //
 // mpu:    metres per gled unit, as GLED_XR_SCALE (0.2 by default).
 // flight: bank by WSWalker's flight mode instead of the points.
+// music:  an Ogg Vorbis file played at the listener, looping, through Audio1,
+//         else $GLED_COASTER_MUSIC; silent without one.
 //
 // vars: ZQueen* g_queen
 // libs: Geom1
@@ -685,9 +687,29 @@ namespace
       puff->SetColor(col.r(), col.g(), col.b(), col.a());
     }
   }
+
+  // Through Audio1's play_music.C, which cling reads only here: without the
+  // file, Audio1 or the macro the coaster stays silent.
+  void coaster_music(const char* music)
+  {
+    const TString file = music && *music ? music : gSystem->Getenv("GLED_COASTER_MUSIC");
+    if (file.IsNull()) return;
+    const TString macro = TString(gSystem->Getenv("GLEDSYS")) + "/demos/Audio1/play_music.C";
+    if (gSystem->AccessPathName(file))
+    {
+      printf("coaster: no music file '%s'; silent.\n", file.Data());
+      return;
+    }
+    if ( ! gSystem->DynamicPathName("libAudio1", kTRUE) || gSystem->AccessPathName(macro))
+    {
+      printf("coaster: no Audio1; silent.\n");
+      return;
+    }
+    gROOT->Macro(GForm("%s(\"%s\")", macro.Data(), file.Data()));
+  }
 }
 
-void coaster(Double_t mpu=0.2, Bool_t flight=false)
+void coaster(Double_t mpu=0.2, Bool_t flight=false, const char* music=0)
 {
   ASSERT_MACRO(sun_demos);
   Gled::theOne->AssertLibSet("Geom1");
@@ -739,4 +761,5 @@ void coaster(Double_t mpu=0.2, Bool_t flight=false)
   }
 
   etor->Start();
+  coaster_music(music);
 }
