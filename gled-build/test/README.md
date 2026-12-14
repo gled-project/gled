@@ -721,8 +721,9 @@ added after it; a let-go binds 0 on the units it used. A texture without
 `uv`, and DECAL on texels without colour, which GL leaves undefined, are
 refused. The images' ops are `RexSafe`, so textured draws share holds and
 rows, the texture's name and its block in the row's key. Check mode
-compares GL's unit 0 with what the driver took it to hold, and the units of
-the textures with what it bound, and prints `... differs from GL`; it
+compares GL's unit 0 with what the driver took it to hold, the units of
+the textures with what it bound, and the kind of texels of each texture
+made with GL's, and prints `... differs from GL`; it
 prints `... pushed and not popped` and `PopTexture pops ...` when the
 images' pushes and pops do not pair. `PovWriter` writes `uv` and each
 texture once, read back from GL, into `meshes/` as a TGA named by its MD5:

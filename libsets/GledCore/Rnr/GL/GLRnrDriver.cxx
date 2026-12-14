@@ -1788,7 +1788,8 @@ UInt_t GLRnrDriver::lamp_candidates()
     for (Int_t l = 0; l < 8; ++l)
     {
       if ((c & (1u << l)) || ! glIsEnabled(GL_LIGHT0 + l)) continue;
-      const TString msg = TString::Format("GLRnrDriver::lamp_candidates GL_LIGHT%d is on without GetLamp.", l);
+      const TString msg = TString::Format("GLRnrDriver::lamp_candidates GL_LIGHT%d is on without GetLamp; the set "
+                                          "of lamps differs from GL.", l);
       if (mRexWarned.insert(msg).second) printf("%s\n", msg.Data());
     }
   }
@@ -1804,7 +1805,7 @@ bool GLRnrDriver::clip_planes_used()
     {
       if ( ! glIsEnabled(GL_CLIP_PLANE0 + i)) continue;
       const TString msg = TString::Format("GLRnrDriver::clip_planes_used GL_CLIP_PLANE%d is on without "
-                                          "GetClipPlane.", i);
+                                          "GetClipPlane; the set of clip planes differs from GL.", i);
       if (mRexWarned.insert(msg).second) printf("%s\n", msg.Data());
     }
   }
@@ -2011,7 +2012,11 @@ void GLRnrDriver::draw_part(ResExtensa& rex, Int_t label, bool opaque, GLRexPart
   {
     tex.fName[ResExtensa::TR_Color] = p.fOwn->fName;
     TextureBlock(*p.fOwn, rex.fUVScale, rex.fUVOffset, tex.fBlock);
-    if (bCheckPrograms) check_unit0("DrawResExtensa");
+    if (bCheckPrograms)
+    {
+      check_unit0("DrawResExtensa");
+      check_texels(*p.fOwn);
+    }
   }
   const GLRexTex *texp = p.fOwn ? &tex : 0;
 
@@ -2156,11 +2161,14 @@ void GLRnrDriver::bind_tex(const GLRexTex& t)
     bTexBlockLast = true;
     ++mRexCounts[RC_TexUploads];
   }
-  if ( ! bCheckPrograms) return;
-  check_units("bind_tex", true);
-  // The texels as the table has them against GL's components, once per texture.
-  const GLuint name = t.fName[ResExtensa::TR_Color];
-  if (name == 0 || ! mTexelsChecked.insert(name).second) return;
+  if (bCheckPrograms) check_units("bind_tex", true);
+}
+
+void GLRnrDriver::check_texels(const RnrTexture& t)
+{
+  // The texels as the table has them against GL's components; a texture made again has a new stamp.
+  const GLuint name = t.fName;
+  if ( ! mTexelsChecked.insert({ name, t.fStamp }).second) return;
   GLint r = 0, a = 0, l = 0, i = 0;
   glGetTextureLevelParameteriv(name, 0, GL_TEXTURE_RED_SIZE,       &r);
   glGetTextureLevelParameteriv(name, 0, GL_TEXTURE_ALPHA_SIZE,     &a);
@@ -2168,9 +2176,9 @@ void GLRnrDriver::bind_tex(const GLRexTex& t)
   glGetTextureLevelParameteriv(name, 0, GL_TEXTURE_INTENSITY_SIZE, &i);
   const Int_t gl = i ? RnrTexture::T_Intensity : l ? (a ? RnrTexture::T_LuminanceAlpha : RnrTexture::T_Luminance) :
                    r ? (a ? RnrTexture::T_RGBA : RnrTexture::T_RGB) : RnrTexture::T_Alpha;
-  if (gl != t.fBlock.fFlags[1])
-    printf("GLRnrDriver::bind_tex the texels of texture %u differ from GL: %d, GL %d (sizes r %d a %d l %d i %d).\n",
-           name, t.fBlock.fFlags[1], gl, r, a, l, i);
+  if (gl != t.fTexels)
+    printf("GLRnrDriver::check_texels the kind of texels of texture %u differs from GL: %d, GL %d (sizes r %d a %d "
+           "l %d i %d).\n", name, t.fTexels, gl, r, a, l, i);
 }
 
 void GLRnrDriver::check_unit0(const char* where)

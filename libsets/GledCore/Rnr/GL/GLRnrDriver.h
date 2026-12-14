@@ -248,7 +248,7 @@ protected:
   UInt_t                mTexBlockRender; // mRnrCount when the texture block was bound to its binding.
   Int_t                 mTexBlockLast[12]; // The texture block last uploaded, by bytes.
   bool                  bTexBlockLast;
-  std::set<GLuint>      mTexelsChecked; // Check mode: textures whose texels were compared with GL.
+  std::set<std::pair<GLuint, TimeStamp_t>> mTexelsChecked; // Check mode: textures compared with GL, by name and stamp.
   std::deque<RexLabel> mRexLabels;     // Indexed by label; kept over renders as storage.
   std::vector<GLRexPart> *mRexParts;   // The parts of a draw, checked before any is drawn.
   // Rows: ResExtensas of an opaque label, equal in mesh, program and widths, drawn as one instanced call at the
@@ -290,9 +290,11 @@ protected:
   void         hold_unit0(bool tex_2d);
   // Binds the textures of a textured draw and uploads its block, what differs from the draw before.
   void         bind_tex(const GLRexTex& t);
-  // Check mode: GL's unit 0 against what the driver takes it to apply; the units of the roles against what it bound.
+  // Check mode: GL's unit 0 against what the driver takes it to apply; the units of the roles against what it bound;
+  // the kind of texels against GL's, once per making of the texels.
   void         check_unit0(const char* where);
   void         check_units(const char* where, bool held);
+  void         check_texels(const RnrTexture& t);
   // Lamps are turned on by GetLamp, and GL_LIGHT0 by the pupil; clip planes by GetClipPlane only. Check mode
   // confirms both against GL.
   UInt_t       lamp_candidates();
