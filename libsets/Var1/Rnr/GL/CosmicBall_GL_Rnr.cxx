@@ -8,35 +8,9 @@
 using namespace gled;
 
 
-typedef ZNode_GL_Rnr PARENT_CLASS;
+typedef Sphere_GL_Rnr PARENT_CLASS;
 
 /**************************************************************************/
-
-GLUquadricObj* CosmicBall_GL_Rnr::sQuadric = 0;
-
-void CosmicBall_GL_Rnr::_init()
-{
-  if (sQuadric == 0)
-  {
-    sQuadric = gluNewQuadric();
-    gluQuadricDrawStyle(sQuadric, GLU_FILL);
-    gluQuadricNormals(sQuadric, GLU_SMOOTH);
-  }
-}
-
-/**************************************************************************/
-
-//void CosmicBall_GL_Rnr::PreDraw(RnrDriver* rd){}
-
-void CosmicBall_GL_Rnr::Draw(RnrDriver* rd)
-{
-  CosmicBall& CB = *mCosmicBall;
-
-  glPushAttrib(GL_CURRENT_BIT);
-  rd->GL()->Color(CB.RefColor());
-  gluSphere(sQuadric, CB.GetRadius(), CB.GetLOD(), CB.GetLOD());
-  glPopAttrib();
-}
 
 void CosmicBall_GL_Rnr::PostDraw(RnrDriver* rd)
 {
@@ -48,6 +22,8 @@ void CosmicBall_GL_Rnr::PostDraw(RnrDriver* rd)
 
   if (CB.mHistoryStored > 0)
   {
+    // The renderer is RexSafe, as Sphere's: the strip lets go of the ball's ResExtensa itself.
+    rd->ReleaseRex();
     glColor3f(0, 1, 0);
     glBegin(GL_LINE_STRIP);
 

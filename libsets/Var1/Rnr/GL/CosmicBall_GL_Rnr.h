@@ -6,29 +6,23 @@
 #define Var1_CosmicBall_GL_RNR_H
 
 #include <Glasses/CosmicBall.h>
-#include <Rnr/GL/ZNode_GL_Rnr.h>
+#include <Rnr/GL/Sphere_GL_Rnr.h>
 
 #include <GL/glew.h>
 
 namespace gled {
 
-class CosmicBall_GL_Rnr : public ZNode_GL_Rnr
+// The ball is Sphere's; PostDraw adds the history.
+class CosmicBall_GL_Rnr : public Sphere_GL_Rnr
 {
-private:
-  void _init();
-
 protected:
   CosmicBall*        mCosmicBall;
 
-  static GLUquadricObj* sQuadric;
-
 public:
   CosmicBall_GL_Rnr(CosmicBall* idol) :
-    ZNode_GL_Rnr(idol), mCosmicBall(idol)
-  { _init(); }
+    Sphere_GL_Rnr(idol), mCosmicBall(idol)
+  {}
 
-  //virtual void PreDraw(RnrDriver* rd);
-  virtual void Draw(RnrDriver* rd);
   virtual void PostDraw(RnrDriver* rd);
 
 }; // endclass CosmicBall_GL_Rnr
