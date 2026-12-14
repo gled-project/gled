@@ -4,24 +4,19 @@
 
 #include "PupilXr.h"
 #include "Pupil.h"
+#include "YrOverlay.h"
 #include <Glasses/PupilInfo.h>
 #include <Glasses/ZNode.h>
-#include <Glasses/WGlButton.h>
 #include <Stones/ZMIR.h>
 #include <Eye/Eye.h>
-#include <RnrBase/XrRig.h>
-#include <RnrBase/XrGrab.h>
+#include <RnrBase/YrRig.h>
+#include <RnrBase/Cortex.h>
 #include <Rnr/GL/GLRnrDriver.h>
 #include <Rnr/GL/GLTextNS.h>
 #include <Rnr/GL/ZRlHandleStyle_GL_Rnr.h>
 #include <Gled/GTime.h>
-#include <Gled/GledNS.h>
 
 #include <TMath.h>
-#include <TDataMember.h>
-#include <TDataType.h>
-#include <TPRegexp.h>
-#include <TSystem.h>
 
 #include <cstdio>
 
@@ -38,7 +33,6 @@
 #include <openxr/openxr_platform.h>
 
 #include <algorithm>
-#include <deque>
 #include <cmath>
 #include <list>
 #include <memory>
@@ -133,79 +127,6 @@ namespace
   };
 }
 
-// A button's press in one frame: down, up after less than 0.6 s, or held for 0.6 s.
-struct PupilXr::Press
-{
-  bool bDown = false, bShort = false, bUp = false, bLong = false;
-};
-
-// The controllers in one frame: poses in the reference space, buttons, sticks.
-// Arrays are left, right.
-struct PupilXr::Input
-{
-  bool    bFocused      = false;
-  ZTrans  fGrip[2];
-  bool    bGripValid[2] = { false, false };
-  bool    bGrab[2]      = { false, false };
-  Float_t fStick[4]     = { 0, 0, 0, 0 };    // left x, y, right x, y
-  ZTrans  fAim[2];
-  bool    bAimValid[2]  = { false, false };
-  bool    bTrigger[2]   = { false, false }, bTriggerChanged[2] = { false, false };
-  Press   fB, fY;
-  bool    bExit         = false, bRecenter = false, bHome = false, bPanelToggle = false;
-  bool    bBind[2]      = { false, false };   // left and right stick clicks
-};
-
-// A member of a held node that a motion of the hand works; see PupilInfo::XrKnobs.
-struct PupilXr::Knob
-{
-  GledNS::DataMemberInfo *fInfo = 0;
-  Int_t                   fType = 0;
-  Double_t                fValue = 0;   // As last sent.
-};
-
-// A node held by a hand, taken by its grip next to it or by its trigger on
-// its laser. It moves with the hand while one of the two is down, and stays
-// put while both are, when the hand's motion works its knobs.
-struct PupilXr::Hold
-{
-  ID_t   fId    = 0;
-  XrGrab fGrab;
-  bool   bLaser = false;               // Held on the laser, else at the hand.
-  bool   bGrip  = false, bTrig = false; // The buttons that hold it: pressed at or after the take.
-  bool   bAdjust = false;
-  bool   bCarry  = false;              // Flying and riding carry it; else it stays in the world.
-  bool   bTake   = false;              // Take it from the lens at the next move,
-  bool   bRetake = false;              // or again from fLocal.
-  ZTrans fLocal;                       // Its transform as last sent.
-  Double_t fLen  = 0;                  // From the hand, for the laser.
-  Knob   fKnobs[3];
-  XrDial fDials[3];                    // The aim's height, pitch and roll; set up at the take.
-
-  // States a long B or Y goes back to: at the take, and at each switch
-  // between moving and adjusting.
-  struct State { ZTrans fLocal; Double_t fValue[3]; };
-  std::vector<State> fUndo;
-  ZRlHandleStyle::State_e HandleState() const
-  {
-    return bCarry ? (bAdjust ? ZRlHandleStyle::S_CarryAdjust : ZRlHandleStyle::S_CarryMove)
-                  : (bAdjust ? ZRlHandleStyle::S_Adjust      : ZRlHandleStyle::S_Move);
-  }
-  bool Same(const State& s) const
-  {
-    for (int i = 0; i < 3; ++i)
-      for (int j = 0; j < 4; ++j)
-        if (std::abs(fLocal.CM(i, j) - s.fLocal.CM(i, j)) > 1e-4) return false;
-    for (int i = 0; i < 3; ++i)
-      if (std::abs(fKnobs[i].fValue - s.fValue[i]) > 1e-6 * (std::abs(s.fValue[i]) + 1)) return false;
-    return true;
-  }
-  // The position in the parent and the knobs over the last 6 s, for the readout.
-  struct Sample { Double_t fT; Double_t fValue[6]; };
-  std::deque<Sample> fHistory;
-  Double_t fT = 0;
-};
-
 struct PupilXr::Impl
 {
   struct Eye
@@ -235,7 +156,7 @@ struct PupilXr::Impl
   // between frames, when FLTK runs the desktop pupil and the Eye.
   Long64_t        fFrames   = 0;
   GTime           fRateStart, fFrameEnd;
-  Double_t        fWaitSum = 0, fWorkSum = 0, fGapSum = 0, fHoverSum = 0;
+  Double_t        fWaitSum = 0, fWorkSum = 0, fGapSum = 0, fPickSum = 0;
   XrDuration      fPeriod = 0;
 
   // The controllers: left and right subactions.
@@ -247,48 +168,23 @@ struct PupilXr::Impl
   XrPath          fHand[2]      = { XR_NULL_PATH, XR_NULL_PATH };
   XrSpace         fHandSpace[2] = { XR_NULL_HANDLE, XR_NULL_HANDLE };
   XrSpace         fAimSpace[2]  = { XR_NULL_HANDLE, XR_NULL_HANDLE };
-  bool            bGrabPrev[2]  = { false, false };
-  bool            bTriggerPrev[2] = { false, false };
-  XrTime          fADown        = 0;     // When A went down, 0 once its press is used.
-  XrTime          fBDown = 0, fYDown = 0;
+  Cortex          fCortex;
+  std::shared_ptr<Impressio> fCur;      // The frame's, from its data to its end.
+  std::unique_ptr<Fx>       fFx;       // What the cortex's intentios act through.
   int             fPulses[2]    = { 0, 0 };  // Pulses still to come for a refused grab.
   XrTime          fPulseNext[2] = { 0, 0 };
 
-  // The placement, the ridden frame's view and the camera base, the head.
-  XrRig           fRig;
+  // The ridden frame's view and the camera base, the head.
   ZTrans          fLook, fBase, fHead;
 
-  // The lasers of this frame, left and right; the right one's press on the
-  // panel or in the scene.
-  ZTrans          fAim[2];
-  bool            bAimValid[2] = { false, false };
-  Double_t        fLaserLen[2] = { 30, 30 };
-  bool            bPanelPress = false, bScenePress = false;
+  YrOverlay       fOverlay;
+  Memoria         fMemoria;     // The last impressios.
 
-  // The nodes the hands hold; a grip's hold is taken after the frame's
-  // placement is known. B and Y pressed while their hand held work the hold.
-  Hold            fHolds[2];
-  bool            bHandDown[2] = { false, false };
-  ZTrans          fGrip[2];
-  bool            bGripValid[2] = { false, false };
-  FTFont         *fFont = 0;     // For the readouts, loaded at the first.
-  ID_t            fHover[2]    = { 0, 0 };   // What a free laser points at, every fourth frame,
-  ZTrans          fHoverAim[2];               // picked along this aim in gled's world,
-  Long64_t        fHoverFrame[2] = { -1000, -1000 };   // at this frame.
-  bool            bBForHold = false, bYForHold = false;
-
-  // The overlay panel above the left hand: the box of window pixels the
-  // overlay draws in (GL's y up), found from the texture's alpha every few
-  // frames; its frame (z toward the head) and half sizes in metres; and where
-  // the laser is on it, in window pixels (FLTK's y down).
+  // The overlay for the panel above the left hand, and the box of window
+  // pixels it draws in (GL's y up), found from the texture's alpha every few frames.
   Target          fPanel;
-  bool            bPanelOn = true, bPanelShown = false;
   Int_t           fBox[4] = { 0, 0, 0, 0 };   // x0, y0, x1, y1
   Long64_t        fBoxFrame = -1000;
-  ZTrans          fPanelFrame;
-  Double_t        fPanelHW = 0, fPanelHH = 0;
-  bool            bPanelHit = false;
-  Int_t           fPanelX = 0, fPanelY = 0;
 
   // The pupil's window mirrors the left eye.
   bool            bMirror = true;
@@ -348,36 +244,27 @@ struct PupilXr::Impl
     return gi;
   }
 
-  // A button that went down since the last sync.
-  bool pressed(XrAction a, int hand)
+  // The state of a button, a value or a stick, as given.
+  bool down(XrAction a, int hand)
   {
     XrActionStateGetInfo gi = get_info(a, hand);
     XrActionStateBoolean s { XR_TYPE_ACTION_STATE_BOOLEAN };
     xrGetActionStateBoolean(fSession, &gi, &s);
-    return s.isActive && s.changedSinceLastSync && s.currentState;
+    return s.isActive && s.currentState;
   }
-
-  // A squeeze or trigger past 0.6, held until it drops below 0.4.
-  bool held(XrAction a, int hand, bool was)
+  Float_t value(XrAction a, int hand)
   {
     XrActionStateGetInfo gi = get_info(a, hand);
     XrActionStateFloat s { XR_TYPE_ACTION_STATE_FLOAT };
     xrGetActionStateFloat(fSession, &gi, &s);
-    return s.isActive && s.currentState > (was ? 0.4f : 0.6f);
+    return s.isActive ? s.currentState : 0;
   }
-
-  // A button's press, timed from down_at, which is 0 once the press is used.
-  PupilXr::Press press(XrAction a, int hand, XrTime t, XrTime& down_at)
+  void stick(int hand, Float_t& x, Float_t& y)
   {
-    XrActionStateGetInfo gi = get_info(a, hand);
-    XrActionStateBoolean s { XR_TYPE_ACTION_STATE_BOOLEAN };
-    xrGetActionStateBoolean(fSession, &gi, &s);
-    PupilXr::Press p;
-    const bool down = s.isActive && s.currentState;
-    if (down && s.changedSinceLastSync) { p.bDown = true; down_at = t; }
-    if (down && down_at && t - down_at > 600000000) { p.bLong = true; down_at = 0; }
-    if ( ! down && s.changedSinceLastSync) { p.bUp = true; p.bShort = down_at != 0; down_at = 0; }
-    return p;
+    XrActionStateGetInfo gi = get_info(fStick, hand);
+    XrActionStateVector2f s { XR_TYPE_ACTION_STATE_VECTOR2F };
+    xrGetActionStateVector2f(fSession, &gi, &s);
+    if (s.isActive) { x = s.currentState.x; y = s.currentState.y; }
   }
 
   bool locate(XrSpace space, XrTime t, ZTrans& pose)
@@ -409,14 +296,46 @@ struct PupilXr::Impl
   }
 };
 
+// The pupil, its Eye and GL, as the cortex's intentios act through them.
+struct PupilXr::Fx : public Intentio::Effector
+{
+  PupilXr *x;
+  Fx(PupilXr* p) : x(p) {}
+  Pupil& P() { return *x->m->fPupil; }
+
+  PupilInfo* Info() override  { return P().mInfo; }
+  bool Spirit() override      { return P().mEventHandlerImg && P().bUseEventHandler; }
+  ZGlass* Lens(ID_t id) override { return P().fImg->fEye->DemangleID2Lens(id); }
+  void Send(ZMIR& mir) override  { P().fImg->fEye->Send(mir); }
+  ZNode* Pick(const ZTrans& pose, bool box, ZNode** refused) override
+  { return x->pick_node(pose, box, refused); }
+  void Buzz(int hand, float amplitude, Long64_t ns) override { x->m->buzz(hand, amplitude, ns); }
+  void Refuse(int hand) override
+  {
+    x->m->fPulses[hand]    = 3;
+    x->m->fPulseNext[hand] = 0;
+  }
+  const ZTrans& Look() override { return x->m->fLook; }
+  bool Overlay(Int_t box[4], Int_t& win_h) override
+  {
+    for (int i = 0; i < 4; ++i) box[i] = x->m->fBox[i];
+    win_h = P().h();
+    return P().mOverlayImg && P().bShowOverlay;
+  }
+  void OverlayEvent(int ev, int px, int py) override { x->overlay_event(ev, px, py); }
+  bool LaserEvent(int ev, int button, const ZTrans& aim) override { return x->laser_event(ev, button, aim); }
+};
+
 //==============================================================================
 
 PupilXr::PupilXr(Pupil* pupil) : m(new Impl)
 {
   m->fPupil = pupil;
+  m->fFx.reset(new Fx(this));
+  m->fCortex.SetEffector(m->fFx.get());
   for (auto &v : m->fViews) v = { XR_TYPE_VIEW };
-  if (const char* s = getenv("GLED_XR_SCALE")) m->fRig = XrRig(atof(s));
-  if (const char* s = getenv("GLED_XR_FLY"))   m->fRig.fFlyAccel = atof(s);
+  if (const char* s = getenv("GLED_XR_SCALE")) m->fCortex.fRig = YrRig(atof(s));
+  if (const char* s = getenv("GLED_XR_FLY"))   m->fCortex.fRig.fFlyAccel = atof(s);
   m->bMirror = getenv("GLED_XR_DESKTOP") == 0;
 }
 
@@ -428,7 +347,6 @@ PupilXr::~PupilXr()
   if (ZRlHandleStyle_GL_Rnr *hs = handle_style()) hs->SetActive(false);
   m->fPanel.destroy();
   m->fMirror.destroy();
-  if (m->fFont) GLTextNS::DeleteFont(m->fFont);
   for (auto &e : m->fEyes)
   {
     if (e.fFBO)   glDeleteFramebuffers(1, &e.fFBO);
@@ -614,7 +532,7 @@ bool PupilXr::Init()
   XrInstanceProperties ip { XR_TYPE_INSTANCE_PROPERTIES };
   xrGetInstanceProperties(M.fInstance, &ip);
   printf("PupilXr: %s, %dx%d per eye, format 0x%llx, %.3g m per unit.\n", ip.runtimeName,
-         M.fEyes[0].fW, M.fEyes[0].fH, (unsigned long long) fmt, M.fRig.Scale());
+         M.fEyes[0].fW, M.fEyes[0].fH, (unsigned long long) fmt, M.fCortex.fRig.Scale());
   fflush(stdout);
   return true;
 }
@@ -685,321 +603,59 @@ bool PupilXr::poll_events()
   return ! M.bExit;
 }
 
-void PupilXr::read_input(Input& in, long long t)
+void PupilXr::read_input(long long t)
 {
   Impl &M = *m;
   M.pulse(t);
 
+  // The data of the frame, as given, and what the Cortex recognises in them.
+  auto imp = std::make_shared<Impressio>();
+  imp->fFrame = M.fFrames;
+  M.fCur = imp;
   XrActiveActionSet aas { M.fActionSet, XR_NULL_PATH };
   XrActionsSyncInfo si { XR_TYPE_ACTIONS_SYNC_INFO };
   si.countActiveActionSets = 1;
   si.activeActionSets      = &aas;
-  if (xrSyncActions(M.fSession, &si) != XR_SUCCESS)
+  imp->bFocused = xrSyncActions(M.fSession, &si) == XR_SUCCESS;
+  for (int h = 0; h < 2 && imp->bFocused; ++h)
   {
-    M.bGrabPrev[0] = M.bGrabPrev[1] = M.bTriggerPrev[0] = M.bTriggerPrev[1] = false;
-    return;
+    Datum &d = imp->fData[h];
+    d.fTime   = t;
+    d.fSensor = h == 0 ? Datum::S_LeftHand : Datum::S_RightHand;
+    ZTrans pose;
+    bool   ok = M.locate(M.fHandSpace[h], t, pose);
+    d.SetPose(0, pose, ok);
+    ok = M.locate(M.fAimSpace[h], t, pose);
+    d.SetPose(1, pose, ok);
+    if (M.down(h == 1 ? M.fRecenter : M.fPanelAct, h)) d.fButtons |= Datum::B_Lower;
+    if (M.down(h == 1 ? M.fShoot    : M.fBindY,    h)) d.fButtons |= Datum::B_Upper;
+    if (M.down(M.fBindStick, h))                       d.fButtons |= Datum::B_StickClick;
+    if (h == 0 && M.down(M.fExitAct, h))               d.fButtons |= Datum::B_Menu;
+    M.stick(h, d.fAxis[0], d.fAxis[1]);
+    d.fAxis[2] = M.value(M.fTrigger, h);
+    d.fAxis[3] = M.value(M.fGrab, h);
   }
-  in.bFocused = true;
+  Datum &head = imp->fData[Datum::S_Head];
+  head.fTime   = t;
+  head.fSensor = Datum::S_Head;
+  head.SetPose(0, M.fHead, M.bViewsOk);
+  M.fCortex.Perceive(*imp);
 
-  in.bExit        = M.pressed(M.fExitAct,  0);
-  in.bPanelToggle = M.pressed(M.fPanelAct, 0);
-  in.bBind[0]     = M.pressed(M.fBindStick, 0);
-  in.bBind[1]     = M.pressed(M.fBindStick, 1);
-  in.fB           = M.press(M.fShoot, 1, t, M.fBDown);
-  in.fY           = M.press(M.fBindY, 0, t, M.fYDown);
-
-  // A: a press shorter than 0.6 s on release, or a long one when it reaches 0.6 s.
-  {
-    XrActionStateGetInfo gi = M.get_info(M.fRecenter, 1);
-    XrActionStateBoolean a { XR_TYPE_ACTION_STATE_BOOLEAN };
-    xrGetActionStateBoolean(M.fSession, &gi, &a);
-    const bool down = a.isActive && a.currentState;
-    if (down && a.changedSinceLastSync) M.fADown = t;
-    if (down && M.fADown && t - M.fADown > 600000000) { in.bHome = true; M.fADown = 0; }
-    if ( ! down && a.changedSinceLastSync && M.fADown) { in.bRecenter = true; M.fADown = 0; }
-  }
-
+  // The grip's closing, felt.
   for (int h = 0; h < 2; ++h)
-  {
-    in.bGripValid[h] = M.locate(M.fHandSpace[h], t, in.fGrip[h]);
-    const bool grab = M.held(M.fGrab, h, M.bGrabPrev[h]);
-    if (grab && ! M.bGrabPrev[h]) M.buzz(h);
-    M.bGrabPrev[h] = grab;
-    in.bGrab[h]    = grab && in.bGripValid[h];
-
-    XrActionStateGetInfo gi = M.get_info(M.fStick, h);
-    XrActionStateVector2f st { XR_TYPE_ACTION_STATE_VECTOR2F };
-    xrGetActionStateVector2f(M.fSession, &gi, &st);
-    if (st.isActive)
-    {
-      in.fStick[2*h]     = st.currentState.x;
-      in.fStick[2*h + 1] = st.currentState.y;
-    }
-
-    in.bAimValid[h]       = M.locate(M.fAimSpace[h], t, in.fAim[h]);
-    in.bTrigger[h]        = M.held(M.fTrigger, h, M.bTriggerPrev[h]);
-    in.bTriggerChanged[h] = in.bTrigger[h] != M.bTriggerPrev[h];
-    M.bTriggerPrev[h]     = in.bTrigger[h];
-  }
+    if (imp->fHand[h].bGrab && imp->fHand[h].bGrabChanged) M.buzz(h);
 }
 
-void PupilXr::act(const Input& in, double dt)
+void PupilXr::act(double dt)
 {
-  Impl  &M = *m;
-  Pupil &P = *M.fPupil;
-
-  if ( ! in.bFocused)
-  {
-    // Let go of everything.
-    const ZTrans* none[2] = { 0, 0 };
-    M.fRig.Grab(none);
-    sticks_off();
-    M.bAimValid[0] = M.bAimValid[1] = M.bPanelShown = false;
-    for (auto &h : M.fHolds) h = Hold();
-    M.bHandDown[0] = M.bHandDown[1] = false;
-    M.fHover[0] = M.fHover[1] = 0;
-    publish_holds();
-    return;
-  }
-
-  if (in.bExit)        xrRequestExitSession(M.fSession);
-  // A held recenters. A short press recenters when a spirit moves the camera,
-  // and otherwise only realigns, keeping where flying and grabbing put the scene.
-  const bool spirit = P.mEventHandlerImg && P.bUseEventHandler;
-  const PupilInfo::XrPick_e pick = P.mInfo->GetXrPick();
-  M.fRig.SetLevel(P.mInfo->GetXrTilt() == PupilInfo::XT_Level);
-  if (in.bHome || (in.bRecenter && spirit)) M.fRig.Recenter();
-  else if (in.bRecenter)                    M.fRig.Realign();
-  if (in.bPanelToggle) M.bPanelOn = ! M.bPanelOn;
-  for (int i = 0; i < 2; ++i)
-    if (in.bBind[i]) press_binding(i + 1);
-
-  // Y and B pressed while their hand holds: a short press toggles carrying, a
-  // long one puts the node back as it was taken. Otherwise Y's binding, and
-  // B shoots, below.
-  if (in.fY.bDown) M.bYForHold = M.fHolds[0].fId != 0;
-  if (in.fB.bDown) M.bBForHold = M.fHolds[1].fId != 0;
-  if (in.fY.bDown && ! M.bYForHold) press_binding(0);
-  if (M.bYForHold) hold_button(0, in.fY);
-  if (M.bBForHold) hold_button(1, in.fB);
-
-  for (int h = 0; h < 2; ++h)
-  {
-    M.bAimValid[h] = in.bAimValid[h];
-    M.fAim[h]      = in.fAim[h];
-    M.fLaserLen[h] = 30;
-  }
-
-  // Unless XrPick is off, a grip closing next to a node, without a spirit,
-  // takes it, as does the left trigger with its laser on one; the right
-  // trigger's press goes to the panel and the scene first, below. A hold's other button pressed too
-  // adjusts it; it is let go when both are up.
-  for (int h = 0; h < 2; ++h)
-  {
-    Hold &H = M.fHolds[h];
-    const bool grip_down = in.bGrab[h] && ! M.bHandDown[h];
-    const bool trig_down = in.bTrigger[h] && in.bTriggerChanged[h];
-    M.bHandDown[h] = in.bGrab[h];
-    if (H.fId)
-    {
-      if (grip_down) H.bGrip = true;
-      if (trig_down) H.bTrig = true;
-      if ( ! in.bGrab[h])    H.bGrip = false;
-      if ( ! in.bTrigger[h]) H.bTrig = false;
-      if ( ! H.bGrip && ! H.bTrig) { H.fId = 0; continue; }
-      const bool adjust = H.bGrip && H.bTrig;
-      if (adjust != H.bAdjust)
-      {
-        push_state(H);
-        H.bAdjust = adjust;
-        if (adjust) for (auto &d : H.fDials) d.Reset();
-        else        H.bRetake = true;
-        M.buzz(h, 0.25f);
-      }
-    }
-    else if (grip_down && ! spirit && pick != PupilInfo::XP_Off)
-    {
-      ZNode *refused = 0;
-      if (ZNode *node = pick_node(in.fGrip[h], true, &refused))
-        start_hold(h, node, false, in.bTrigger[h]);
-      else if (refused)
-        refuse(h, false, refused, "the headset rides it or a node in it");
-    }
-    else if (trig_down && h == 0 && pick != PupilInfo::XP_Off)
-    {
-      grab_on_laser(0, in.bGrab[h]);
-    }
-  }
-
-  // A grip that does not hold carries the scene.
-  const ZTrans* hands[2] = { in.bGrab[0] && ! M.fHolds[0].bGrip ? &in.fGrip[0] : 0,
-                             in.bGrab[1] && ! M.fHolds[1].bGrip ? &in.fGrip[1] : 0 };
-  const bool holding = M.fRig.Grab(hands);
-
-  if (spirit)
-  {
-    // The pupil's spirit reads the sticks and moves the camera, which the headset rides.
-    PupilInfo &PI = *P.mInfo;
-    for (int i = 0; i < 4; ++i) PI.fXrSticks[i] = in.fStick[i];
-    PI.fXrSticksOn = true;
-  }
-  else if ( ! holding)
-  {
-    M.fRig.Fly(M.fHead, in.fStick, dt);
-  }
-
-  if ( ! M.bViewsOk) return;
-  M.fRig.Follow(M.fLook, M.fHead);
-
-  // The overlay panel, its lower edge 8 cm above the left hand, facing the
-  // head, at 0.5 mm per window pixel and at most 40 cm wide.
-  M.bPanelShown = M.bPanelOn && P.mOverlayImg && P.bShowOverlay && in.bGripValid[0];
-  if (M.bPanelShown)
-  {
-    const Int_t bw = M.fBox[2] - M.fBox[0], bh = M.fBox[3] - M.fBox[1];
-    const Double_t mpp = TMath::Min(0.0005, 0.4 / TMath::Max(bw, 1));
-    M.fPanelHW = 0.5 * mpp * bw;
-    M.fPanelHH = 0.5 * mpp * bh;
-    ZPoint c = pos_of(in.fGrip[0]);
-    c.y += 0.08 + M.fPanelHH;
-    ZPoint z = pos_of(M.fHead);
-    z -= c;
-    if (z.Mag2() < 1e-6) z.Set(0, 0, 1);
-    z.Normalize();
-    ZPoint x = ZPoint(0, 1, 0).Cross(z);
-    if (x.Mag2() < 1e-6) x.Set(1, 0, 0);
-    x.Normalize();
-    ZPoint y = z.Cross(x);
-    M.fPanelFrame.SetBaseVec(1, x);
-    M.fPanelFrame.SetBaseVec(2, y);
-    M.fPanelFrame.SetBaseVec(3, z);
-    M.fPanelFrame.SetBaseVec(4, c);
-  }
-
-  // The right laser: on the panel it works the overlay; elsewhere it picks
-  // and shoots, and a press that no handler takes grabs. While the right
-  // hand holds, its trigger belongs to the hold.
-  const int R = 1;
-  bool  hit = false;
-  Int_t px = 0, py = 0;
-  if (M.bPanelShown && M.fPanelHW > 0 && M.bAimValid[R])
-  {
-    const ZPoint o = pos_of(M.fAim[R]), d = axis_of(M.fAim[R], 2) * -1.0;
-    const ZPoint n = axis_of(M.fPanelFrame, 2), c = pos_of(M.fPanelFrame);
-    const Double_t dn = d.Dot(n);
-    if (dn < -1e-6)
-    {
-      ZPoint oc(c);
-      oc -= o;
-      const Double_t t = oc.Dot(n) / dn;
-      ZPoint q = d * t;
-      q += o;
-      q -= c;
-      const Double_t lx = q.Dot(axis_of(M.fPanelFrame, 0)), ly = q.Dot(axis_of(M.fPanelFrame, 1));
-      if (t > 0 && std::abs(lx) <= M.fPanelHW && std::abs(ly) <= M.fPanelHH)
-      {
-        hit            = true;
-        M.fLaserLen[R] = t;
-        px = M.fBox[0] + (Int_t) ((lx + M.fPanelHW) / (2 * M.fPanelHW) * (M.fBox[2] - M.fBox[0]));
-        py = P.h() - (M.fBox[1] + (Int_t) ((ly + M.fPanelHH) / (2 * M.fPanelHH) * (M.fBox[3] - M.fBox[1])));
-      }
-    }
-  }
-
-  const bool moved = hit && (! M.bPanelHit || px != M.fPanelX || py != M.fPanelY);
-  if (M.bPanelPress)
-  {
-    if (moved) overlay_event(FL_DRAG, px, py);
-  }
-  else if (moved)
-  {
-    overlay_event(FL_MOVE, px, py);
-  }
-  else if ( ! hit && M.bPanelHit)
-  {
-    overlay_event(FL_LEAVE, M.fPanelX, M.fPanelY);
-  }
-  if (hit) { M.fPanelX = px; M.fPanelY = py; }
-  M.bPanelHit = hit;
-
-  if (in.bTriggerChanged[R] && ! in.bTrigger[R])
-  {
-    if (M.bPanelPress) overlay_event(FL_RELEASE, M.fPanelX, M.fPanelY);
-    if (M.bScenePress) laser_event(FL_RELEASE, 1);
-    M.bPanelPress = M.bScenePress = false;
-  }
-  else if (in.bTriggerChanged[R] && hit && ! M.fHolds[R].fId)
-  {
-    overlay_event(FL_PUSH, px, py);
-    M.bPanelPress = true;
-  }
-  else if (in.bTriggerChanged[R] && ! M.fHolds[R].fId)
-  {
-    // The scene's handlers first; when none takes the press, the laser grabs.
-    M.bScenePress = laser_event(FL_PUSH, 1) || pick == PupilInfo::XP_Off || ! grab_on_laser(R, in.bGrab[R]);
-  }
-  if ( ! M.bBForHold && (in.fB.bDown || in.fB.bUp) && ! hit)
-    laser_event(in.fB.bDown ? FL_PUSH : FL_RELEASE, 3);
-
-  // With XrPick at hover, what each free laser points at, picked as for
-  // grabbing, one laser every other frame; again only when the laser moved
-  // in gled's world, by 3 mm or 0.3 degrees, or 30 frames passed.
-  if (pick != PupilInfo::XP_Hover)
-  {
-    M.fHover[0] = M.fHover[1] = 0;
-  }
-  else if (M.fFrames % 2 == 0)
-  {
-    const int h = M.fFrames % 4 == 0 ? 0 : 1;
-    if (M.fHolds[h].fId || ! M.bAimValid[h] || (h == R && hit))
-    {
-      M.fHover[h] = 0;
-      M.fHoverFrame[h] = -1000;
-    }
-    else
-    {
-      const ZTrans rfw = M.fRig.RefFromWorld();
-      ZTrans last(rfw);
-      last *= M.fHoverAim[h];
-      ZPoint a = axis_of(last, 2), b = axis_of(M.fAim[h], 2);
-      a.Normalize(); b.Normalize();
-      if (M.fFrames - M.fHoverFrame[h] >= 30 || pos_of(last).Distance(pos_of(M.fAim[h])) > 0.003 ||
-          a.Dot(b) < std::cos(0.3 * TMath::DegToRad()))
-      {
-        const GTime t0 = GTime::Now();
-        ZNode *node = pick_node(M.fAim[h], false);
-        M.fHoverSum += (GTime::Now() - t0).ToDouble();
-        M.fHover[h] = node ? node->GetSaturnID() : 0;
-        ZTrans inv(rfw);
-        inv.Invert();
-        M.fHoverAim[h]   = inv * M.fAim[h];
-        M.fHoverFrame[h] = M.fFrames;
-      }
-    }
-  }
-
-  // The held nodes follow their hands, or are adjusted.
-  for (int h = 0; h < 2; ++h)
-  {
-    Hold &H = M.fHolds[h];
-    if ( ! H.fId) continue;
-    const ZTrans &pose  = H.bLaser ? in.fAim[h]      : in.fGrip[h];
-    const bool    valid = H.bLaser ? in.bAimValid[h] : in.bGripValid[h];
-    if ( ! valid) continue;
-    if (H.bTake && ! take(H, pose)) { H.fId = 0; continue; }
-    if (H.bAdjust) adjust_held(H, in.fAim[h], in.bAimValid[h], dt);
-    else           move_held(H, pose);
-    H.fT += dt;
-    H.fHistory.push_back({ H.fT, { H.fLocal.CM(0, 3), H.fLocal.CM(1, 3), H.fLocal.CM(2, 3),
-                                   H.fKnobs[0].fValue, H.fKnobs[1].fValue, H.fKnobs[2].fValue } });
-    while (H.fHistory.front().fT < H.fT - 6) H.fHistory.pop_front();
-  }
-  for (int h = 0; h < 2; ++h)
-  {
-    M.fGrip[h]      = in.fGrip[h];
-    M.bGripValid[h] = in.bGripValid[h];
-  }
+  // The left menu button ends the session; the cortex's intentios do the rest.
+  Impl &M = *m;
+  Impressio &imp = *M.fCur;
+  if (imp.fHand[0].fMenu.bDown) xrRequestExitSession(M.fSession);
+  M.fCortex.Intend(imp, dt);
+  if (imp.bFocused && ! M.bViewsOk) return;
   publish_holds();
+  M.fMemoria.Remember(M.fCur);
 }
 
 void PupilXr::publish_holds()
@@ -1012,9 +668,9 @@ void PupilXr::publish_holds()
   hs->SetActive(true);
   for (int h = 0; h < 2; ++h)
   {
-    const Hold &H = M.fHolds[h];
-    hs->SetHand(h, H.fId ? P.fImg->fEye->DemangleID2Lens(H.fId) : 0, H.HandleState(),
-                M.fHover[h] && ! H.fId ? P.fImg->fEye->DemangleID2Lens(M.fHover[h]) : 0);
+    const Impressio::Hand &H = M.fCur->fHand[h];
+    hs->SetHand(h, H.fHeld ? P.fImg->fEye->DemangleID2Lens(H.fHeld) : 0, (ZRlHandleStyle::State_e) H.fState,
+                H.fHover && ! H.fHeld ? P.fImg->fEye->DemangleID2Lens(H.fHover) : 0);
   }
 }
 
@@ -1035,48 +691,6 @@ ZColor PupilXr::hold_color(int state)
   return hs ? hs->Color(state) : ZRlHandleStyle::DefaultColor((ZRlHandleStyle::State_e) state);
 }
 
-bool PupilXr::grab_on_laser(int h, bool other_down)
-{
-  Impl &M = *m;
-  if ( ! M.bAimValid[h]) return false;
-  ZNode *refused = 0;
-  ZNode *node = pick_node(M.fAim[h], false, &refused);
-  if ( ! node && refused) refuse(h, true, refused, "the headset rides it or a node in it");
-  return node && start_hold(h, node, true, other_down);
-}
-
-bool PupilXr::start_hold(int h, ZNode* node, bool laser, bool other_down)
-{
-  // The hold is taken at its first move, when the frame's placement is known.
-  // With the hand's other button already down it starts adjusting.
-  Impl &M = *m;
-  const ID_t id = node->GetSaturnID();
-  if (M.fHolds[1 - h].fId == id) { refuse(h, laser, node, "the other hand holds it"); return false; }
-  Hold &H = M.fHolds[h];
-  H = Hold();
-  H.fId    = id;
-  H.bLaser = laser;
-  H.bGrip  = ! laser || other_down;
-  H.bTrig  = laser || other_down;
-  H.bAdjust = other_down;
-  H.bTake  = true;
-  M.buzz(h);
-  printf("PupilXr: %s %s took %s.\n", h ? "right" : "left", laser ? "laser" : "grip", node->Identify().Data());
-  fflush(stdout);
-  return true;
-}
-
-void PupilXr::refuse(int h, bool laser, ZNode* node, const char* why)
-{
-  // Three short pulses in the hand, and why in the log.
-  Impl &M = *m;
-  M.fPulses[h]    = 3;
-  M.fPulseNext[h] = 0;
-  printf("PupilXr: %s %s did not take %s: %s.\n", h ? "right" : "left", laser ? "laser" : "grip",
-         node->Identify().Data(), why);
-  fflush(stdout);
-}
-
 ZNode* PupilXr::pick_node(const ZTrans& pose, bool box, ZNode** refused)
 {
   // Picks along the laser from pose, in a frustum 1 degree across, or in a
@@ -1086,6 +700,8 @@ ZNode* PupilXr::pick_node(const ZTrans& pose, bool box, ZNode** refused)
   // first node it skipped as ridden.
   Impl  &M = *m;
   Pupil &P = *M.fPupil;
+  const GTime t0 = GTime::Now();
+  struct Timer { Double_t &s; const GTime &t0; ~Timer() { s += (GTime::Now() - t0).ToDouble(); } } timer { M.fPickSum, t0 };
 
   const Double_t n = 0.05, f = 100, a = n * std::tan(0.5 * TMath::DegToRad());
   glMatrixMode(GL_PROJECTION);
@@ -1094,7 +710,7 @@ ZNode* PupilXr::pick_node(const ZTrans& pose, bool box, ZNode** refused)
   else     glFrustum(-a, a, -a, a, n, f);
   ZTrans mv = pose;
   mv.Invert();
-  mv *= M.fRig.RefFromWorld();
+  mv *= M.fCortex.fRig.RefFromWorld();
   glMatrixMode(GL_MODELVIEW);
   glLoadMatrixd(mv.Array());
 
@@ -1143,185 +759,9 @@ ZNode* PupilXr::pick_node(const ZTrans& pose, bool box, ZNode** refused)
   return best;
 }
 
-bool PupilXr::take(Hold& H, const ZTrans& pose)
-{
-  Impl  &M = *m;
-  Pupil &P = *M.fPupil;
-  ZNode *node = dynamic_cast<ZNode*>(P.fImg->fEye->DemangleID2Lens(H.fId));
-  if ( ! node || ! node->GetParent()) return false;
-
-  std::unique_ptr<ZTrans> pw(P.mInfo->ToPupilFrame(node->GetParent()));
-  if ( ! pw) return false;
-
-  // Slowly, 20 cm, 60 and 90 degrees double a value; dead zones of 8 mm and
-  // 2 degrees; PupilInfo scales both.
-  Float_t zone, rate;
-  {
-    GLensReadHolder _lck(P.mInfo);
-    zone = P.mInfo->GetXrDialZone();
-    rate = TMath::Max(P.mInfo->GetXrDialRate(), 1e-3f);
-  }
-  const Double_t deg = TMath::DegToRad();
-  H.fDials[0] = XrDial(0.008 * zone,   0.20 / M_LN2 / rate,      0.25, 1, 5);
-  H.fDials[1] = XrDial(2 * deg * zone, 60 * deg / M_LN2 / rate, 1.5,  1, 0.5);
-  H.fDials[2] = XrDial(2 * deg * zone, 90 * deg / M_LN2 / rate, 2,    1, 0.5, true);
-
-  GLensReadHolder _lck(node);
-  H.fLocal = node->RefTrans();
-  H.fGrab.Take(pose, M.fRig.RefFromWorld(), *pw, H.fLocal);
-  find_knobs(H, node);
-  H.fUndo.clear();
-  push_state(H);
-  H.bTake = H.bRetake = false;
-  return true;
-}
-
-void PupilXr::move_held(Hold& H, const ZTrans& pose)
-{
-  // The held node follows the hand or the laser, rigidly. Unless carried, it
-  // is taken again at every frame, so a change of the placement leaves it.
-  Impl  &M = *m;
-  Pupil &P = *M.fPupil;
-  ZNode *node = dynamic_cast<ZNode*>(P.fImg->fEye->DemangleID2Lens(H.fId));
-  if ( ! node || ! node->GetParent()) { H.fId = 0; return; }
-
-  std::unique_ptr<ZTrans> pw(P.mInfo->ToPupilFrame(node->GetParent()));
-  if ( ! pw) return;
-  const ZTrans rfw = M.fRig.RefFromWorld();
-  if (H.bRetake)       { H.fGrab.Take(pose, rfw, *pw, H.fLocal); H.bRetake = false; }
-  else if ( ! H.bCarry) H.fGrab.Stay(rfw, *pw, H.fLocal);
-  H.fLocal = H.fGrab.Local(pose, rfw, *pw, &H.fLen);
-  std::unique_ptr<ZMIR> mir(node->S_SetTrans(H.fLocal));
-  P.fImg->fEye->Send(*mir);
-}
-
-void PupilXr::adjust_held(Hold& H, const ZTrans& aim, bool aim_valid, double dt)
-{
-  // The node stays put; the aim's height, pitch and roll, clockwise as the
-  // hand sees it, work the knobs.
-  Impl  &M = *m;
-  Pupil &P = *M.fPupil;
-  if ( ! aim_valid) return;
-  ZGlass *lens = P.fImg->fEye->DemangleID2Lens(H.fId);
-  if ( ! lens) { H.fId = 0; return; }
-
-  const ZPoint f = axis_of(aim, 2) * -1.0, x = axis_of(aim, 0), y = axis_of(aim, 1);
-  const Double_t q[3] = { aim.CM(1, 3), std::asin(TMath::Range(-1.0, 1.0, f.y)), -std::atan2(x.y, y.y) };
-  for (int i = 0; i < 3; ++i)
-  {
-    Knob &k = H.fKnobs[i];
-    const Double_t v = H.fDials[i].Step(q[i], dt, k.fValue);
-    if ( ! k.fInfo || v == k.fValue) continue;
-    k.fValue = v;
-    send_knob(lens, k);
-  }
-}
-
-void PupilXr::hold_button(int h, const Press& p)
-{
-  Impl &M = *m;
-  Hold &H = M.fHolds[h];
-  if ( ! H.fId) return;
-  if (p.bShort)
-  {
-    H.bCarry = ! H.bCarry;
-    M.buzz(h, 0.25f);
-  }
-  if (p.bLong && ! H.fUndo.empty())
-  {
-    // Back to the last state, or to the one before when nothing changed
-    // since; the transform and the knobs, then held from there.
-    Pupil &P = *M.fPupil;
-    ZNode *node = dynamic_cast<ZNode*>(P.fImg->fEye->DemangleID2Lens(H.fId));
-    if ( ! node) return;
-    if (H.fUndo.size() > 1 && H.Same(H.fUndo.back())) H.fUndo.pop_back();
-    const Hold::State &s = H.fUndo.back();
-    std::unique_ptr<ZMIR> mir(node->S_SetTrans(s.fLocal));
-    P.fImg->fEye->Send(*mir);
-    H.fLocal  = s.fLocal;
-    H.bRetake = true;
-    for (int i = 0; i < 3; ++i)
-    {
-      Knob &k = H.fKnobs[i];
-      if ( ! k.fInfo || k.fValue == s.fValue[i]) continue;
-      k.fValue = s.fValue[i];
-      send_knob(node, k);
-    }
-    for (auto &d : H.fDials) d.Reset();
-    M.buzz(h, 0.8f, 60000000);
-  }
-}
-
-void PupilXr::push_state(Hold& H)
-{
-  Hold::State s { H.fLocal, { H.fKnobs[0].fValue, H.fKnobs[1].fValue, H.fKnobs[2].fValue } };
-  if ( ! H.fUndo.empty() && H.Same(H.fUndo.back())) return;
-  if (H.fUndo.size() >= 64) H.fUndo.erase(H.fUndo.begin() + 1);
-  H.fUndo.push_back(s);
-}
-
-
-void PupilXr::send_knob(ZGlass* lens, const Knob& k)
-{
-  ZMIR mir(lens);
-  k.fInfo->fSetMethod->ImprintMir(mir);
-  GledNS::stream_value(mir, k.fType, k.fValue);
-  m->fPupil->fImg->fEye->Send(mir);
-}
-
-void PupilXr::find_knobs(Hold& H, ZGlass* lens)
-{
-  // The members named in PupilInfo::XrKnobs that the lens has and can set,
-  // and their values; called with the lens read-locked.
-  Impl &M = *m;
-  TString names;
-  {
-    GLensReadHolder _lck(M.fPupil->mInfo);
-    names = M.fPupil->mInfo->GetXrKnobs();
-  }
-  TPMERegexp re("[\\s,]+");
-  const Int_t n = names.IsWhitespace() ? 0 : re.Split(names.Strip(TString::kBoth));
-  for (int i = 0; i < 3; ++i)
-  {
-    Knob &k = H.fKnobs[i];
-    k = Knob();
-    if (i >= n || re[i] == "-") continue;
-    // DeduceDataMemberInfo throws for a member the lens does not have.
-    GledNS::DataMemberInfo *dmi = 0;
-    try { dmi = GledNS::DeduceDataMemberInfo(lens, re[i]); } catch (Exc_t&) {}
-    TDataMember            *dm  = dmi ? dmi->GetTDataMember() : 0;
-    if ( ! dm || ! dmi->fSetMethod || ! dm->GetDataType() || (dm->Property() & kIsReference)) continue;
-    k.fInfo  = dmi;
-    k.fType  = dm->GetDataType()->GetType();
-    k.fValue = GledNS::peek_value((char*) lens + dm->GetOffset(), k.fType);
-  }
-}
-
-void PupilXr::press_binding(int i)
-{
-  // Sends the callback of the button bound to Y or a stick click.
-  Impl      &M = *m;
-  Pupil     &P = *M.fPupil;
-  PupilInfo &PI = *P.mInfo;
-  WGlButton *b;
-  {
-    GLensReadHolder _lck(&PI);
-    b = i == 0 ? PI.GetXrBindY() : i == 1 ? PI.GetXrBindLStick() : PI.GetXrBindRStick();
-  }
-  if ( ! b) return;
-  std::unique_ptr<ZMIR> mir;
-  {
-    GLensReadHolder _lck(b);
-    mir.reset(b->MakeCbackMir());
-  }
-  if ( ! mir) return;
-  P.fImg->fEye->Send(*mir);
-  M.buzz(i == 2 ? 1 : 0);
-}
-
 void PupilXr::Recenter()
 {
-  m->fRig.Recenter();
+  m->fCortex.fRig.Recenter();
 }
 
 void PupilXr::sticks_off()
@@ -1331,17 +771,16 @@ void PupilXr::sticks_off()
   for (auto &s : PI.fXrSticks) s = 0;
 }
 
-int PupilXr::laser_event(int ev, int button)
+int PupilXr::laser_event(int ev, int button, const ZTrans& aim)
 {
   // A mouse event along the laser, with the ray in the camera-base frame,
   // through the pupil's normal event delivery.
   Impl  &M = *m;
   Pupil &P = *M.fPupil;
-  if ( ! M.bAimValid[1]) return 0;
 
-  ZTrans inv = M.fRig.RefFromWorld() * M.fBase;
+  ZTrans inv = M.fCortex.fRig.RefFromWorld() * M.fBase;
   inv.Invert();
-  ZPoint pos = pos_of(M.fAim[1]), dir = axis_of(M.fAim[1], 2) * -1.0;
+  ZPoint pos = pos_of(aim), dir = axis_of(aim, 2) * -1.0;
   inv.MultiplyIP(pos);
   inv.RotateIP(dir);
   dir.Normalize();
@@ -1386,7 +825,7 @@ void PupilXr::render_panel()
   // The overlay alone, as the pupil's window draws it, on a clear background.
   Impl  &M = *m;
   Pupil &P = *M.fPupil;
-  if ( ! M.bPanelShown) return;
+  if ( ! M.fCur || ! M.fCur->bPanel) return;
 
   M.fPanel.ensure(P.w(), P.h(), true);
   glBindFramebuffer(GL_FRAMEBUFFER, M.fPanel.fFBO);
@@ -1431,112 +870,6 @@ void PupilXr::render_panel()
     M.fBoxFrame = M.fFrames;
   }
   glBindFramebuffer(GL_FRAMEBUFFER, 0);
-}
-
-void PupilXr::render_readout(int h)
-{
-  // Above a hand that holds a node, facing the head: its x, y and z in its
-  // parent and its knobs, each with its value, its last 6 s, and a line at
-  // the value a long B or Y goes back to, with that value on the right. In
-  // the reference space, lighting off.
-  Impl       &M = *m;
-  const Hold &H = M.fHolds[h];
-  if ( ! H.fId || ! M.bGripValid[h] || H.fHistory.empty()) return;
-  int n = 3;
-  for (auto &k : H.fKnobs) if (k.fInfo) ++n;
-
-  if ( ! M.fFont)
-  {
-    M.fFont = GLTextNS::LoadTextureFont(GForm("%s/fonts/arial.ttf", gSystem->Getenv("ROOTSYS")), 48);
-    if ( ! M.fFont) return;
-  }
-
-  const Double_t row = 0.026, w = 0.22, hh = 0.5 * row * n + 0.006;
-  ZPoint c = pos_of(M.fGrip[h]);
-  c.y += 0.08 + hh;
-  if (h == 0 && M.bPanelShown) c.y = pos_of(M.fPanelFrame).y + M.fPanelHH + 0.02 + hh;
-  ZPoint z = pos_of(M.fHead);
-  z -= c;
-  if (z.Mag2() < 1e-6) z.Set(0, 0, 1);
-  z.Normalize();
-  ZPoint x = ZPoint(0, 1, 0).Cross(z);
-  if (x.Mag2() < 1e-6) x.Set(1, 0, 0);
-  x.Normalize();
-  ZPoint y = z.Cross(x);
-  ZTrans fr;
-  fr.SetBaseVec(1, x); fr.SetBaseVec(2, y); fr.SetBaseVec(3, z); fr.SetBaseVec(4, c);
-
-  glPushMatrix();
-  glMultMatrixd(fr.Array());
-  glEnable(GL_BLEND);
-  glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-  glColor4f(0.05f, 0.05f, 0.08f, 0.6f);
-  glBegin(GL_QUADS);
-  glVertex3d(-0.5 * w, -hh, 0); glVertex3d(0.5 * w, -hh, 0); glVertex3d(0.5 * w, hh, 0); glVertex3d(-0.5 * w, hh, 0);
-  glEnd();
-
-  const ZColor col = hold_color(H.HandleState());
-  const Double_t gx0 = -0.5 * w + 0.075, gx1 = 0.5 * w - 0.052;
-  const Hold::State *back = H.fUndo.empty() ? 0 : &H.fUndo.back();
-  auto text = [&](Double_t x, Double_t y, const char* s)
-  {
-    // FTGL's units are pixels of the face size.
-    glPushMatrix();
-    glTranslated(x, y, 0.002);
-    const Double_t sc = 0.011 / 48;
-    glScaled(sc, sc, sc);
-    glEnable(GL_TEXTURE_2D);
-    GLTextNS::Render(M.fFont, s);
-    glDisable(GL_TEXTURE_2D);
-    glPopMatrix();
-  };
-  Double_t top = hh - 0.006;
-  static const char* const xyz[3] = { "x", "y", "z" };
-  for (int i = 0; i < 6; ++i)
-  {
-    const Knob *k = i < 3 ? 0 : &H.fKnobs[i - 3];
-    if (k && ! k->fInfo) continue;
-    const char    *name = k ? k->fInfo->fName.Data() : xyz[i];
-    const Double_t v    = k ? k->fValue : H.fLocal.CM(i, 3);
-    const Double_t vb   = ! back ? 0 : k ? back->fValue[i - 3] : back->fLocal.CM(i, 3);
-    const Double_t y0 = top - row, y1 = top - 0.004;
-    top -= row;
-
-    // The graph, scaled to its range, at least 5% of the value about it.
-    Double_t lo = v, hi = v;
-    for (auto &s : H.fHistory) { lo = TMath::Min(lo, s.fValue[i]); hi = TMath::Max(hi, s.fValue[i]); }
-    if (back) { lo = TMath::Min(lo, vb); hi = TMath::Max(hi, vb); }
-    const Double_t span = TMath::Max(hi - lo, 0.05 * (std::abs(v) + 0.1)), mid = 0.5 * (lo + hi);
-    lo = mid - 0.5 * span;
-    glColor4f(1, 1, 1, 0.15f);
-    glBegin(GL_LINE_LOOP);
-    glVertex3d(gx0, y0, 0.001); glVertex3d(gx1, y0, 0.001); glVertex3d(gx1, y1, 0.001); glVertex3d(gx0, y1, 0.001);
-    glEnd();
-    if (back)
-    {
-      const Double_t yb = y0 + (vb - lo) / span * (y1 - y0);
-      glLineWidth(1);
-      glColor4f(1, 1, 1, 0.5f);
-      glBegin(GL_LINES);
-      glVertex3d(gx0, yb, 0.0015); glVertex3d(gx1, yb, 0.0015);
-      glEnd();
-    }
-    glLineWidth(2);
-    glColor3f(col.r(), col.g(), col.b());
-    glBegin(GL_LINE_STRIP);
-    for (auto &s : H.fHistory)
-      glVertex3d(gx1 - (H.fT - s.fT) / 6 * (gx1 - gx0), y0 + (s.fValue[i] - lo) / span * (y1 - y0), 0.002);
-    glEnd();
-
-    glColor3f(1, 1, 1);
-    text(-0.5 * w + 0.006, y0 + 0.006, GForm("%s %.3g", name, v));
-    if (back)
-    {
-      glColor4f(1, 1, 1, 0.6f);
-      text(gx1 + 0.005, y0 + 0.006, GForm("%.3g", vb));
-    }
-  }
-  glPopMatrix();
 }
 
 void PupilXr::render_eye(int e)
@@ -1590,7 +923,7 @@ void PupilXr::render_eye(int e)
   // scene's placement and the ridden frame's view.
   ZTrans view = pose_to_trans(M.fViews[e].pose);
   view.Invert();
-  ZTrans mv = view * M.fRig.RefFromWorld();
+  ZTrans mv = view * M.fCortex.fRig.RefFromWorld();
   glMatrixMode(GL_MODELVIEW);
   glLoadMatrixd(mv.Array());
 
@@ -1601,60 +934,17 @@ void PupilXr::render_eye(int e)
   glDisable(GL_NORMALIZE);
 
   glLoadMatrixd(view.Array());
-  glPushAttrib(GL_ENABLE_BIT | GL_LINE_BIT | GL_CURRENT_BIT | GL_COLOR_BUFFER_BIT | GL_TEXTURE_BIT);
-  glDisable(GL_LIGHTING);
-  if (M.bPanelShown && M.fPanelHW > 0)
+  if (Memoria::Ptr now = M.fMemoria.Now())
   {
-    // The panel: a dim backing, then the overlay's box over it.
-    glPushMatrix();
-    glMultMatrixd(M.fPanelFrame.Array());
-    const Double_t hw = M.fPanelHW, hh = M.fPanelHH;
-    glEnable(GL_BLEND);
-    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-    glColor4f(0.1f, 0.1f, 0.15f, 0.35f);
-    glBegin(GL_QUADS);
-    glVertex3d(-hw, -hh, 0); glVertex3d(hw, -hh, 0); glVertex3d(hw, hh, 0); glVertex3d(-hw, hh, 0);
-    glEnd();
-    glEnable(GL_TEXTURE_2D);
-    glBindTexture(GL_TEXTURE_2D, M.fPanel.fTex);
-    glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);
-    glColor4f(1, 1, 1, 1);
-    const Float_t u0 = (Float_t) M.fBox[0] / P.w(), u1 = (Float_t) M.fBox[2] / P.w();
-    const Float_t v0 = (Float_t) M.fBox[1] / P.h(), v1 = (Float_t) M.fBox[3] / P.h();
-    glBegin(GL_QUADS);
-    glTexCoord2f(u0, v0); glVertex3d(-hw, -hh, 0.001);
-    glTexCoord2f(u1, v0); glVertex3d( hw, -hh, 0.001);
-    glTexCoord2f(u1, v1); glVertex3d( hw,  hh, 0.001);
-    glTexCoord2f(u0, v1); glVertex3d(-hw,  hh, 0.001);
-    glEnd();
-    glBindTexture(GL_TEXTURE_2D, 0);
-    glDisable(GL_TEXTURE_2D);
-    glDisable(GL_BLEND);
-    glPopMatrix();
+    YrOverlay::Look look;
+    for (int st = 0; st < 6; ++st) look.fColor[st] = hold_color(st);
+    look.fPanelTex   = M.fPanel.fTex;
+    look.fPanelUV[0] = (Float_t) M.fBox[0] / P.w();
+    look.fPanelUV[1] = (Float_t) M.fBox[1] / P.h();
+    look.fPanelUV[2] = (Float_t) M.fBox[2] / P.w();
+    look.fPanelUV[3] = (Float_t) M.fBox[3] / P.h();
+    M.fOverlay.Draw(*now, M.fMemoria, look);
   }
-  glLineWidth(3);
-  for (int h = 0; h < 2; ++h)
-  {
-    if ( ! M.bAimValid[h]) continue;
-    // The lasers, to the panel when on it or to the node held on them; a
-    // stub for a node held at the hand. In the handle style's colour of the
-    // hold, of hover on a node it would take, or of free with the trigger
-    // down; else grey.
-    const Hold &H = M.fHolds[h];
-    const Double_t len = H.fId ? (H.bLaser ? H.fLen : 0.1) : M.fLaserLen[h];
-    const ZPoint a = pos_of(M.fAim[h]), d = axis_of(M.fAim[h], 2) * -len;
-    ZColor c(0.7f, 0.7f, 0.7f);
-    if      (H.fId)             c = hold_color(H.HandleState());
-    else if (M.fHover[h])       c = hold_color(ZRlHandleStyle::S_Hover);
-    else if (M.bTriggerPrev[h]) c = hold_color(ZRlHandleStyle::S_Free);
-    glColor3f(c.r(), c.g(), c.b());
-    glBegin(GL_LINES);
-    glVertex3d(a.x, a.y, a.z);
-    glVertex3d(a.x + d.x, a.y + d.y, a.z + d.z);
-    glEnd();
-  }
-  for (int h = 0; h < 2; ++h) render_readout(h);
-  glPopAttrib();
 
   if (e == 0 && M.bMirror && ! direct)
   {
@@ -1754,9 +1044,8 @@ void PupilXr::frame()
     }
   }
 
-  Input in;
-  read_input(in, t);
-  act(in, dt);
+  read_input(t);
+  act(dt);
 
   XrCompositionLayerProjectionView pv[2];
   XrCompositionLayerProjection     layer { XR_TYPE_COMPOSITION_LAYER_PROJECTION };
@@ -1799,13 +1088,13 @@ void PupilXr::frame()
   {
     if (M.fFrames > 1)
       printf("PupilXr: %.1f frames per second, display period %.2f ms; per frame: "
-             "wait %.2f ms, render %.2f ms (of it hover %.2f ms), between frames %.2f ms.\n",
+             "wait %.2f ms, render %.2f ms (of it picking %.2f ms), between frames %.2f ms.\n",
              600 / (M.fFrameEnd - M.fRateStart).ToDouble(), 1e-6 * M.fPeriod,
-             1e3 * M.fWaitSum / 600, 1e3 * M.fWorkSum / 600, 1e3 * M.fHoverSum / 600,
+             1e3 * M.fWaitSum / 600, 1e3 * M.fWorkSum / 600, 1e3 * M.fPickSum / 600,
              1e3 * M.fGapSum / 600);
     fflush(stdout);
     M.fRateStart = M.fFrameEnd;
-    M.fWaitSum   = M.fWorkSum = M.fGapSum = M.fHoverSum = 0;
+    M.fWaitSum   = M.fWorkSum = M.fGapSum = M.fPickSum = 0;
   }
 }
 

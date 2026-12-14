@@ -1,0 +1,342 @@
+// Checks the Cortex, the perceptos and intentios of a headset's hands,
+// without a headset: scripted frames of data go in, the impressios and what
+// the intentios did through a test effector come out; see test/README.md.
+#include <Gled/GledNS.h>
+#include <RnrBase/Cortex.h>
+#include <Glasses/PupilInfo.h>
+#include <Glasses/ZNode.h>
+#include <Glasses/ZRlHandleStyle.h>
+
+#include "sun_demos.C"
+
+#include <memory>
+#include <string>
+#include <vector>
+
+using namespace gled;
+
+namespace
+{
+  int n_failed = 0;
+
+  void check(const char* what, bool ok)
+  {
+    printf("cortex: %-60s %s\n", what, ok ? "ok" : "FAILED");
+    if ( ! ok) ++n_failed;
+  }
+
+  // The intentios' places in the Cortex's order, as the Tabula records them.
+  enum { Rig = 1, Panel, Laser, HoldL, HoldR, Bind, Hover };
+
+  // FLTK's event numbers.
+  enum { Push = 1, Release = 2 };
+
+  ZTrans at(Double_t x, Double_t y, Double_t z)
+  { ZTrans t; t.SetBaseVec(4, ZPoint(x, y, z)); return t; }
+
+  // A pose at o whose -z points at p.
+  ZTrans aim_at(const ZPoint& o, const ZPoint& p)
+  {
+    ZPoint z(o); z -= p; z.Normalize();
+    ZPoint x = ZPoint(0, 1, 0).Cross(z); x.Normalize();
+    ZPoint y = z.Cross(x);
+    ZTrans t;
+    t.SetBaseVec(1, x); t.SetBaseVec(2, y); t.SetBaseVec(3, z); t.SetBaseVec(4, o);
+    return t;
+  }
+
+  // The pupil, as the intentios act through it: it records what they do.
+  struct TestFx : public Intentio::Effector
+  {
+    PupilInfo *fInfo = 0;
+    ZNode     *fPick = 0, *fSkipped = 0;   // What a pick finds, and skips as ridden.
+    bool       bTaken = false;             // Whether the scene's handlers take a laser event.
+    bool       bOverlay = false;
+    ZTrans     fLook;
+    int        nSend = 0, nPick = 0, nBuzz[2] = { 0, 0 }, nRefuse[2] = { 0, 0 };
+    std::vector<std::string> fEvents;
+
+    PupilInfo* Info() override  { return fInfo; }
+    bool Spirit() override      { return false; }
+    ZGlass* Lens(ID_t id) override { return Gled::theOne->GetSaturn()->DemangleID(id); }
+    void Send(ZMIR&) override   { ++nSend; }
+    ZNode* Pick(const ZTrans&, bool, ZNode** refused) override
+    { ++nPick; if (refused) *refused = fSkipped; return fPick; }
+    void Buzz(int h, float, Long64_t) override { ++nBuzz[h]; }
+    void Refuse(int h) override { ++nRefuse[h]; }
+    const ZTrans& Look() override { return fLook; }
+    bool Overlay(Int_t box[4], Int_t& win_h) override
+    { box[0] = box[1] = 0; box[2] = 400; box[3] = 300; win_h = 600; return bOverlay; }
+    void OverlayEvent(int ev, int, int) override { fEvents.push_back(GForm("overlay %d", ev)); }
+    bool LaserEvent(int ev, int button, const ZTrans&) override
+    { fEvents.push_back(GForm("laser %d %d", ev, button)); return bTaken; }
+
+    bool Saw(const char* e) const
+    { for (auto &s : fEvents) if (s == e) return true; return false; }
+  };
+
+  // The headset: the head and two hands, in metres, y up, facing -z.
+  struct Headset
+  {
+    Cortex   fCx;
+    TestFx   fFx;
+    Long64_t fFrame = 0, fTime = 1000000000;
+    bool     bFocused = true;
+    ZTrans   fHead = at(0, 1.6, 0);
+    ZTrans   fGrip[2] = { at(-0.2, 1.2, -0.3), at(0.2, 1.2, -0.3) };
+    ZTrans   fAim[2]  = { at(-0.2, 1.2, -0.3), at(0.2, 1.2, -0.3) };
+    Float_t  fTrigger[2] = { 0, 0 }, fSqueeze[2] = { 0, 0 };
+    UInt_t   fButtons[2] = { 0, 0 };
+    std::shared_ptr<Impressio> fImp;
+
+    Headset() { fCx.SetEffector(&fFx); }
+
+    // One frame of 1/90 s, or n of them; returns the last impressio.
+    const Impressio& Step(int n=1)
+    {
+      for (int i = 0; i < n; ++i)
+      {
+        fImp = std::make_shared<Impressio>();
+        Impressio &imp = *fImp;
+        imp.fFrame   = fFrame++;
+        imp.bFocused = bFocused;
+        for (int h = 0; h < 2 && bFocused; ++h)
+        {
+          Datum &d = imp.fData[h];
+          d.fTime   = fTime;
+          d.fSensor = h;
+          d.SetPose(0, fGrip[h], true);
+          d.SetPose(1, fAim[h], true);
+          d.fButtons = fButtons[h];
+          d.fAxis[2] = fTrigger[h];
+          d.fAxis[3] = fSqueeze[h];
+        }
+        imp.fData[Datum::S_Head].SetPose(0, fHead, true);
+        fCx.Perceive(imp);
+        fCx.Intend(imp, 1 / 90.0);
+        fTime += 1000000000 / 90;
+      }
+      return *fImp;
+    }
+    const Impressio::Hand& H(int h) const { return fImp->fHand[h]; }
+    // The frame's page of the Cortex's Tabula.
+    const Possessio& Pos(int h, Impressio::Part_e p) const { return fImp->fHand[h].fPossessio[p]; }
+    int Holder(int h, Impressio::Part_e p) const { return Pos(h, p).fHolder; }
+  };
+}
+
+void cortex()
+{
+  ASSERT_MACRO(sun_demos);
+
+  // A scene with a node to take, listed in a pupil.
+  ZNode *scene = new ZNode("Scene");
+  g_queen->CheckIn(scene);
+  g_queen->Add(scene);
+  ZNode *node = new ZNode("Node");
+  g_queen->CheckIn(node);
+  scene->Add(node);
+  PupilInfo *pupil = new PupilInfo("Pupil");
+  g_queen->CheckIn(pupil);
+  pupil->Add(scene);
+  const ID_t id = node->GetSaturnID();
+
+  Headset hs;
+  TestFx &fx = hs.fFx;
+  fx.fInfo = pupil;
+  const int L = 0, R = 1;
+
+  // Idle: nothing claimed, the lasers at full length.
+  hs.Step(3);
+  check("idle: nothing possessed", ! hs.Holder(L, Impressio::P_Squeeze) && ! hs.Holder(R, Impressio::P_Trigger) &&
+                           ! hs.Holder(R, Impressio::P_Aim));
+  check("idle: free lasers 30 m long", hs.H(R).fLaserLen == 30 && hs.fImp->fTime > 0);
+
+  // A grip closing next to a node takes it; the rig does not carry with it.
+  fx.fPick = node;
+  hs.fSqueeze[R] = 1;
+  hs.Step();
+  check("grip: the right hold takes the node", hs.H(R).fHeld == id && ! hs.H(R).bLaser);
+  check("grip: the hold possesses the squeeze, trigger and aim",
+        hs.Holder(R, Impressio::P_Squeeze) == HoldR && hs.Holder(R, Impressio::P_Trigger) == HoldR &&
+        hs.Holder(R, Impressio::P_Aim) == HoldR);
+  check("grip: the hold is moving", hs.H(R).fState == ZRlHandleStyle::S_Move);
+  const int      sent = fx.nSend;
+  const Long64_t took = hs.fFrame - 1;
+  hs.fGrip[R] = at(0.3, 1.2, -0.3);
+  hs.Step(3);
+  check("grip: the node follows the hand, a MIR per frame", fx.nSend == sent + 3 && hs.H(R).fHeld == id);
+  check("grip: the possession lasts from the take", hs.Pos(R, Impressio::P_Squeeze).fSince == took &&
+                                                    hs.Pos(R, Impressio::P_Aim).fSince == took);
+  check("grip: the readout has the node's position", hs.H(R).fValue[0] != 0 || hs.H(R).fValue[1] != 0);
+
+  // The trigger pressed too adjusts; with both up the hold lets go.
+  hs.fTrigger[R] = 1;
+  hs.Step();
+  check("adjust: the trigger is the hold's, the scene gets nothing",
+        hs.H(R).fState == ZRlHandleStyle::S_Adjust && hs.Holder(R, Impressio::P_Trigger) == HoldR &&
+        fx.fEvents.empty());
+  hs.fTrigger[R] = 0; hs.fSqueeze[R] = 0;
+  hs.Step();
+  check("let go: given back, still the hold's in this frame",
+        hs.H(R).fHeld == 0 && hs.Holder(R, Impressio::P_Squeeze) == HoldR && hs.Pos(R, Impressio::P_Squeeze).bGiven &&
+        hs.Holder(R, Impressio::P_Trigger) == HoldR && hs.Pos(R, Impressio::P_Trigger).bGiven);
+  check("let go: no release to the scene", fx.fEvents.empty());
+  hs.Step();
+  check("let go: free from the next frame", ! hs.Holder(R, Impressio::P_Squeeze) &&
+        ! hs.Holder(R, Impressio::P_Trigger) && ! hs.Holder(R, Impressio::P_Aim));
+
+  // A grip with nothing to take carries the scene.
+  fx.fPick = 0;
+  hs.fSqueeze[L] = 1;
+  hs.Step();
+  check("carry: the rig takes a grip that took nothing",
+        hs.H(L).fHeld == 0 && hs.Holder(L, Impressio::P_Squeeze) == Rig);
+
+  // A laser take on that hand leaves the grip to the rig until it opens;
+  // then the hold takes it, and closing it again adjusts.
+  fx.fPick = node;
+  hs.fTrigger[L] = 1;
+  hs.Step();
+  check("carry, laser take: the grip stays the rig's",
+        hs.H(L).fHeld == id && hs.H(L).bLaser && hs.H(L).fState == ZRlHandleStyle::S_Move &&
+        hs.Holder(L, Impressio::P_Squeeze) == Rig && hs.Holder(L, Impressio::P_Trigger) == HoldL);
+  hs.fSqueeze[L] = 0;
+  hs.Step(2);
+  check("carry, laser take: opened, the grip is the hold's", hs.Holder(L, Impressio::P_Squeeze) == HoldL);
+  hs.fSqueeze[L] = 1;
+  hs.Step();
+  check("carry, laser take: closing it adjusts", hs.H(L).fState == ZRlHandleStyle::S_Adjust);
+  hs.fSqueeze[L] = 0; hs.fTrigger[L] = 0;
+  hs.Step(2);
+  fx.fPick = 0;
+
+  // The right trigger goes to the scene's handlers first.
+  fx.bTaken = true;
+  fx.fPick  = node;
+  hs.fTrigger[R] = 1;
+  hs.Step();
+  check("scene: a handler takes the press, no hold",
+        fx.Saw("laser 1 1") && hs.Holder(R, Impressio::P_Trigger) == Laser && hs.H(R).fHeld == 0);
+  hs.fTrigger[R] = 0;
+  hs.Step();
+  check("scene: the release follows", fx.Saw("laser 2 1"));
+
+  // When no handler takes it, the laser takes the node; no release then.
+  fx.fEvents.clear();
+  fx.bTaken = false;
+  hs.fTrigger[R] = 1;
+  hs.Step();
+  check("laser: the hold takes what the scene left",
+        fx.Saw("laser 1 1") && hs.H(R).fHeld == id && hs.H(R).bLaser &&
+        hs.Holder(R, Impressio::P_Trigger) == HoldR);
+  hs.Step(2);
+  check("laser: held, the laser is the hold's", hs.H(R).fLaserLen != 30 && hs.Holder(R, Impressio::P_Aim) == HoldR);
+
+  // B while holding toggles carrying, and is not shot into the scene.
+  hs.fButtons[R] = Datum::B_Upper;
+  hs.Step(2);
+  hs.fButtons[R] = 0;
+  hs.Step();
+  check("B on a hold: carrying", hs.H(R).fState == ZRlHandleStyle::S_CarryMove &&
+                                 hs.Holder(R, Impressio::P_Upper) == HoldR && ! fx.Saw("laser 1 3"));
+  // A long B puts it back as taken.
+  const int sent_b = fx.nSend, buzz_b = fx.nBuzz[R];
+  hs.fGrip[R] = at(0.1, 1.3, -0.4);
+  hs.fAim[R]  = at(0.1, 1.3, -0.4);
+  hs.Step(3);
+  hs.fButtons[R] = Datum::B_Upper;
+  hs.Step(60);
+  check("long B: back as taken, felt", fx.nSend > sent_b + 3 && fx.nBuzz[R] > buzz_b && hs.H(R).bBack);
+  hs.fButtons[R] = 0;
+  hs.fTrigger[R] = 0;
+  hs.Step();
+  check("laser: the release lets go, and is not the scene's", hs.H(R).fHeld == 0 && ! fx.Saw("laser 2 1"));
+
+  // When nothing is taken either, the release goes to the scene.
+  fx.fEvents.clear();
+  fx.fPick = 0;
+  hs.fTrigger[R] = 1;
+  hs.Step();
+  hs.fTrigger[R] = 0;
+  hs.Step();
+  check("nothing taken: the scene gets the release", fx.Saw("laser 1 1") && fx.Saw("laser 2 1"));
+
+  // B with nothing held shoots, as mouse button 3.
+  hs.fButtons[R] = Datum::B_Upper;
+  hs.Step();
+  check("B: to the scene", fx.Saw("laser 1 3") && hs.Holder(R, Impressio::P_Upper) == Laser);
+  hs.fButtons[R] = 0;
+  hs.Step();
+  check("B: released in the scene", fx.Saw("laser 2 3"));
+
+  // Y with nothing held goes to its binding.
+  hs.fButtons[L] = Datum::B_Upper;
+  hs.Step();
+  check("Y: the binding's", hs.Holder(L, Impressio::P_Upper) == Bind);
+  hs.fButtons[L] = 0;
+  hs.Step();
+
+  // A node one hand holds, the other is refused, with pulses.
+  fx.fPick = node;
+  hs.fTrigger[L] = 1;
+  hs.Step();
+  check("left laser: takes", hs.H(L).fHeld == id && hs.H(L).bLaser);
+  hs.fTrigger[R] = 1;
+  hs.Step();
+  check("right laser: refused, the other hand holds it", hs.H(R).fHeld == 0 && fx.nRefuse[R] == 1);
+  hs.fTrigger[L] = hs.fTrigger[R] = 0;
+  hs.Step();
+
+  // A node the headset rides is refused too.
+  fx.fPick = 0; fx.fSkipped = node;
+  hs.fSqueeze[R] = 1;
+  hs.Step();
+  check("ridden: the grip is refused", hs.H(R).fHeld == 0 && fx.nRefuse[R] == 2);
+  hs.fSqueeze[R] = 0;
+  fx.fSkipped = 0;
+  hs.Step();
+
+  // The panel above the left hand; the right laser on it works the overlay.
+  fx.fEvents.clear();
+  fx.bOverlay = true;
+  const ZPoint c(-0.2, 1.2 + 0.08 + 0.075, -0.3);
+  hs.fAim[R] = aim_at(ZPoint(0.2, 1.2, 0), c);
+  hs.Step();
+  check("panel: shown, the right laser on it", hs.fImp->bPanel && hs.Holder(R, Impressio::P_Aim) == Panel &&
+                                               hs.H(R).fLaserLen < 1);
+  hs.fTrigger[R] = 1;
+  hs.Step();
+  check("panel: the press is the overlay's", fx.Saw("overlay 1") && ! fx.Saw("laser 1 1") &&
+                                             hs.Holder(R, Impressio::P_Trigger) == Panel);
+  hs.fTrigger[R] = 0;
+  hs.Step();
+  check("panel: and the release", fx.Saw("overlay 2"));
+  hs.fButtons[L] = Datum::B_Lower;
+  hs.Step();
+  hs.fButtons[L] = 0;
+  hs.Step();
+  check("panel: X hides it", ! hs.fImp->bPanel);
+  hs.fAim[R] = at(0.2, 1.2, -0.3);
+
+  // Hovering: a free laser names what it points at.
+  pupil->SetXrPick(PupilInfo::XP_Hover);
+  fx.fPick = node;
+  hs.Step(4);
+  check("hover: both free lasers", hs.H(L).fHover == id && hs.H(R).fHover == id);
+  pupil->SetXrPick(PupilInfo::XP_Press);
+
+  // Losing focus lets go of everything.
+  hs.fSqueeze[R] = 1;
+  hs.Step();
+  check("focus: holding before", hs.H(R).fHeld == id);
+  hs.bFocused = false;
+  hs.Step();
+  check("focus: let go when lost", hs.H(R).fHeld == 0 && ! hs.Holder(R, Impressio::P_Squeeze));
+  hs.bFocused = true;
+  hs.fSqueeze[R] = 0;
+  hs.Step();
+  check("focus: nothing held when back", hs.H(R).fHeld == 0);
+
+  printf("cortex: %s\n", n_failed ? "FAILED" : "all passed");
+}

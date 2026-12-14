@@ -48,7 +48,7 @@ transform. The headset rides the camera base, skipping any Camera nodes above
 it, raised along its up axis to the camera's height. Without a camera base it
 rides the camera, levelled.
 
-The room stands on a platform carried by the camera base, `XrRig` in
+The room stands on a platform carried by the camera base, `YrRig` in
 `GledCore/RnrBase`. Your place relative to the base, in the base's own frame,
 stays fixed while the base moves and turns. It changes only when you walk,
 fly, grab, or press A.
@@ -197,7 +197,7 @@ lenses' current state, and a slower beat shows as a jerky ride.
 
 ## Tests
 
-`test/regress/xr_rig.C` checks `XrRig` without a headset,
-`test/regress/xr_grab.C` the grabbing (`XrGrab`), and
+`test/regress/yr_rig.C` checks `YrRig` without a headset,
+`test/regress/yr_grab.C` the grabbing (`YrGrab`), and
 `test/regress/ws_motion.C` the motion along a `WSSeed` and the walker's
 banking; all run under `saturn`. See `test/README.md`.

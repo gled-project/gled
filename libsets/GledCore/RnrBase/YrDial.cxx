@@ -2,7 +2,7 @@
 // This file is part of Gled.
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
-#include "XrGrab.h"
+#include "YrDial.h"
 
 #include <TMath.h>
 
@@ -12,8 +12,6 @@ using namespace gled;
 
 namespace
 {
-  ZPoint pos_of(const ZTrans& t) { return ZPoint(t.CM(0, 3), t.CM(1, 3), t.CM(2, 3)); }
-
   Double_t alpha(Double_t cutoff, Double_t dt)
   {
     const Double_t r = TMath::TwoPi() * cutoff * dt;
@@ -21,44 +19,14 @@ namespace
   }
 }
 
-void XrGrab::Take(const ZTrans& pose, const ZTrans& ref_from_world,
-                  const ZTrans& parent, const ZTrans& local)
-{
-  ZTrans ref(ref_from_world);
-  ref *= parent;
-  ref *= local;
-  fPose   = pose;
-  fInPose = pose;
-  fInPose.Invert();
-  fInPose *= ref;
-}
-
-ZTrans XrGrab::Local(const ZTrans& pose, const ZTrans& ref_from_world,
-                     const ZTrans& parent, Double_t* len)
-{
-  fPose = pose;
-  ZTrans ref(pose);
-  ref *= fInPose;
-  if (len) *len = pos_of(ref).Distance(pos_of(pose));
-
-  ZTrans t(ref_from_world);
-  t *= parent;
-  t.Invert();
-  t *= ref;
-  t.Unscale();
-  return t;
-}
-
-//==============================================================================
-
-void XrDial::Start(Double_t q)
+void YrDial::Start(Double_t q)
 {
   fX = fC = fQ = fRaw = fU = q;
   fDX = 0;
   bStarted = true;
 }
 
-Double_t XrDial::Step(Double_t q, Double_t dt, Double_t value)
+Double_t YrDial::Step(Double_t q, Double_t dt, Double_t value)
 {
   if ( ! bStarted) { Start(q); return value; }
   if (dt <= 0) return value;

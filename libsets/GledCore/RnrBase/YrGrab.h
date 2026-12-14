@@ -1,0 +1,40 @@
+// Copyright (C) Matevz Tadel.
+// This file is part of Gled.
+// SPDX-License-Identifier: LGPL-3.0-or-later
+
+#ifndef GledCore_YrGrab_H
+#define GledCore_YrGrab_H
+
+#include <Stones/ZTrans.h>
+
+namespace gled {
+
+// A node held by a headset's controller, at the hand or on its laser:
+// rigidly in the pose's frame, so moving and turning the hand moves and turns
+// it. No OpenXR and no GL, so test/regress/yr_grab.C can check it without a
+// headset. Poses are in the reference space (metres); see YrRig.
+class YrGrab
+{
+  ZTrans    fInPose;  // The node in the pose's frame.
+  ZTrans    fPose;    // The pose of the last Take or Local.
+
+public:
+  // pose: the hand's or the laser's; ref_from_world: YrRig::RefFromWorld();
+  // parent: the node's parent in gled's world; local: the node's own transform.
+  void Take(const ZTrans& pose, const ZTrans& ref_from_world,
+            const ZTrans& parent, const ZTrans& local);
+
+  // Takes again at the last pose for the placement of now, so that a change
+  // of the placement (flying, riding) leaves the node where it is in the world.
+  void Stay(const ZTrans& ref_from_world, const ZTrans& parent, const ZTrans& local)
+  { Take(fPose, ref_from_world, parent, local); }
+
+  // The node's transform in its parent for the pose and placement of now,
+  // without scale; len, when given, gets the distance from the pose to the node.
+  ZTrans Local(const ZTrans& pose, const ZTrans& ref_from_world,
+               const ZTrans& parent, Double_t* len=0);
+};
+
+} // endnamespace gled
+
+#endif

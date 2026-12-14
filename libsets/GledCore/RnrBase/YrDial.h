@@ -2,38 +2,12 @@
 // This file is part of Gled.
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
-#ifndef GledCore_XrGrab_H
-#define GledCore_XrGrab_H
+#ifndef GledCore_YrDial_H
+#define GledCore_YrDial_H
 
-#include <Stones/ZTrans.h>
+#include <Rtypes.h>
 
 namespace gled {
-
-// A node held by a headset's controller, at the hand or on its laser:
-// rigidly in the pose's frame, so moving and turning the hand moves and turns
-// it. No OpenXR and no GL, so test/regress/xr_grab.C can check it without a
-// headset. Poses are in the reference space (metres); see XrRig.
-class XrGrab
-{
-  ZTrans    fInPose;  // The node in the pose's frame.
-  ZTrans    fPose;    // The pose of the last Take or Local.
-
-public:
-  // pose: the hand's or the laser's; ref_from_world: XrRig::RefFromWorld();
-  // parent: the node's parent in gled's world; local: the node's own transform.
-  void Take(const ZTrans& pose, const ZTrans& ref_from_world,
-            const ZTrans& parent, const ZTrans& local);
-
-  // Takes again at the last pose for the placement of now, so that a change
-  // of the placement (flying, riding) leaves the node where it is in the world.
-  void Stay(const ZTrans& ref_from_world, const ZTrans& parent, const ZTrans& local)
-  { Take(fPose, ref_from_world, parent, local); }
-
-  // The node's transform in its parent for the pose and placement of now,
-  // without scale; len, when given, gets the distance from the pose to the node.
-  ZTrans Local(const ZTrans& pose, const ZTrans& ref_from_world,
-               const ZTrans& parent, Double_t* len=0);
-};
 
 // A knob worked by one motion of the hand, eg its height. The motion is
 // smoothed by a One Euro filter. Within a dead zone around a centre it does
@@ -41,7 +15,7 @@ public:
 // the value by an e-fold per fPerE, more when the hand moves faster. The
 // centre also follows the hand with a time constant of 2 s, which absorbs
 // slow drift.
-class XrDial
+class YrDial
 {
   Double_t  fX = 0, fDX = 0;    // The filter's value and speed,
   Double_t  fQ = 0;             // and its last input.
@@ -57,7 +31,7 @@ public:
   Double_t  fBeta;    // and its rise with speed.
   bool      bAngle;   // The input is an angle, unwrapped across +-pi.
 
-  XrDial(Double_t zone=0, Double_t per_e=1, Double_t fast=1,
+  YrDial(Double_t zone=0, Double_t per_e=1, Double_t fast=1,
          Double_t min_cut=1, Double_t beta=0, bool angle=false) :
     fZone(zone), fPerE(per_e), fFast(fast), fMinCut(min_cut), fBeta(beta), bAngle(angle) {}
 

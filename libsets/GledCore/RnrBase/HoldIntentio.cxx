@@ -1,0 +1,361 @@
+// Copyright (C) Matevz Tadel.
+// This file is part of Gled.
+// SPDX-License-Identifier: LGPL-3.0-or-later
+
+#include "HoldIntentio.h"
+#include "Cortex.h"
+#include <Glasses/PupilInfo.h>
+#include <Glasses/ZNode.h>
+#include <Glasses/ZRlHandleStyle.h>
+#include <Stones/ZMIR.h>
+
+#include <TMath.h>
+#include <TDataMember.h>
+#include <TDataType.h>
+#include <TPRegexp.h>
+
+#include <cmath>
+#include <cstdio>
+#include <memory>
+
+using namespace gled;
+
+namespace
+{
+  ZPoint axis_of(const ZTrans& t, int i) { return ZPoint(t.CM(0, i), t.CM(1, i), t.CM(2, i)); }
+}
+
+UChar_t HoldIntentio::Hold::HandleState() const
+{
+  return bCarry ? (bAdjust ? ZRlHandleStyle::S_CarryAdjust : ZRlHandleStyle::S_CarryMove)
+                : (bAdjust ? ZRlHandleStyle::S_Adjust      : ZRlHandleStyle::S_Move);
+}
+
+bool HoldIntentio::Hold::Same(const State& s) const
+{
+  for (int i = 0; i < 3; ++i)
+    for (int j = 0; j < 4; ++j)
+      if (std::abs(fLocal.CM(i, j) - s.fLocal.CM(i, j)) > 1e-4) return false;
+  for (int i = 0; i < 3; ++i)
+    if (std::abs(fKnobs[i].fValue - s.fValue[i]) > 1e-6 * (std::abs(s.fValue[i]) + 1)) return false;
+  return true;
+}
+
+//==============================================================================
+
+void HoldIntentio::Intend(Impressio& imp, Cortex& cx)
+{
+  Hold &H = mHold;
+  if ( ! imp.bFocused)
+  {
+    // The Cortex has cleared its Tabula.
+    H = Hold();
+    bHandDown = bUpper = false;
+    return;
+  }
+  Impressio::Hand &I = imp.fHand[mHand];
+  const Datum     &d = imp.fData[mHand];
+
+  // B or Y pressed while the hand holds, until it is up: a short press
+  // toggles carrying, a long one puts the node back as it was taken.
+  if (I.fUpper.bDown) bUpper = H.fId && Take(cx, mHand, Impressio::P_Upper);
+  if (bUpper)
+  {
+    upper(cx, I.fUpper);
+    if (I.fUpper.bUp) { GiveBack(cx, mHand, Impressio::P_Upper); bUpper = false; }
+  }
+
+  // Unless XrPick is off, a free grip closing next to a node, without a
+  // spirit, takes it. A hold's other button pressed too adjusts it; it is let
+  // go when both are up.
+  const bool grab      = I.bGrab && d.Valid(0);
+  const bool grip_down = grab && ! bHandDown;
+  const bool trig_down = I.bTrigger && I.bTriggerChanged;
+  bHandDown = grab;
+  if (H.fId)
+  {
+    possess(cx);
+    if (grip_down && Mine(cx, mHand, Impressio::P_Squeeze)) H.bGrip = true;
+    if (trig_down && Mine(cx, mHand, Impressio::P_Trigger)) H.bTrig = true;
+    if ( ! grab)       H.bGrip = false;
+    if ( ! I.bTrigger) H.bTrig = false;
+    if ( ! H.bGrip && ! H.bTrig)
+    {
+      let_go(cx);
+    }
+    else
+    {
+      const bool adjust = H.bGrip && H.bTrig;
+      if (adjust != H.bAdjust)
+      {
+        push_state();
+        H.bAdjust = adjust;
+        if (adjust) for (auto &dl : H.fDials) dl.Reset();
+        else        H.bRetake = true;
+        cx.Fx().Buzz(mHand, 0.25f);
+      }
+    }
+  }
+  else if (grip_down && Free(cx, mHand, Impressio::P_Squeeze) && ! cx.Fx().Spirit() &&
+           cx.Fx().Info()->GetXrPick() != PupilInfo::XP_Off)
+  {
+    ZNode *refused = 0;
+    if (ZNode *node = cx.Fx().Pick(d.fPose[0], true, &refused))
+      start(cx, node, false, I.bTrigger && Free(cx, mHand, Impressio::P_Trigger));
+    else if (refused)
+      refuse(cx, false, refused, "the headset rides it or a node in it");
+  }
+}
+
+void HoldIntentio::Act(Impressio& imp, Cortex& cx)
+{
+  Hold            &H = mHold;
+  Impressio::Hand &I = imp.fHand[mHand];
+  const Datum     &d = imp.fData[mHand];
+  if (imp.bFocused && imp.Located())
+  {
+    // The trigger takes on its laser what the panel and the scene left.
+    if ( ! H.fId && I.bTrigger && I.bTriggerChanged && Free(cx, mHand, Impressio::P_Trigger) &&
+         cx.Fx().Info()->GetXrPick() != PupilInfo::XP_Off)
+      take_on_laser(imp, cx);
+
+    // The held node follows its hand, or is adjusted.
+    const int pose = H.bLaser ? 1 : 0;
+    if (H.fId && d.Valid(pose))
+    {
+      if (H.bTake && ! take(cx, d.fPose[pose])) H.fId = 0;
+      else if (H.bAdjust)                     adjust(cx, d.fPose[1], d.Valid(1));
+      else                                    move(cx, d.fPose[pose]);
+    }
+    if ( ! H.fId) let_go(cx);
+  }
+
+  // What the hold came to, for the overlay and the memory.
+  if (H.fId) I.fLaserLen = H.bLaser ? H.fLen : 0.1;
+  if ( ! H.fId || H.bTake) return;
+  I.fHeld  = H.fId;
+  I.fState = H.HandleState();
+  I.bLaser = H.bLaser;
+  for (int i = 0; i < 3; ++i)
+  {
+    I.fValue[i]     = H.fLocal.CM(i, 3);
+    I.fValue[3 + i] = H.fKnobs[i].fValue;
+    if (H.fKnobs[i].fInfo) I.fName[i] = H.fKnobs[i].fInfo->fName;
+  }
+  if ( ! H.fUndo.empty())
+  {
+    const Hold::State &b = H.fUndo.back();
+    I.bBack = true;
+    for (int i = 0; i < 3; ++i) { I.fBack[i] = b.fLocal.CM(i, 3); I.fBack[3 + i] = b.fValue[i]; }
+  }
+}
+
+void HoldIntentio::possess(Cortex& cx)
+{
+  // While it holds: the hand's squeeze, trigger and aim, each as soon as
+  // no other intentio has it.
+  Take(cx, mHand, Impressio::P_Squeeze);
+  Take(cx, mHand, Impressio::P_Trigger);
+  Take(cx, mHand, Impressio::P_Aim);
+}
+
+void HoldIntentio::let_go(Cortex& cx)
+{
+  mHold.fId = 0;
+  GiveBack(cx, mHand, Impressio::P_Squeeze);
+  GiveBack(cx, mHand, Impressio::P_Trigger);
+  GiveBack(cx, mHand, Impressio::P_Aim);
+}
+
+//==============================================================================
+
+bool HoldIntentio::take_on_laser(const Impressio& imp, Cortex& cx)
+{
+  const Datum &d = imp.fData[mHand];
+  if ( ! d.Valid(1)) return false;
+  ZNode *refused = 0;
+  ZNode *node = cx.Fx().Pick(d.fPose[1], false, &refused);
+  if ( ! node && refused) refuse(cx, true, refused, "the headset rides it or a node in it");
+  return node && start(cx, node, true, imp.fHand[mHand].bGrab && d.Valid(0) &&
+                                      Free(cx, mHand, Impressio::P_Squeeze));
+}
+
+bool HoldIntentio::start(Cortex& cx, ZNode* node, bool laser, bool other_down)
+{
+  // The hold is taken at its first move, when the frame's placement is known.
+  // With the hand's other button already down it starts adjusting.
+  const ID_t id = node->GetSaturnID();
+  if (mOther && mOther->mHold.fId == id) { refuse(cx, laser, node, "the other hand holds it"); return false; }
+  Hold &H = mHold;
+  H = Hold();
+  H.fId     = id;
+  H.bLaser  = laser;
+  H.bGrip   = ! laser || other_down;
+  H.bTrig   = laser || other_down;
+  H.bAdjust = other_down;
+  H.bTake   = true;
+  possess(cx);
+  cx.Fx().Buzz(mHand);
+  printf("PupilXr: %s %s took %s.\n", mHand ? "right" : "left", laser ? "laser" : "grip", node->Identify().Data());
+  fflush(stdout);
+  return true;
+}
+
+void HoldIntentio::refuse(Cortex& cx, bool laser, ZNode* node, const char* why)
+{
+  cx.Fx().Refuse(mHand);
+  printf("PupilXr: %s %s did not take %s: %s.\n", mHand ? "right" : "left", laser ? "laser" : "grip",
+         node->Identify().Data(), why);
+  fflush(stdout);
+}
+
+bool HoldIntentio::take(Cortex& cx, const ZTrans& pose)
+{
+  Hold      &H  = mHold;
+  PupilInfo *pi = cx.Fx().Info();
+  ZNode     *node = dynamic_cast<ZNode*>(cx.Fx().Lens(H.fId));
+  if ( ! node || ! node->GetParent()) return false;
+
+  std::unique_ptr<ZTrans> pw(pi->ToPupilFrame(node->GetParent()));
+  if ( ! pw) return false;
+
+  // Slowly, 20 cm, 60 and 90 degrees double a value; dead zones of 8 mm and
+  // 2 degrees; PupilInfo scales both.
+  Float_t zone, rate;
+  {
+    GLensReadHolder _lck(pi);
+    zone = pi->GetXrDialZone();
+    rate = TMath::Max(pi->GetXrDialRate(), 1e-3f);
+  }
+  const Double_t deg = TMath::DegToRad();
+  H.fDials[0] = YrDial(0.008 * zone,   0.20 / M_LN2 / rate,      0.25, 1, 5);
+  H.fDials[1] = YrDial(2 * deg * zone, 60 * deg / M_LN2 / rate, 1.5,  1, 0.5);
+  H.fDials[2] = YrDial(2 * deg * zone, 90 * deg / M_LN2 / rate, 2,    1, 0.5, true);
+
+  GLensReadHolder _lck(node);
+  H.fLocal = node->RefTrans();
+  H.fGrab.Take(pose, cx.fRig.RefFromWorld(), *pw, H.fLocal);
+  find_knobs(cx, node);
+  H.fUndo.clear();
+  push_state();
+  H.bTake = H.bRetake = false;
+  return true;
+}
+
+void HoldIntentio::move(Cortex& cx, const ZTrans& pose)
+{
+  // The held node follows the hand or the laser, rigidly. Unless carried, it
+  // is taken again at every frame, so a change of the placement leaves it.
+  Hold  &H = mHold;
+  ZNode *node = dynamic_cast<ZNode*>(cx.Fx().Lens(H.fId));
+  if ( ! node || ! node->GetParent()) { H.fId = 0; return; }
+
+  std::unique_ptr<ZTrans> pw(cx.Fx().Info()->ToPupilFrame(node->GetParent()));
+  if ( ! pw) return;
+  const ZTrans rfw = cx.fRig.RefFromWorld();
+  if (H.bRetake)       { H.fGrab.Take(pose, rfw, *pw, H.fLocal); H.bRetake = false; }
+  else if ( ! H.bCarry) H.fGrab.Stay(rfw, *pw, H.fLocal);
+  H.fLocal = H.fGrab.Local(pose, rfw, *pw, &H.fLen);
+  std::unique_ptr<ZMIR> mir(node->S_SetTrans(H.fLocal));
+  cx.Fx().Send(*mir);
+}
+
+void HoldIntentio::adjust(Cortex& cx, const ZTrans& aim, bool aim_valid)
+{
+  // The node stays put; the aim's height, pitch and roll, clockwise as the
+  // hand sees it, work the knobs.
+  Hold &H = mHold;
+  if ( ! aim_valid) return;
+  ZGlass *lens = cx.Fx().Lens(H.fId);
+  if ( ! lens) { H.fId = 0; return; }
+
+  const ZPoint f = axis_of(aim, 2) * -1.0, x = axis_of(aim, 0), y = axis_of(aim, 1);
+  const Double_t q[3] = { aim.CM(1, 3), std::asin(TMath::Range(-1.0, 1.0, f.y)), -std::atan2(x.y, y.y) };
+  for (int i = 0; i < 3; ++i)
+  {
+    Knob &k = H.fKnobs[i];
+    const Double_t v = H.fDials[i].Step(q[i], cx.Dt(), k.fValue);
+    if ( ! k.fInfo || v == k.fValue) continue;
+    k.fValue = v;
+    send_knob(cx, lens, k);
+  }
+}
+
+void HoldIntentio::upper(Cortex& cx, const Impressio::Press& p)
+{
+  Hold &H = mHold;
+  if ( ! H.fId) return;
+  if (p.bShort)
+  {
+    H.bCarry = ! H.bCarry;
+    cx.Fx().Buzz(mHand, 0.25f);
+  }
+  if (p.bLong && ! H.fUndo.empty())
+  {
+    // Back to the last state, or to the one before when nothing changed
+    // since; the transform and the knobs, then held from there.
+    ZNode *node = dynamic_cast<ZNode*>(cx.Fx().Lens(H.fId));
+    if ( ! node) return;
+    if (H.fUndo.size() > 1 && H.Same(H.fUndo.back())) H.fUndo.pop_back();
+    const Hold::State &s = H.fUndo.back();
+    std::unique_ptr<ZMIR> mir(node->S_SetTrans(s.fLocal));
+    cx.Fx().Send(*mir);
+    H.fLocal  = s.fLocal;
+    H.bRetake = true;
+    for (int i = 0; i < 3; ++i)
+    {
+      Knob &k = H.fKnobs[i];
+      if ( ! k.fInfo || k.fValue == s.fValue[i]) continue;
+      k.fValue = s.fValue[i];
+      send_knob(cx, node, k);
+    }
+    for (auto &dl : H.fDials) dl.Reset();
+    cx.Fx().Buzz(mHand, 0.8f, 60000000);
+  }
+}
+
+void HoldIntentio::push_state()
+{
+  Hold &H = mHold;
+  Hold::State s { H.fLocal, { H.fKnobs[0].fValue, H.fKnobs[1].fValue, H.fKnobs[2].fValue } };
+  if ( ! H.fUndo.empty() && H.Same(H.fUndo.back())) return;
+  if (H.fUndo.size() >= 64) H.fUndo.erase(H.fUndo.begin() + 1);
+  H.fUndo.push_back(s);
+}
+
+void HoldIntentio::send_knob(Cortex& cx, ZGlass* lens, const Knob& k)
+{
+  ZMIR mir(lens);
+  k.fInfo->fSetMethod->ImprintMir(mir);
+  GledNS::stream_value(mir, k.fType, k.fValue);
+  cx.Fx().Send(mir);
+}
+
+void HoldIntentio::find_knobs(Cortex& cx, ZGlass* lens)
+{
+  // The members named in PupilInfo::XrKnobs that the lens has and can set,
+  // and their values; called with the lens read-locked.
+  Hold      &H  = mHold;
+  PupilInfo *pi = cx.Fx().Info();
+  TString names;
+  {
+    GLensReadHolder _lck(pi);
+    names = pi->GetXrKnobs();
+  }
+  TPMERegexp re("[\\s,]+");
+  const Int_t n = names.IsWhitespace() ? 0 : re.Split(names.Strip(TString::kBoth));
+  for (int i = 0; i < 3; ++i)
+  {
+    Knob &k = H.fKnobs[i];
+    k = Knob();
+    if (i >= n || re[i] == "-") continue;
+    // DeduceDataMemberInfo throws for a member the lens does not have.
+    GledNS::DataMemberInfo *dmi = 0;
+    try { dmi = GledNS::DeduceDataMemberInfo(lens, re[i]); } catch (Exc_t&) {}
+    TDataMember            *dm  = dmi ? dmi->GetTDataMember() : 0;
+    if ( ! dm || ! dmi->fSetMethod || ! dm->GetDataType() || (dm->Property() & kIsReference)) continue;
+    k.fInfo  = dmi;
+    k.fType  = dm->GetDataType()->GetType();
+    k.fValue = GledNS::peek_value((char*) lens + dm->GetOffset(), k.fType);
+  }
+}

@@ -1,0 +1,84 @@
+// Copyright (C) Matevz Tadel.
+// This file is part of Gled.
+// SPDX-License-Identifier: LGPL-3.0-or-later
+
+#ifndef GledCore_HoldIntentio_H
+#define GledCore_HoldIntentio_H
+
+#include <RnrBase/Intentio.h>
+#include <RnrBase/YrGrab.h>
+#include <RnrBase/YrDial.h>
+#include <Gled/GledNS.h>
+
+#include <vector>
+
+namespace gled {
+
+// A node held by one hand, taken by its grip next to it or by its trigger on
+// its laser. It moves with the hand while one of the two is down, and stays
+// put while both are, when the hand's motion works its knobs. B or Y,
+// pressed while it holds, toggles carrying it and puts it back.
+class HoldIntentio : public Intentio
+{
+  // A member of the held node that the hand's motion works; see PupilInfo::XrKnobs.
+  struct Knob
+  {
+    GledNS::DataMemberInfo *fInfo = 0;
+    Int_t                   fType = 0;
+    Double_t                fValue = 0;   // As last sent.
+  };
+
+  struct Hold
+  {
+    ID_t   fId    = 0;
+    YrGrab fGrab;
+    bool   bLaser = false;               // Held on the laser, else at the hand.
+    bool   bGrip  = false, bTrig = false; // The buttons that hold it: pressed at or after the take.
+    bool   bAdjust = false;
+    bool   bCarry  = false;              // Flying and riding carry it; else it stays in the world.
+    bool   bTake   = false;              // Take it from the lens at the next move,
+    bool   bRetake = false;              // or again from fLocal.
+    ZTrans fLocal;                       // Its transform as last sent.
+    Double_t fLen  = 0;                  // From the hand, for the laser.
+    Knob   fKnobs[3];
+    YrDial fDials[3];                    // The aim's height, pitch and roll; set up at the take.
+
+    // States a long B or Y goes back to: at the take, and at each switch
+    // between moving and adjusting.
+    struct State { ZTrans fLocal; Double_t fValue[3]; };
+    std::vector<State> fUndo;
+
+    UChar_t HandleState() const;
+    bool    Same(const State& s) const;
+  };
+
+  int           mHand;
+  HoldIntentio *mOther = 0;
+  Hold          mHold;
+  bool          bHandDown = false;   // The grip, as last seen.
+  bool          bUpper    = false;   // B or Y went down while the hand held, until it is up.
+
+  bool take_on_laser(const Impressio& imp, Cortex& cx);
+  bool start(Cortex& cx, ZNode* node, bool laser, bool other_down);
+  void refuse(Cortex& cx, bool laser, ZNode* node, const char* why);
+  bool take(Cortex& cx, const ZTrans& pose);
+  void move(Cortex& cx, const ZTrans& pose);
+  void adjust(Cortex& cx, const ZTrans& aim, bool aim_valid);
+  void upper(Cortex& cx, const Impressio::Press& p);
+  void push_state();
+  void find_knobs(Cortex& cx, ZGlass* lens);
+  void send_knob(Cortex& cx, ZGlass* lens, const Knob& k);
+  void possess(Cortex& cx);
+  void let_go(Cortex& cx);
+
+public:
+  HoldIntentio(int hand) : mHand(hand) {}
+  static void Pair(HoldIntentio& a, HoldIntentio& b) { a.mOther = &b; b.mOther = &a; }
+
+  void Intend(Impressio& imp, Cortex& cx) override;
+  void Act(Impressio& imp, Cortex& cx) override;
+};
+
+} // endnamespace gled
+
+#endif

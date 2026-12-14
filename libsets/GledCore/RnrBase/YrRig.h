@@ -2,8 +2,8 @@
 // This file is part of Gled.
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
-#ifndef GledCore_XrRig_H
-#define GledCore_XrRig_H
+#ifndef GledCore_YrRig_H
+#define GledCore_YrRig_H
 
 #include <Stones/ZTrans.h>
 
@@ -12,9 +12,9 @@ namespace gled {
 // The placement of a gled scene in a headset's reference space (metres, +y up),
 // and the interactions that change it: recentering, realigning, grabbing with
 // one or two hands, and flying. Otherwise the head keeps its place in the
-// ridden frame. No OpenXR and no GL, so test/regress/xr_rig.C can check it
+// ridden frame. No OpenXR and no GL, so test/regress/yr_rig.C can check it
 // without a headset.
-class XrRig
+class YrRig
 {
   ZTrans    fW, fWStart;   // Ridden frame's GL eye coordinates, gled units, to metres.
   ZTrans    fLook;
@@ -31,7 +31,7 @@ class XrRig
 public:
   Double_t  fFlyAccel;     // Of a fully pushed stick, in metres per second squared.
 
-  XrRig(Double_t metres_per_unit=0.2);
+  YrRig(Double_t metres_per_unit=0.2);
 
   // Once per frame, before rendering. look: GL eye coordinates of the ridden
   // frame from gled's world; head: the head's pose in the reference space.

@@ -840,33 +840,50 @@ GLED_RNR_CHECK=1 gled --noprompt --auto-exit $GLEDSYS/test/regress/rnr_sky.C
 gled --noprompt --auto-exit "$GLEDSYS/test/regress/rnr_sky.C(\"/tmp/rs\", \"\", \"/tmp/rs\")"
 ```
 
-**`xr_rig.C`** checks `XrRig`, the placement of a scene in a headset's space,
+**`yr_rig.C`** checks `YrRig`, the placement of a scene in a headset's space,
 without a headset: recentering puts the ridden frame at the head, facing the
 gaze; the head keeps its place in a ridden frame that turns and moves; one
 hand carries the scene rigidly and keeps it level; two hands scale it by their
 distance; flying keeps the height; realigning keeps the place and the scale
 and turns the ridden frame to the gaze; a ridden frame that pitches and rolls
 keeps its up as the headset's up, and in level mode keeps the world's up. It
-must print `xr_rig: all passed`:
+must print `yr_rig: all passed`:
 
 ```sh
 cd $GLEDSYS/demos/GledCore
-timeout 30 saturn --noprompt $GLEDSYS/test/regress/xr_rig.C < /dev/null
+timeout 30 saturn --noprompt $GLEDSYS/test/regress/yr_rig.C < /dev/null
 ```
 
-**`xr_grab.C`** checks `XrGrab`, a node held by a headset's controller, and
-`XrDial`, a knob worked by the hand's motion, without a headset. Held still,
+**`yr_grab.C`** checks `YrGrab`, a node held by a headset's controller, and
+`YrDial`, a knob worked by the hand's motion, without a headset. Held still,
 the node keeps its transform; it moves and turns with the hand rigidly and
 its transform stays without scale; carried, it keeps its place at the hand
 when the scene's placement changes; left, it keeps its place in the world,
 and moves only with the hand. A dial does nothing within its dead zone or
 for slow drift, about doubles for 11.5 cm, changes more for a faster move,
 stays when the hand stops, and turns a roll across pi smoothly. It must
-print `xr_grab: all passed`:
+print `yr_grab: all passed`:
 
 ```sh
 cd $GLEDSYS/demos/GledCore
-timeout 30 saturn --noprompt $GLEDSYS/test/regress/xr_grab.C < /dev/null
+timeout 30 saturn --noprompt $GLEDSYS/test/regress/yr_grab.C < /dev/null
+```
+
+**`cortex.C`** checks the `Cortex` of a headset's hands without a headset:
+scripted frames of data go in, and the test reads each frame's `Impressio`
+and what the intentios did through a test effector. A grip takes a node next
+to it, else the rig carries the scene with it; the right trigger goes to the
+panel, then the scene's handlers, then a laser's hold; a part of a hand
+stays with the intentio that took it from its take until the end of the
+frame it is given back in, so the scene gets no release for a press a hold
+took; a laser take on a hand whose grip carries the scene leaves the grip to
+the rig until it opens; B and Y work a hold, else the scene and the binding;
+a node the other hand holds, or the headset rides, is refused; losing focus
+lets go. It must print `cortex: all passed`:
+
+```sh
+cd $GLEDSYS/demos/GledCore
+timeout 30 saturn --noprompt $GLEDSYS/test/regress/cortex.C < /dev/null
 ```
 
 **`ws_motion.C`** checks the motion along a `WSSeed` and the cart's up, without

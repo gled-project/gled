@@ -1,0 +1,70 @@
+// Copyright (C) Matevz Tadel.
+// This file is part of Gled.
+// SPDX-License-Identifier: LGPL-3.0-or-later
+
+#ifndef GledCore_Intentio_H
+#define GledCore_Intentio_H
+
+#include <Stones/Impressio.h>
+
+namespace gled {
+
+class Cortex;
+class PupilInfo;
+class ZGlass;
+class ZNode;
+class ZMIR;
+
+// Acts on what the perceptos recognised. It possesses the parts of a hand it
+// uses while its act lasts, one intentio per part, taken in the Cortex's
+// order and kept in its Tabula, and acts through the Cortex's effector.
+// Intentio percepto agit.
+class Intentio
+{
+  friend class Cortex;
+  UChar_t mPlace = 0;   // 1 + its place in the Cortex's order.
+
+public:
+  // What an intentio acts through; the pupil gives it.
+  struct Effector
+  {
+    virtual ~Effector() {}
+    virtual PupilInfo* Info() = 0;
+    virtual bool       Spirit() = 0;     // A spirit moves the camera.
+    virtual ZGlass*    Lens(ID_t id) = 0;
+    virtual void       Send(ZMIR& mir) = 0;
+    // A node along the laser from pose, or in a 10 cm box about it; refused
+    // gets one skipped because the headset rides it.
+    virtual ZNode*     Pick(const ZTrans& pose, bool box, ZNode** refused) = 0;
+    virtual void       Buzz(int hand, float amplitude=0.4f, Long64_t ns=15000000) = 0;
+    virtual void       Refuse(int hand) = 0;   // Three short pulses.
+    // The ridden frame's view, which the headset follows.
+    virtual const ZTrans& Look() = 0;
+    // Whether the pupil shows an overlay; the box of its drawn pixels, x0,
+    // y0, x1, y1 (GL's y up), and the window's height.
+    virtual bool       Overlay(Int_t box[4], Int_t& win_h) = 0;
+    // A mouse event at window pixels (FLTK's y down), to the overlay only.
+    virtual void       OverlayEvent(int ev, int x, int y) = 0;
+    // A mouse event along the laser from aim, to the scene's handlers; true
+    // when one took it.
+    virtual bool       LaserEvent(int ev, int button, const ZTrans& aim) = 0;
+  };
+
+  virtual ~Intentio() {}
+  // First all intend, in order: the face buttons and the grips, before the
+  // scene is placed. Then all act: the placement, the lasers, what follows the hands.
+  virtual void Intend(Impressio& imp, Cortex& cx) {}
+  virtual void Act(Impressio& imp, Cortex& cx) {}
+
+protected:
+  // A part of a hand in the Cortex's Tabula: take it when free, give it back
+  // at the act's end; free means free or mine, mine means held by me.
+  bool Take(Cortex& cx, int hand, Impressio::Part_e p);
+  void GiveBack(Cortex& cx, int hand, Impressio::Part_e p);
+  bool Free(Cortex& cx, int hand, Impressio::Part_e p) const;
+  bool Mine(Cortex& cx, int hand, Impressio::Part_e p) const;
+};
+
+} // endnamespace gled
+
+#endif

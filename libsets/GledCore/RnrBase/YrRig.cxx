@@ -2,7 +2,7 @@
 // This file is part of Gled.
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
-#include "XrRig.h"
+#include "YrRig.h"
 
 #include <TMath.h>
 
@@ -31,13 +31,13 @@ namespace
   }
 }
 
-ZTrans XrRig::Translation(Double_t x, Double_t y, Double_t z)
+ZTrans YrRig::Translation(Double_t x, Double_t y, Double_t z)
 { ZTrans t; t.CM(0, 3) = x; t.CM(1, 3) = y; t.CM(2, 3) = z; return t; }
 
-ZTrans XrRig::Scaling(Double_t s)
+ZTrans YrRig::Scaling(Double_t s)
 { ZTrans t; for (int i = 0; i < 3; ++i) t.CM(i, i) = s; return t; }
 
-ZTrans XrRig::Yaw(Double_t a)
+ZTrans YrRig::Yaw(Double_t a)
 {
   ZTrans t;
   t.CM(0, 0) =  std::cos(a); t.CM(0, 2) = std::sin(a);
@@ -45,12 +45,12 @@ ZTrans XrRig::Yaw(Double_t a)
   return t;
 }
 
-Double_t XrRig::YawOf(const ZTrans& t)
+Double_t YrRig::YawOf(const ZTrans& t)
 { return std::atan2(t.CM(0, 2) - t.CM(2, 0), t.CM(0, 0) + t.CM(2, 2)); }
 
 //==============================================================================
 
-XrRig::XrRig(Double_t metres_per_unit) :
+YrRig::YrRig(Double_t metres_per_unit) :
   bRecenter(true), bRealign(false), bLevel(false), bKeepUp(false),
   fGrabMask(0), fDist0(1), fYaw0(0),
   fSpeed(0), fFlyAccel(3)
@@ -58,36 +58,36 @@ XrRig::XrRig(Double_t metres_per_unit) :
   fW = fWStart = Scaling(metres_per_unit);
 }
 
-ZTrans XrRig::RefFromWorld() const
+ZTrans YrRig::RefFromWorld() const
 {
   ZTrans w(fW);
   return w * fLook;
 }
 
-Double_t XrRig::Scale() const
+Double_t YrRig::Scale() const
 {
   return std::sqrt(fW.CM(0, 0)*fW.CM(0, 0) + fW.CM(1, 0)*fW.CM(1, 0) + fW.CM(2, 0)*fW.CM(2, 0));
 }
 
-void XrRig::Recenter()
+void YrRig::Recenter()
 {
   bRecenter = true;
   fSpeed    = 0;
 }
 
-void XrRig::Realign()
+void YrRig::Realign()
 {
   bRealign = true;
   fSpeed   = 0;
 }
 
-void XrRig::SetLevel(bool level)
+void YrRig::SetLevel(bool level)
 {
   if (level && ! bLevel) bKeepUp = true;
   bLevel = level;
 }
 
-void XrRig::Follow(const ZTrans& look, const ZTrans& head)
+void YrRig::Follow(const ZTrans& look, const ZTrans& head)
 {
   const ZPoint h = pos_of(head);
   fLook = look;
@@ -124,7 +124,7 @@ void XrRig::Follow(const ZTrans& look, const ZTrans& head)
   }
 }
 
-bool XrRig::Grab(const ZTrans* hands[2])
+bool YrRig::Grab(const ZTrans* hands[2])
 {
   const Int_t mask = (hands[0] ? 1 : 0) | (hands[1] ? 2 : 0);
   if (mask) fSpeed = 0;
@@ -174,7 +174,7 @@ bool XrRig::Grab(const ZTrans* hands[2])
   return mask != 0;
 }
 
-void XrRig::Fly(const ZTrans& head, const Float_t stick[4], Double_t dt)
+void YrRig::Fly(const ZTrans& head, const Float_t stick[4], Double_t dt)
 {
   if (std::abs(stick[1]) > 0.15)
     fSpeed = TMath::Range(-50.0, 50.0, fSpeed + stick[1] * fFlyAccel * dt);

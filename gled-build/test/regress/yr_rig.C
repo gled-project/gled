@@ -1,6 +1,6 @@
-// Checks XrRig, the headset's scene placement, without a headset; see test/README.md.
+// Checks YrRig, the headset's scene placement, without a headset; see test/README.md.
 #include <Gled/GledNS.h>
-#include <RnrBase/XrRig.h>
+#include <RnrBase/YrRig.h>
 
 #include <cmath>
 
@@ -12,7 +12,7 @@ namespace
 
   void check(const char* what, Double_t dev, Double_t tol=1e-9)
   {
-    printf("xr_rig: %-52s %s (%.2g)\n", what, dev < tol ? "ok" : "FAILED", dev);
+    printf("yr_rig: %-52s %s (%.2g)\n", what, dev < tol ? "ok" : "FAILED", dev);
     if ( ! (dev < tol)) ++n_failed;
   }
 
@@ -38,15 +38,15 @@ namespace
 
   ZTrans pose(Double_t x, Double_t y, Double_t z, Double_t yaw)
   {
-    ZTrans t = XrRig::Yaw(yaw);
+    ZTrans t = YrRig::Yaw(yaw);
     t.CM(0, 3) = x; t.CM(1, 3) = y; t.CM(2, 3) = z;
     return t;
   }
 }
 
-void xr_rig()
+void yr_rig()
 {
-  XrRig rig(0.2);
+  YrRig rig(0.2);
 
   // A ridden frame somewhere in the world, turned and tilted.
   ZTrans ride;
@@ -117,7 +117,7 @@ void xr_rig()
   // Two hands turn the scene about their midpoint, and back the same way;
   // let go and take again, and turning back restores it too.
   {
-    XrRig t(rig);
+    YrRig t(rig);
     const ZPoint w(3, -2, 1);
     const ZPoint p0 = apply(t.RefFromWorld(), w);
     auto pair = [](Double_t a, const ZTrans*& l, const ZTrans*& r, ZTrans& ls, ZTrans& rs)
@@ -176,7 +176,7 @@ void xr_rig()
 
   // A ridden frame that pitches as it moves: riding keeps its up as the
   // reference space's up; level mode keeps the up of recentering.
-  XrRig ridden(0.2), level(0.2);
+  YrRig ridden(0.2), level(0.2);
   level.SetLevel(true);
   ZTrans car;
   car.SetBaseVec(4, ZPoint(3, 1, 0));
@@ -199,5 +199,5 @@ void xr_rig()
   up.Normalize();
   check("level: the world's up stays up", dist(up, ZPoint(0, 1, 0)));
 
-  printf("xr_rig: %s\n", n_failed ? "FAILED" : "all passed");
+  printf("yr_rig: %s\n", n_failed ? "FAILED" : "all passed");
 }
