@@ -30,9 +30,9 @@ public:
   TriMesh_GL_Rnr(TriMesh* idol);
   virtual ~TriMesh_GL_Rnr();
 
-  // The arrays of the TringTvor as its own modes draw it, flat triangles lit at their last corner; made again
-  // when the mesh's triangulation stamp moves. 0 for mixed modes and strips. Reads no GL.
-  const REveRenderData* RexMesh(TimeStamp_t& stamp, bool& flat);
+  // The arrays of the TringTvor as its own modes draw it, flat triangles lit at their last corner; made again, after
+  // a let-go, when the mesh's triangulation stamp moves. 0 for mixed modes and strips. Reads no GL.
+  const REveRenderData* RexMesh(RnrDriver* rd, TimeStamp_t& stamp, bool& flat);
 
 }; // endclass TriMesh_GL_Rnr
 

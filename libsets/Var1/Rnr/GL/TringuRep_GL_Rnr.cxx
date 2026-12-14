@@ -155,6 +155,8 @@ bool TringuRep_GL_Rnr::Fabricate(RnrDriver* rd)
       TT->mPatchStamp != mRexPatchStamp || TR.GetStampReqTring() != mRexStampTring ||
       T->GetMesh()->GetStampReqTring() != mRexMeshStampTring || TR.bSmoothShading != bRexSmooth)
   {
+    // The mesh is refilled in place, where an open row may name it.
+    if (mRexMesh) rd->ReleaseRex();
     make_rex_mesh(TT);
   }
   if (mRexStamp == 0) return false;

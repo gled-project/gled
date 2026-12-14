@@ -354,6 +354,8 @@ public:
   virtual bool DrawResExtensas(ResExtensa* const* parts, Int_t n) { return false; }
   // True when the backend draws ResExtensas in this render; false when it only hands them to a receiver.
   bool         RexOn() const { return bRexOn; }
+  // A renderer lets go before it frees or refills a mesh an open row may name. A RexSafe op changes no GL state outside
+  // the label in a run; widths, the projection, lamps and clip planes change only through the driver.
   void         ReleaseRex() { if (bRexHeld) release_rex(); }
   // Called by A_Rnr::Fabricate, the default: the renderer has no Fabricate of its own.
   void         NoteNoFabricate() { bNoFabricate = true; }

@@ -113,6 +113,8 @@ bool GTSurf_GL_Rnr::Fabricate(RnrDriver* rd)
     mRexStampTring = S.GetStampReqTring();
     mRexFacesStamp = mRexPointsStamp = 0;
   }
+  // The arrays are made again in place, where an open row may name them.
+  if ((mRexFaces && mRexFacesStamp == 0) || (mRexPoints && S.bRnrPoints && mRexPointsStamp == 0)) rd->ReleaseRex();
   if (mRexFacesStamp == 0) make_rex_faces(*m);
   ResExtensa faces(&*mRexFaces, ResExtensa::K_LitTriangles, this);
   faces.fMeshStamp = mRexFacesStamp;

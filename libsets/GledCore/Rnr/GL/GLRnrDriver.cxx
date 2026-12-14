@@ -364,6 +364,8 @@ void GLRnrDriver::BeginRender()
     if (mRexWarned.insert(msg).second) printf("%s\n", msg.Data());
   }
   mTexStack.clear();
+  mUnit0      = 0;
+  bUnit0Known = false;
   if (s_next_receiver.load(std::memory_order_relaxed) && ! bInPicking) begin_receiver();
   bFabricate = bRexOn || mRexReceiver;
 
@@ -964,6 +966,11 @@ void GLRnrDriver::PopFold(A_Rnr* rnr, ZGlass* mod)
 void GLRnrDriver::UnwindFolds()
 {
   ReleaseRex();
+  // The pops of the images' GL_TEXTURE_BIT can give the units of the roles a texture back; unit 0 is read at the hold.
+  mTexStack.clear();
+  mUnit0      = 0;
+  bUnit0Known = false;
+  for (int k = 0; k < ResExtensa::TR_N && mRexStore; ++k) glBindTextureUnit(GLShaderNS::TextureUnit + k, 0);
   if ( ! bFoldActive) return;
   bFoldInReplay = false;
   for (FoldStack &f : mFold)
@@ -1955,6 +1962,17 @@ bool GLRnrDriver::DrawResExtensas(ResExtensa* const* parts, Int_t n)
   return true;
 }
 
+namespace
+{
+  // Two floats for every vertex of pos.
+  bool uv_per_vertex(const REveRenderData& rd)
+  {
+    const REveRenderData::Entry *uv = rd.Find("uv"), *pos = rd.Find("pos");
+    return uv && pos && uv->GetType() == REveRenderData::EType::kF32 && uv->GetItemSize() == 2 && uv->Count() > 0 &&
+           uv->Count() == pos->Count();
+  }
+}
+
 int GLRnrDriver::check_part(ResExtensa& rex, const RexLabel& L, GLRexPart& p)
 {
   p.bStroke = rex.fKind == ResExtensa::K_Stroke;
@@ -1969,8 +1987,7 @@ int GLRnrDriver::check_part(ResExtensa& rex, const RexLabel& L, GLRexPart& p)
   if (p.fOwn)
   {
     // A stroke's points carry U and V.
-    const REveRenderData::Entry *uv = p.bStroke ? 0 : rex.fMesh->Find("uv");
-    if ( ! p.bStroke && ( ! uv || uv->Count() == 0)) return RR_TexNoUV;
+    if ( ! p.bStroke && ! uv_per_vertex(*rex.fMesh)) return RR_TexNoUV;
     if (p.fOwn->fEnv == RnrTexture::E_Decal && ! p.fOwn->DecalDefined()) return RR_TexDecal;
   }
   const bool flat = rex.fShade == ResExtensa::S_Label ? L.bFlat : rex.fShade == ResExtensa::S_Flat;
@@ -2069,7 +2086,8 @@ void GLRnrDriver::draw_part(ResExtensa& rex, Int_t label, bool opaque, GLRexPart
 
 void GLRnrDriver::PushTexture(const RnrTexture* tex)
 {
-  mTexStack.push_back({ tex, mUnit0, bUnit0Known, {} });
+  // Before a hold, an op since the let-go may have changed unit 0 untold: what it applied is saved as unknown.
+  mTexStack.push_back({ tex, mUnit0, bRexHeld && bUnit0Known, {} });
   std::copy(mUnitName, mUnitName + ResExtensa::TR_N, mTexStack.back().fUnits);
   mUnit0      = tex && tex->fName ? tex : 0;
   bUnit0Known = true;
@@ -2098,6 +2116,8 @@ void GLRnrDriver::PopTexture(const RnrTexture* tex)
   }
   if (bRexHeld) std::copy(units, units + ResExtensa::TR_N, mUnitName);
   mTexStack.pop_back();
+  // The pop gave GL_TEXTURE_2D back as it was at the push; under a hold it is read once.
+  if (bRexHeld && ! bUnit0Known) hold_unit0(glIsEnabled(GL_TEXTURE_2D));
 }
 
 void GLRnrDriver::hold_unit0(bool tex_2d)
@@ -2626,6 +2646,7 @@ void GLRnrDriver::FreeRexGL()
   if (mRexUBO[0]) glDeleteBuffers(4, mRexUBO);
   std::fill(mRexUBO, mRexUBO + 4, 0);
   mTexBlockRender = 0;
+  bTexBlockLast   = false;
   free_ring();
   bRingFailed = false;
   for (RexLabel &L : mRexLabels)

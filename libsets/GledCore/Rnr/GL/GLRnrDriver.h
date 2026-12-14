@@ -236,9 +236,8 @@ protected:
   bool                  bColNegative;
   Float_t               mRexColour[4];  // Of the last ResExtensa since the hold, for release_rex.
   bool                  bRexColour;
-  // GL 1's texture on unit 0, as PushTexture and PopTexture tell it, each entry with what was applied before it. The
-  // hold sets what is applied from GL_TEXTURE_2D and the top. Units TextureUnit and up hold the draws' textures,
-  // by role, from the hold to the let-go, which binds 0 on those used.
+  // GL 1's texture on unit 0 as the images tell it, each entry with what was applied before, known only under a hold.
+  // Units TextureUnit and up hold the draws' textures by role from the hold to the let-go, which binds 0 on them.
   struct TexEntry { const RnrTexture *fTex, *fPrev; bool bPrevKnown; GLuint fUnits[ResExtensa::TR_N]; };
   std::vector<TexEntry> mTexStack;
   const RnrTexture     *mUnit0;         // What GL 1 applies; 0 for nothing.
@@ -483,7 +482,7 @@ public:
   void PushFold(A_Rnr* rnr, ZGlass* mod);
   void FoldUnscoped(A_Rnr* rnr, ZGlass* mod);
   void PopFold(A_Rnr* rnr, ZGlass* mod);
-  // After an exception in a render: each stack back to its bottom, in GL too.
+  // After an exception in a render: each stack back to its bottom, in GL too; no texture told, none on the units.
   void UnwindFolds();
   // The resolved lenses on top of the stack of the class, fNLenses of them; 0 outside a render.
   ZGlass* const* FoldTop(GledNS::ClassInfo* ci);

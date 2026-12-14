@@ -115,7 +115,12 @@ bool ZGeoNode_GL_Rnr::Fabricate(RnrDriver* rd)
   const GeoMesh *mesh = ud ? ud->fMesh : 0;
   if (mesh == 0 || mesh->fNPolys == 0) return false;
 
-  if ( ! mRexMeshes || mRexMeshes->fSerial != mesh->fSerial) mRexMeshes = rex_meshes(mesh->fSerial);
+  if ( ! mRexMeshes || mRexMeshes->fSerial != mesh->fSerial)
+  {
+    // The arrays go with the last node that holds them, while an open row may name them.
+    if (mRexMeshes) rd->ReleaseRex();
+    mRexMeshes = rex_meshes(mesh->fSerial);
+  }
   TimeStamp_t stamp = 0;
   ResExtensa  rex(mRexMeshes->Arrays(*mesh, rd->FacesAsLines(), stamp), ResExtensa::K_LitTriangles, this);
   rex.fMeshStamp = stamp;

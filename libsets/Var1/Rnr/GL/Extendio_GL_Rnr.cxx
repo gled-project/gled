@@ -97,7 +97,7 @@ bool Extendio_GL_Rnr::body_rex(RnrDriver* rd, ResExtensa& rex)
   TriMesh_GL_Rnr       *mr     = dynamic_cast<TriMesh_GL_Rnr*>(rd->GetLensRnr(mesh));
   TimeStamp_t           stamp  = 0;
   bool                  flat   = false;
-  const REveRenderData *arrays = mr ? mr->RexMesh(stamp, flat) : 0;
+  const REveRenderData *arrays = mr ? mr->RexMesh(rd, stamp, flat) : 0;
   if ( ! arrays) return false;
 
   rex.fMesh      = arrays;

@@ -5,6 +5,7 @@
 #include "TriMesh_GL_Rnr.h"
 #include <Rnr/GL/TringTvor_GL_Rnr.h>
 #include <RnrBase/ResExtensa.h>
+#include <RnrBase/RnrDriver.h>
 
 using namespace gled;
 
@@ -20,7 +21,7 @@ TriMesh_GL_Rnr::~TriMesh_GL_Rnr()
 
 //==============================================================================
 
-const REveRenderData* TriMesh_GL_Rnr::RexMesh(TimeStamp_t& stamp, bool& flat)
+const REveRenderData* TriMesh_GL_Rnr::RexMesh(RnrDriver* rd, TimeStamp_t& stamp, bool& flat)
 {
   // Read without the mesh's lock, as the old draw reads it.
   TringTvor *tt = mTriMesh->GetTTvor();
@@ -28,6 +29,8 @@ const REveRenderData* TriMesh_GL_Rnr::RexMesh(TimeStamp_t& stamp, bool& flat)
   if (mRexStamp == 0 || tt != mRexTvor || tt->mNVerts != mRexNVerts || tt->mNTrings != mRexNTrings ||
       mTriMesh->GetStampReqTring() != mRexStampTring)
   {
+    // An open row names the mesh, which is refilled or freed here.
+    if (mRexMesh) rd->ReleaseRex();
     mRexTvor       = tt;
     mRexNVerts     = tt->mNVerts;
     mRexNTrings    = tt->mNTrings;
