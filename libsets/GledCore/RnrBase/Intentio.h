@@ -7,6 +7,8 @@
 
 #include <Stones/Impressio.h>
 
+#include <vector>
+
 namespace gled {
 
 class Cortex;
@@ -48,6 +50,12 @@ public:
     // A mouse event along the laser from aim, to the scene's handlers; true
     // when one took it.
     virtual bool       LaserEvent(int ev, int button, const ZTrans& aim) = 0;
+
+    // A WGlMarker in the pupil's scenes: its frame in gled's world and its
+    // region in that frame, a column about z of this radius, reaching this
+    // far below and above it.
+    struct Marker { ID_t fID; ZTrans fFrame; Double_t fRegion, fBelow, fAbove; };
+    virtual void       Markers(std::vector<Marker>& markers) = 0;
   };
 
   virtual ~Intentio() {}

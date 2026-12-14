@@ -23,6 +23,7 @@ Sphere.uses       = ZGlColorFader
 Text.uses         = ZRlFont ZGlColorFader
 WGlButton.uses    = ZRlFont WGlFrameStyle
 WGlDirectory.uses = ZRlFont WGlFrameStyle
+WGlMarker.uses    = ZGlColorFader
 WGlValuator.uses  = ZRlFont WGlFrameStyle
 ZBigSky.uses      = ZGlColorFader
 ZGlBlending.uses  = ZGlColorFader

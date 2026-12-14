@@ -51,7 +51,11 @@ GledNS::MethodInfo* WGlButton::GetCbackMethodInfo()
 
 ZMIR* WGlButton::MakeCbackMir()
 {
-  GledNS::MethodInfo* mi = GetCbackMethodInfo();
+  return make_mir(GetCbackMethodInfo());
+}
+
+ZMIR* WGlButton::make_mir(GledNS::MethodInfo* mi)
+{
   if(mi == 0) return 0;
   ZMIR* mir = new ZMIR(*mCbackAlpha, *mCbackBeta);
   mi->ImprintMir(*mir);

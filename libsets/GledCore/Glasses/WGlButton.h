@@ -25,6 +25,9 @@ protected:
   Int_t               mCbackValue;      //  X{GS}  7 Value()
   TString             mCbackString;     //  X{GRS} 7 Textor()
 
+  // A MIR calling mi on the callback's alpha, with its beta, value and string.
+  ZMIR* make_mir(GledNS::MethodInfo* mi);
+
 public:
   WGlButton(const Text_t* n="WGlButton", const Text_t* t=0) :
     WGlWidget(n,t) { _init(); }

@@ -27,6 +27,7 @@ class YrRig
   Double_t  fDist0, fYaw0;
 
   Double_t  fSpeed;        // Flying along the gaze, in metres per second.
+  bool      bPlaced;       // A Follow has placed the scene.
 
 public:
   Double_t  fFlyAccel;     // Of a fully pushed stick, in metres per second squared.
@@ -54,8 +55,10 @@ public:
   // turns, right y goes down when pushed.
   void Fly(const ZTrans& head, const Float_t stick[4], Double_t dt);
 
-  // Reference-space coordinates of a point in gled's world.
+  // Reference-space coordinates of a point in gled's world; valid once
+  // placed, after the first Follow.
   ZTrans   RefFromWorld() const;
+  bool     Placed() const { return bPlaced; }
   Double_t Scale() const;
 
   static ZTrans   Translation(Double_t x, Double_t y, Double_t z);

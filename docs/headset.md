@@ -176,6 +176,24 @@ riding a node, leaving it, starting and stopping an eventor, the tilt and
 recentering on the pupil's overlay, where the panel shows them, and binds
 three of them.
 
+**Markers.** A `WGlMarker` is a `WGlButton` in the scene: a sphere, pulsing,
+with a region around it, a column about the marker's z axis, drawn as a
+faint wall with a ring on its floor. Walking or flying the head into the
+region pushes it: it sends its callback, both hands feel a light pulse, and
+the log says `PupilXr: entered` and the marker. Leaving the region calls the
+marker's `LeaveMethodName` on the same target, with a lighter pulse and
+`PupilXr: left`; it takes 5 % of the radius beyond the edge. Inside the
+region the sphere pulses twice as fast and paler, and the ring is brighter.
+`Radius` is the sphere's; `Region` is the column's radius, `RegionBelow`
+and `RegionAbove` how far it reaches below and above the marker, all in the
+marker's frame; `Pulse` is the period in seconds and `RegionAlpha` the
+wall's opacity, 0 for no region drawn. Without focus or tracking the head is
+not placed and what it was in is kept: losing focus is not leaving, and
+when it comes back the head has entered and left what changed. A laser
+takes a marker as it takes any node. The pupil finds the markers in its
+scenes every 30 frames, skipping those not drawn; `PupilXr`'s frame-rate
+line gives the time it takes.
+
 ## Demos
 
 - `Var1/demos/tringula.C` — drive and shoot over Tringula with the sticks.
@@ -185,6 +203,9 @@ three of them.
   rolls. Under `GLED_XR` the eventor beats every 11 ms, about once per headset
   frame. The seed's points have collars to grab: move and turn them with the
   hand, and change their width, spread and tension with the sticks.
+- `Geom1/demos/WS_gallery.C` — a corridor of four weaver symbols, a marker
+  before each, 0.8 m apart; entering a marker's region starts its symbol's
+  flow and leaving it stops the flow. Walk, or fly with the left stick.
 - `Geom1/demos/coaster.C(mpu, flight)` — a roller coaster with a banked track
   in a landscape. The cart's seat is the camera base, and Y stops and starts
   the ride. `mpu` is metres per gled
@@ -200,4 +221,5 @@ lenses' current state, and a slower beat shows as a jerky ride.
 `test/regress/yr_rig.C` checks `YrRig` without a headset,
 `test/regress/yr_grab.C` the grabbing (`YrGrab`), and
 `test/regress/ws_motion.C` the motion along a `WSSeed` and the walker's
-banking; all run under `saturn`. See `test/README.md`.
+banking, and `test/regress/cortex.C` what the hands, the head and the markers
+do frame by frame; all run under `saturn`. See `test/README.md`.

@@ -7,6 +7,7 @@
 #include "YrOverlay.h"
 #include <Glasses/PupilInfo.h>
 #include <Glasses/ZNode.h>
+#include <Glasses/WGlMarker.h>
 #include <Stones/ZMIR.h>
 #include <Eye/Eye.h>
 #include <RnrBase/YrRig.h>
@@ -83,6 +84,35 @@ namespace
   ZPoint pos_of(const ZTrans& t) { return ZPoint(t.CM(0, 3), t.CM(1, 3), t.CM(2, 3)); }
   ZPoint axis_of(const ZTrans& t, int i) { return ZPoint(t.CM(0, i), t.CM(1, i), t.CM(2, i)); }
 
+  // The markers drawn under node, with their frames in gled's world; the
+  // frames are made as ZNode's renderer makes them.
+  void find_markers(ZNode* node, ZNode* parent, const ZTrans& above, int depth,
+                    std::vector<Intentio::Effector::Marker>& markers)
+  {
+    if (depth > 64) return;
+    ZTrans t(above);
+    bool   elements;
+    {
+      GLensReadHolder _lck(node);
+      t *= node->RefTrans();
+      if (node->GetUseScale()) t.Scale(node->GetSx(), node->GetSy(), node->GetSz());
+      if (parent && node->GetUseOM() && parent->GetUseOM() && node->GetOM() != parent->GetOM())
+      {
+        const Double_t s = TMath::Power(10, node->GetOM() - parent->GetOM());
+        t.Scale(s, s, s);
+      }
+      WGlMarker *m = dynamic_cast<WGlMarker*>(node);
+      if (m && m->GetRnrSelf())
+        markers.push_back({ m->GetSaturnID(), t, m->GetRegion(), m->GetRegionBelow(), m->GetRegionAbove() });
+      elements = node->GetRnrElements();
+    }
+    if ( ! elements) return;
+    lpZGlass_t list;
+    node->CopyList(list);
+    for (ZGlass *g : list)
+      if (ZNode *n = dynamic_cast<ZNode*>(g)) find_markers(n, node, t, depth + 1, markers);
+  }
+
   // A texture to render into, with depth if asked for.
   struct Target
   {
@@ -157,6 +187,8 @@ struct PupilXr::Impl
   Long64_t        fFrames   = 0;
   GTime           fRateStart, fFrameEnd;
   Double_t        fWaitSum = 0, fWorkSum = 0, fGapSum = 0, fPickSum = 0;
+  Double_t        fMarkSum = 0;   // Listing the markers, fMarkN times.
+  Int_t           fMarkN   = 0;
   XrDuration      fPeriod = 0;
 
   // The controllers: left and right subactions.
@@ -324,6 +356,16 @@ struct PupilXr::Fx : public Intentio::Effector
   }
   void OverlayEvent(int ev, int px, int py) override { x->overlay_event(ev, px, py); }
   bool LaserEvent(int ev, int button, const ZTrans& aim) override { return x->laser_event(ev, button, aim); }
+  void Markers(std::vector<Marker>& markers) override
+  {
+    const GTime t0 = GTime::Now();
+    ++x->m->fMarkN;
+    struct Timer { Double_t &s; const GTime &t0; ~Timer() { s += (GTime::Now() - t0).ToDouble(); } } timer { x->m->fMarkSum, t0 };
+    lpZGlass_t scenes;
+    P().mInfo->CopyList(scenes);
+    for (ZGlass *g : scenes)
+      if (ZNode *n = dynamic_cast<ZNode*>(g)) find_markers(n, 0, ZTrans(), 0, markers);
+  }
 };
 
 //==============================================================================
@@ -1088,13 +1130,15 @@ void PupilXr::frame()
   {
     if (M.fFrames > 1)
       printf("PupilXr: %.1f frames per second, display period %.2f ms; per frame: "
-             "wait %.2f ms, render %.2f ms (of it picking %.2f ms), between frames %.2f ms.\n",
+             "wait %.2f ms, render %.2f ms (of it picking %.2f ms), between frames %.2f ms; "
+             "listing the markers %.2f ms, %d times.\n",
              600 / (M.fFrameEnd - M.fRateStart).ToDouble(), 1e-6 * M.fPeriod,
              1e3 * M.fWaitSum / 600, 1e3 * M.fWorkSum / 600, 1e3 * M.fPickSum / 600,
-             1e3 * M.fGapSum / 600);
+             1e3 * M.fGapSum / 600, M.fMarkN ? 1e3 * M.fMarkSum / M.fMarkN : 0.0, M.fMarkN);
     fflush(stdout);
     M.fRateStart = M.fFrameEnd;
-    M.fWaitSum   = M.fWorkSum = M.fGapSum = M.fPickSum = 0;
+    M.fWaitSum   = M.fWorkSum = M.fGapSum = M.fPickSum = M.fMarkSum = 0;
+    M.fMarkN     = 0;
   }
 }
 

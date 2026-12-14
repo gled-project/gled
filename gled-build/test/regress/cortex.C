@@ -6,9 +6,11 @@
 #include <Glasses/PupilInfo.h>
 #include <Glasses/ZNode.h>
 #include <Glasses/ZRlHandleStyle.h>
+#include <Glasses/WGlMarker.h>
 
 #include "sun_demos.C"
 
+#include <algorithm>
 #include <memory>
 #include <string>
 #include <vector>
@@ -53,8 +55,9 @@ namespace
     bool       bTaken = false;             // Whether the scene's handlers take a laser event.
     bool       bOverlay = false;
     ZTrans     fLook;
-    int        nSend = 0, nPick = 0, nBuzz[2] = { 0, 0 }, nRefuse[2] = { 0, 0 };
+    int        nSend = 0, nPick = 0, nBuzz[2] = { 0, 0 }, nRefuse[2] = { 0, 0 }, nMarkers = 0;
     std::vector<std::string> fEvents;
+    std::vector<Marker>      fMarkers;   // What the pupil's scenes have.
 
     PupilInfo* Info() override  { return fInfo; }
     bool Spirit() override      { return false; }
@@ -70,6 +73,7 @@ namespace
     void OverlayEvent(int ev, int, int) override { fEvents.push_back(GForm("overlay %d", ev)); }
     bool LaserEvent(int ev, int button, const ZTrans&) override
     { fEvents.push_back(GForm("laser %d %d", ev, button)); return bTaken; }
+    void Markers(std::vector<Marker>& m) override { m = fMarkers; ++nMarkers; }
 
     bool Saw(const char* e) const
     { for (auto &s : fEvents) if (s == e) return true; return false; }
@@ -360,6 +364,87 @@ void cortex()
   hs.Step();
   check("resumed: its release is no short press", hs.H(R).fUpper.bUp && ! hs.H(R).fUpper.bShort &&
         fx.fEvents.empty());
+
+  // A marker 1 m ahead of the head, its z up: a column of radius 0.3 m,
+  // reaching 1 m below and above it. Walking in pushes it once, walking out
+  // calls its leave method.
+  WGlMarker *marker = new WGlMarker("Marker");
+  marker->SetCbackAlpha(node);
+  marker->SetCbackMethodName("SetName");
+  marker->SetLeaveMethodName("SetTitle");
+  g_queen->CheckIn(marker);
+  scene->Add(marker);
+  const ID_t mid = marker->GetSaturnID();
+  {
+    ZTrans wfr = hs.fCx.fRig.RefFromWorld();
+    wfr.Invert();
+    ZTrans up = at(0, 1.6, -1);
+    up.SetBaseVec(2, ZPoint(0, 0, -1));
+    up.SetBaseVec(3, ZPoint(0, 1, 0));
+    fx.fMarkers.push_back({ mid, wfr * up, 0.3, 1, 1 });
+  }
+  auto has = [](const std::vector<ID_t>& v, ID_t id) { return v.size() == 1 && v[0] == id; };
+  auto in      = [&]() { return has(hs.fImp->fMarkersIn, mid); };
+  auto entered = [&]() { return has(hs.fImp->fMarkersEntered, mid) && hs.fImp->fMarkersLeft.empty(); };
+  auto left    = [&]() { return has(hs.fImp->fMarkersLeft, mid) && hs.fImp->fMarkersEntered.empty(); };
+  auto quiet   = [&]() { return hs.fImp->fMarkersEntered.empty() && hs.fImp->fMarkersLeft.empty(); };
+  const int listed = fx.nMarkers;
+  hs.Step(30);
+  check("place: the markers are listed every 30 frames", fx.nMarkers == listed + 1);
+  check("place: 1 m away, not in", ! in() && quiet());
+  int sends = fx.nSend, buzz_l = fx.nBuzz[L], buzz_r = fx.nBuzz[R];
+  hs.fHead = at(0, 1.6, -0.8);
+  hs.Step();
+  check("place: walked in, entered", in() && entered());
+  check("place: the marker sends its callback, both hands pulse",
+        fx.nSend == sends + 1 && fx.nBuzz[L] == buzz_l + 1 && fx.nBuzz[R] == buzz_r + 1);
+  hs.Step(3);
+  check("place: staying in is no new entry", in() && quiet() && fx.nSend == sends + 1);
+  hs.fHead = at(0, 2.5, -1);
+  hs.Step();
+  check("place: 0.9 m higher, in the column still", in() && quiet());
+  hs.fHead = at(0, 1.6, -1.31);
+  hs.Step();
+  check("place: just past the edge, still in", in() && quiet());
+  hs.fHead = at(0, 1.6, -1.35);
+  hs.Step();
+  check("place: further out, left", ! in() && left());
+  check("place: leaving calls the leave method, both hands pulse",
+        fx.nSend == sends + 2 && fx.nBuzz[L] == buzz_l + 2 && fx.nBuzz[R] == buzz_r + 2);
+  hs.fHead = at(0, 1.6, -0.9);
+  hs.Step();
+  check("place: back in, entered again", entered() && fx.nSend == sends + 3);
+  hs.fHead = at(0, 2.7, -0.9);
+  hs.Step();
+  check("place: above the column, left", left());
+
+  // What the head is in is kept while the percepto does not run, and the
+  // difference is entered or left when it runs again.
+  hs.fHead = at(0, 1.6, 0);
+  hs.Step();
+  Percepto *place = hs.fCx.Find(Impressio::K_Place, L);
+  place->SetBase(Impressio::S_Suppressed);
+  hs.fHead = at(0, 1.6, -0.9);
+  hs.Step(2);
+  check("place: suppressed, not perceived", ! in() && quiet() &&
+        hs.Standing(L, Impressio::K_Place) == Impressio::S_Suppressed);
+  place->SetBase(Impressio::S_Normal);
+  hs.Step();
+  check("place: resumed inside, entered", in() && entered());
+  sends = fx.nSend;
+  hs.bFocused = false;
+  hs.Step();
+  hs.bFocused = true;
+  hs.Step();
+  check("place: focus lost and back inside, nothing", in() && quiet() && fx.nSend == sends);
+  hs.bFocused = false;
+  hs.Step();
+  hs.fHead = at(0, 1.6, 0);
+  hs.Step();
+  check("place: losing focus is not leaving", quiet() && fx.nSend == sends);
+  hs.bFocused = true;
+  hs.Step();
+  check("place: focus back outside, left", ! in() && left() && fx.nSend == sends + 1);
 
   // Losing focus lets go of everything.
   hs.fSqueeze[R] = 1;

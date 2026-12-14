@@ -7,11 +7,13 @@
 #include "PressPercepto.h"
 #include "HoverPercepto.h"
 #include "PanelPercepto.h"
+#include "PlacePercepto.h"
 #include "RigIntentio.h"
 #include "PanelIntentio.h"
 #include "LaserIntentio.h"
 #include "HoldIntentio.h"
 #include "BindIntentio.h"
+#include "MarkerIntentio.h"
 #include <Glasses/PupilInfo.h>
 
 using namespace gled;
@@ -29,13 +31,15 @@ Cortex::Cortex()
     mPerceptos.emplace_back(new HoverPercepto(h));
   }
   mPerceptos.emplace_back(new PanelPercepto);
+  mPerceptos.emplace_back(new PlacePercepto);
   for (auto &p : mPerceptos) mByKind[p->Hand()][p->Kind()] = p.get();
 
   // The order in which they may take the parts of a hand. Intending, the
   // holds take B and Y and the grips before the bindings and the rig.
   // Acting, the rig places the scene first; then the right trigger goes to
   // the panel, the scene's handlers, and a laser's hold, in this order; then
-  // the held nodes follow their hands.
+  // the held nodes follow their hands. The markers the head entered take no
+  // part of a hand.
   HoldIntentio *left = new HoldIntentio(0), *right = new HoldIntentio(1);
   HoldIntentio::Pair(*left, *right);
   add(new RigIntentio);
@@ -44,6 +48,7 @@ Cortex::Cortex()
   add(left);
   add(right);
   add(new BindIntentio);
+  add(new MarkerIntentio);
 }
 
 Cortex::~Cortex() {}

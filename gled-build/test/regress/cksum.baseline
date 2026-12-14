@@ -97,6 +97,7 @@ gled::TringulaTester ver=1 cksum=3424130172
 gled::WGlButton ver=1 cksum=2590707913
 gled::WGlDirectory ver=1 cksum=3501833207
 gled::WGlFrameStyle ver=1 cksum=327622718
+gled::WGlMarker ver=1 cksum=2985490205
 gled::WGlValuator ver=1 cksum=3302421789
 gled::WGlWidget ver=1 cksum=2617005416
 gled::WSPoint ver=1 cksum=1232584935

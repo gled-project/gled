@@ -10,6 +10,8 @@
 #include <Gled/GledTypes.h>
 #include <TString.h>
 
+#include <vector>
+
 namespace gled {
 
 // One frame as perceived: its data and what the actions made of them. Nodes
@@ -26,8 +28,10 @@ struct Impressio
   // The parts of a hand that intentios possess, one intentio each.
   enum Part_e { P_Squeeze, P_Trigger, P_Upper, P_Aim, P_N };
 
-  // The kinds of perceptos, each per hand; the panel's is the left hand's.
-  enum Kind_e { K_Trigger, K_Squeeze, K_Lower, K_Upper, K_StickClick, K_Menu, K_Hover, K_Panel, K_N };
+  // The kinds of perceptos, each per hand; the panel's and the place's are
+  // the left hand's.
+  enum Kind_e { K_Trigger, K_Squeeze, K_Lower, K_Upper, K_StickClick, K_Menu, K_Hover, K_Panel,
+                K_Place, K_N };
   // A percepto's standing in attention: a suppressed one does not run, the
   // promoted ones run first. None: the hand has no percepto of that kind.
   enum Standing_e { S_None, S_Suppressed, S_Normal, S_Promoted };
@@ -69,6 +73,10 @@ struct Impressio
   bool     bPanelHit = false;     // The right laser meets it,
   Int_t    fPanelX = 0, fPanelY = 0;     // at these window pixels (FLTK's y down),
   Double_t fPanelT = 0;           // at this distance, m.
+
+  // The markers whose regions the head is in, and those it entered and left
+  // in this frame.
+  std::vector<ID_t> fMarkersIn, fMarkersEntered, fMarkersLeft;
 };
 
 } // endnamespace gled

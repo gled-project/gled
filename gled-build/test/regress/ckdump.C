@@ -109,6 +109,7 @@ void ckdump()
     "gled::WGlButton",
     "gled::WGlDirectory",
     "gled::WGlFrameStyle",
+    "gled::WGlMarker",
     "gled::WGlValuator",
     "gled::WGlWidget",
     "gled::WSPoint",

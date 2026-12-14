@@ -80,9 +80,9 @@ perl regress/dictsig.pl $GLEDSYS/../libsets/{GledCore,Numerica,Audio1,Geom1,Gled
   | diff regress/dictsig.baseline -
 ```
 
-The baseline covers the six base libsets (428 lines, 2026-12-13).
+The baseline covers the six base libsets (432 lines, 2026-12-13).
 
-**`ckdump.C`** writes the class version and checksum of the 150 glasses of
+**`ckdump.C`** writes the class version and checksum of the 151 glasses of
 the six base libsets to `CKDUMP.txt` in the current directory:
 
 ```sh
@@ -881,7 +881,14 @@ the rig until it opens; B and Y work a hold, else the scene and the binding;
 a node the other hand holds, or the headset rides, is refused; losing focus
 lets go. Attention: hover is suppressed unless XrPick is at hover, and on a
 laser a hold or the panel has; X suppresses the panel's percepto; a
-suppressed percepto reports nothing and, running again, no false press. It must print `cortex: all passed`:
+suppressed percepto reports nothing and, running again, no false press.
+Markers: the head entering a marker's region, a column, pushes it once,
+with its callback and a pulse on both hands, and leaving it calls the leave
+method, 5 % of the radius beyond the edge; the column's height counts, not
+the head's height in it; what the head is in is kept while the place
+percepto is suppressed or focus is lost, and what changed meanwhile is
+entered or left when it runs again.
+It must print `cortex: all passed`:
 
 ```sh
 cd $GLEDSYS/demos/GledCore

@@ -53,7 +53,7 @@ Double_t YrRig::YawOf(const ZTrans& t)
 YrRig::YrRig(Double_t metres_per_unit) :
   bRecenter(true), bRealign(false), bLevel(false), bKeepUp(false),
   fGrabMask(0), fDist0(1), fYaw0(0),
-  fSpeed(0), fFlyAccel(3)
+  fSpeed(0), bPlaced(false), fFlyAccel(3)
 {
   fW = fWStart = Scaling(metres_per_unit);
 }
@@ -90,7 +90,8 @@ void YrRig::SetLevel(bool level)
 void YrRig::Follow(const ZTrans& look, const ZTrans& head)
 {
   const ZPoint h = pos_of(head);
-  fLook = look;
+  fLook   = look;
+  bPlaced = true;
   if (bRecenter || bKeepUp)
   {
     // The ridden frame's up, GL's +y, in world coordinates.
