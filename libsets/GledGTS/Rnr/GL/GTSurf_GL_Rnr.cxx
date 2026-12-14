@@ -117,14 +117,13 @@ bool GTSurf_GL_Rnr::Fabricate(RnrDriver* rd)
   ResExtensa faces(&*mRexFaces, ResExtensa::K_LitTriangles, this);
   faces.fMeshStamp = mRexFacesStamp;
   faces.fColor     = S.mColor;
-  const bool drawn = rd->DrawResExtensa(faces);
-  if ( ! S.bRnrPoints || ( ! drawn && rd->RexOn())) return drawn;
+  if ( ! S.bRnrPoints) return rd->DrawResExtensa(faces);
 
   if (mRexPointsStamp == 0) make_rex_points(*m);
   ResExtensa points(&*mRexPoints, ResExtensa::K_LitTriangles, this);
   points.fMeshStamp = mRexPointsStamp;
   points.bUnlit     = true;
   points.fColor     = S.mPointColor;
-  rd->DrawResExtensa(points);
-  return drawn;
+  ResExtensa *parts[2] = { &faces, &points };
+  return rd->DrawResExtensas(parts, 2);
 }

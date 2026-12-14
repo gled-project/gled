@@ -365,22 +365,28 @@ the other ops of renderers not marked `RexSafe`, at the end of the walk and
 in the blended pass before each replay. It refuses a ResExtensa in
 picking, in a display-list compile, without GL 4.5, and in a state the
 shader does not draw: a face in line or point mode that can show, a clip
-plane, a texture other than the draw's own (below), a program, fog, or a
-colour that colour material froze.
+plane, a texture other than the draw's own (below), a program, fog, a
+colour that colour material froze, a transform without an inverse (a
+radius or a scale of 0), and a GL model-view that the position stack does
+not give, as under a `ZGlPerspective`, which loads its own. A draw of
+several parts, as a Crawler's body and barrel or a surface's faces and
+points (`RnrDriver::DrawResExtensas`), is drawn whole or refused whole.
 Check mode prints `... vertex array bound at the draw of <Glass>` when a
 `Draw` finds the ResExtensa program or vertex array bound, which
 `run_demos.sh` counts as a failure, and at exit, per driver, the
 ResExtensa drawn, the binds of program, mesh and label and the uploads of
 each block per render, and the refusals by reason.
 
-**`rnr_rex.C`** draws five static scenes with the ResExtensa draws off and
+**`rnr_rex.C`** draws six static scenes with the ResExtensa draws off and
 on and compares the pictures with the tolerance of `shader_rnr_mod.C`:
 materials, blending and the light model in sibling scopes; lamps turned on
 in scopes (`GlobalLamps` as a node's mod); lamps (`LampLink`) and mods that
 change between consecutive spheres of one list; blended spheres among
-opaque ones, drawn in the blended pass; and spheres between `Box`,
+opaque ones, drawn in the blended pass; spheres between `Box`,
 `Cylinder` and `Text` lenses under mods, which fails when the driver does
-not let go. It switches the ResExtensa draws through `SetRnrRex`, declared
+not let go; and spheres of radius 0 and under nodes of scale 0, which the
+driver refuses, in one list with spheres and a box that must all be drawn.
+It switches the ResExtensa draws through `SetRnrRex`, declared
 in the macro, as a macro cannot see the driver, and a scene also fails
 when no ResExtensa was drawn in it. It must print `rnr_rex: all passed`;
 with a directory it keeps the pictures:
@@ -399,7 +405,9 @@ ResExtensa that a `Fabricate` hands over, with the state of its label, and
 the render's camera and background, also those the GL driver refuses; not
 in picking and not in a display-list compile. `PovWriter` (`RnrBase`)
 writes them as a POV-Ray 3.7 scene; each mesh goes once to `meshes/`
-beside it, in a file named by the MD5 of its entries. `SetRnrPov(file)`,
+beside it, in a file named by the MD5 of its entries. An object whose
+transform POV-Ray could not invert is left out with a comment.
+`SetRnrPov(file)`,
 declared in a macro as `SetRnrRex` is, makes the next render of a GL
 driver that is not a pick write the file, and returns the number written.
 **`rnr_pov.C`** draws spheres under several materials, an unlit and a flat
@@ -409,7 +417,10 @@ dumps the GL picture, then runs `povray` on the file and compares: the
 pixels that are not background must agree in all but 0.02% of the
 picture, and each sphere's mean colour may differ by 24 levels. The
 pupil's back faces are filled for it, as POV-Ray draws no lines. A second
-frame, with one sphere moved, must write no mesh file. A second argument
+frame, with one sphere moved, must write no mesh file. Three spheres
+whose transforms have no inverse, one of radius 0, one under a node of
+scale 0 and one out of view flattened under a turned node, must be left
+out of both files, which POV-Ray must render. A second argument
 of 1 or 2 breaks the written files (the camera mirrored, an object
 scaled), and the test must fail. It must print `rnr_pov: all passed`;
 under `--auto-exit` it ends with status 1 on a failure and 77 when
@@ -470,7 +481,8 @@ drawn the old way, and LandMarks always are. A Crawler's laser cannon is a
 lit box, one mesh for all Crawlers, aimed by the turret's two angles and in
 the Crawler's colour. It is drawn by its body's program: the driver draws a
 mesh without colours by a held program that reads a colour per vertex, with
-the draw's colour as the attribute's value.
+the draw's colour as the attribute's value. The driver takes the body and
+the barrel together or neither, as when the laser's length is 0.
 **`rnr_tringula.C`** builds two planets with hills from a fixed
 function, so that every run draws the same, one with patches of 300
 triangles, and compares the two ways scene by scene: flat, smooth, a light
@@ -478,7 +490,8 @@ field, both, meshes changed in place; the patched planet whole and close to
 the camera, where patches are culled by the frustum and by their normal
 cones, with Staticos, Crawlers, Airplanes, Choppers and a smooth Statico with
 a colour per vertex; there smooth, with a light field, with debug boxes and
-with a selection, which fall back, and under a positional lamp close by. At
+with a selection, which fall back, a Crawler with a laser of length 0,
+which falls back whole, and under a positional lamp close by. At
 most 0.05% of the pixels may differ by more than 2 levels. It also checks
 that smooth shading, the light field and the changed meshes change the
 pictures of the ResExtensa way. Its second argument names the scenes; `flat`
@@ -541,8 +554,9 @@ A `GTSurf` (GledGTS) hands its faces as triangles, three corners each with
 the face's normal, as `Render` draws them, and its points as a second
 ResExtensa, unlit, in the surface's point colour. Both are made again when
 the surface stamps its triangulation, which a change of the mesh, of a
-colour or of `RnrPoints` does. A surface whose faces the driver refuses,
-such as faces as lines, is drawn the old way with its points.
+colour or of `RnrPoints` does. The driver takes both or neither: a surface
+whose faces it refuses, such as faces as lines, is drawn the old way with
+its points.
 **`rnr_gts.C`** compares the two ways on a sphere and the x-wing, tie and
 space station models of `demos/GledGTS`: lit faces one-sided and two-sided,
 points alone and on the surfaces, lit and unlit, smooth, blended and bigger,
@@ -612,7 +626,8 @@ and under a fader, a box with a child linked three times, boxes and spheres
 under depth `GL_ALWAYS`, boxes at alpha 0.5 in the blended pass, two rows
 there, as the scope's own draw sorts between them and lets go, a box on
 each side of a scope with depth `GL_ALWAYS`, a scale that is not uniform,
-changes between renders, and a box with a side of 0 among the ties. Back
+changes between renders, a box with a side of 0 among the ties, and a box
+under a `ZGlPerspective` between two boxes, refused for its model-view. Back
 faces are culled, as the pupil draws them as lines. Each scene must also
 make its number of ResExtensas and of row draws per render. The arguments
 are those of `rnr_geo.C`; the last scene goes to POV-Ray.

@@ -450,7 +450,8 @@ bool ShaderRnrMod_GL_Rnr::DrawItem(GLRnrDriver* rd, A_Rnr* item)
   BlockLights bli {};
   BlockGlass  bg {};
   RenderBlock(rd->mProjAtBegin, br);
-  DrawBlock(mv, sphere->RefColor(), rd->ColorFader().RefColorFac(), bd);
+  // A sphere of radius 0, or under a scale of 0, has no normal matrix.
+  if ( ! DrawBlock(mv, sphere->RefColor(), rd->ColorFader().RefColorFac(), bd)) return false;
   ScopeBlock(limo, mat, bs, s_counts.fFrozen);
   lights_block(bli);
   bg.fFlags[0] = mShaderRnrMod->GetDebug();
@@ -527,7 +528,7 @@ bool ShaderRnrMod_GL_Rnr::draw_from_state(GLRnrDriver* rd, Sphere* sphere, Shade
   const ZTrans mv = rd->mViewAtBegin * rd->ToGCS();
   if (rd->CheckMode()) check_matrices(rd, mv, sphere);
   BlockDraw bd {};
-  DrawBlock(mv, sphere->RefColor(), rd->ColorFader().RefColorFac(), bd);
+  if ( ! DrawBlock(mv, sphere->RefColor(), rd->ColorFader().RefColorFac(), bd)) return false;
   if (keep)
   {
     upload_block(d, B_Draw, &bd, sizeof(bd));

@@ -45,8 +45,9 @@ namespace GLShaderNS
   void TextureBlock(const RnrTexture& t, const Float_t* uv_scale, const Float_t* uv_offset, BlockTexture& b);
 
   void RenderBlock(const ZTrans& proj, BlockRender& b);
-  // The normal matrix is the inverse transpose of the model-view; the colour is col times fac.
-  void DrawBlock(const ZTrans& mv, const ZColor& col, const ZColor& fac, BlockDraw& b);
+  // The normal matrix is the inverse transpose of the model-view; the colour is col times fac. False when the
+  // model-view has no inverse with finite values.
+  bool DrawBlock(const ZTrans& mv, const ZColor& col, const ZColor& fac, BlockDraw& b);
   // mat is the front and the back ZGlMaterial. A colour that colour material froze is read back from GL.
   void ScopeBlock(const ZGlLightModel& l, ZGlass* const* mat, BlockScope& b, ULong64_t& frozen);
   void LightsBlock(const std::vector<RnrLamp>& lamps, BlockLights& b);

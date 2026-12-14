@@ -1,5 +1,5 @@
 // Spheres written as POV-Ray scenes by PovWriter, rendered by povray and compared with GL's pictures, in two
-// frames; the second must write no mesh file. See test/README.md.
+// frames; the second must write no mesh file. Transforms without an inverse are left out. See test/README.md.
 #include <Gled/GledNS.h>
 #include <gl_defines.h>
 
@@ -28,6 +28,7 @@ namespace
   int        rp_break = 0;  // 1 mirrors the camera, 2 scales an object, in the written file.
   ZNode     *rp_cam   = 0;
   Sphere    *rp_moved = 0;
+  const int  rp_n_singular = 3; // Spheres whose transforms have no inverse, which POV-Ray would refuse.
   ULong64_t  rp_written_before = 0;
   int        rp_failed = 0;
   std::vector<Sphere*> rp_spheres;
@@ -149,6 +150,44 @@ namespace
     fader->SetColorFac(1.3, 0.7, 0.7, 1);
     Sphere *big = rp_sphere(sc, "Big", 5, -4, 1.2, 30, 0.6, 0.7, 0.8);
     big->SetRnrMod(fader);
+
+    // Last, as they threw out of the walk before the driver refused them: a sphere of radius 0, one under a node of
+    // scale 0, and out of view one flattened under a turned node, a matrix of a zero row that POV-Ray calls singular.
+    auto hidden = [](ZList* l, const char* name, Float_t r)
+    {
+      Sphere *s = rp_lens<Sphere>(name);
+      s->SetRadius(r);
+      s->SetColor(0.9, 0.2, 0.9);
+      l->Add(s);
+      return s;
+    };
+    hidden(sc, "Radius0", 0)->SetPos(0, 3, 0);
+    ZNode *none = rp_node(sc, "Scale0", 0);
+    none->SetUseScale(true);
+    none->SetScales(0, 0, 0);
+    hidden(none, "InScale0", 1);
+    ZNode *away = rp_node(sc, "Away", 0);
+    away->SetPos(60, 60, 0);
+    away->SetRotByDegrees(30, 20, 10);
+    ZNode *flattened = rp_node(away, "Flattened", 0);
+    flattened->SetUseScale(true);
+    flattened->SetScales(1, 0, 1);
+    hidden(flattened, "Disc", 1);
+  }
+
+  // Occurrences of what in a text file.
+  int rp_count(const TString& file, const char* what)
+  {
+    FILE *fp = fopen(file, "r");
+    if ( ! fp) return -1;
+    TString text;
+    char    buf[4096];
+    size_t  n;
+    while ((n = fread(buf, 1, sizeof(buf), fp)) > 0) text.Append(buf, n);
+    fclose(fp);
+    int c = 0;
+    for (Ssiz_t i = text.Index(what); i != kNPOS; i = text.Index(what, i + 1)) ++c;
+    return c;
   }
 
   TString rp_file(int frame, const char* what) { return GForm("%s/frame%d%s", rp_dir.Data(), frame + 1, what); }
@@ -392,6 +431,10 @@ void rnr_pov_tick()
       return;
     }
     rp_snapshot_meshes(frame);
+    const int n_singular = rp_count(rp_file(frame, ".pov"), "cannot invert");
+    printf("rnr_pov: frame %d objects left out for a transform without an inverse: %d of %d  %s\n", frame + 1,
+           n_singular, rp_n_singular, n_singular == rp_n_singular ? "ok" : "FAILED");
+    if (n_singular != rp_n_singular) ++rp_failed;
     int w, h;
     std::vector<UChar_t> g;
     if ( ! rp_read_tga(rp_file(frame, "_gl.tga"), w, h, g) || ! rp_povray(frame, w, h))

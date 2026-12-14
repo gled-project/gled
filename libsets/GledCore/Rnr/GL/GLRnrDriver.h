@@ -27,6 +27,7 @@ class GLRnrDriver;
 struct GLRexStore;
 struct GLRexRows;
 struct GLRexTex;
+struct GLRexPart;
 namespace GLShaderNS { struct BlockDraw; }
 
 // Implemented by the renderer of a mod class that can draw an item in place of the item's own GL
@@ -187,12 +188,11 @@ protected:
   std::string                            mLabelBytes;
   std::vector<RnrLamp>                   mLabelLamps;    // As read for the lights' number.
 
-  // ResExtensa draws, through GLShaderNS's programs, binding only what differs from the draw before. Per
-  // driver, so per context: the vertex array, the uniform buffers, what is bound, the labels' states and
-  // blocks. The meshes' buffers and the programs are the Eye's (mRexStore), shared by its pupils' contexts.
-  // RR_TexScope: GL 1 would apply another texture than the draw's own; RR_Texture: one that no renderer told.
+  // ResExtensa draws: per driver, so per context, what is bound and the labels; the meshes and programs are the Eye's
+  // (mRexStore). RR_TexScope: GL 1 applies another texture than the draw's own; RR_Texture: one no renderer told.
   enum RexRefusal_e { RR_Picking, RR_DisplayList, RR_NoShader, RR_NoFold, RR_FrozenColour, RR_TexScope, RR_TexNoUV,
-                       RR_TexDecal, RR_PolygonMode, RR_ClipPlane, RR_Texture, RR_Program, RR_Fog, RR_N };
+                       RR_TexDecal, RR_Singular, RR_ModelView, RR_NoSteps, RR_PolygonMode, RR_ClipPlane, RR_Texture,
+                       RR_Program, RR_Fog, RR_N };
   enum RexCount_e   { RC_Renders, RC_Drawn, RC_ProgramBinds, RC_MeshBinds, RC_PointBinds, RC_LabelBinds, RC_LetGo,
                        RC_RenderUploads, RC_DrawUploads, RC_ScopeUploads, RC_LightsUploads, RC_MeshUploads,
                        RC_Rows, RC_InstancedRows, RC_RingRecords, RC_RingWaits, RC_DrawCalls, RC_TexBinds,
@@ -250,6 +250,7 @@ protected:
   bool                  bTexBlockLast;
   std::set<GLuint>      mTexelsChecked; // Check mode: textures whose texels were compared with GL.
   std::deque<RexLabel> mRexLabels;     // Indexed by label; kept over renders as storage.
+  std::vector<GLRexPart> *mRexParts;   // The parts of a draw, checked before any is drawn.
   // Rows: ResExtensas of an opaque label, equal in mesh, program and widths, drawn as one instanced call at the
   // let-go, in the order of their first ResExtensas; under any other label, adjacent equal ones only, drawn before
   // the next draw. Their Draw blocks, and those of lit draws drawn at once, go to the ring.
@@ -273,6 +274,9 @@ protected:
 
   RexLabel&   rex_label(Int_t label);
   bool         refuse_rex(Int_t reason);
+  // A part's refusal, -1 for none; its program, texture and Draw block. Before any hold, so the walk can call Draw.
+  int          check_part(ResExtensa& rex, const RexLabel& L, GLRexPart& p);
+  void         draw_part(ResExtensa& rex, Int_t label, bool opaque, GLRexPart& p);
   // The driver's values of a ResExtensa: its label, its global transform, the colour times the fader. The fader
   // is not read for a mesh with a colour per vertex, which it leaves as it is.
   void         place_rex(ResExtensa& rex, Int_t label, bool fade);
@@ -491,10 +495,10 @@ public:
   virtual bool FacesAsLines();
   virtual bool ShadesFlat();
 
-  // GLED_RNR_REX=1 turns the ResExtensa draws on, SetRexOn from the next render. Refused in picking, in a
-  // display-list compile, without GL 4.5 and in the states GLShaderNS does not draw; the walk then
-  // calls the renderer's Draw.
+  // GLED_RNR_REX=1 turns the ResExtensa draws on, SetRexOn from the next render. Refused in picking, in a display-list
+  // compile, without GL 4.5 and in the states GLShaderNS does not draw.
   virtual bool DrawResExtensa(ResExtensa& rex);
+  virtual bool DrawResExtensas(ResExtensa* const* parts, Int_t n);
   void         SetRexOn(bool on) { mRexAsked = on; }
   // GLED_RNR_ROWS=0 turns the rows off, SetRowsOn from the next render; without rows each ResExtensa is drawn
   // at once.

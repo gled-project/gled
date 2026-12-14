@@ -1,4 +1,4 @@
-// Spheres drawn as ResExtensa of the GL driver (GLED_RNR_REX) and by gluSphere, in five static scenes;
+// Spheres drawn as ResExtensa of the GL driver (GLED_RNR_REX) and by gluSphere, in six static scenes;
 // compares the pictures. See test/README.md.
 #include <Gled/GledNS.h>
 #include <gl_defines.h>
@@ -18,8 +18,8 @@ namespace gled { ULong64_t SetRnrRex(Bool_t on); }
 
 namespace
 {
-  const int    rx_n_scenes = 5;
-  const char  *rx_scene_names[rx_n_scenes] = { "mods", "lamps", "between", "blended", "old" };
+  const int    rx_n_scenes = 6;
+  const char  *rx_scene_names[rx_n_scenes] = { "mods", "lamps", "between", "blended", "old", "zero" };
   const char  *rx_way_names[2]             = { "off", "rex" };
   ZNode       *rx_scenes[rx_n_scenes];
   ULong64_t    rx_drawn[rx_n_scenes];
@@ -373,6 +373,33 @@ namespace
     rx_sphere(sc, "S10", 2, -4);
   }
 
+  // Transforms without an inverse, which the driver refuses: a sphere of radius 0, spheres under a node flattened to a
+  // plane and under one of scale 0, in one list with spheres before and after them, which must all be drawn.
+  void rx_zero_scene(ZNode* sc)
+  {
+    rx_sphere(sc, "Z1", -6, 4);
+    rx_sphere(sc, "Radius0", -4, 4, 1, 0);
+    rx_sphere(sc, "Z2", -2, 4);
+    ZNode *flat = rx_node(sc, "Flattened", 0);
+    flat->SetUseScale(true);
+    flat->SetScales(1, 1, 0);
+    rx_sphere(flat, "Disc1", 0, 4);
+    rx_sphere(flat, "Disc2", 2, 4);
+    ZNode *none = rx_node(sc, "Scale0", 0);
+    none->SetUseScale(true);
+    none->SetScales(0, 0, 0);
+    rx_sphere(none, "Point", 4, 4);
+    rx_sphere(sc, "Z3", 6, 4);
+    rx_sphere(sc, "Z4", -4, 0, 1, 1.2, 24);
+    rx_sphere(sc, "Radius0b", -1, 0, 1, 0);
+    rx_sphere(sc, "Z5", 2, 0, 1, 1.2, 24);
+    Box *box = rx_lens<Box>("Box");
+    box->SetABC(1.4, 1.4, 1.4);
+    box->SetPos(0, -4, 0);
+    box->SetColor(0.9, 0.5, 0.2);
+    sc->Add(box);
+  }
+
   TString rx_file(int scene, int way)
   { return GForm("%s_%s_%s", rx_stem.Data(), rx_scene_names[scene], rx_way_names[way]); }
 
@@ -524,6 +551,7 @@ void rnr_rex(const char* keep_dir = 0)
   rx_grey = false;
   rx_blended_scene(rx_scenes[3]);
   rx_old_scene(rx_scenes[4]);
+  rx_zero_scene(rx_scenes[5]);
   for (int s = 1; s < rx_n_scenes; ++s) rx_scenes[s]->SetRnrElements(false);
 
   ZNode *cam = rx_lens<ZNode>("Cam");

@@ -23,7 +23,6 @@ using namespace gled;
 void Extendio_GL_Rnr::_init()
 {
   bRnrBBoxes = false;
-  bRexHanded = bRexFlat = false;
   // PreDraw draws nothing; PostDraw lets go before the debug boxes.
   bRexSafe = true;
 }
@@ -89,11 +88,10 @@ void Extendio_GL_Rnr::Render(RnrDriver* rd)
   TringTvor_GL_Rnr::Render(mesh->GetTTvor());
 }
 
-bool Extendio_GL_Rnr::Fabricate(RnrDriver* rd)
+bool Extendio_GL_Rnr::body_rex(RnrDriver* rd, ResExtensa& rex)
 {
   Extendio &E    = * mExtendio;
   TriMesh  *mesh = E.GetMesh();
-  bRexHanded = false;
   if ( ! mesh || (E.mTringula && E.mTringula->GetRnrBBoxes())) return false;
 
   TriMesh_GL_Rnr       *mr     = dynamic_cast<TriMesh_GL_Rnr*>(rd->GetLensRnr(mesh));
@@ -102,13 +100,17 @@ bool Extendio_GL_Rnr::Fabricate(RnrDriver* rd)
   const REveRenderData *arrays = mr ? mr->RexMesh(stamp, flat) : 0;
   if ( ! arrays) return false;
 
-  ResExtensa rex(arrays, ResExtensa::K_LitTriangles, this);
+  rex.fMesh      = arrays;
   rex.fMeshStamp = stamp;
   rex.fShade     = flat ? ResExtensa::S_Flat : ResExtensa::S_Smooth;
   rex.fColor     = E.mColor;
-  bRexHanded     = true;
-  bRexFlat       = flat;
-  if ( ! rd->DrawResExtensa(rex)) return false;
+  return true;
+}
+
+bool Extendio_GL_Rnr::Fabricate(RnrDriver* rd)
+{
+  ResExtensa rex(0, ResExtensa::K_LitTriangles, this);
+  if ( ! body_rex(rd, rex) || ! rd->DrawResExtensa(rex)) return false;
   bRnrBBoxes = false;
   return true;
 }

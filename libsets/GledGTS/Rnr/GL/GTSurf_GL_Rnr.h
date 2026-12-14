@@ -32,8 +32,8 @@ public:
 
   virtual void Draw(RnrDriver* rd);
   virtual void Render(RnrDriver* rd);
-  // The faces, with each face's normal at its corners, and the points, unlit, which follow the faces: drawn when
-  // the faces are, and handed alone to a receiver when the backend draws no ResExtensas.
+  // The faces, with each face's normal at its corners, and the points, unlit: the driver draws both, or neither and
+  // Draw draws both.
   virtual bool Fabricate(RnrDriver* rd);
 
 }; // endclass GTSurf_GL_Rnr

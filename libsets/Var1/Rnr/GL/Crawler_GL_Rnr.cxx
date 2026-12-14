@@ -140,16 +140,17 @@ void Crawler_GL_Rnr::Draw(RnrDriver* rd)
 
 bool Crawler_GL_Rnr::Fabricate(RnrDriver* rd)
 {
-  const bool drawn = PARENT::Fabricate(rd);
-  if ( ! bRexHanded) return false;
-  // Handed also when the driver refused the body, so that a receiver of the render gets it; Draw then draws
-  // both. After a drawn body the driver draws it by the body's program.
-  ResExtensa rex(barrel_mesh(), ResExtensa::K_LitTriangles, this);
-  barrel_frame(rex.fLocal);
-  rex.fShade = bRexFlat ? ResExtensa::S_Flat : ResExtensa::S_Smooth;
-  rex.fColor = mCrawler->RefColor();
-  rd->DrawResExtensa(rex);
-  return drawn;
+  ResExtensa body(0, ResExtensa::K_LitTriangles, this);
+  if ( ! body_rex(rd, body)) return false;
+  // The driver draws the body and the barrel, or neither, and Draw draws both.
+  ResExtensa barrel(barrel_mesh(), ResExtensa::K_LitTriangles, this);
+  barrel_frame(barrel.fLocal);
+  barrel.fShade = body.fShade;
+  barrel.fColor = mCrawler->RefColor();
+  ResExtensa *parts[2] = { &body, &barrel };
+  if ( ! rd->DrawResExtensas(parts, 2)) return false;
+  bRnrBBoxes = false;
+  return true;
 }
 
 // void Crawler_GL_Rnr::PostDraw(RnrDriver* rd) {}

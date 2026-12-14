@@ -73,6 +73,15 @@ namespace gled
     Int_t                 fN = 0;
     bool                  bInOrder = false; // The open row is one of adjacent draws under a label that is not opaque.
   };
+
+  // A part of a draw as DrawResExtensas checked it: its program, colour texture and Draw block, coloured at the draw.
+  struct GLRexPart
+  {
+    int                   fVariant;
+    bool                  bStroke, bColours;
+    const RnrTexture     *fOwn;
+    GLShaderNS::BlockDraw fDraw;
+  };
 }
 
 namespace
@@ -92,7 +101,8 @@ namespace
 
   const char* const s_rex_refusal_names[] = { "picking", "display-list", "no-shader", "no-fold", "frozen-colour",
                                                "texture-in-scope", "texture-without-uv", "decal-undefined",
-                                               "polygon-mode", "clip-plane", "texture", "program", "fog" };
+                                               "singular", "model-view", "no-steps", "polygon-mode", "clip-plane",
+                                               "texture", "program", "fog" };
 
   // GLED_RNR_CENSUS: the drivers that print at exit; the mutex of the counts published for RnrCensus. The names of
   // the columns, by CensusCol_e up to the refusals.
@@ -185,6 +195,7 @@ GLRnrDriver::GLRnrDriver(Eye* e, const TString& r) : RnrDriver(e, r)
   const char* rows = getenv("GLED_RNR_ROWS");
   bRowsOn         = ! (rows && rows[0] == '0');
   mRows           = new GLRexRows;
+  mRexParts       = new std::vector<GLRexPart>;
   mRowsAsked      = -1;
   mRowsGL         = -1;
   mRing           = 0;
@@ -273,6 +284,7 @@ GLRnrDriver::~GLRnrDriver()
   }
   delete mReplayBlending;
   delete mRows;
+  delete mRexParts;
 
   delete [] mLamps;
   delete [] mClipPlanes;
@@ -1893,10 +1905,15 @@ namespace
 
 bool GLRnrDriver::DrawResExtensa(ResExtensa& rex)
 {
-  if (mRexReceiver) receive_rex(rex);
-  if ( ! bRexOn) return false;
-  const bool stroke = rex.fKind == ResExtensa::K_Stroke;
-  if (stroke && (rex.fAlong < 1 || rex.fAround < 1)) return false;
+  ResExtensa *p = &rex;
+  return DrawResExtensas(&p, 1);
+}
+
+bool GLRnrDriver::DrawResExtensas(ResExtensa* const* parts, Int_t n)
+{
+  if (mRexReceiver)
+    for (Int_t i = 0; i < n; ++i) receive_rex(*parts[i]);
+  if ( ! bRexOn || n <= 0) return false;
   if (bInPicking)   return refuse_rex(RR_Picking);
   if (bInDLRebuild) return refuse_rex(RR_DisplayList);
   if (mRexGL45 < 0) mRexGL45 = HasGL45("GLRnrDriver ResExtensa draws");
@@ -1905,66 +1922,95 @@ bool GLRnrDriver::DrawResExtensa(ResExtensa& rex)
   if (label < 0) return refuse_rex(RR_NoFold);
   RexLabel &L = rex_label(label);
   if (L.fRefusal >= 0) return refuse_rex(L.fRefusal);
-  if (L.bUnfilled && (stroke || draws_faces(*rex.fMesh))) return refuse_rex(RR_PolygonMode);
 
   if ( ! mRexStore)
   {
     mRexStore = &rex_stores()[mEye];
     ++mRexStore->fDrivers;
   }
-  GLRexStore &store = *mRexStore;
-  // A colour per vertex takes the place of the draw's colour. The mesh held was looked at when it was bound.
-  const bool colours = ! stroke && (bRexHeld && rex.fMesh == mHeldMesh && rex.fMeshStamp == mHeldMeshStamp ?
-                                    bHeldColours : rex.fMesh->Find("col") != 0);
-  // The colour texture; one without a name draws untextured, as GL 1 with GL_TEXTURE_2D off.
-  const RnrTexture *own = rex.fTex[ResExtensa::TR_Color];
-  if (own && own->fName == 0) own = 0;
-  if (own)
+  // Every part is checked before any is drawn: a draw is drawn whole, or by Draw.
+  std::vector<GLRexPart> &P = *mRexParts;
+  P.resize(n);
+  for (Int_t i = 0; i < n; ++i)
   {
-    // A stroke's points carry U and V.
-    const REveRenderData::Entry *uv = stroke ? 0 : rex.fMesh->Find("uv");
-    if ( ! stroke && ( ! uv || uv->Count() == 0)) return refuse_rex(RR_TexNoUV);
-    if (own->fEnv == RnrTexture::E_Decal && ! own->DecalDefined()) return refuse_rex(RR_TexDecal);
+    const int reason = check_part(*parts[i], L, P[i]);
+    if (reason >= 0) return refuse_rex(reason);
   }
-  const bool flat    = rex.fShade == ResExtensa::S_Label ? L.bFlat : rex.fShade == ResExtensa::S_Flat;
-  const int  variant = (flat ? 1 : 0) | (colours ? 2 : 0) | (rex.bUnlit ? 4 : 0) | (own ? 16 : 0);
-  if ( ! rex_program(store, stroke, variant)) return refuse_rex(RR_NoShader);
-
   // What GL holds outside the label can change only in an op that is not RexSafe, which lets go.
   if ( ! bRexHeld)
   {
     bool tex_2d = false;
     const int reason = GLFallbackReason(clip_planes_used(), &tex_2d);
     if (reason >= 0) return refuse_rex(RR_PolygonMode + reason);
+    // A mod that loads the model-view, as ZGlPerspective does, places what is below it apart from the position stack.
+    if ( ! modelview_is_pm_stack()) return refuse_rex(RR_ModelView);
     hold_unit0(tex_2d);
   }
   // GL 1 must apply the draw's own texture, or none: a texture in scope over a subtree stays the old way's.
   if ( ! bUnit0Known) return refuse_rex(RR_Texture);
-  if (mUnit0 != own)  return refuse_rex(RR_TexScope);
+  for (Int_t i = 0; i < n; ++i)
+    if (mUnit0 != P[i].fOwn) return refuse_rex(RR_TexScope);
   if ( ! bRexHeld) hold_rex();
-  GLRexTex tex {};
-  if (own)
+  for (Int_t i = 0; i < n; ++i) draw_part(*parts[i], label, L.bOpaque, P[i]);
+  return true;
+}
+
+int GLRnrDriver::check_part(ResExtensa& rex, const RexLabel& L, GLRexPart& p)
+{
+  p.bStroke = rex.fKind == ResExtensa::K_Stroke;
+  if (p.bStroke && (rex.fAlong < 1 || rex.fAround < 1)) return RR_NoSteps;
+  if (L.bUnfilled && (p.bStroke || draws_faces(*rex.fMesh))) return RR_PolygonMode;
+  // A colour per vertex takes the place of the draw's colour. The mesh held was looked at when it was bound.
+  p.bColours = ! p.bStroke && (bRexHeld && rex.fMesh == mHeldMesh && rex.fMeshStamp == mHeldMeshStamp ?
+                               bHeldColours : rex.fMesh->Find("col") != 0);
+  // The colour texture; one without a name draws untextured, as GL 1 with GL_TEXTURE_2D off.
+  p.fOwn = rex.fTex[ResExtensa::TR_Color];
+  if (p.fOwn && p.fOwn->fName == 0) p.fOwn = 0;
+  if (p.fOwn)
   {
-    tex.fName[ResExtensa::TR_Color] = own->fName;
-    TextureBlock(*own, rex.fUVScale, rex.fUVOffset, tex.fBlock);
+    // A stroke's points carry U and V.
+    const REveRenderData::Entry *uv = p.bStroke ? 0 : rex.fMesh->Find("uv");
+    if ( ! p.bStroke && ( ! uv || uv->Count() == 0)) return RR_TexNoUV;
+    if (p.fOwn->fEnv == RnrTexture::E_Decal && ! p.fOwn->DecalDefined()) return RR_TexDecal;
+  }
+  const bool flat = rex.fShade == ResExtensa::S_Label ? L.bFlat : rex.fShade == ResExtensa::S_Flat;
+  p.fVariant = (flat ? 1 : 0) | (p.bColours ? 2 : 0) | (rex.bUnlit ? 4 : 0) | (p.fOwn ? 16 : 0);
+  if ( ! rex_program(*mRexStore, p.bStroke, p.fVariant)) return RR_NoShader;
+  // The normal matrix inverts the model-view, which a scale or a size of zero makes singular.
+  p.fDraw = BlockDraw {};
+  if ( ! DrawBlock(mViewAtBegin * (ToGCS() * rex.fLocal), rex.fColor, ZColor(1, 1, 1, 1), p.fDraw)) return RR_Singular;
+  return -1;
+}
+
+void GLRnrDriver::draw_part(ResExtensa& rex, Int_t label, bool opaque, GLRexPart& p)
+{
+  GLRexStore    &store   = *mRexStore;
+  const bool     stroke  = p.bStroke;
+  const int      variant = p.fVariant;
+  GLRexTex tex {};
+  if (p.fOwn)
+  {
+    tex.fName[ResExtensa::TR_Color] = p.fOwn->fName;
+    TextureBlock(*p.fOwn, rex.fUVScale, rex.fUVOffset, tex.fBlock);
     if (bCheckPrograms) check_unit0("DrawResExtensa");
   }
-  const GLRexTex *texp = own ? &tex : 0;
+  const GLRexTex *texp = p.fOwn ? &tex : 0;
 
-  place_rex(rex, label, ! colours);
-
-  ZTrans mv = mViewAtBegin * rex.fGlobal;
+  place_rex(rex, label, ! p.bColours);
+  BlockDraw &bd = p.fDraw;
+  bd.fColor[0] = rex.fColor.r();
+  bd.fColor[1] = rex.fColor.g();
+  bd.fColor[2] = rex.fColor.b();
+  bd.fColor[3] = rex.fColor.a();
   if (bCheckPrograms && ! modelview_is_pm_stack())
   {
     const TString msg = TString::Format("GLRnrDriver::DrawResExtensa model-view differs from GL at %s.",
                                         rex.fRnr->fImg->fLens->Identify().Data());
     if (mRexWarned.insert(msg).second) printf("%s\n", msg.Data());
   }
-  BlockDraw bd {};
-  DrawBlock(mv, rex.fColor, ZColor(1, 1, 1, 1), bd);
   // Lit triangles leave their colour for release_rex, as gluSphere leaves it in GL; a stroke leaves the colour
   // as it was, as a seed's old draw pops what it set, and so does a colour per vertex, as arrays leave it.
-  if ( ! stroke && ! colours)
+  if ( ! stroke && ! p.bColours)
   {
     for (int i = 0; i < 4; ++i) mRexColour[i] = bd.fColor[i];
     bRexColour = true;
@@ -1976,8 +2022,8 @@ bool GLRnrDriver::DrawResExtensa(ResExtensa& rex)
   // only adjacent draws join, which an instanced call draws in their order.
   if (bRowsOn && mRowsGL > 0 && ! bMeasureDraws && ! stroke && ! rex.fRanges)
   {
-    add_to_row(rex, label, variant, bd, L.bOpaque, texp);
-    return true;
+    add_to_row(rex, label, variant, bd, opaque, texp);
+    return;
   }
   draw_rows();
   // Without rows, an instance of the instanced program, its Draw block in the ring.
@@ -1987,13 +2033,13 @@ bool GLRnrDriver::DrawResExtensa(ResExtensa& rex)
     mRingPtr[first] = bd;
     ++mRexCounts[RC_RingRecords];
     draw_instanced(variant, label, rex.fMesh, rex.fMeshStamp, rex.fLineWidth, rex.fPointSize, 1, first, texp);
-    return true;
+    return;
   }
   if ( ! stroke)
   {
     draw_single(variant, label, rex.fMesh, rex.fMeshStamp, bd, rex.fLineWidth, rex.fPointSize, rex.fRanges,
                 rex.fNRanges, texp);
-    return true;
+    return;
   }
 
   // A stroke's mesh is the unit patch of its steps, shared by all strokes with those; its points come apart.
@@ -2019,7 +2065,6 @@ bool GLRnrDriver::DrawResExtensa(ResExtensa& rex)
     glDrawElementsInstanced(GL_TRIANGLES, mHeldIndexCount, mHeldIndexType, 0, mHeldSegments);
   ++mRexCounts[RC_DrawCalls];
   if (line_width) glLineWidth(mBaseLineWidth);
-  return true;
 }
 
 void GLRnrDriver::PushTexture(const RnrTexture* tex)

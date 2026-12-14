@@ -350,6 +350,8 @@ public:
 
   // Called by Fabricate. True when the backend draws it; false refuses it, and the walk calls Draw.
   virtual bool DrawResExtensa(ResExtensa& rex) { return false; }
+  // The parts of one draw, all or none: false refuses every part.
+  virtual bool DrawResExtensas(ResExtensa* const* parts, Int_t n) { return false; }
   // True when the backend draws ResExtensas in this render; false when it only hands them to a receiver.
   bool         RexOn() const { return bRexOn; }
   void         ReleaseRex() { if (bRexHeld) release_rex(); }

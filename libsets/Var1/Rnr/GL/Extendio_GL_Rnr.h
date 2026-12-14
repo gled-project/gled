@@ -11,6 +11,8 @@
 
 namespace gled {
 
+struct ResExtensa;
+
 class Extendio_GL_Rnr : public ZGlass_GL_Rnr
 {
 private:
@@ -20,8 +22,9 @@ protected:
   Extendio*        mExtendio;
   Bool_t        bRnrBBoxes;
   PMSEntry      mPMSE;      // The last transform, a frame of the driver's stack while the Extendio draws.
-  bool          bRexHanded; // The last Fabricate handed the mesh to the driver, which drew or refused it,
-  bool          bRexFlat;   // as flat arrays.
+
+  // The mesh, colour and shading from the TriMesh's renderer; false for none, and while the Tringula draws debug boxes.
+  bool          body_rex(RnrDriver* rd, ResExtensa& rex);
 
 public:
   Extendio_GL_Rnr(Extendio* idol);

@@ -77,6 +77,22 @@ namespace
   }
 
   Double_t mean3(const Float_t* c) { return (c[0] + c[1] + c[2]) / 3; }
+
+  // POV-Ray's matrix, a row vector times it: its rows are GL's columns, the translation last. False when POV-Ray,
+  // which refuses the whole scene for one matrix it cannot invert, could find it singular as written.
+  bool pov_matrix(const ZTrans& t, TString& m)
+  {
+    m = TString::Format("%.9g, %.9g, %.9g,  %.9g, %.9g, %.9g,  %.9g, %.9g, %.9g,  %.9g, %.9g, %.9g",
+                        t.CM(0,0), t.CM(1,0), t.CM(2,0), t.CM(0,1), t.CM(1,1), t.CM(2,1), t.CM(0,2), t.CM(1,2),
+                        t.CM(2,2), t.CM(0,3), t.CM(1,3), t.CM(2,3));
+    Double_t a[12], big = 0;
+    if (std::sscanf(m.Data(), "%lf, %lf, %lf, %lf, %lf, %lf, %lf, %lf, %lf, %lf, %lf, %lf", a, a + 1, a + 2, a + 3,
+                    a + 4, a + 5, a + 6, a + 7, a + 8, a + 9, a + 10, a + 11) != 12) return false;
+    for (int i = 0; i < 9; ++i) big = std::max(big, std::abs(a[i]));
+    const Double_t det = a[0] * (a[4] * a[8] - a[5] * a[7]) - a[1] * (a[3] * a[8] - a[5] * a[6]) +
+                         a[2] * (a[3] * a[7] - a[4] * a[6]);
+    return std::abs(det) > 1e-12 * big * big * big;
+  }
 }
 
 //==============================================================================
@@ -758,6 +774,12 @@ void PovWriter::write_label(FILE* f, Int_t id, Label& L)
       fprintf(f, "  // Not drawn: both faces culled.\n");
       continue;
     }
+    TString matrix;
+    if ( ! pov_matrix(o.fGlobal, matrix))
+    {
+      fprintf(f, "  // Not drawn: a transform POV-Ray cannot invert, as a scale of 0.\n");
+      continue;
+    }
     // A mesh's outside is GL's front, or its back when front faces are clockwise.
     const Int_t out = L.bCW ? 1 : 0;
     TString     notes;
@@ -778,12 +800,8 @@ void PovWriter::write_label(FILE* f, Int_t id, Label& L)
       fprintf(f, "  #macro GledTex(C) %s #end\n", colour_texture(U, out, o).Data());
     }
     if ( ! notes.IsNull()) fprintf(f, "  //%s\n", notes.Data());
-    const ZTrans &t = o.fGlobal;
     fprintf(f, "  object\n  {\n    %s\n", o.fMesh.Data());
-    // POV-Ray's matrix maps a row vector: its rows are GL's columns, the translation last.
-    fprintf(f, "    matrix <%.9g, %.9g, %.9g,  %.9g, %.9g, %.9g,  %.9g, %.9g, %.9g,  %.9g, %.9g, %.9g>\n",
-            t.CM(0,0), t.CM(1,0), t.CM(2,0), t.CM(0,1), t.CM(1,1), t.CM(2,1), t.CM(0,2), t.CM(1,2), t.CM(2,2),
-            t.CM(0,3), t.CM(1,3), t.CM(2,3));
+    fprintf(f, "    matrix <%s>\n", matrix.Data());
     if (o.bColours)
     {
       fprintf(f, "    no_shadow\n  }\n  #undef GledTex\n");

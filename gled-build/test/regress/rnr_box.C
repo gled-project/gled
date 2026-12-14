@@ -639,6 +639,21 @@ void rnr_box(const char* keep_dir = 0, const char* only = 0, const char* pov_dir
     b->SetRotByDegrees(30 * i, 20, 10);
   }
 
+  // A box under a ZGlPerspective, which loads the model-view without a position entry: the driver refuses it, and
+  // the old way draws it on the screen. The boxes before and after the scope are ResExtensas, each its own row.
+  ZNode *persp = rb_group("Perspective");
+  persp->SetPos(900, 0, 0);
+  rb_box(persp, "Persp before", 1.5, 1.5, 1.5, 0.9, 0.5, 0.2)->SetPos(-2.5, 0, 0);
+  ZGlPerspective *ortho = rb_lens<ZGlPerspective>("Ortho");
+  ortho->StandardTrueAspect();
+  ortho->SetOrthoNear(-10);
+  ortho->SetOrthoFar(10);
+  ZNode *pscope = rb_node(persp, "PerspScope", ortho);
+  Box *hud = rb_box(pscope, "Persp box", 0.4, 0.4, 0.4, 0.3, 0.8, 0.5);
+  hud->SetPos(0.4, 0.3, 0);
+  hud->SetRotByDegrees(30, 20, 10);
+  rb_box(persp, "Persp after", 1.5, 1.5, 1.5, 0.2, 0.5, 0.9)->SetPos(2.5, 0, 0);
+
   rb_cam = rb_lens<ZNode>("Cam");
   rb_scene->Add(rb_cam);
 
@@ -737,6 +752,7 @@ void rnr_box(const char* keep_dir = 0, const char* only = 0, const char* pov_dir
     GLensWriteHolder wlck(rb_flat);
     rb_flat->SetRnrSelf(true);
   }, n_ties + n_pillars, 3);
+  rb_both("perspective", [=]() { reset(); rb_show({ persp }); rb_look(900, -9, 4, 90, -20); }, 2, 2);
   // The last scene goes to POV-Ray.
   rb_both("povties", [=]() { reset(); rb_show({ track }); look_track(); }, n_ties + n_pillars, 2);
 

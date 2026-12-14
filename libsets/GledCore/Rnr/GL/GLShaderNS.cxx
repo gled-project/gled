@@ -411,18 +411,32 @@ void GLShaderNS::TextureBlock(const RnrTexture& t, const Float_t* uv_scale, cons
   b.fUV[3] = uv_offset[1];
 }
 
-void GLShaderNS::DrawBlock(const ZTrans& mv, const ZColor& col, const ZColor& fac, BlockDraw& b)
+bool GLShaderNS::DrawBlock(const ZTrans& mv, const ZColor& col, const ZColor& fac, BlockDraw& b)
 {
   ZTrans inv(mv);
-  inv.Invert();
+  // Invert throws on a determinant of 0; a tiny one gives values that are not finite.
+  try
+  {
+    inv.Invert();
+  }
+  catch (Exc_t&)
+  {
+    return false;
+  }
   for (int i = 0; i < 16; ++i) b.fModelView[i] = mv[i];
   for (int c = 0; c < 3; ++c)
+  {
     for (int r = 0; r < 3; ++r)
+    {
       b.fNormal[4*c + r] = inv.CM(c, r);
+      if ( ! std::isfinite(b.fNormal[4*c + r])) return false;
+    }
+  }
   b.fColor[0] = col.r() * fac.r();
   b.fColor[1] = col.g() * fac.g();
   b.fColor[2] = col.b() * fac.b();
   b.fColor[3] = col.a() * fac.a();
+  return true;
 }
 
 // A colour colour material tracks goes in as zero, the shader takes the colour of the draw.

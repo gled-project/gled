@@ -60,6 +60,8 @@ namespace
   std::vector<Extendio*> rt_row;
   Extendio            *rt_selected = 0;
   Lamp                *rt_near     = 0;
+  Crawler             *rt_laserless = 0; // Given rt_behind in nolaser, which makes its laser of length 0.
+  TriMesh             *rt_laserless_mesh = 0, *rt_behind = 0;
 
   template<class T> T* rt_lens(const char* name)
   {
@@ -243,8 +245,21 @@ namespace
     tetras[2]->MakeTetrahedron(0.6, 0.2, 0.5, 0.6);
     tetras[2]->StdDynamicoPostImport();
     for (int i = 0; i < 10; ++i)
-      rt_crawler(w, tetras[i % 3], -105 + 7 * (i % 5), 61.5 + 4 * (i / 5) + 0.5 * (i % 3), 37 * i,
-                 0.9 - 0.05 * i, 0.5, 0.4 + 0.05 * i);
+    {
+      Crawler *c = rt_crawler(w, tetras[i % 3], -105 + 7 * (i % 5), 61.5 + 4 * (i / 5) + 0.5 * (i % 3), 37 * i,
+                              0.9 - 0.05 * i, 0.5, 0.4 + 0.05 * i);
+      if (i == 2) rt_laserless = c, rt_laserless_mesh = tetras[i % 3];
+    }
+    // Nothing of it ahead of its origin: Crawler::SetTringula gives a Crawler of this mesh a laser of length 0.
+    rt_behind = rt_held<TriMesh>("Tetra behind");
+    rt_behind->MakeTetrahedron(1.2, 0.3, 0.9, 0.7);
+    {
+      TringTvor &tt = *rt_behind->GetTTvor();
+      Float_t max_x = tt.Vertex(0)[0];
+      for (Int_t i = 1; i < tt.mNVerts; ++i) max_x = std::max(max_x, tt.Vertex(i)[0]);
+      for (Int_t i = 0; i < tt.mNVerts; ++i) tt.Vertex(i)[0] -= max_x;
+    }
+    rt_behind->StdDynamicoPostImport();
 
     for (int i = 0; i < 3; ++i)
       rt_flyer<Airplane>(w, w.fTringula->GetDefFlyMesh(), -101 + 9 * i, 63 + 3 * i, 50 * i, 2.5 + i);
@@ -645,6 +660,22 @@ void rnr_tringula(const char* keep_dir = 0, const char* only = 0, const char* po
     rt_tsp->GetSelection()->Add(rt_selected);
   });
 
+  // A Crawler whose barrel has no inverse: the driver refuses the body with it, and the old way draws both.
+  rt_both("nolaser",     1, []()
+  {
+    rt_close(true);
+    {
+      GLensWriteHolder wlck(rt_tsp->GetSelection());
+      rt_tsp->GetSelection()->ClearList();
+    }
+    GLensWriteHolder wlck(rt_laserless);
+    rt_laserless->SetMesh(rt_behind);
+    rt_laserless->SetTringula(rt_worlds[1].fTringula);
+    rt_laserless->update_aabb();
+    rt_laserless->update_last_data();
+    printf("rnr_tringula: the laser of %s is %g long.\n", rt_laserless->GetName(), rt_laserless->GetLaserLen());
+  });
+
   // A lamp close to the Extendios, positional, where it matters at which corner a flat triangle is lit.
   rt_near = rt_held<Lamp>("Near lamp");
   rt_near->SetDrawLamp(false);
@@ -659,6 +690,16 @@ void rnr_tringula(const char* keep_dir = 0, const char* only = 0, const char* po
     {
       GLensWriteHolder wlck(rt_tsp->GetSelection());
       rt_tsp->GetSelection()->ClearList();
+    }
+    if (rt_laserless->GetMesh() == rt_behind)
+    {
+      // In the order of rt_crawler, whose laser comes from the default mesh.
+      GLensWriteHolder wlck(rt_laserless);
+      rt_laserless->SetMesh(rt_worlds[1].fTringula->GetDefDynMesh());
+      rt_laserless->SetTringula(rt_worlds[1].fTringula);
+      rt_laserless->SetMesh(rt_laserless_mesh);
+      rt_laserless->update_aabb();
+      rt_laserless->update_last_data();
     }
     sc->Add(rt_near);
     sc->GetGlobLamps()->Add(rt_near);
