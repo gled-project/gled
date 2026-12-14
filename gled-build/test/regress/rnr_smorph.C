@@ -234,8 +234,8 @@ namespace
       if ( ! s.bRex) continue;
       const bool    rows = s.bRows;
       const TString base = s.fName(0, s.fName.Last('_'));
-      // A scene with rows against the old way; without rows against the scene with rows, which the two programs'
-      // rounding alone may change.
+      // A scene with rows against the old way; without rows against the scene with rows, which draws by the same
+      // program and must equal it.
       const RmShot *ref  = rm_find(base + (rows ? "_off" : "_rex"));
       // A render draws fExpect ResExtensas in fRows row draws; the scene can take more than one render.
       const ULong64_t renders = s.fExpect > 0 ? s.fDrawn / s.fExpect : 0;
@@ -243,7 +243,7 @@ namespace
       pass = pass && s.fRowsDrawn == renders * s.fRows;
       size_t over = 0, npx = 1;
       int    dmax = 0;
-      if ( ! ref || ! rm_diff(ref->fName, s.fName, over, dmax, npx, rm_tol)) pass = false;
+      if ( ! ref || ! rm_diff(ref->fName, s.fName, over, dmax, npx, rows ? rm_tol : 0)) pass = false;
       const double share = (double) over / npx;
       if (rows ? share > rm_max_share : over > 0) pass = false;
       TString pov;
@@ -260,8 +260,8 @@ namespace
                100 * rm_max_share, (unsigned long long) s.fDrawn, s.fExpect, (unsigned long long) s.fRowsDrawn,
                s.fRows, pov.Data(), pass ? "ok" : "FAILED");
       else
-        printf("rnr_smorph: %-10s rex - norows max %3d, over %d %zu (none may be); ResExtensa drawn %llu, %d a "
-               "render; row draws %llu  %s\n", base.Data(), dmax, rm_tol, over, (unsigned long long) s.fDrawn, s.fExpect,
+        printf("rnr_smorph: %-10s rex - norows max %3d, %zu pixels differ (none may); ResExtensa drawn %llu, %d a "
+               "render; row draws %llu  %s\n", base.Data(), dmax, over, (unsigned long long) s.fDrawn, s.fExpect,
                (unsigned long long) s.fRowsDrawn, pass ? "ok" : "FAILED");
     }
 
@@ -749,6 +749,19 @@ void rnr_smorph(const char* keep_dir = 0, const char* only = 0, const char* pov_
     m->SetScales(1.6, 1.4, 1.5);
   }
 
+  // Morphs of one shape under a clip plane, which the driver refuses: drawn the old way, cut in both pictures.
+  ZGlClipPlane *clip = rm_lens<ZGlClipPlane>("Clip");
+  clip->SetX(0.4);
+  clip->SetRnrSelf(false);
+  ZNode *clipped_group = rm_group("Clipped", 1400);
+  ZNode *clipped = rm_node(clipped_group, "ClipScope", clip);
+  for (int i = 0; i < 3; ++i)
+  {
+    SMorph *m = rm_morph(clipped, GForm("Clipped %d", i), 10, 14, 0.8, 0.5 + 0.15 * i, 0.3);
+    m->SetScales(1.3, 1.1, 1.1);
+    m->SetPos(-3 + 3 * i, 0, 0);
+  }
+
   // For POV-Ray: lakes and the closed deformed shapes, nothing culled. PovWriter makes culled faces an invisible
   // interior texture, which POV-Ray applies at silhouettes of coarse morphs, whose normals lean off their faces.
   ZNode *pov = rm_group("Pov", 1300);
@@ -833,6 +846,7 @@ void rnr_smorph(const char* keep_dir = 0, const char* only = 0, const char* pov_
   rm_both("kinds", [=]() { reset(); rm_show(kinds); rm_look(1000, -2, 0, 90, 88); }, n_puffs, 3, RM_NoRows);
   rm_both("sorted", [=]() { reset(); rm_show(sorted_group); rm_look(1100, -16, 1, 90, -2); }, 12, 4, RM_NoRows);
   rm_both("inplace", [=]() { reset(); rm_show(inplace_group); rm_look(1200, -9, 3, 90, -15); }, 5, 2, RM_NoRows);
+  rm_both("clipped", [=]() { reset(); rm_show(clipped_group); rm_look(1400, -9, 3, 90, -15); }, 0, 0);
   // The last scene goes to POV-Ray.
   rm_both("pov", [=]() { reset(); rm_show(pov); rm_look(1300, -13, 8, 90, -30); }, n_pov + 2, n_pov + 1);
 

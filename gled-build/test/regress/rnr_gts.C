@@ -122,9 +122,20 @@ namespace
   }
 
   // What the scenes before may have changed, back to the base: points, antialiasing, scale, mods, lamps, alpha.
+  // Only the sphere shows, or all.
+  void gt_alone(bool on)
+  {
+    for (GTSurf *s : { gt_xwing, gt_tie, gt_station })
+    {
+      GLensWriteHolder wlck(s);
+      s->SetRnrSelf( ! on);
+    }
+  }
+
   void gt_reset()
   {
     gt_points(false);
+    gt_alone(false);
     {
       GLensWriteHolder wlck(gt_bl);
       gt_bl->SetAntiAliasOp(ZRnrModBase::O_Nop);
@@ -263,6 +274,7 @@ namespace
       { "smooth_rex", "holderfader_rex", "a colour fader on the holder" },
       { "smooth_rex", "surfpts_rex",  "the points on the surfaces" },
       { "smooth_rex", "regen_rex",    "surfaces made again and a colour changed" },
+      { "alone_rex",  "alonegen_rex", "the sphere alone made again" },
     };
     for (const Pair &p : pairs)
     {
@@ -628,8 +640,27 @@ void rnr_gts(const char* keep_dir = 0, const char* only = 0, const char* pov_dir
       gt_xwing->SetColor(0.3, 0.5, 1);
     }
   });
-  // For POV-Ray, the last: lit surfaces and their points.
-  gt_both("last", []() { gt_reset(); gt_filled(); gt_points(true); gt_point_size(3); });
+  // The sphere alone, then made again: its faces are the only mesh a render binds, so that the driver's vertex array
+  // still holds them, and must take the new arrays by their stamp.
+  gt_both("alone", []() { gt_reset(); gt_filled(); gt_alone(true); });
+  gt_both("alonegen", []()
+  {
+    gt_reset();
+    gt_filled();
+    gt_alone(true);
+    GLensWriteHolder wlck(gt_sphere);
+    gt_sphere->GenerateSphere(3);
+  });
+  // For POV-Ray, the last: lit surfaces and their points, the sphere as regen left it.
+  gt_both("last", []()
+  {
+    gt_reset();
+    gt_filled();
+    gt_points(true);
+    gt_point_size(3);
+    GLensWriteHolder wlck(gt_sphere);
+    gt_sphere->GenerateSphere(2);
+  });
 
   ZNode *cam = gt_lens<ZNode>("Cam");
   sc->Add(cam);

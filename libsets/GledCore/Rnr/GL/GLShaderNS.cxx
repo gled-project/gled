@@ -437,7 +437,7 @@ void GLShaderNS::LightsBlock(const std::vector<RnrLamp>& lamps, BlockLights& b)
 }
 
 // As GLRnrDriver::pop_to_base reads them; this also takes the pupil's default light, which no lamp turned on.
-void GLShaderNS::ReadLamps(std::vector<RnrLamp>& lamps, const ZTrans* view)
+void GLShaderNS::ReadLamps(std::vector<RnrLamp>& lamps, const ZTrans* view, UInt_t candidates)
 {
   lamps.clear();
   ZTrans inv;
@@ -449,7 +449,7 @@ void GLShaderNS::ReadLamps(std::vector<RnrLamp>& lamps, const ZTrans* view)
   for (int l = 0; l < 8; ++l)
   {
     const GLenum L = GL_LIGHT0 + l;
-    if ( ! glIsEnabled(L)) continue;
+    if ( ! (candidates & (1u << l)) || ! glIsEnabled(L)) continue;
     RnrLamp &x = lamps.emplace_back();
     glGetLightfv(L, GL_POSITION, x.fPosEye);
     glGetLightfv(L, GL_AMBIENT,  x.fAmbient);
@@ -500,12 +500,12 @@ void GLShaderNS::GetPipelineState(const ZGlBlending& b, const ZGlLightModel& l, 
   p.fBackMode   = l.GetBackMode();
 }
 
-int GLShaderNS::GLFallbackReason()
+int GLShaderNS::GLFallbackReason(bool clip_planes)
 {
   int   reason = -1;
   GLint prog;
   glGetIntegerv(GL_CURRENT_PROGRAM, &prog);
-  for (int i = 0; i < 8 && reason < 0; ++i)
+  for (int i = 0; i < 8 && reason < 0 && clip_planes; ++i)
     if (glIsEnabled(GL_CLIP_PLANE0 + i)) reason = F_ClipPlane;
   if (reason < 0 && (glIsEnabled(GL_TEXTURE_1D) || glIsEnabled(GL_TEXTURE_2D) || glIsEnabled(GL_TEXTURE_3D) ||
                      glIsEnabled(GL_TEXTURE_CUBE_MAP)))

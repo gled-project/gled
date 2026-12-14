@@ -282,6 +282,26 @@ namespace
       rs_wave(rs_seed(sc, GForm("Row%d", k), 0.3 + 0.1 * k, 0.6, 0.9 - 0.1 * k), 4 - 1.6 * k, 0, 6, 0.3, 0.5);
   }
 
+  // A seed sets its line width and gives the scope's back, 3 pixels; a flat box after it, drawn the old way, shows
+  // its back face as lines of the width left in GL.
+  void rs_widths(ZNode* sc)
+  {
+    ZGlBlending *wide = rs_lens<ZGlBlending>("Wide");
+    wide->SetAntiAliasOp(ZRnrModBase::O_On);
+    wide->SetPointSmooth(false);
+    wide->SetLineSmooth(false);
+    wide->SetLineWidth(3);
+    ZGlLightModel *cull = rs_lens<ZGlLightModel>("Cull");
+    cull->SetFaceCullOp(ZRnrModBase::O_On);
+    ZNode *scope = rs_node(sc, "WideScope", wide);
+    rs_wave(rs_seed(rs_node(scope, "CullScope", cull), "Widths", 0.5, 0.8, 0.4), 1.5, 0, 6, 0.5, 0.8);
+    Box *flat = rs_lens<Box>("Flat box");
+    flat->SetABC(5, 2, 0);
+    flat->SetColor(0.9, 0.6, 0.3);
+    flat->SetPos(0, -2.5, 0);
+    scope->Add(flat);
+  }
+
   WSPoint *rs_moved = 0;
 
   void rs_edit(ZNode* sc)
@@ -523,6 +543,7 @@ void rnr_stroke(const char* keep_dir = 0, const char* only = 0)
   if ((n = rs_scene(top, "lamps")))    { rs_lamps(n);    rs_both(rs_scenes.size() - 1); }
   if ((n = rs_scene(top, "blended")))  { rs_blended(n);  rs_both(rs_scenes.size() - 1); }
   if ((n = rs_scene(top, "row")))      { rs_row(n);      rs_both(rs_scenes.size() - 1); }
+  if ((n = rs_scene(top, "widths")))   { rs_widths(n);   rs_both(rs_scenes.size() - 1); }
   if ((n = rs_scene(top, "edit")))
   {
     rs_edit(n);

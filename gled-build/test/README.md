@@ -430,7 +430,9 @@ texture, which the driver refuses, are drawn the old way, and only then is
 the old tube built. **`rnr_stroke.C`** compares strokes with the old tube
 scene by scene (widths and opening angles, also at points with unequal
 distances to their neighbours, curves, tensions, `UpFromPoints`, a scaled
-parent, lamps and materials, blending, a row of seeds, an edit): at
+parent, lamps and materials, blending, a row of seeds, a seed under a
+scope of line width 3 and a flat box after it, whose back face shows as
+lines of the width the seed's draw gave back, an edit): at
 most 0.05% of the pixels may differ by more than 2 levels, 0.2% where a seed
 leaves its plane and the mixed frame turns the sheath against the slid one.
 Most of the rest is an open end seen from outside: the pupil draws back
@@ -542,7 +544,9 @@ points alone and on the surfaces, lit and unlit, smooth, blended and bigger,
 a lamp close by with smooth and flat shading, a colour fader on two of the
 surfaces, a scale that is not uniform, the station blended at alpha 0.5,
 faces as lines, and surfaces made again and a colour changed between
-renders. The scene `holderfader` adds the fader to the mods of the
+renders. The scenes `alone` and `alonegen` show the sphere alone and then
+made again, so that its faces are the only mesh bound and the driver must
+take the new arrays by their stamp. The scene `holderfader` adds the fader to the mods of the
 surfaces' holder and changes nothing else, so the surfaces keep the display
 lists of the scene before, and those must follow the fader. The arguments are
 those of `rnr_tringula.C`; the last scene goes to POV-Ray, which draws the
@@ -573,18 +577,22 @@ blending off, the depth test `GL_LESS` or `GL_LEQUAL` and depth writes on,
 a ResExtensa of lit triangles, lines or points without index ranges joins
 the open row of equal label, mesh, program and widths. The rows are drawn
 at the let-go, in the order of their first ResExtensas, each as one
-instanced call, a row of one too. The Draw blocks of a let-go's rows go
-into a shader storage buffer in one upload, and each row reads its own
-from its base instance, so rows need `GL_ARB_shader_draw_parameters`. One
-instanced program serves meshes with a colour per vertex and without. The
-stats line of `GLED_RNR_STATS` gives the row draws, the draw calls and
-the uploads of Draw blocks and of rows per render. Under any other label,
-the blended pass among them, a ResExtensa joins only the row of the
-ResExtensas just before it, when they are equal; the row is drawn before
-the next ResExtensa that does not join it, and a row of one is drawn as
-without rows. An instanced call draws its instances in order, so these
-rows keep the order of the draws. Strokes and ResExtensas with index
-ranges draw the open rows and then themselves. So opaque draws may change
+instanced call, a row of one too. The Draw block of every lit draw, in a
+row or alone, goes to a ring, a buffer mapped once, persistent and
+coherent, which the instanced program reads by base instance; so rows
+need `GL_ARB_shader_draw_parameters`. A render writes to one of three
+parts of the ring, and a fence at its end guards the part until the GPU
+has read it. One instanced program serves meshes with a colour per vertex
+and without. The stats line of `GLED_RNR_STATS` gives the row draws, the
+draw calls, the uploads of Draw blocks, which strokes and draws with
+index ranges still make, and the blocks written to the ring and the
+waits for it, per render. Under any other label, the blended pass among
+them, a ResExtensa joins only the row of the ResExtensas just before it,
+when they are equal; the row is drawn before the next ResExtensa that
+does not join it, and a row of one is a draw, not a row. An instanced
+call draws its instances in order, so these rows keep the order of the
+draws. Strokes and ResExtensas with index ranges draw the open rows and
+then themselves. So opaque draws may change
 their order within a run of safe ops, which decides a pixel only where
 faces lie on each other.
 `GLED_RNR_ROWS=0` turns the rows off; `SetRnrRows`, declared in a macro as
@@ -646,9 +654,10 @@ render writes a POV-Ray file that must hold only the others, the sun disc
 and additive halos of `coaster.C`, its three kinds of cloud seen from
 below, two shapes in a pattern of runs in one sorted scope, and adjacent
 equal morphs blended in place. The scenes with rows in order are also
-drawn without rows; the two may differ only by the rounding of the two
-programs, no pixel by more than 2 levels. Each scene must make its number
-of ResExtensas and of row draws per render. The arguments are those of
+drawn without rows, by the same program, and the two pictures must be
+equal. Morphs under a clip plane, which the driver refuses, are drawn the
+old way and cut in both pictures. Each scene must make its number of
+ResExtensas and of row draws per render. The arguments are those of
 `rnr_box.C`; the last scene goes to POV-Ray:
 
 ```sh

@@ -49,8 +49,9 @@ namespace GLShaderNS
   bool HasFrozenColour(ZGlass* const* mat);
   // Per face, the colours of mat that colour material tracks, as RnrLabelState::fTracked has them.
   void TrackedColours(ZGlass* const* mat, UChar_t* tracked);
-  // The enabled lights as GL holds them, in eye coordinates; with view, the eye's matrix, also global.
-  void ReadLamps(std::vector<RnrLamp>& lamps, const ZTrans* view);
+  // The enabled lights as GL holds them, in eye coordinates; with view, the eye's matrix, also global. Only the
+  // lights of the bits of candidates are asked for.
+  void ReadLamps(std::vector<RnrLamp>& lamps, const ZTrans* view, UInt_t candidates = 0xff);
 
   //----------------------------------------------------------------------------
   // What the shader does not do
@@ -74,8 +75,8 @@ namespace GLShaderNS
 
   enum Fallback_e { F_PolygonMode, F_ClipPlane, F_Texture, F_Program, F_Fog, F_N };
   extern const char* const FallbackNames[F_N];
-  // A clip plane, a texture or a program in GL; -1 for none.
-  int  GLFallbackReason();
+  // A clip plane, a texture or a program in GL; -1 for none. Without clip_planes the planes are not asked for.
+  int  GLFallbackReason(bool clip_planes = true);
   // GLFallbackReason, then fog.
   int  FallbackReason(const ZGlBlending& blend);
   // Says once, as who, when the context has no GL 4.5.

@@ -177,6 +177,7 @@ protected:
   // planes on, and for the tuple of these. The lamps and clip planes are read back from GL when the
   // serial says that one was turned on or off.
   UInt_t                                 mLightsSerial;  // Counts the Get and Return calls of both.
+  UInt_t                                 mClipRender;    // mRnrCount at the last GetClipPlane.
   UInt_t                                 mLabelLightsAt; // mLightsSerial when the lights' number was made.
   std::vector<Int_t>                     mLabelKey;      // The number of each stack's top, then the lights'.
   Int_t                                  mLabel;
@@ -192,7 +193,7 @@ protected:
                        RR_PolygonMode, RR_ClipPlane, RR_Texture, RR_Program, RR_Fog, RR_N };
   enum RexCount_e   { RC_Renders, RC_Drawn, RC_ProgramBinds, RC_MeshBinds, RC_PointBinds, RC_LabelBinds, RC_LetGo,
                        RC_RenderUploads, RC_DrawUploads, RC_ScopeUploads, RC_LightsUploads, RC_MeshUploads,
-                       RC_Rows, RC_InstancedRows, RC_RowUploads, RC_DrawCalls, RC_N };
+                       RC_Rows, RC_InstancedRows, RC_RingRecords, RC_RingWaits, RC_DrawCalls, RC_N };
 
   // Per label of a render, from its first ResExtensa: its state, what refuses it, its blocks.
   struct RexLabel
@@ -222,22 +223,32 @@ protected:
   Int_t                 mHeldVertexCount; // Of a mesh without an index entry, drawn in order.
   GLenum                mHeldIndexType, mHeldPrim;
   bool                  bHeldColours;   // The held mesh has a colour per vertex.
+  UInt_t                mVAOAttribs;    // The locations enabled in the vertex array, by bit.
   std::vector<GLsizei>      mRangeCounts;  // A ResExtensa's index ranges, as glMultiDrawElements takes them.
   std::vector<const void*>  mRangeOffsets;
-  Float_t               mBaseLineWidth, mBasePointSize; // GL's at the hold.
+  Float_t               mBaseLineWidth, mBasePointSize; // GL's at the hold, read at the first draw that sets one.
+  bool                  bBaseWidths;    // Read since the hold.
+  // The colour attribute's value is negative, which an instanced program reads as no colour per vertex. Other
+  // attributes can alias it in the old way, so a hold forgets it.
+  bool                  bColNegative;
   Float_t               mRexColour[4];  // Of the last ResExtensa since the hold, for release_rex.
   bool                  bRexColour;
   std::deque<RexLabel> mRexLabels;     // Indexed by label; kept over renders as storage.
   // Rows: ResExtensas of an opaque label, equal in mesh, program and widths, drawn as one instanced call at the
   // let-go, in the order of their first ResExtensas; under any other label, adjacent equal ones only, drawn before
-  // the next draw. The records of a let-go's rows go in one upload to an SSBO.
+  // the next draw. Their Draw blocks, and those of lit draws drawn at once, go to the ring.
   GLRexRows            *mRows;
   std::atomic<Int_t>    mRowsAsked;     // -1, or the switch from SetRowsOn for the next render.
   bool                  bRowsOn;
   Int_t                 mRowsGL;        // -1 before the first hold, then whether the vertex stage reads an SSBO.
-  GLuint                mRowSSBO;
-  GLsizeiptr            mRowSSBOSize, mRowSSBOUsed;
-  GLint                 mRowAlign;
+  // The ring: a buffer mapped for good, which the instanced program reads by base instance. A render writes its
+  // Draw blocks to one of three parts, which a fence at its end guards until the GPU has read them.
+  GLuint                mRing;
+  GLShaderNS::BlockDraw *mRingPtr;
+  Int_t                 mRingPartSize, mRingPart, mRingUsed; // In Draw blocks.
+  UInt_t                mRingRender;    // mRnrCount of the render the part is written by.
+  GLsync                mRingFence[3];
+  bool                  bRingFailed;    // The buffer could not be mapped; Draw blocks go to the uniform buffer.
   std::atomic<ULong64_t> mRowsDrawn;   // Published at EndRender for SetRnrRows.
   ULong64_t             mRexCounts[RC_N], mRexRefusals[RR_N];
   std::atomic<ULong64_t> mRexDrawn;    // Published at EndRender for SetRnrRex.
@@ -254,6 +265,11 @@ protected:
   void         begin_receiver();
   void         receive_rex(const ResExtensa& rex);
   void         hold_rex();
+  void         base_widths();
+  // Lamps are turned on by GetLamp, and GL_LIGHT0 by the pupil; clip planes by GetClipPlane only. Check mode
+  // confirms both against GL.
+  UInt_t       lamp_candidates();
+  bool         clip_planes_used();
   virtual void release_rex();
   // Binds what differs from the draw before: the program, the label's blocks, the mesh or a stroke's patch.
   void         bind_rex(GLuint prog, Int_t label, const REveRenderData* mesh, TimeStamp_t stamp, bool stroke);
@@ -263,6 +279,12 @@ protected:
                            const UInt_t* ranges, Int_t n_ranges);
   void         add_to_row(const ResExtensa& rex, Int_t label, int variant, const GLShaderNS::BlockDraw& bd,
                           bool opaque);
+  // The index in the ring of room for n Draw blocks of this render; -1 when there is no ring.
+  Int_t        ring_alloc(Int_t n);
+  void         free_ring();
+  // n instances of the instanced program from Draw block first of the ring on.
+  void         draw_instanced(int variant, Int_t label, const REveRenderData* mesh, TimeStamp_t stamp,
+                              Float_t line_width, Float_t point_size, Int_t n, Int_t first);
   // Draws the open rows; during an exception drops them.
   void         draw_rows();
   virtual void check_let_go(A_Rnr* rnr);
