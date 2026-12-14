@@ -189,6 +189,7 @@ void PovWriter::ReceiveRex(const ResExtensa& rex, const RnrLabelState& st)
       return;
     }
   }
+  if (rex.fKind == ResExtensa::K_LitTriangles && rex.fMesh && receive_lines(rex, st, who)) return;
   const bool      known = rex.fKind == ResExtensa::K_LitTriangles || rex.fKind == ResExtensa::K_Stroke;
   const MeshFile *m     = known && rex.fMesh ? &mesh_file(rex) : 0;
   if ( ! m || m->fHash.IsNull())
@@ -838,6 +839,152 @@ void PovWriter::write_points(FILE* f, const Label& L, const Object& o)
           clamp01(c.r()), clamp01(c.g()), clamp01(c.b()), t);
 }
 
+bool PovWriter::receive_lines(const ResExtensa& rex, const RnrLabelState& st, const TString& who)
+{
+  const RD::Entry *pos = rex.fMesh->Find("pos"), *idx = rex.fMesh->Find("idx");
+  const RD::EPrim  prim = idx ? idx->GetPrim() : pos ? pos->GetPrim() : RD::EPrim::kNone;
+  if (prim != RD::EPrim::kLines && prim != RD::EPrim::kLineStrip && prim != RD::EPrim::kLineLoop) return false;
+  if (pos->GetType() != RD::EType::kF32 || pos->GetItemSize() != 3 || (idx && idx->GetType() != RD::EType::kU32))
+  {
+    mSkipped.push_back(who + ": lines without pos as 3 floats or idx as unsigned");
+    return true;
+  }
+  const Float_t *x = reinterpret_cast<const Float_t*>(pos->RawData());
+  const UInt_t  *t = idx ? reinterpret_cast<const UInt_t*>(idx->RawData()) : 0;
+  const size_t   nv = pos->Count(), n = idx ? idx->Count() * idx->GetItemSize() : nv;
+  Object o;
+  o.fGlobal         = rex.fGlobal;
+  o.fColor          = rex.fColor;
+  o.fWho            = who;
+  o.bUnlit          = true;
+  o.bColours        = false;
+  o.fPointSize      = 0;
+  o.fLineWidth      = rex.fLineWidth > 0 ? rex.fLineWidth : 1;
+  o.fStippleFactor  = rex.fStippleFactor;
+  o.fStipplePattern = rex.fStipplePattern;
+  // Each index range is a primitive of its own, since the driver draws the ranges apart; with GL_LINES each
+  // segment is a primitive.
+  std::vector<std::pair<size_t, size_t>> parts;
+  if (rex.fRanges)
+    for (Int_t r = 0; r < rex.fNRanges; ++r)
+      parts.push_back({ std::min<size_t>(rex.fRanges[2*r], n), std::min<size_t>(rex.fRanges[2*r] + rex.fRanges[2*r + 1], n) });
+  else
+    parts.push_back({ 0, n });
+  const ZTrans &g = rex.fGlobal;
+  auto point = [&](size_t i, std::vector<Double_t>& p)
+  {
+    const UInt_t v = t ? t[i] : (UInt_t) i;
+    if (v >= nv) return;
+    const Float_t *q = x + 3*v;
+    for (int j = 0; j < 3; ++j) p.push_back(g.CM(j,0) * q[0] + g.CM(j,1) * q[1] + g.CM(j,2) * q[2] + g.CM(j,3));
+  };
+  for (auto [b, e] : parts)
+  {
+    if (prim == RD::EPrim::kLines)
+    {
+      for (size_t i = b; i + 1 < e; i += 2)
+      {
+        o.fLines.emplace_back();
+        point(i, o.fLines.back());
+        point(i + 1, o.fLines.back());
+      }
+      continue;
+    }
+    o.fLines.emplace_back();
+    for (size_t i = b; i < e; ++i) point(i, o.fLines.back());
+    if (prim == RD::EPrim::kLineLoop && e > b) point(b, o.fLines.back());
+  }
+  Label &L = label(rex, st);
+  L.fNotes.insert("lines as cones of their width at each end, unlit; GL lights lines with a normal");
+  L.fObjects.push_back(mObjects.size());
+  mObjects.push_back(o);
+  return true;
+}
+
+void PovWriter::write_lines(FILE* f, const Label& L, const Object& o)
+{
+  // px is the size of a pixel at distance 1 from the eye, or at any distance in an orthographic view.
+  const RnrView  &v     = mView;
+  const bool      persp = v.fZFov > 0;
+  const Double_t  px    = (persp ? 2 * std::tan(0.5 * v.fZFov * TMath::DegToRad()) : v.fZSize) / v.fHeight;
+  auto eye = [&](const Double_t* p, Double_t* e)
+  {
+    for (int j = 0; j < 3; ++j) e[j] = v.fView.CM(j,0) * p[0] + v.fView.CM(j,1) * p[1] + v.fView.CM(j,2) * p[2] + v.fView.CM(j,3);
+  };
+  TString cones;
+  Int_t   n = 0;
+  auto cone = [&](const Double_t* a, const Double_t* b, Double_t ra, Double_t rb)
+  {
+    // Skip a cone whose ends print as one point, which POV-Ray rejects; a ring's last point lies on its first.
+    const TString va = vec(a), vb = vec(b);
+    if (va == vb) return;
+    cones += TString::Format("    cone { %s, %.6g, %s, %.6g }\n", va.Data(), ra, vb.Data(), rb);
+    ++n;
+  };
+  for (const std::vector<Double_t> &l : o.fLines)
+  {
+    // GL's stipple counter advances by one pixel along each segment's major axis and runs on across the
+    // segments of a primitive.
+    Long64_t count = 0;
+    for (size_t i = 0; i + 5 < l.size(); i += 3)
+    {
+      const Double_t *a = &l[i], *b = &l[i + 3];
+      Double_t ea[3], eb[3];
+      eye(a, ea);
+      eye(b, eb);
+      const Double_t da = persp ? -ea[2] : 1, db = persp ? -eb[2] : 1;
+      if (da <= 0 || db <= 0) continue;
+      const Double_t ra = 0.5 * o.fLineWidth * px * da, rb = 0.5 * o.fLineWidth * px * db;
+      if (o.fStippleFactor <= 0)
+      {
+        cone(a, b, ra, rb);
+        continue;
+      }
+      // GL makes one fragment for each pixel centre that the segment crosses along its major axis in the window.
+      const Double_t ax = ea[0] / da / px + 0.5 * v.fWidth, ay = ea[1] / da / px + 0.5 * v.fHeight;
+      const Double_t bx = eb[0] / db / px + 0.5 * v.fWidth, by = eb[1] / db / px + 0.5 * v.fHeight;
+      const bool     xmaj = std::abs(bx - ax) >= std::abs(by - ay);
+      const Double_t ma   = xmaj ? ax : ay, mb = xmaj ? bx : by, dir = mb >= ma ? 1 : -1;
+      const Long64_t len  = std::llabs((Long64_t) std::floor(mb - 0.5) - (Long64_t) std::floor(ma - 0.5));
+      // Returns where the near (side -0.5) or far (side 0.5) edge of fragment k's pixel lies along the segment,
+      // 0 at its start and 1 at its end.
+      auto at = [&](Long64_t k, Double_t side)
+      {
+        const Double_t c = std::floor(ma - 0.5) + (dir > 0 ? 1.5 + k : 0.5 - k);
+        return std::clamp((c + side * dir - ma) / (mb - ma), 0.0, 1.0);
+      };
+      for (Long64_t k = 0; k < len; )
+      {
+        auto on = [&](Long64_t c) { return (o.fStipplePattern >> ((c / o.fStippleFactor) % 16)) & 1; };
+        Long64_t e = k + 1;
+        while (e < len && on(count + e) == on(count + k)) ++e;
+        if (on(count + k))
+        {
+          Double_t p0[3], p1[3];
+          const Double_t t0 = at(k, -0.5), t1 = at(e - 1, 0.5);
+          for (int j = 0; j < 3; ++j) { p0[j] = a[j] + t0 * (b[j] - a[j]); p1[j] = a[j] + t1 * (b[j] - a[j]); }
+          cone(p0, p1, ra + t0 * (rb - ra), ra + t1 * (rb - ra));
+        }
+        k = e;
+      }
+      count += len;
+    }
+  }
+  if (n == 0)
+  {
+    fprintf(f, "  // Not drawn: no line in front of the eye.\n");
+    return;
+  }
+  const ZColor   &c = o.fColor;
+  const Double_t  t = L.bBlend ? 1 - clamp01(c.a()) : 0;
+  fprintf(f, "  // %d cones of lines of %g pixels%s.\n  %s\n  {\n%s", n, o.fLineWidth,
+          o.fStippleFactor > 0 ? TString::Format(", stippled %d 0x%04x", o.fStippleFactor, o.fStipplePattern).Data() : "",
+          n > 1 ? "union" : "object", cones.Data());
+  fprintf(f, "    no_shadow\n    texture { pigment { rgbt <%.6g, %.6g, %.6g, %.6g> } "
+             "finish { ambient 0 diffuse 0 specular 0 emission 1 } }\n  }\n",
+          clamp01(c.r()), clamp01(c.g()), clamp01(c.b()), t);
+}
+
 void PovWriter::write_label(FILE* f, std::pair<Int_t, Int_t> id, Label& L)
 {
   // A base label with no objects exists only to be copied for draws with their own state.
@@ -877,6 +1024,11 @@ void PovWriter::write_label(FILE* f, std::pair<Int_t, Int_t> id, Label& L)
     if ( ! o.fPoints.empty())
     {
       write_points(f, L, o);
+      continue;
+    }
+    if ( ! o.fLines.empty())
+    {
+      write_lines(f, L, o);
       continue;
     }
     if ( ! L.bShow[0] && ! L.bShow[1])

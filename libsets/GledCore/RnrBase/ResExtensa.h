@@ -73,6 +73,9 @@ struct ResExtensa
   Blend_e               fBlend;
   Depth_e               fDepthWrite;
   bool                  bFilled;   // Both faces filled, whatever the label's polygon modes.
+  // The line stipple as glLineStipple takes it, factor and pattern; a factor of 0 draws no stipple.
+  Int_t                 fStippleFactor;
+  UShort_t              fStipplePattern;
   Int_t                 fAlong, fAround; // A stroke's steps per segment; each backend makes the patch they describe.
   const UInt_t         *fRanges;   // fNRanges pairs of first index and index count, the parts drawn; 0 for all.
   Int_t                 fNRanges;
@@ -93,11 +96,15 @@ struct ResExtensa
 
   ResExtensa(const REveRenderData* mesh, Kind_e kind, A_Rnr* rnr, void* ud = 0) :
     fMesh(mesh), fMeshStamp(0), fKind(kind), fShade(S_Label), bUnlit(false), bOpen(false), fPlace(P_Lens),
-    fCull(C_Label), fBlend(B_Label), fDepthWrite(D_Label), bFilled(false), fAlong(0), fAround(0), fRanges(0),
+    fCull(C_Label), fBlend(B_Label), fDepthWrite(D_Label), bFilled(false), fStippleFactor(0), fStipplePattern(0xffff),
+    fAlong(0), fAround(0), fRanges(0),
     fNRanges(0), fLineWidth(0), fPointSize(0), fTex{}, fUVScale{1, 1}, fUVOffset{0, 0}, fRnr(rnr), fUserData(ud),
     fLabel(-1) {}
 
-  bool OwnState() const { return fCull != C_Label || fBlend != B_Label || fDepthWrite != D_Label || bFilled; }
+  bool OwnState() const
+  {
+    return fCull != C_Label || fBlend != B_Label || fDepthWrite != D_Label || bFilled || fStippleFactor > 0;
+  }
 };
 
 // A mesh stamp not given out before in the process, for arrays that are made again: the backends keep meshes

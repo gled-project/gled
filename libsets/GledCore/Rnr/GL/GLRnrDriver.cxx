@@ -1909,7 +1909,7 @@ namespace
     DrawState(const ResExtensa& rex) : fOn(rex.fPlace == ResExtensa::P_Sky || rex.OwnState())
     {
       if ( ! fOn) return;
-      glPushAttrib(GL_ENABLE_BIT | GL_DEPTH_BUFFER_BIT | GL_POLYGON_BIT | GL_COLOR_BUFFER_BIT);
+      glPushAttrib(GL_ENABLE_BIT | GL_DEPTH_BUFFER_BIT | GL_POLYGON_BIT | GL_COLOR_BUFFER_BIT | GL_LINE_BIT);
       if (rex.fPlace == ResExtensa::P_Sky)
       {
         glDisable(GL_DEPTH_TEST);
@@ -1935,6 +1935,11 @@ namespace
       }
       if (rex.fDepthWrite != ResExtensa::D_Label) glDepthMask(rex.fDepthWrite == ResExtensa::D_On);
       if (rex.bFilled) glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
+      if (rex.fStippleFactor > 0)
+      {
+        glLineStipple(rex.fStippleFactor, rex.fStipplePattern);
+        glEnable(GL_LINE_STIPPLE);
+      }
     }
     ~DrawState() { if (fOn) glPopAttrib(); }
   };
@@ -2089,6 +2094,12 @@ void GLRnrDriver::draw_part(ResExtensa& rex, Int_t label, bool opaque, GLRexPart
   if (bCheckPrograms && ! modelview_is_pm_stack())
   {
     const TString msg = TString::Format("GLRnrDriver::DrawResExtensa model-view differs from GL at %s.",
+                                        rex.fRnr->fImg->fLens->Identify().Data());
+    if (mRexWarned.insert(msg).second) printf("%s\n", msg.Data());
+  }
+  if (bCheckPrograms && rex.fStippleFactor == 0 && glIsEnabled(GL_LINE_STIPPLE))
+  {
+    const TString msg = TString::Format("GLRnrDriver::DrawResExtensa line stipple differs from GL at %s.",
                                         rex.fRnr->fImg->fLens->Identify().Data());
     if (mRexWarned.insert(msg).second) printf("%s\n", msg.Data());
   }

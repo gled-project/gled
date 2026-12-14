@@ -62,6 +62,11 @@ protected:
     bool    bColours; // A colour per vertex.
     std::vector<Double_t> fPoints;    // Of a mesh of points, in the global frame; fMesh is then empty.
     Float_t               fPointSize; // In pixels.
+    // For a mesh of lines: one polyline in the global frame for each primitive GL draws. fMesh is empty then.
+    std::vector<std::vector<Double_t>> fLines;
+    Float_t               fLineWidth = 0; // In pixels.
+    Int_t                 fStippleFactor = 0;
+    UShort_t              fStipplePattern = 0xffff;
     TString               fImage;     // The colour texture's file; empty for none.
     Int_t                 fEnv, fTexels; // As RnrTexture's.
     Float_t               fUV[4];     // U and V's scale, then offset.
@@ -124,6 +129,8 @@ protected:
   TString         colour_texture(const Label& L, Int_t face, const Object& o);
   void            write_lamp(FILE* f, const RnrLamp& l, const Double_t* centre, Label& L);
   void            write_points(FILE* f, const Label& L, const Object& o);
+  void            write_lines(FILE* f, const Label& L, const Object& o);
+  bool            receive_lines(const ResExtensa& rex, const RnrLabelState& st, const TString& who);
   void            write_label(FILE* f, std::pair<Int_t, Int_t> id, Label& L);
   void            write_sky(FILE* f);
   bool            write_scene(const TString& path);
