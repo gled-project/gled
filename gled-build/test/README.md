@@ -473,7 +473,9 @@ gled --noprompt --auto-exit --pupil-only "$GLEDSYS/test/regress/stroke_speed.C(1
 Tringula's terrain (`TringuRep`) and its Extendios hand ResExtensas too. The
 terrain's arrays are its view's, with a colour per vertex, flat or smooth as
 the view says, unlit while a light field is on, the visible patches as index
-ranges; with a selection or triangle strips it is drawn the old way. An
+ranges; with a selection or triangle strips it is drawn the old way, and so
+without a light field under a label that lights nothing, as the old `Draw`
+lights it then. An
 Extendio's mesh comes from the renderer of its `TriMesh`, which keeps one set
 of arrays for all lenses of the mesh and makes it again when the mesh's
 triangulation stamp moves; with the Tringula's debug boxes on, Extendios are
@@ -491,7 +493,9 @@ the camera, where patches are culled by the frustum and by their normal
 cones, with Staticos, Crawlers, Airplanes, Choppers and a smooth Statico with
 a colour per vertex; there smooth, with a light field, with debug boxes and
 with a selection, which fall back, a Crawler with a laser of length 0,
-which falls back whole, and under a positional lamp close by. At
+which falls back whole, and under a positional lamp close by; the planet
+seen whole under a light model with lighting off, where the terrain falls
+back. At
 most 0.05% of the pixels may differ by more than 2 levels. It also checks
 that smooth shading, the light field and the changed meshes change the
 pictures of the ResExtensa way. Its second argument names the scenes; `flat`

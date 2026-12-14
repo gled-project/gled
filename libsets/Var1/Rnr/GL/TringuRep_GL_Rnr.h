@@ -81,7 +81,8 @@ public:
   //virtual void PreDraw(RnrDriver* rd);
   virtual void Draw(RnrDriver* rd);
   //virtual void PostDraw(RnrDriver* rd);
-  // The terrain, its visible patches as index ranges; then the sound sources. False with a selection or strips.
+  // The terrain, its visible patches as index ranges; then the sound sources. False with a selection or strips, and
+  // without a light field under a label that lights nothing, as Draw lights it then.
   virtual bool Fabricate(RnrDriver* rd);
 
   virtual void Triangulate(RnrDriver* rd);

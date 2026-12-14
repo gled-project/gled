@@ -196,6 +196,7 @@ GLRnrDriver::GLRnrDriver(Eye* e, const TString& r) : RnrDriver(e, r)
   bRowsOn         = ! (rows && rows[0] == '0');
   mRows           = new GLRexRows;
   mRexParts       = new std::vector<GLRexPart>;
+  bSceneRender    = true;
   mRowsAsked      = -1;
   mRowsGL         = -1;
   mRing           = 0;
@@ -366,7 +367,7 @@ void GLRnrDriver::BeginRender()
   mTexStack.clear();
   mUnit0      = 0;
   bUnit0Known = false;
-  if (s_next_receiver.load(std::memory_order_relaxed) && ! bInPicking) begin_receiver();
+  if (s_next_receiver.load(std::memory_order_relaxed) && ! bInPicking && bSceneRender) begin_receiver();
   bFabricate = bRexOn || mRexReceiver;
 
   if (bLabelUsed)
@@ -1735,10 +1736,11 @@ void GLRnrDriver::hold_rex()
     {
       GLint n = 0;
       glGetIntegerv(GL_MAX_VERTEX_SHADER_STORAGE_BLOCKS, &n);
-      mRowsGL = n > 0 && (GLEW_VERSION_4_6 || GLEW_ARB_shader_draw_parameters);
+      // The instanced program asks for the extension, also under GL 4.6.
+      mRowsGL = n > 0 && GLEW_ARB_shader_draw_parameters;
       if ( ! mRowsGL)
-        printf("GLRnrDriver rows need a shader storage block in the vertex stage and the base instance in the "
-               "shader; not here.\n");
+        printf("GLRnrDriver rows need a shader storage block in the vertex stage and "
+               "GL_ARB_shader_draw_parameters; not here.\n");
     }
   }
   // A mod can set the projection, as ZGlPerspective does; it is not RexSafe, so a hold follows it.
@@ -2049,7 +2051,7 @@ void GLRnrDriver::draw_part(ResExtensa& rex, Int_t label, bool opaque, GLRexPart
   {
     mRingPtr[first] = bd;
     ++mRexCounts[RC_RingRecords];
-    draw_instanced(variant, label, rex.fMesh, rex.fMeshStamp, rex.fLineWidth, rex.fPointSize, 1, first, texp);
+    draw_instanced(variant, label, rex.fMesh, rex.fMeshStamp, rex.fLineWidth, rex.fPointSize, 1, first, &bd, texp);
     return;
   }
   if ( ! stroke)
@@ -2456,7 +2458,7 @@ void GLRnrDriver::draw_rows()
     const GLRexRow &r = R.fRows[i];
     check_label(r);
     const Int_t n = r.fDraws.size();
-    draw_instanced(r.fVariant, r.fLabel, r.fMesh, r.fMeshStamp, r.fLineWidth, r.fPointSize, n, first,
+    draw_instanced(r.fVariant, r.fLabel, r.fMesh, r.fMeshStamp, r.fLineWidth, r.fPointSize, n, first, r.fDraws.data(),
                    r.fVariant & 16 ? &r.fTex : 0);
     first += n;
     // An in-order row of one is a draw at once, not a row.
@@ -2467,14 +2469,15 @@ void GLRnrDriver::draw_rows()
 }
 
 void GLRnrDriver::draw_instanced(int variant, Int_t label, const REveRenderData* mesh, TimeStamp_t stamp,
-                                 Float_t line_width, Float_t point_size, Int_t n, Int_t first, const GLRexTex* tex)
+                                 Float_t line_width, Float_t point_size, Int_t n, Int_t first,
+                                 const BlockDraw* records, const GLRexTex* tex)
 {
   // Meshes with colours and without, so that the draws of a label keep one program.
   const GLuint prog = rex_program(*mRexStore, false, (variant & ~2) | 8);
   if ( ! prog)
   {
     for (Int_t i = 0; i < n; ++i)
-      draw_single(variant, label, mesh, stamp, mRingPtr[first + i], line_width, point_size, 0, 0, tex);
+      draw_single(variant, label, mesh, stamp, records[i], line_width, point_size, 0, 0, tex);
     return;
   }
   bind_rex(prog, label, mesh, stamp, false);
@@ -2597,6 +2600,12 @@ bool GLRnrDriver::ShadesFlat()
 {
   ZGlass* const *lm = FoldTop(ZGlLightModel::GlassInfo());
   return lm && static_cast<ZGlLightModel*>(lm[0])->GetShadeModel() == GL_FLAT;
+}
+
+bool GLRnrDriver::LightingOn()
+{
+  ZGlass* const *lm = FoldTop(ZGlLightModel::GlassInfo());
+  return lm && static_cast<ZGlLightModel*>(lm[0])->GetLightModelOp() == ZRnrModBase::O_On;
 }
 
 void GLRnrDriver::check_let_go(A_Rnr* rnr)
@@ -2944,6 +2953,9 @@ Float_t GLRnrDriver::PointSize(Float_t size)
   if(size == 0)
     return -1;
   Float_t s = size*ColorFader().GetPointSizeFac();
+  // GL refuses a size of 0 or less, which a fader's factor can give.
+  if (s <= 0)
+    return -1;
   glPointSize(s);
   return s;
 }
@@ -2953,6 +2965,8 @@ Float_t GLRnrDriver::LineWidth(Float_t width)
   if(width == 0)
     return -1;
   Float_t w = width*ColorFader().GetLineWidthFac();
+  if (w <= 0)
+    return -1;
   glLineWidth(w);
   return w;
 }

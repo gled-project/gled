@@ -337,6 +337,8 @@ public:
   virtual bool FacesAsLines() { return false; }
   // True when faces are shaded flat, by the colour of their last vertex. False when the backend cannot say.
   virtual bool ShadesFlat() { return false; }
+  // True when the label lights faces. False when the backend cannot say.
+  virtual bool LightingOn() { return false; }
 
   virtual void BeginRender();
   virtual void EndRender();

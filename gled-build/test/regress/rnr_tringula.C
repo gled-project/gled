@@ -640,6 +640,14 @@ void rnr_tringula(const char* keep_dir = 0, const char* only = 0, const char* po
     }
     rt_worlds[0].fRep->ColorByTerrainProps(1);
   });
+  // Without a light field the old way lights the terrain under a label that lights nothing: it falls back.
+  ZGlLightModel *unlit = rt_held<ZGlLightModel>("Unlit label");
+  unlit->SetLightModelOp(ZRnrModBase::O_Off);
+  rt_both("unlitlabel",  0, [top_a, unlit]()
+  {
+    GLensWriteHolder wlck(top_a);
+    top_a->SetRnrMod(unlit);
+  });
   rt_both("far",         1);
   rt_both("close",       1, []() { rt_close(true); });
   rt_both("closesmooth", 1, []() { rt_smooth(1, true); });

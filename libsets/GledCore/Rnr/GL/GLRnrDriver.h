@@ -215,6 +215,7 @@ protected:
 
   GLRexStore          *mRexStore;
   std::atomic<Int_t>    mRexAsked;     // -1, or the switch from SetRexOn for the next render.
+  bool                  bSceneRender;  // From SetSceneRender.
   Int_t                 mRexGL45;       // -1 before the first ResExtensa.
   GLuint                mRexVAO, mRexUBO[4]; // The render, draw, glass and texture blocks.
   UInt_t                mRexRender;     // mRnrCount at the last render's first ResExtensa.
@@ -308,9 +309,11 @@ protected:
   // The index in the ring of room for n Draw blocks of this render; -1 when there is no ring.
   Int_t        ring_alloc(Int_t n);
   void         free_ring();
-  // n instances of the instanced program from Draw block first of the ring on.
+  // n instances of the instanced program from Draw block first of the ring on; without the program, draws the n
+  // records one by one, as the ring is not read back.
   void         draw_instanced(int variant, Int_t label, const REveRenderData* mesh, TimeStamp_t stamp,
-                              Float_t line_width, Float_t point_size, Int_t n, Int_t first, const GLRexTex* tex);
+                              Float_t line_width, Float_t point_size, Int_t n, Int_t first,
+                              const GLShaderNS::BlockDraw* records, const GLRexTex* tex);
   // Draws the open rows; during an exception drops them.
   void         draw_rows();
   virtual void check_let_go(A_Rnr* rnr);
@@ -405,6 +408,8 @@ public:
   virtual void BeginRender();
   virtual void EndRender();
   virtual void FlushBlended();
+  // False before a render without the scene, as a pupil's overlay alone: it takes no receiver.
+  void         SetSceneRender(bool scene) { bSceneRender = scene; }
 
   // A ray in the camera-base frame that events use in place of the mouse's.
   void SetFixedMouseRay(const ZPoint& pos, const ZPoint& dir)
@@ -493,6 +498,7 @@ public:
   virtual bool BackFacesCulled();
   virtual bool FacesAsLines();
   virtual bool ShadesFlat();
+  virtual bool LightingOn();
 
   // GLED_RNR_REX=1 turns the ResExtensa draws on, SetRexOn from the next render. Refused in picking, in a display-list
   // compile, without GL 4.5 and in the states GLShaderNS does not draw.

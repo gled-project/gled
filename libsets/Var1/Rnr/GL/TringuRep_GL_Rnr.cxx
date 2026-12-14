@@ -150,6 +150,8 @@ bool TringuRep_GL_Rnr::Fabricate(RnrDriver* rd)
   // The selection's boxes and triangle strips are drawn the old way.
   if ( ! TT || ! PI || (sel && ! sel->IsEmpty()) || (TR.bTringStrips && TT->HasTrianlgeStrips()))
     return false;
+  // Without a light field Draw lights the terrain, whatever the label says.
+  if (*TR.mLightField == 0 && ! rd->LightingOn()) return false;
 
   if (TT != mRexTvor || TT->mNVerts != mRexNVerts || TT->mNTrings != mRexNTrings ||
       TT->mPatchStamp != mRexPatchStamp || TR.GetStampReqTring() != mRexStampTring ||

@@ -767,6 +767,7 @@ void Pupil::Render(bool rnr_self, bool rnr_overlay)
   PupilInfo_GL_Rnr* pupil_rnr = dynamic_cast<PupilInfo_GL_Rnr*>(mDriver->GetRnr(fImg));
   pupil_rnr->InitRendering(mDriver);
   GLStackDepths gl_depths;
+  mDriver->SetSceneRender(rnr_self);
   mDriver->BeginRender();
   if (rnr_self)
   {
