@@ -45,6 +45,24 @@ void check_overlaps(Float_t epsilon=1)
   ovl->SetUseOM(1);
   ovl->SetOM(-2);
 
+  // The overlap manager makes the mother volumes see-through: each is blended, sorted in the blended pass, and
+  // the overlapping volumes in it are drawn opaque. The mod is kept where nothing draws it.
+  CREATE_ADD_GLASS(mods, ZNode, rscene, "Overlap mods", 0);
+  mods->SetRnrElements(false);
+  CREATE_ADD_GLASS(mother_blend, ZGlBlending, mods, "Mother blending", 0);
+  mother_blend->SetBlendOp(ZRnrModBase::O_On);
+  mother_blend->SetRnrAlgo(ZGlBlending::RA_Sorted);
+  mother_blend->SetDepthMaskOp(ZRnrModBase::O_Off);
+  lpZGlass_t mothers;
+  ovl->CopyList(mothers);
+  for (ZGlass *g : mothers)
+  {
+    ZGeoOvl *m = dynamic_cast<ZGeoOvl*>(g);
+    if ( ! m) continue;
+    m->SetRnrMod(mother_blend);
+    m->SetModElements(false);
+  }
+
   // create an empty node to test save/load from file
   ZGeoNode* em_node = new ZGeoNode("Empty Node");
   em_node->SetOM(-2.5);

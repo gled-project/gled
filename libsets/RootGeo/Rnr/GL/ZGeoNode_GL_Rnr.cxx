@@ -83,15 +83,9 @@ void ZGeoNode_GL_Rnr::Draw(RnrDriver* rd)
   const GeoMesh* mesh = ud->fMesh;
   if (mesh == 0 || mesh->fNPolys == 0) return;
 
-  Float_t alpha = rd->GL()->Color(N.mColor);
-  if (alpha < 1) {
-    glPushAttrib(GL_CURRENT_BIT | GL_DEPTH_BUFFER_BIT | GL_COLOR_BUFFER_BIT);
-    glEnable(GL_BLEND);
-    glDepthMask(GL_FALSE);
-    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-  } else {
-    glPushAttrib(GL_CURRENT_BIT);
-  }
+  // Alpha below 1 blends as the label says, as for every glass. The colour stays current after the node.
+  rd->GL()->Color(N.mColor);
+  glPushAttrib(GL_CURRENT_BIT);
 
   const Double_t *pnts  = &mesh->fVertices[0];
   const Double_t *norms = &mesh->fNormals[0];
@@ -120,8 +114,6 @@ bool ZGeoNode_GL_Rnr::Fabricate(RnrDriver* rd)
   GeoUserData *ud = dynamic_cast<GeoUserData*>(N.GetVolumeField());
   const GeoMesh *mesh = ud ? ud->fMesh : 0;
   if (mesh == 0 || mesh->fNPolys == 0) return false;
-  // Draw's test: below alpha 1 it blends the node in place itself.
-  if (N.mColor.a() * rd->GL()->ColorFader().RefColorFac().a() < 1) return false;
 
   if ( ! mRexMeshes || mRexMeshes->fSerial != mesh->fSerial) mRexMeshes = rex_meshes(mesh->fSerial);
   TimeStamp_t stamp = 0;

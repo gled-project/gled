@@ -167,6 +167,14 @@ void select_some_dets(ZGeoNode* volt)
     if(tpcgas) {
       tpcgas->SetColor(0.3, 0.7, 0.5, 0.75);
       tpcgas->SetRnrSelf(true);
+      // See-through: blended, sorted in the blended pass. The mod is kept where nothing draws it.
+      CREATE_ADD_GLASS(mods, ZNode, g_scene, "TPC gas mods", 0);
+      mods->SetRnrElements(false);
+      CREATE_ADD_GLASS(gas_blend, ZGlBlending, mods, "TPC gas blending", 0);
+      gas_blend->SetBlendOp(ZRnrModBase::O_On);
+      gas_blend->SetRnrAlgo(ZGlBlending::RA_Sorted);
+      gas_blend->SetDepthMaskOp(ZRnrModBase::O_Off);
+      tpcgas->SetRnrMod(gas_blend);
     }
   }
 

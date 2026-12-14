@@ -48,6 +48,8 @@ namespace
   ZGlLightModel *rg_lines = 0; // Of a subtree drawn as lines among filled ones.
   ZGlBlending   *rg_aa    = 0;
   ZGlColorFader *rg_fader = 0;
+  ZGlBlending   *rg_sorted = 0;     // Blending on, sorted in the blended pass, no depth writes.
+  ZRnrModList   *rg_fade_sorted = 0; // The fader and the sorted blending.
   Lamp          *rg_near  = 0;
   ZList         *rg_hold  = 0; // Keeps the mods that are linked and unlinked by the scenes.
 
@@ -128,6 +130,26 @@ namespace
     n->SetRnrMod(mod);
   }
 
+  // A node's alpha and its mod.
+  void rg_alpha(const char* name, Float_t alpha, ZGlass* mod)
+  {
+    ZGeoNode *n = rg_node(name);
+    rg_set_mod(n, mod);
+    GLensWriteHolder wlck(n);
+    ZColor c = n->GetColor();
+    n->SetColor(c.r(), c.g(), c.b(), alpha);
+  }
+
+  // The space frame faded to alpha, blended in the blended pass or not blended.
+  void rg_fade_frame(Float_t alpha, bool sorted)
+  {
+    {
+      GLensWriteHolder wlck(rg_fader);
+      rg_fader->SetColorFac(1, 1, 1, alpha);
+    }
+    rg_set_mod(rg_node("B077_1"), sorted ? (ZGlass*) rg_fade_sorted : (ZGlass*) rg_fader);
+  }
+
   // What the scenes before may have changed, back to the base: antialiasing, scale, mods on subtrees, alpha.
   void rg_reset()
   {
@@ -143,10 +165,8 @@ namespace
     }
     rg_set_mod(rg_node("B077_1"), 0);
     rg_shell(true);
-    ZGeoNode *rich = rg_node("RICH_3");
-    GLensWriteHolder wlck(rich);
-    ZColor c = rich->GetColor();
-    rich->SetColor(c.r(), c.g(), c.b(), 1);
+    for (int i = 1; i <= 7; ++i) rg_alpha(GForm("RICH_%d", i), 1, 0);
+    rg_alpha("TPC_1", 1, 0);
   }
 
   //----------------------------------------------------------------------------
@@ -259,6 +279,8 @@ namespace
       { "nearlamp_rex", "flatnear_rex", "flat shading under a lamp close by" },
       { "filled_rex", "both_rex",     "a subtree as lines" },
       { "filled_rex", "changed_rex",  "a colour, a node hidden and a node's volume changed" },
+      { "alpha_rex",  "alpha_nomod_rex", "blending of the volumes below alpha 1" },
+      { "filled_rex", "seethrough_rex", "see-through volumes in front of opaque ones" },
     };
     for (const Pair &p : pairs)
     {
@@ -268,6 +290,21 @@ namespace
       bool   pass = rg_diff(p.fA, p.fB, over, dmax, npx, tol) && over > 100;
       if ( ! pass) ++failed;
       printf("rnr_geo: %-12s != %-12s max %3d, over %d %6zu: %s  %s\n", p.fA, p.fB, dmax, tol, over, p.fWhy,
+             pass ? "ok" : "FAILED");
+    }
+    // Pictures that must agree: alpha without a blending in the label draws opaque, as any glass does.
+    const Pair same[] = {
+      { "filled_off", "alpha_nomod_off", "alpha below 1 without blending, the old way" },
+      { "filled_rex", "alpha_nomod_rex", "alpha below 1 without blending, as ResExtensas" },
+    };
+    for (const Pair &p : same)
+    {
+      if ( ! rg_find(p.fA) || ! rg_find(p.fB)) continue;
+      size_t over = 0, npx = 1;
+      int    dmax = 0;
+      bool   pass = rg_diff(p.fA, p.fB, over, dmax, npx, tol) && (double) over / npx <= rg_max_share;
+      if ( ! pass) ++failed;
+      printf("rnr_geo: %-12s == %-12s max %3d, over %d %6zu: %s  %s\n", p.fA, p.fB, dmax, tol, over, p.fWhy,
              pass ? "ok" : "FAILED");
     }
     printf("rnr_geo: %s\n", failed ? "FAILED" : "all passed");
@@ -505,6 +542,15 @@ void rnr_geo(const char* keep_dir = 0, const char* only = 0, const char* pov_dir
   rg_lines->SetFaceCullOp(ZRnrModBase::O_Off);
   rg_fader = rg_lens<ZGlColorFader>("Fader");
   rg_hold->Add(rg_fader);
+  rg_sorted = rg_lens<ZGlBlending>("Sorted");
+  rg_sorted->SetBlendOp(ZRnrModBase::O_On);
+  rg_sorted->SetRnrAlgo(ZGlBlending::RA_Sorted);
+  rg_sorted->SetDepthMaskOp(ZRnrModBase::O_Off);
+  rg_hold->Add(rg_sorted);
+  rg_fade_sorted = rg_lens<ZRnrModList>("Fader and sorted");
+  rg_fade_sorted->Add(rg_fader);
+  rg_fade_sorted->Add(rg_sorted);
+  rg_hold->Add(rg_fade_sorted);
 
   // As alice_simple.C: unlit, both faces as lines, none culled. Which of two lines on each other shows turns on the
   // last bit of depth: under the depth test only coverage counts, colours where the test always passes.
@@ -543,21 +589,31 @@ void rnr_geo(const char* keep_dir = 0, const char* only = 0, const char* pov_dir
     }
     rg_set_mod(rg_node("B077_1"), rg_fader);
   });
-  // A volume with alpha 0.5, and the space frame faded to alpha 0.6: drawn the old way, blended in place.
+  // A volume at alpha 0.5 and the space frame faded to alpha 0.6, under a sorted blending: in the blended pass.
   rg_both("alpha", []()
   {
     rg_reset();
     rg_filled();
-    {
-      GLensWriteHolder wlck(rg_fader);
-      rg_fader->SetColorFac(1, 1, 1, 0.6);
-    }
-    rg_set_mod(rg_node("B077_1"), rg_fader);
-    ZGeoNode *rich = rg_node("RICH_3");
-    GLensWriteHolder wlck(rich);
-    ZColor c = rich->GetColor();
-    rich->SetColor(c.r(), c.g(), c.b(), 0.5);
-  }, []() { return rg_all() - rg_count(rg_node("B077_1")) - 1; });
+    rg_fade_frame(0.6, true);
+    rg_alpha("RICH_3", 0.5, rg_sorted);
+  });
+  // The same without a blending in their labels: drawn opaque.
+  rg_both("alpha_nomod", []() { rg_reset(); rg_filled(); rg_fade_frame(0.6, false); rg_alpha("RICH_3", 0.5, 0); });
+  // See-through volumes earlier in tree order than the opaque space frame behind them.
+  rg_both("seethrough", []()
+  {
+    rg_reset();
+    rg_filled();
+    for (int i = 1; i <= 7; ++i) rg_alpha(GForm("RICH_%d", i), 0.4, rg_sorted);
+  });
+  // Two see-through volumes over each other, the space frame and the TPC: the order by depth decides.
+  rg_both("seethrough_pair", []()
+  {
+    rg_reset();
+    rg_filled();
+    rg_fade_frame(0.5, true);
+    rg_alpha("TPC_1", 0.5, rg_sorted);
+  });
   // A scale that is not uniform, on top of the OM.
   rg_both("scaled", []()
   {
