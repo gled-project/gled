@@ -79,7 +79,7 @@ namespace
   Double_t mean3(const Float_t* c) { return (c[0] + c[1] + c[2]) / 3; }
 
   // In the names of the mesh files, so that a file an older writer wrote is not taken.
-  const char* const s_mesh_format = "_v2";
+  const char* const s_mesh_format = "_v3";
 
   // For a comment: control characters, newlines among them, as spaces.
   TString one_line(const TString& s)
@@ -469,8 +469,10 @@ bool PovWriter::write_mesh(const TString& path, const TString& id, const MeshFil
   const Float_t   *p   = reinterpret_cast<const Float_t*>(pos.RawData());
   const UInt_t    *t   = reinterpret_cast<const UInt_t*>(idx.RawData());
   fprintf(f, "// A mesh of Gled: %s. The file is named by the MD5 of its entries.\n", m.fComment.Data());
-  // POV-Ray takes a triangle's outside from its normals, or without them from the winding opposite to GL's.
+  // POV-Ray takes a triangle's outside from its normals, or else from the winding opposite to GL's.
+  // It treats a triangle with three equal normals as one without normals.
   if ( ! normals) fprintf(f, "// Without normals: each triangle written in the reverse order, so that GL's front is POV-Ray's outside.\n");
+  else fprintf(f, "// A triangle whose normals are equal is written in the reverse order, as POV-Ray takes it as flat.\n");
   if (m.bColours)
   {
     fprintf(f, "// A colour per vertex: the faces' textures come from GledTex(<r, g, b, a>), defined where the mesh is "
@@ -524,10 +526,13 @@ bool PovWriter::write_mesh(const TString& path, const TString& id, const MeshFil
     }
     fprintf(f, "\n  }\n");
   }
+  const Float_t *nv = normals ? reinterpret_cast<const Float_t*>(rd.Find("nrm")->RawData()) : 0;
+  auto same_normal = [nv](UInt_t u, UInt_t v) { return std::equal(nv + 3*u, nv + 3*u + 3, nv + 3*v); };
   fprintf(f, "  face_indices\n  {\n    %zu", idx.Count());
   for (size_t i = 0; i < idx.Count(); ++i)
   {
-    const UInt_t a = t[3*i], b = normals ? t[3*i + 1] : t[3*i + 2], d = normals ? t[3*i + 2] : t[3*i + 1];
+    const bool   swap = ! normals || (same_normal(t[3*i], t[3*i + 1]) && same_normal(t[3*i], t[3*i + 2]));
+    const UInt_t a = t[3*i], b = swap ? t[3*i + 2] : t[3*i + 1], d = swap ? t[3*i + 1] : t[3*i + 2];
     fprintf(f, ",\n    <%u, %u, %u>", a, b, d);
     if (m.bColours && flat) fprintf(f, ", %d", tex[t[3*i + 2]]);
     else if (m.bColours)    fprintf(f, ", %d, %d, %d", tex[a], tex[b], tex[d]);

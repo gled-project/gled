@@ -864,7 +864,7 @@ lamp, a spot, a lamp at infinity and one in a flat scope, with and without
 a fill lamp; a lamp that turns itself on; CosmicBalls with histories among
 spheres; and node markup. Each scene must make its number of ResExtensas
 and of row draws per render. The arguments are those of `rnr_box.C`; the
-last scene goes to POV-Ray, nothing culled:
+last scene goes to POV-Ray:
 
 ```sh
 cd $GLEDSYS/demos/GledCore

@@ -706,14 +706,8 @@ void rnr_solids(const char* keep_dir = 0, const char* only = 0, const char* pov_
   mbox->SetColor(0.4, 0.8, 0.5);
   marked->Add(mbox);
 
-  // For POV-Ray: closed cylinders, a marker and balls without histories, nothing culled. PovWriter writes culled faces
-  // as an invisible interior, which POV-Ray puts on the side of a triangle that GL takes as the front.
-  ZGlLightModel *two_sided = sd_lens<ZGlLightModel>("Two-sided");
-  two_sided->SetLiMoTwoSide(true);
-  two_sided->SetShadeModelOp(ZRnrModBase::O_On);  // both faces filled
-  two_sided->SetFaceCullOp(ZRnrModBase::O_Off);
+  // For POV-Ray: closed cylinders, a marker and balls without histories, back faces culled as in the other scenes.
   ZNode *pov = sd_group("Pov", 1200);
-  pov->SetRnrMod(two_sided);
   sd_cyl(pov, "Pov cone", -4, 0, 0, 2, 1.2, 0.4, 0, 0, 16, 2)->SetColor(0.8, 0.6, 0.4);
   sd_cyl(pov, "Pov hollow", -1, 0, 0, 1.2, 1, 1.2, 0.4, 0.6, 18)->SetColor(0.5, 0.7, 0.9);
   Cylinder *papex = sd_cyl(pov, "Pov apex", 2, 0, 0, 2, 1, 0, 0, 0, 12);
