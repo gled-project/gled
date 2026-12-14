@@ -10,6 +10,7 @@
 #include <Gled/GTime.h>
 #include <Stones/RadixSort.h>
 #include "GLFoldDiffs.h"
+#include "GLShaderNS.h"
 
 #include <GL/glew.h>
 
@@ -28,7 +29,6 @@ struct GLRexStore;
 struct GLRexRows;
 struct GLRexTex;
 struct GLRexPart;
-namespace GLShaderNS { struct BlockDraw; }
 
 // Implemented by the renderer of a mod class that can draw an item in place of the item's own GL
 // calls; registered with GLItemDrawerRegistration. False leaves the draw to the item's renderer.
@@ -207,6 +207,7 @@ protected:
     Int_t         fRefusal  = -1;
     bool          bUnfilled = false; // Faces in line or point mode can show: draws of faces are refused.
     bool          bUnfilledOpen = false; // So too, for the faces of an open surface.
+    GLShaderNS::PipelineState fPS {};    // For a draw with its own state.
     bool          bFlat     = false;
     // Blending off, the depth test less or less-equal, depth writes on: the order of draws decides only where
     // faces lie on each other, so its ResExtensas join rows.

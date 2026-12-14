@@ -56,6 +56,11 @@ struct ResExtensa
   // P_Lens: fLocal in the lens's frame. P_Sky: fLocal from a sky's frame to the global axes, placed by the view's
   // rotation only, and drawn without depth test or writes, faces filled and none culled.
   enum Place_e { P_Lens, P_Sky };
+  // A draw's own state, replacing its label's where a Draw sets GL itself; such a draw is never in a row.
+  // B_Alpha is SRC_ALPHA, ONE_MINUS_SRC_ALPHA.
+  enum Cull_e  { C_Label, C_None, C_Back, C_Front };
+  enum Blend_e { B_Label, B_Off, B_Alpha };
+  enum Depth_e { D_Label, D_On, D_Off };
 
   const REveRenderData *fMesh;     // Shared by lenses of one shape; the backends keep copies by its address.
   TimeStamp_t           fMeshStamp; // Moves when the mesh's arrays are rebuilt; 0 for a mesh that never changes.
@@ -64,6 +69,10 @@ struct ResExtensa
   bool                  bUnlit;    // Coloured as GL colours with lighting off.
   bool                  bOpen;     // A surface whose back faces can be seen: its front faces do not hide them.
   Place_e               fPlace;
+  Cull_e                fCull;
+  Blend_e               fBlend;
+  Depth_e               fDepthWrite;
+  bool                  bFilled;   // Both faces filled, whatever the label's polygon modes.
   Int_t                 fAlong, fAround; // A stroke's steps per segment; each backend makes the patch they describe.
   const UInt_t         *fRanges;   // fNRanges pairs of first index and index count, the parts drawn; 0 for all.
   Int_t                 fNRanges;
@@ -83,9 +92,12 @@ struct ResExtensa
   Int_t                 fLabel;
 
   ResExtensa(const REveRenderData* mesh, Kind_e kind, A_Rnr* rnr, void* ud = 0) :
-    fMesh(mesh), fMeshStamp(0), fKind(kind), fShade(S_Label), bUnlit(false), bOpen(false), fPlace(P_Lens), fAlong(0), fAround(0),
-    fRanges(0), fNRanges(0), fLineWidth(0), fPointSize(0), fTex{}, fUVScale{1, 1}, fUVOffset{0, 0}, fRnr(rnr),
-    fUserData(ud), fLabel(-1) {}
+    fMesh(mesh), fMeshStamp(0), fKind(kind), fShade(S_Label), bUnlit(false), bOpen(false), fPlace(P_Lens),
+    fCull(C_Label), fBlend(B_Label), fDepthWrite(D_Label), bFilled(false), fAlong(0), fAround(0), fRanges(0),
+    fNRanges(0), fLineWidth(0), fPointSize(0), fTex{}, fUVScale{1, 1}, fUVOffset{0, 0}, fRnr(rnr), fUserData(ud),
+    fLabel(-1) {}
+
+  bool OwnState() const { return fCull != C_Label || fBlend != B_Label || fDepthWrite != D_Label || bFilled; }
 };
 
 // A mesh stamp not given out before in the process, for arrays that are made again: the backends keep meshes

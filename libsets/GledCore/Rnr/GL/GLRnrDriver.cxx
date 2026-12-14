@@ -1693,6 +1693,7 @@ GLRnrDriver::RexLabel& GLRnrDriver::rex_label(Int_t label)
   // Polygon mode acts on faces only: DrawResExtensa refuses draws of faces.
   L.bUnfilled     = ps.UnfilledFacesShow();
   L.bUnfilledOpen = ps.UnfilledFacesShow(true);
+  L.fPS           = ps;
   if (blend.GetFogOp() == ZRnrModBase::O_On)      L.fRefusal = RR_Fog;
   // Only GL holds a frozen colour, and the draws of another label can change it.
   else if (HasFrozenColour(mat))                  L.fRefusal = RR_FrozenColour;
@@ -1902,23 +1903,58 @@ void GLRnrDriver::receive_rex(const ResExtensa& rex)
 
 namespace
 {
-  // A sky's draw: no depth test or writes, faces filled and none culled, no blending, near and far not clipping.
-  struct SkyState
+  // Sets a draw's own state, or a sky's fixed one, before the draw and restores GL after it. A sky has no depth
+  // test or writes, both faces filled, no culling or blending, and depth clamped.
+  struct DrawState
   {
     bool fOn;
-    SkyState(bool on) : fOn(on)
+    DrawState(const ResExtensa& rex) : fOn(rex.fPlace == ResExtensa::P_Sky || rex.OwnState())
     {
       if ( ! fOn) return;
       glPushAttrib(GL_ENABLE_BIT | GL_DEPTH_BUFFER_BIT | GL_POLYGON_BIT | GL_COLOR_BUFFER_BIT);
-      glDisable(GL_DEPTH_TEST);
-      glDepthMask(GL_FALSE);
-      glDisable(GL_CULL_FACE);
-      glDisable(GL_BLEND);
-      glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
-      glEnable(GL_DEPTH_CLAMP);
+      if (rex.fPlace == ResExtensa::P_Sky)
+      {
+        glDisable(GL_DEPTH_TEST);
+        glDepthMask(GL_FALSE);
+        glDisable(GL_CULL_FACE);
+        glDisable(GL_BLEND);
+        glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
+        glEnable(GL_DEPTH_CLAMP);
+        return;
+      }
+      if (rex.fCull == ResExtensa::C_None) glDisable(GL_CULL_FACE);
+      if (rex.fCull == ResExtensa::C_Back || rex.fCull == ResExtensa::C_Front)
+      {
+        glEnable(GL_CULL_FACE);
+        glCullFace(rex.fCull == ResExtensa::C_Back ? GL_BACK : GL_FRONT);
+      }
+      if (rex.fBlend == ResExtensa::B_Off) glDisable(GL_BLEND);
+      if (rex.fBlend == ResExtensa::B_Alpha)
+      {
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+        glBlendEquation(GL_FUNC_ADD);
+      }
+      if (rex.fDepthWrite != ResExtensa::D_Label) glDepthMask(rex.fDepthWrite == ResExtensa::D_On);
+      if (rex.bFilled) glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
     }
-    ~SkyState() { if (fOn) glPopAttrib(); }
+    ~DrawState() { if (fOn) glPopAttrib(); }
   };
+
+  // Whether faces in line or point mode can show, with the draw's own state replacing the label's.
+  bool own_unfilled(GLShaderNS::PipelineState ps, const ResExtensa& rex)
+  {
+    if (rex.fCull == ResExtensa::C_None) ps.fCull = false;
+    if (rex.fCull == ResExtensa::C_Back || rex.fCull == ResExtensa::C_Front)
+    {
+      ps.fCull     = true;
+      ps.fCullMode = rex.fCull == ResExtensa::C_Back ? GL_BACK : GL_FRONT;
+    }
+    if (rex.fBlend != ResExtensa::B_Label)      ps.fBlend      = rex.fBlend == ResExtensa::B_Alpha;
+    if (rex.fDepthWrite != ResExtensa::D_Label) ps.fDepthWrite = rex.fDepthWrite == ResExtensa::D_On;
+    if (rex.bFilled) ps.fFrontMode = ps.fBackMode = GL_FILL;
+    return ps.UnfilledFacesShow(rex.bOpen);
+  }
 
   // Bits: flat 1, a colour per vertex 2, unlit 4, instanced 8, textured 16; an instanced program takes both colours
   // without bit 2. 0 when it does not build.
@@ -2004,8 +2040,8 @@ int GLRnrDriver::check_part(ResExtensa& rex, const RexLabel& L, GLRexPart& p)
   if (p.bStroke && (rex.fAlong < 1 || rex.fAround < 1)) return RR_NoSteps;
   // A sky fills its faces itself.
   const bool sky = rex.fPlace == ResExtensa::P_Sky;
-  if ((rex.bOpen ? L.bUnfilledOpen : L.bUnfilled) && ! sky && (p.bStroke || draws_faces(*rex.fMesh)))
-    return RR_PolygonMode;
+  const bool unfilled = rex.OwnState() ? own_unfilled(L.fPS, rex) : rex.bOpen ? L.bUnfilledOpen : L.bUnfilled;
+  if (unfilled && ! sky && (p.bStroke || draws_faces(*rex.fMesh))) return RR_PolygonMode;
   // A colour per vertex takes the place of the draw's colour. The mesh held was looked at when it was bound.
   p.bColours = ! p.bStroke && (bRexHeld && rex.fMesh == mHeldMesh && rex.fMeshStamp == mHeldMeshStamp ?
                                bHeldColours : rex.fMesh->Find("col") != 0);
@@ -2070,14 +2106,14 @@ void GLRnrDriver::draw_part(ResExtensa& rex, Int_t label, bool opaque, GLRexPart
 
   // Under an opaque label the order of draws decides only where faces lie on each other; under any other label
   // only adjacent draws join, which an instanced call draws in their order.
-  const bool sky = rex.fPlace == ResExtensa::P_Sky;
-  if (bRowsOn && mRowsGL > 0 && ! bMeasureDraws && ! stroke && ! rex.fRanges && ! sky)
+  const bool own = rex.fPlace == ResExtensa::P_Sky || rex.OwnState();
+  if (bRowsOn && mRowsGL > 0 && ! bMeasureDraws && ! stroke && ! rex.fRanges && ! own)
   {
     add_to_row(rex, label, variant, bd, opaque, texp);
     return;
   }
   draw_rows();
-  SkyState _sky(sky);
+  DrawState _state(rex);
   // Without rows, an instance of the instanced program, its Draw block in the ring.
   const Int_t first = mRowsGL > 0 && ! stroke && ! rex.fRanges ? ring_alloc(1) : -1;
   if (first >= 0)

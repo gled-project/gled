@@ -90,7 +90,8 @@ protected:
   TString                mFile, mDir;
   bool                   bInRender;
   RnrView                mView;
-  std::map<Int_t, Label> mLabels;
+  // Keyed by the label and the draw's own state, 0 for none.
+  std::map<std::pair<Int_t, Int_t>, Label> mLabels;
   std::vector<Object>    mObjects;
   Sky                    mSky;
   std::map<TString, TString> mIncludes; // Mesh file to its comment.
@@ -105,6 +106,7 @@ protected:
   std::atomic<ULong64_t> mFramesWritten;
 
   Label&          label(const ResExtensa& rex, const RnrLabelState& st);
+  Label&          base_label(Int_t id, const RnrLabelState& st);
   const MeshFile& mesh_file(const ResExtensa& rex);
   // The mesh's identifier, written into meshes/ when it is not there; empty when it cannot be written.
   TString         include_mesh(const MeshFile& m, const REveRenderData& rd, bool flat);
@@ -122,7 +124,7 @@ protected:
   TString         colour_texture(const Label& L, Int_t face, const Object& o);
   void            write_lamp(FILE* f, const RnrLamp& l, const Double_t* centre, Label& L);
   void            write_points(FILE* f, const Label& L, const Object& o);
-  void            write_label(FILE* f, Int_t id, Label& L);
+  void            write_label(FILE* f, std::pair<Int_t, Int_t> id, Label& L);
   void            write_sky(FILE* f);
   bool            write_scene(const TString& path);
 };

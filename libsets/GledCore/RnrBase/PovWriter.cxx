@@ -289,9 +289,33 @@ void PovWriter::EndRender()
 
 PovWriter::Label& PovWriter::label(const ResExtensa& rex, const RnrLabelState& st)
 {
-  auto li = mLabels.find(rex.fLabel);
+  // A draw with its own state gets a label of its own: its base label with that state applied.
+  const Int_t own = rex.fCull | rex.fBlend << 2 | rex.fDepthWrite << 4 | (rex.bFilled ? 1 : 0) << 6;
+  if (own == 0) return base_label(rex.fLabel, st);
+  auto li = mLabels.find({ rex.fLabel, own });
   if (li != mLabels.end()) return li->second;
-  Label &L = mLabels[rex.fLabel];
+  Label &L = mLabels[{ rex.fLabel, own }];
+  L = base_label(rex.fLabel, st);
+  L.fObjects.clear();
+  if (rex.fCull != ResExtensa::C_Label)
+  {
+    L.bShow[0] = rex.fCull != ResExtensa::C_Front;
+    L.bShow[1] = rex.fCull != ResExtensa::C_Back;
+  }
+  if (rex.fBlend != ResExtensa::B_Label) L.bBlend = rex.fBlend == ResExtensa::B_Alpha;
+  if (rex.bFilled)
+  {
+    L.fNotes.erase("front faces drawn filled, GL draws them as lines or points");
+    L.fNotes.erase("back faces drawn filled, GL draws them as lines or points");
+  }
+  return L;
+}
+
+PovWriter::Label& PovWriter::base_label(Int_t id, const RnrLabelState& st)
+{
+  auto li = mLabels.find({ id, 0 });
+  if (li != mLabels.end()) return li->second;
+  Label &L = mLabels[{ id, 0 }];
 
   ZGlass* const *lm  = st.Lenses(ZGlLightModel::GlassInfo());
   ZGlass* const *mat = st.Lenses(ZGlMaterial::GlassInfo());
@@ -814,13 +838,16 @@ void PovWriter::write_points(FILE* f, const Label& L, const Object& o)
           clamp01(c.r()), clamp01(c.g()), clamp01(c.b()), t);
 }
 
-void PovWriter::write_label(FILE* f, Int_t id, Label& L)
+void PovWriter::write_label(FILE* f, std::pair<Int_t, Int_t> id, Label& L)
 {
+  // A base label with no objects exists only to be copied for draws with their own state.
+  if (L.fObjects.empty()) return;
   Double_t centre[3] = { 0, 0, 0 };
   for (Int_t oi : L.fObjects)
     for (int i = 0; i < 3; ++i) centre[i] += mObjects[oi].fGlobal.CM(i, 3) / L.fObjects.size();
 
-  fprintf(f, "\n// Label %d: %s%s, %zu lamp%s, %zu object%s.\n", id, L.bLit ? "lit" : "unlit",
+  fprintf(f, "\n// Label %d%s: %s%s, %zu lamp%s, %zu object%s.\n", id.first,
+          id.second ? TString::Format(", the draw's own state %d", id.second).Data() : "", L.bLit ? "lit" : "unlit",
           L.bBlend ? ", blended" : "", L.fLamps.size(), L.fLamps.size() == 1 ? "" : "s",
           L.fObjects.size(), L.fObjects.size() == 1 ? "" : "s");
   if (L.bLit)
