@@ -121,7 +121,8 @@ timeout 22 saturn --noprompt $GLEDSYS/test/regress/noassert.C < /dev/null
 MIRs, gives the Text a font, adds a child to it, removes the child and unlinks
 one ZNodeLink. With `GLED_RNR_CHECK=1` the render driver reassembles every
 program each frame and compares it with the cached one, printing `stale
-program` for each invalidation that was missed. `GLED_RNR_TRACE=<prefix>`
+program` for each invalidation still missing two frames later; a lens can
+change under a render before its ray arrives. `GLED_RNR_TRACE=<prefix>`
 writes each distinct frame, the lenses and calls in order, to
 `<prefix>.<driver>.trace`. A `GLED_RNR_` switch that is on or off is off
 when set to `0` or to nothing, and on when set to anything else:

@@ -203,8 +203,14 @@ void RnrDriver::assert_program(A_Rnr* rnr)
     }
     else if ( ! prog.Matches(sch))
     {
-      printf("%sstale program of %s.\n", _eh.Data(), rnr->fImg->fLens->Identify().Data());
+      // The walk reads lenses as they are, so a change can show before its ray marks the program dirty.
+      if (prog.fStaleFrame == 0) prog.fStaleFrame = sFrameCount;
       prog.Set(this, sch);
+    }
+    if (prog.fStaleFrame != 0 && sFrameCount >= prog.fStaleFrame + 2)
+    {
+      printf("%sstale program of %s, no ray in two frames.\n", _eh.Data(), rnr->fImg->fLens->Identify().Data());
+      prog.fStaleFrame = 0;
     }
   }
 }

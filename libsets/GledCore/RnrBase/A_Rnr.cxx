@@ -35,7 +35,11 @@ void A_Rnr::AbsorbRay(Ray& ray)
 
 void A_Rnr::MarkProgramDirty()
 {
-  if (mProgram) mProgram->bDirty = true;
+  if (mProgram)
+  {
+    mProgram->bDirty      = true;
+    mProgram->fStaleFrame = 0;
+  }
 }
 
 bool A_Rnr::IsBlended(RnrDriver* rd)
@@ -262,14 +266,18 @@ RnrProgram::DepObserver::~DepObserver()
   if (fProg)
   {
     fProg->mDeps.erase(std::find(fProg->mDeps.begin(), fProg->mDeps.end(), this));
-    fProg->bDirty = true;
+    fProg->bDirty      = true;
+    fProg->fStaleFrame = 0;
   }
 }
 
 void RnrProgram::DepObserver::AbsorbRay(Ray& ray)
 {
   if (fProg && (ray.fEyeBits & Ray::EB_StructuralChange))
-    fProg->bDirty = true;
+  {
+    fProg->bDirty      = true;
+    fProg->fStaleFrame = 0;
+  }
 }
 
 RnrProgram::~RnrProgram()

@@ -172,8 +172,9 @@ public:
 
   UInt_t   fCleanFrame; // Frame for which bClean was computed.
   bool     bClean;      // No op in the subtree has outside effects.
+  UInt_t   fStaleFrame; // In check mode, the frame that first found the program stale; 0 when it is not.
 
-  RnrProgram() : bDirty(true), bUnpaired(false), fCleanFrame(0), bClean(false) {}
+  RnrProgram() : bDirty(true), bUnpaired(false), fCleanFrame(0), bClean(false), fStaleFrame(0) {}
   ~RnrProgram();
 
   void Set(RnrDriver* rd, const RnrScheme& sch);
