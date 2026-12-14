@@ -57,9 +57,11 @@ int main(int argc, char **argv)
   // Run Root Application thread
   GThread *app_thread = gled->SpawnRootAppThread("saturn.cxx");
 
-  gled_exit.Wait();
+  while ( ! gled->GetQuit())
+    gled_exit.Wait();
   gled_exit.Unlock();
 
+  Gled::SetShutdownStep("saturn main stopping the ROOT thread.");
   if (gled->GetRootAppRunning())
   {
     app_thread->Kill(GThread::SigTERM);
@@ -70,10 +72,12 @@ int main(int argc, char **argv)
   }
   app_thread->Join();
 
+  Gled::SetShutdownStep("saturn main deleting Gled.");
   gled->StopLogging();
   delete gled;
 
   GThread::FiniMain();
 
+  Gled::SetShutdownStep("saturn main in exit().");
   exit(Gled::GetExitStatus());
 }

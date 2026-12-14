@@ -66,6 +66,7 @@ int main(int argc, char **argv)
   // Run Gled ... FLTK event loop for GledGUI. [ This is somewhat silly. ]
   gled->Run();
 
+  Gled::SetShutdownStep("gled main stopping the ROOT thread.");
   if (gled->GetRootAppRunning())
   {
     app_thread->Kill(GThread::SigTERM);
@@ -83,6 +84,7 @@ int main(int argc, char **argv)
   GThread::CancelAllThreads(true);
 #endif
 
+  Gled::SetShutdownStep("gled main deleting Gled.");
   gled->StopLogging();
   delete gled;
 
@@ -110,5 +112,6 @@ int main(int argc, char **argv)
   gROOT = 0;
 #endif
 
+  Gled::SetShutdownStep("gled main in exit().");
   exit(Gled::GetExitStatus());
 }

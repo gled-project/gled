@@ -167,6 +167,8 @@ public:
 
   static Gled* theOne;
   static Int_t GetExitStatus();
+  // The step the shutdown is in, named when it has not ended by its deadline.
+  static void  SetShutdownStep(const char* step);
 
   // Core tasks: work that outlives the macro that starts it, as a timer. With auto-exit on gled exits when
   // they have all finished (usage text, --auto-exit).

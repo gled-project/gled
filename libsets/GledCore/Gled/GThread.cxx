@@ -103,7 +103,7 @@ GThread::GThread(const Text_t* name, GThread_foo foo, void* arg,
 
   mSigHandlerDefault(0), mSigHandlerVector(SigMAX),
   mTerminalContext(0), mTerminalSignal(0),
-  mTerminalPolicy(Self()->GetTerminalPolicy()),
+  mTerminalPolicy(Self() ? Self()->GetTerminalPolicy() : TP_ThreadExit),
 
   mOwner(Owner()), mMIR(0)
 {
@@ -111,7 +111,8 @@ GThread::GThread(const Text_t* name, GThread_foo foo, void* arg,
   // Thread is put into 'Incubating' state, registered into the thread list
   // and assigned an internal thread-index.
   // The owner of the thread is set be the same as the owner of the calling thread.
-  // Termination policy is also copied.
+  // Termination policy is also copied. From a thread Gled did not start, the
+  // owner is 0 and the policy TP_ThreadExit, as for the main thread.
 
   static const Exc_t _eh("GThread::GThread ");
 
@@ -419,16 +420,18 @@ GThread* GThread::Self()
 
 ZMirEmittingEntity* GThread::Owner()
 {
-  // Static - returns owner of current thread.
+  // Static - returns owner of current thread, 0 in a thread Gled did not start.
 
-  return Self()->mOwner;
+  GThread* self = Self();
+  return self ? self->mOwner : 0;
 }
 
 ZMIR* GThread::MIR()
 {
-  // Static - returns MIR processed in current thread.
+  // Static - returns MIR processed in current thread, 0 in a thread Gled did not start.
 
-  return Self()->mMIR;
+  GThread* self = Self();
+  return self ? self->mMIR : 0;
 }
 
 

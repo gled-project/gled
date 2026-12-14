@@ -6,6 +6,7 @@
 #include "gled-config-build.h"
 
 #include <Gled/GledNS.h>
+#include <Gled/Gled.h>
 #include <Ephra/Mountain.h>
 #include <Glasses/ZGod.h>
 #include <Glasses/ZKing.h>
@@ -66,6 +67,13 @@ namespace
   void sh_SaturnFdSucker(GSignal* sig)
   {
     ISmess(GForm("Saturn::sh_SaturnFdSucker invoked by signal %d.", sig->fSignal));
+  }
+
+  // Logs a step of the shutdown and records it for the shutdown deadline.
+  void shutdown_step(const char* step)
+  {
+    Gled::SetShutdownStep(step);
+    ISmess(step);
   }
 }
 
@@ -721,20 +729,20 @@ void Saturn::Shutdown()
     mShutdownThread = GThread::Self();
   }
 
-  ISmess(_eh + "commencing.");
+  shutdown_step("Saturn::Shutdown commencing.");
 
-  ISmess(_eh + "stopping ChaItOss (thread manager).");
+  shutdown_step("Saturn::Shutdown stopping ChaItOss (thread manager).");
   mChaItOss->Shutdown();
 
-  ISmess(_eh + "stopping detached threads.");
+  shutdown_step("Saturn::Shutdown stopping detached threads.");
   stop_detached_threads();
 
-  ISmess(_eh + "stopping MIR shooters.");
+  shutdown_step("Saturn::Shutdown stopping MIR shooters.");
   stop_shooters();
-  ISmess(_eh + "stopping server thread.");
+  shutdown_step("Saturn::Shutdown stopping server thread.");
   stop_server();
 
-  ISmess(_eh + "stopping services.");
+  shutdown_step("Saturn::Shutdown stopping services.");
   if (pZHistoManager)
   {
     pZHistoManager->Write();
@@ -742,7 +750,7 @@ void Saturn::Shutdown()
     delete pZHistoManager; pZHistoManager = 0;
   }
 
-  ISmess(_eh + "done.");
+  shutdown_step("Saturn::Shutdown done.");
 }
 
 /**************************************************************************/

@@ -36,9 +36,15 @@
 #include <Getline.h>
 #include <TEnv.h>
 
+#include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <csignal>
 #include <fstream>
+#include <thread>
 
 #include <cerrno>
+#include <unistd.h>
 
 // Needed for daemon socket hack ...
 #include <sys/socket.h>
@@ -70,11 +76,22 @@ namespace
   void   arm_auto_exit();
   void*  auto_exit_ttl_tl(void*);
   double parse_seconds(const TString& opt, const TString& arg);
+
+  // Once Gled::Exit has begun the shutdown, gled aborts if it has not ended within this time.
+  const int                sShutdownDeadlineSec = 30;
+  std::atomic<const char*> sShutdownStep{"none"};
+
+  void*  shutdown_deadline_tl(void*);
 }
 
 int Gled::GetExitStatus()
 {
   return sExitStatus;
+}
+
+void Gled::SetShutdownStep(const char* step)
+{
+  sShutdownStep = step;
 }
 
 //==============================================================================
@@ -1352,27 +1369,64 @@ void Gled::Run()
 
 void Gled::Exit(Int_t status)
 {
-  {
-    GMutexHolder lck(sCoreTaskMutex);
-    sExitStatus = sCoreTaskStatus != 0 ? sCoreTaskStatus : status;
-  }
   static GMutex exit_moo;
   {
     GMutexHolder lck(exit_moo);
     if (mExitThread)
       return;
+    {
+      GMutexHolder ct_lck(sCoreTaskMutex);
+      sExitStatus = sCoreTaskStatus != 0 ? sCoreTaskStatus : status;
+    }
+    SetShutdownStep("Gled::Exit starting the Gled Terminator.");
     mExitThread = new GThread("Gled Terminator", Exit_tl, 0, true);
+    // A fault in the shutdown ends the process, whatever the policy of the thread that began it.
+    mExitThread->SetTerminalPolicy(GThread::TP_SysExit);
   }
   mExitThread->Spawn();
+
+  GThread* deadline = new GThread("Gled-ShutdownDeadline", shutdown_deadline_tl, 0, true);
+  deadline->SetTerminalPolicy(GThread::TP_SysExit);
+  deadline->Spawn();
 }
 
 void* Gled::Exit_tl(void*)
 {
   theOne->ExitVirtual();
+  SetShutdownStep("GledNS::ShutdownLibSets.");
   GledNS::ShutdownLibSets();
   // Shutdown GledCore manually, when needed.
   return 0;
 }
+
+namespace
+{
+// Ends a shutdown that hangs or runs on, with a core.
+void* shutdown_deadline_tl(void*)
+{
+  std::this_thread::sleep_until(std::chrono::steady_clock::now() + std::chrono::seconds(sShutdownDeadlineSec));
+
+  // The log goes out first, unless a stuck thread holds stdout.
+  if (ftrylockfile(stdout) == 0)
+  {
+    fflush(stdout);
+    funlockfile(stdout);
+  }
+  char buf[512];
+  int  len = snprintf(buf, sizeof(buf), "Gled shutdown deadline: the shutdown did not end within %d s; "
+                      "it is at: %s Aborting.\n", sShutdownDeadlineSec, sShutdownStep.load());
+  [[maybe_unused]] ssize_t n_written = write(2, buf, std::min(len, (int) sizeof(buf) - 1));
+
+  // abort() leaves a core only with the default action; Gled's threads start with SIGABRT blocked.
+  signal(SIGABRT, SIG_DFL);
+  sigset_t set;
+  sigemptyset(&set);
+  sigaddset(&set, SIGABRT);
+  pthread_sigmask(SIG_UNBLOCK, &set, 0);
+  abort();
+  return 0;
+}
+} // end anonymous namespace
 
 void Gled::ExitVirtual()
 {

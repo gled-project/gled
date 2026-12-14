@@ -393,6 +393,7 @@ void GledGUI::ExitVirtual()
 
   Gled::ExitVirtual();
 
+  SetShutdownStep("GledGUI::ExitVirtual waking the GUI thread.");
   Fl::lock();
   Fl::awake();
   Fl::unlock();

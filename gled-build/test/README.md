@@ -922,6 +922,27 @@ cd $GLEDSYS/demos/GledCore
 timeout 60 saturn --noprompt --auto-exit $GLEDSYS/test/regress/dancers.C < /dev/null
 ```
 
+Once gled has begun to exit, the exit must end within 30 s. If it has not,
+gled prints the step the shutdown is in to stderr and aborts with a core.
+**`exit_paths.sh`** runs each case of `exit_paths.C` in its own `saturn
+--auto-exit` and checks how the exit ended:
+
+- `terminator_control`: an ordinary exit, status 0.
+- `terminator`: a SIGSEGV sent to the Gled Terminator, the thread that runs
+  the shutdown, ends the process with status 11.
+- `foreign_exit`: a `std::thread` finishes the core task, so the exit begins
+  in a thread Gled did not start; status 0.
+- `fault`: a dancer faults under its eventor's write lock, which stays held,
+  and the shutdown hangs in `Saturn::Shutdown stopping MIR shooters.`. Gled
+  aborts at the deadline with status 134, about 40 s after the start.
+
+The fault case leaves a core in `coredumpctl`, unless cores are off:
+
+```sh
+regress/exit_paths.sh <outdir> [<case> ...]
+(ulimit -c 0; regress/exit_paths.sh <outdir> fault)
+```
+
 ## demos/
 
 ```sh
