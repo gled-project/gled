@@ -1089,6 +1089,17 @@ void PupilXr::frame()
   read_input(t);
   act(dt);
 
+  // Both eyes take the head as the rig placed it this frame, and one time. A head not located keeps the last one.
+  if (M.fCur && M.fCur->Located())
+  {
+    ZTrans world_from_ref = M.fCortex.fRig.RefFromWorld();
+    world_from_ref.Invert();
+    const ZPoint   head = world_from_ref.Multiply(M.fCur->fData[Datum::S_Head].fPose[0].GetPos());
+    const Double_t h[3] = { head.x, head.y, head.z };
+    P.mDriver->SetFrameHead(h);
+  }
+  P.mDriver->SetFrameTime(GTime::Now().ToDouble());
+
   XrCompositionLayerProjectionView pv[2];
   XrCompositionLayerProjection     layer { XR_TYPE_COMPOSITION_LAYER_PROJECTION };
   const XrCompositionLayerBaseHeader *layers[1];
