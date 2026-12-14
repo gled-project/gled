@@ -10,6 +10,8 @@
 #include <Glasses/ZRlFont.h>
 #include <Rnr/GL/ZNode_GL_Rnr.h>
 
+class TEnum;
+
 namespace gled {
 
 class WGlValuator_GL_Rnr : public ZNode_GL_Rnr
@@ -28,8 +30,14 @@ protected:
   Int_t         mX, mY;
   Double_t      mButtFac;
 
+  // An enum member shows its constant's name, and a click steps to the next.
+  TDataMember  *mEnumFor = 0;
+  TEnum        *mEnum    = 0;
+
   Double_t get_value();
   Bool_t   send_value(Double_t step_base);
+  TEnum*   get_enum();
+  TString  enum_name(Long64_t value);
 
 public:
   WGlValuator_GL_Rnr(WGlValuator* idol) :

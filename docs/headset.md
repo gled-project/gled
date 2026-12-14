@@ -89,7 +89,7 @@ The readout above a holding hand shows x, y and z in the parent and the
 knobs: the value now on the left, the last 6 s, and the value an undo goes
 back to as a line and on the right. `PupilInfo::XrDialZone` and `XrDialRate`
 scale the adjusting dead zones and speed; `XrPick` turns picking off or adds
-the hover glow ("Pick mode" on the panel).
+the hover glow ("Pick" on the panel shows it).
 
 ## Controls
 
@@ -124,8 +124,10 @@ the pupil's spirit, with the laser as the mouse ray. The left one only grabs.
 
 **Grabbing.** `PupilInfo::XrPick` says whether the hands take nodes: `Off`
 (the grips always carry the scene, as in coaster), `Press` (the default) or
-`Hover`, which also shows what the lasers point at; "Pick mode" on the
-panel (`xr_tools.C`) cycles it. Each hand holds one node. A trigger grabs
+`Hover`, which also shows what the lasers point at. "Pick" on the panel
+(`xr_tools.C`) shows the mode, eg "Pick: Press", and a press of it steps to
+the next one; it is a `WGlValuator` on `XrPick`, which shows an enum
+member by its constant's name and steps it on a press. Each hand holds one node. A trigger grabs
 the node its laser points at; for the right one, when nothing takes the
 press. Without a
 spirit, a grip that closes with a node within 5 cm of the hand takes that

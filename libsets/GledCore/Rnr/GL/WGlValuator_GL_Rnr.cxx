@@ -13,6 +13,8 @@
 
 #include <TDataMember.h>
 #include <TDataType.h>
+#include <TEnum.h>
+#include <TEnumConstant.h>
 
 #include <GL/glew.h>
 
@@ -37,7 +39,33 @@ Double_t WGlValuator_GL_Rnr::get_value()
   // A reference member, eg Dynamico::mV, stores a pointer at its offset.
   if (V.mDataMember->Property() & kIsReference)
     addr = *(char**)addr;
+  if (get_enum()) return *(Int_t*)addr;
   return GledNS::peek_value(addr, V.mDataMember->GetDataType()->GetType());
+}
+
+TEnum* WGlValuator_GL_Rnr::get_enum()
+{
+  TDataMember *dm = mWGlValuator->mDataMember;
+  if (dm != mEnumFor)
+  {
+    mEnumFor = dm;
+    mEnum    = dm && dm->IsEnum() ? TEnum::GetEnum(dm->GetTypeName()) : 0;
+  }
+  return mEnum;
+}
+
+TString WGlValuator_GL_Rnr::enum_name(Long64_t value)
+{
+  // The constant's name after its prefix: XP_Press is Press.
+  TIter next(mEnum->GetConstants());
+  while (TEnumConstant *c = (TEnumConstant*) next())
+  {
+    if (c->GetValue() != value) continue;
+    TString n = c->GetName();
+    const Ssiz_t u = n.Index('_');
+    return u >= 0 ? n(u + 1, n.Length()) : n;
+  }
+  return GForm("%lld", value);
 }
 
 Bool_t WGlValuator_GL_Rnr::send_value(Double_t step_base)
@@ -53,6 +81,28 @@ Bool_t WGlValuator_GL_Rnr::send_value(Double_t step_base)
 
   ZMIR mir(lens);
   V.mDataMemberInfo->fSetMethod->ImprintMir(mir);
+  if (get_enum())
+  {
+    // The next constant up or down, around the ends.
+    const Long64_t now = (Long64_t) get_value();
+    Long64_t lo = 0, hi = 0, up = 0, down = 0;
+    bool first = true, has_up = false, has_down = false;
+    TIter next(mEnum->GetConstants());
+    while (TEnumConstant *c = (TEnumConstant*) next())
+    {
+      const Long64_t v = c->GetValue();
+      if (first) { lo = hi = v; first = false; }
+      if (v < lo) lo = v;
+      if (v > hi) hi = v;
+      if (v > now && ( ! has_up   || v < up))   { up = v;   has_up   = true; }
+      if (v < now && ( ! has_down || v > down)) { down = v; has_down = true; }
+    }
+    if (first) return false;
+    const Long64_t val = step_base > 0 ? (has_up ? up : lo) : (has_down ? down : hi);
+    mir << (Int_t) val;
+    fImg->fEye->Send(mir);
+    return true;
+  }
   Double_t      val  = step_base*V.mStepA;
   if (V.mStepB) val /= V.mStepB;
   val += get_value();
@@ -78,7 +128,17 @@ void WGlValuator_GL_Rnr::Draw(RnrDriver* rd)
 
   TString label("<no-set>");
   if (V.DataOK())
-    label = GForm(V.GetFormat(), get_value());
+  {
+    if (get_enum())
+    {
+      const TString n = enum_name((Long64_t) get_value());
+      label = V.mFormat.Contains("%s") ? TString(GForm(V.GetFormat(), n.Data())) : n;
+    }
+    else
+    {
+      label = GForm(V.GetFormat(), get_value());
+    }
+  }
   FSR.FullRender(txf, label, V.mDx, V.mDy, bBelowMouse);
 }
 
@@ -96,6 +156,17 @@ int WGlValuator_GL_Rnr::Handle(RnrDriver* rd, Fl_Event& ev)
     bBelowMouse = true;
     Redraw(rd);
     return 1;
+  }
+
+  // An enum steps on a press, as a button sends, the right button back; it
+  // stays put while the pointer or the laser drags.
+  if (mWGlValuator->DataOK() && get_enum()) {
+    if (ev.fEvent == FL_PUSH) {
+      send_value(ev.fButton == FL_RIGHT_MOUSE ? -1 : 1);
+      return 1;
+    }
+    if (ev.fEvent == FL_DRAG || ev.fEvent == FL_RELEASE)
+      return 1;
   }
 
   if (ev.fEvent == FL_PUSH) {

@@ -3,7 +3,8 @@
 
 // Buttons for a headset, on the pupil's overlay, which the panel above the
 // left hand shows: ride a node or leave it, start and stop an eventor, the
-// tilt, recenter, what the lasers and grips pick (PupilInfo::XrPick). Y starts and stops the eventor, the left stick's click
+// tilt, recenter, and what the lasers and grips pick (PupilInfo::XrPick),
+// shown on its widget. Y starts and stops the eventor, the left stick's click
 // rides, the right stick's click toggles the tilt. See docs/headset.md.
 //
 // Call after eye(); rider and etor may be 0.
@@ -69,7 +70,16 @@ gled::Scene* xr_tools(gled::ZNode* rider=0, gled::Eventor* etor=0,
   }
   WGlButton *tilt = button("[RS] Ride/Level", pupil, "ToggleXrTilt", 0, 0);
   button("Recenter", pupil, "XrRecenter", 0, 0);
-  button("Pick mode", pupil, "CycleXrPick", 0, 0);
+
+  // What the lasers and grips pick, shown; a press steps it.
+  WGlValuator* pick = new WGlValuator("Pick");
+  pick->SetPos(0.2, 9.2 - 0.8*row++, 0);
+  pick->SetDx(2.6);
+  pick->SetCbackAlpha(pupil);
+  pick->SetCbackMemberName("XrPick");
+  pick->SetFormat("Pick: %s");
+  g_queen->CheckIn(pick);
+  ovl->Add(pick);
 
   pupil->SetOverlay(ovl);
   pupil->SetXrBindY(start_stop);
