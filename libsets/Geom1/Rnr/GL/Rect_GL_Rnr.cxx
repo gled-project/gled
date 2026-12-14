@@ -16,6 +16,8 @@ void Rect_GL_Rnr::Draw(RnrDriver* rd)
   // Strips
   rd->GL()->LineWidth(mRect->mWidth);
   rd->GL()->Color(mRect->mColor);
+  // Lit lines take the plane's normal, not whatever the draw before left current.
+  glNormal3f(0, 0, 1);
   glBegin(GL_LINES);
   const Float_t mX = 0.5*mRect->mULen, mY = 0.5*mRect->mVLen;
   if(mRect->mUStrips) {
