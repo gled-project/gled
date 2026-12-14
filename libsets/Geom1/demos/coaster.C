@@ -1,7 +1,7 @@
 // A roller coaster to ride in a headset: a closed track with a chain lift, a
 // drop, a vertical loop, a banked turn and a helix, in a tropical saddle
 // between hills, with crater lakes, a sea at the valley ends, shadows, a sun
-// and three kinds of clouds.
+// and three kinds of clouds, under a ZBigSky.
 //
 // The track's centre line is a centripetal Catmull-Rom spline through key
 // points, resampled into WSPoints about 2 m apart. Each segment takes the
@@ -310,14 +310,13 @@ namespace
     Double_t                lap;       // seconds
     ZGlLightModel*          sky_mod;   // unlit, both faces filled
     ZNode*                  mods;      // mods used through links, not drawn in place
+    ZBigSky*                sky;       // the pupil's
     ZNode                  *car, *seat;
   };
 
   // The sun as a lamp, low in the south-west for long shadows, far enough
-  // to light like a directional one; and the sky, a sphere with a gradient
-  // seen from inside, within the headset's far plane of 1000 m. The sky is
-  // drawn first in the blended pass, behind everything blended, with depth
-  // writes.
+  // to light like a directional one; and the sky, which the pupil draws
+  // behind everything, a gradient by elevation with a step at the horizon.
   void coaster_sky(Coaster& C)
   {
     const Double_t m = C.m;
@@ -332,30 +331,19 @@ namespace
     sun->SetLampScale(0);
     C.scene->GetGlobLamps()->Add(sun);
 
-    CREATE_ADD_GLASS(sky_img, ZImage, C.scene, "SkyGradient", 0);
-    sky_img->SetFile("sky_gradient.png");
-    sky_img->Load();
-    sky_img->SetEnvMode(GL_REPLACE);
-    sky_img->SetMagFilter(GL_LINEAR);
-    sky_img->SetMinFilter(GL_LINEAR);
-
-    CREATE_ADD_GLASS(sky_mod, ZGlLightModel, C.scene, "SkyLightModel", 0);
+    // For the sun's disc, its halos and the cirri, through their mod lists.
+    CREATE_ADD_GLASS(sky_mod, ZGlLightModel, mods, "SkyLightModel", 0);
     sky_mod->SetLightModelOp(ZRnrModBase::O_Off);
     sky_mod->SetFaceCullOp(ZRnrModBase::O_Off);
     sky_mod->SetShadeModelOp(ZRnrModBase::O_On);  // the pupil draws back faces as lines
     C.sky_mod = sky_mod;
-    CREATE_ADD_GLASS(sky, SMorph, C.scene, "Sky", 0);
-    sky->SetPos(coaster_centre.x*m, coaster_centre.y*m, 0);
-    sky->RotateLF(1, 3, TMath::PiOver2());
-    sky->SetScale(600*m);
-    sky->SetTLevel(24); sky->SetPLevel(48);
-    sky->SetTexture(sky_img);
-    CREATE_ADD_GLASS(sky_blend, ZGlBlending, mods, "SkyDomeBlend", 0);
-    sky_blend->SetBlendOp(ZRnrModBase::O_On);
-    sky_blend->SetRnrAlgo(ZGlBlending::RA_Ordered);
-    sky_blend->SetDepthMaskOp(ZRnrModBase::O_On);
-    sky->MakeRnrModList(sky_mod);
-    sky->MakeRnrModList(sky_blend);
+
+    CREATE_ADD_GLASS(sky, ZBigSky, mods, "BigSky", "With tribute to John O'Callaghan and Audrey Gallagher");
+    sky->SetZenith (42 / 255.0,  92 / 255.0, 196 / 255.0);
+    sky->SetHorizon(216 / 255.0, 231 / 255.0, 248 / 255.0);
+    sky->SetGround (138 / 255.0, 148 / 255.0, 104 / 255.0);
+    sky->SetNadir  (74 / 255.0,  85 / 255.0,  50 / 255.0);
+    C.sky = sky;
   }
 
   // The centre line the cart rides, hidden, with its points banked; the
@@ -622,7 +610,7 @@ namespace
 
   // The sun's disc where the light comes from, with a glow, and the clouds.
   // The disc and the glow stand for the far sun, so they are drawn in order
-  // after the sky; the clouds follow, back to front. The cumuli are drawn with
+  // over the sky; the clouds follow, back to front. The cumuli are drawn with
   // depth writes, the thin clouds and the sun without.
   void coaster_sun_and_clouds(Coaster& C)
   {
@@ -744,6 +732,7 @@ void coaster(Double_t mpu=0.2, Bool_t flight=false)
     g_pupil->SetNearClip(0.1 * C.m);
     g_pupil->SetFarClip(1500 * C.m);
     g_pupil->SetClearColor(0.6, 0.72, 0.9);
+    g_pupil->SetBigSky(C.sky);
     xr_tools(C.seat, etor);
     // The camera sits on the seat once the pupil exists.
     TTimer::SingleShot(3000, "gled::PupilInfo", g_pupil, "EmitCameraHomeRay()");
