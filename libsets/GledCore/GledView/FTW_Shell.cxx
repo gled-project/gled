@@ -74,9 +74,14 @@ FTW_Shell* FTW_Shell::Create_FTW_Shell(TSocket* sock,
 
     shell->_bootstrap();
 
-    shell->show();
+    shell->bStartIconized = ggui->GetPupilOnly();
+    if (shell->bStartIconized)
+      shell->iconize();
+    else
+      shell->show();
 
     shell->_bootstrap_subshells();
+    shell->bStartIconized = false;
   }
 
   shell->InstallFdHandler();
@@ -200,6 +205,7 @@ FTW_Shell::FTW_Shell(TSocket* sock, EyeInfo* ei, const Fl_SWM_Manager* swm_copy)
   Fl_SWM_Manager(swm_copy), Fl_SWM_Client()
 {
   mSubShellCount = 0;
+  bStartIconized = false;
 }
 
 FTW_Shell::~FTW_Shell()
@@ -577,7 +583,7 @@ void FTW_Shell::set_canvased_subshell(OptoStructs::ZGlassImg* img)
     new_sshell->dock(wCanvas);
   }
 
-  show();
+  if ( ! bStartIconized) show();
 
   mCurSubShell = new_sshell;
 }

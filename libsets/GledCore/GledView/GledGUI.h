@@ -37,6 +37,7 @@ protected:
   Fl_OutputPack*  wOutPack;
 
   Bool_t          bGuiUp;
+  Bool_t          bPupilOnly; // --pupil-only: the message and shell windows start iconized.
 
   Fl_Button          *wSwmResizer;
   Fl_Value_Input *wDebugLevel;  // X{g}
@@ -96,6 +97,8 @@ public:
   virtual void LockFltk();
   virtual void UnlockFltk();
   virtual void SetInputMethod(Bool_t on);
+
+  Bool_t GetPupilOnly() const { return bPupilOnly; }
 
   static GledGUI* theOne;
 

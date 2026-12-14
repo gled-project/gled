@@ -199,6 +199,7 @@ GledGUI::GledGUI() :
   theOne = this;
 
   bGuiUp = false;
+  bPupilOnly = false;
 
   // Fix defaults set by Gled constructor.
   mLogFileName = "<null>";
@@ -231,6 +232,8 @@ void GledGUI::ParseArguments(Bool_t allow_daemon)
         "                      default: 12:6:0 (dw~0 means measure font)\n"
         "  --font  font-id     use fltk's font-id as default font\n"
         "  --iconize           iconize main window on start-up\n"
+        "  --pupil-only        iconize the message and shell windows on start-up,\n"
+        "                      so that only pupils show\n"
         "  --nomsgwin | --nomw start gled without the message window (consider '-log +')\n"
         "  --stereo            use stereo GL visuals by default\n";
       return;
@@ -250,6 +253,11 @@ void GledGUI::ParseArguments(Bool_t allow_daemon)
     else if (*i == "--iconize")
     {
       start_iconized = true;
+      mArgs.erase(start, ++i);
+    }
+    else if (*i == "--pupil-only")
+    {
+      bPupilOnly = start_iconized = true;
       mArgs.erase(start, ++i);
     }
     else if (*i == "--nomw" || *i == "--nomsgwin")
