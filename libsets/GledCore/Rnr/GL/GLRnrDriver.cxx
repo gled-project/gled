@@ -9,6 +9,7 @@
 #include "GLRnrDriver.h"
 #include "GLShaderNS.h"
 #include <RnrBase/Fl_Event_Enums.h>
+#include <RnrBase/PovWriter.h>
 #include <RnrBase/RnrRules.h>
 #include <Glasses/ZGlBlending.h>
 #include <Glasses/ZGlColorFader.h>
@@ -20,6 +21,7 @@
 #include <algorithm>
 #include <atomic>
 #include <bit>
+#include <cmath>
 #include <cstdlib>
 #include <cstring>
 #include <mutex>
@@ -51,6 +53,9 @@ namespace
 
   // Per Eye; kept when its last driver goes without a context, for the next pupil.
   std::map<Eye*, GLRexStore>& rex_stores() { static std::map<Eye*, GLRexStore> s; return s; }
+
+  // Taken by the first GL driver that begins a render that is not a pick.
+  std::atomic<RnrRexReceiver*> s_next_receiver { 0 };
 
   const char* const s_rex_refusal_names[] = { "picking", "display-list", "no-shader", "no-fold", "frozen-colour",
                                                "polygon-mode", "clip-plane", "texture", "program", "fog" };
@@ -238,6 +243,8 @@ void GLRnrDriver::BeginRender()
   const Int_t asked = mRexAsked.exchange(-1);
   if (asked >= 0) bRexOn = asked;
   bRexHeld = false;
+  if (s_next_receiver.load(std::memory_order_relaxed) && ! bInPicking) begin_receiver();
+  bFabricate = bRexOn || mRexReceiver;
 
   if (bLabelUsed)
   {
@@ -281,6 +288,12 @@ void GLRnrDriver::BeginRender()
 void GLRnrDriver::EndRender()
 {
   ReleaseRex();
+  if (mRexReceiver)
+  {
+    mRexReceiver->EndRender();
+    mRexReceiver = 0;
+    bFabricate   = bRexOn;
+  }
   mRexDrawn.store(mRexCounts[RC_Drawn], std::memory_order_relaxed);
   if (bFoldCheck)
   {
@@ -1180,6 +1193,8 @@ GLRnrDriver::RexLabel& GLRnrDriver::rex_label(Int_t label)
   ZGlass* const *bl  = st.Lenses(ZGlBlending::GlassInfo());
   ZGlass* const *lm  = st.Lenses(ZGlLightModel::GlassInfo());
   ZGlass* const *mat = st.Lenses(ZGlMaterial::GlassInfo());
+  st.fTracked[0] = st.fTracked[1] = 0;
+  if (mat) TrackedColours(mat, st.fTracked);
   L.fRefusal = -1;
   if ( ! bl || ! lm || ! mat)
   {
@@ -1261,8 +1276,60 @@ void GLRnrDriver::release_rex()
   ++mRexCounts[RC_LetGo];
 }
 
+void GLRnrDriver::place_rex(ResExtensa& rex, Int_t label)
+{
+  rex.fLabel  = label;
+  rex.fGlobal = ToGCS() * rex.fLocal;
+  const ZColor &fac = ColorFader().RefColorFac();
+  rex.fColor.rgba(rex.fColor.r() * fac.r(), rex.fColor.g() * fac.g(), rex.fColor.b() * fac.b(),
+                  rex.fColor.a() * fac.a());
+}
+
+void GLRnrDriver::begin_receiver()
+{
+  mRexReceiver = s_next_receiver.exchange(0);
+  if ( ! mRexReceiver) return;
+  // The frustum's axis is taken as the view's: the offset frustum of a tile or of a stereo eye is not kept.
+  const ZTrans &P = mProjAtBegin;
+  RnrView v;
+  v.fView   = mViewAtBegin;
+  v.fAspect = P.CM(1,1) / P.CM(0,0);
+  if (P.CM(3,2) != 0)
+  {
+    v.fZFov  = 2 * TMath::RadToDeg() * std::atan(1 / P.CM(1,1));
+    v.fZSize = 0;
+    v.fNear  = P.CM(2,3) / (P.CM(2,2) - 1);
+    v.fFar   = P.CM(2,3) / (P.CM(2,2) + 1);
+  }
+  else
+  {
+    v.fZFov  = 0;
+    v.fZSize = 2 / P.CM(1,1);
+    v.fNear  = (P.CM(2,3) + 1) / P.CM(2,2);
+    v.fFar   = (P.CM(2,3) - 1) / P.CM(2,2);
+  }
+  v.fWidth  = mWidth;
+  v.fHeight = mHeight;
+  GLfloat c[4];
+  glGetFloatv(GL_COLOR_CLEAR_VALUE, c);
+  v.fBackground.rgba(c[0], c[1], c[2], c[3]);
+  mRexReceiver->BeginRender(v);
+}
+
+void GLRnrDriver::receive_rex(const ResExtensa& rex)
+{
+  if (bInDLRebuild) return;
+  const Int_t label = StateLabel();
+  if (label < 0) return;
+  // A copy, so that the draw places the ResExtensa as before and costs no more without a receiver.
+  ResExtensa r(rex);
+  place_rex(r, label);
+  mRexReceiver->ReceiveRex(r, rex_label(label).fState);
+}
+
 bool GLRnrDriver::DrawResExtensa(ResExtensa& rex)
 {
+  if (mRexReceiver) receive_rex(rex);
   if ( ! bRexOn) return false;
   if (bInPicking)   return refuse_rex(RR_Picking);
   if (bInDLRebuild) return refuse_rex(RR_DisplayList);
@@ -1295,11 +1362,7 @@ bool GLRnrDriver::DrawResExtensa(ResExtensa& rex)
     hold_rex();
   }
 
-  rex.fLabel  = label;
-  rex.fGlobal = ToGCS() * rex.fLocal;
-  const ZColor &fac = ColorFader().RefColorFac();
-  rex.fColor.rgba(rex.fColor.r() * fac.r(), rex.fColor.g() * fac.g(), rex.fColor.b() * fac.b(),
-                   rex.fColor.a() * fac.a());
+  place_rex(rex, label);
 
   if (prog != mHeldProgram)
   {
@@ -1432,6 +1495,26 @@ void GLRnrDriver::FreeRexGL()
     rex_stores().erase(mEye);
   }
   mRexStore = 0;
+}
+
+void GLRnrDriver::ReceiveNextRender(RnrRexReceiver* r)
+{
+  s_next_receiver.store(r);
+}
+
+ULong64_t gled::SetRnrPov(const char* file)
+{
+  // One writer for the life of the process, which keeps its mesh hashes from frame to frame.
+  static std::mutex  s_mutex;
+  static PovWriter  *s_writer = 0;
+  std::lock_guard<std::mutex> lock(s_mutex);
+  if ( ! s_writer) s_writer = new PovWriter;
+  if (file)
+  {
+    s_writer->SetFile(file);
+    GLRnrDriver::ReceiveNextRender(s_writer);
+  }
+  return s_writer->FramesWritten();
 }
 
 ULong64_t gled::SetRnrRex(Bool_t on)

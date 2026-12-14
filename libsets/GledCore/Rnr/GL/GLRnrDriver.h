@@ -221,6 +221,12 @@ protected:
 
   RexLabel&   rex_label(Int_t label);
   bool         refuse_rex(Int_t reason);
+  // The driver's values of a ResExtensa: its label, its global transform, the colour times the fader.
+  void         place_rex(ResExtensa& rex, Int_t label);
+  // Takes the receiver asked for and gives it the camera; the ResExtensas follow, but not in a display-list
+  // compile, whose content later renders replay without the walk.
+  void         begin_receiver();
+  void         receive_rex(const ResExtensa& rex);
   void         hold_rex();
   virtual void release_rex();
   virtual void check_let_go(A_Rnr* rnr);
@@ -350,6 +356,8 @@ public:
   // calls the renderer's Draw.
   virtual bool DrawResExtensa(ResExtensa& rex);
   void         SetRexOn(bool on) { mRexAsked = on; }
+  // The receiver of the next render of a GL driver that is not a pick; it is not owned. From any thread.
+  static void  ReceiveNextRender(RnrRexReceiver* r);
   ULong64_t    RexDrawn() const  { return mRexDrawn.load(std::memory_order_relaxed); }
   // The state of a label of this render that a ResExtensa had; 0 for none.
   const RnrLabelState* LabelState(Int_t label);
@@ -368,6 +376,9 @@ public:
 // For a test macro, which cannot see this header: switches the ResExtensa draws of every GL driver from
 // its next render, and returns how many they had drawn by their last render.
 ULong64_t SetRnrRex(Bool_t on);
+// For a test macro: the next render of a GL driver that is not a pick writes this POV-Ray file, its meshes
+// into meshes/ beside it (PovWriter). Returns the files written by then; a null file only asks.
+ULong64_t SetRnrPov(const char* file);
 
 // A static object of this in a mod renderer's source registers its class at library load, before the rules,
 // apart from the glue. The class must also be in backend.uses: without both, PostDraw restores nothing.

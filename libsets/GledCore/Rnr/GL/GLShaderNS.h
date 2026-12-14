@@ -47,6 +47,8 @@ namespace GLShaderNS
 
   // A colour of mat that colour material froze: it has no value in the resolved lens, only in GL.
   bool HasFrozenColour(ZGlass* const* mat);
+  // Per face, the colours of mat that colour material tracks, as RnrLabelState::fTracked has them.
+  void TrackedColours(ZGlass* const* mat, UChar_t* tracked);
   // The enabled lights as GL holds them, in eye coordinates; with view, the eye's matrix, also global.
   void ReadLamps(std::vector<RnrLamp>& lamps, const ZTrans* view);
 

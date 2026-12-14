@@ -28,6 +28,7 @@ namespace gled {
 class GLRnrDriver;
 class ZGlBlending;
 struct ResExtensa;
+class RnrRexReceiver;
 
 class RnrDriver : public OptoStructs::ImageConsumer
 {
@@ -158,9 +159,11 @@ protected:
   // ResExtensa: a backend may keep its bindings from one ResExtensa to the next. It lets go before every Draw
   // and every other op not RexSafe (OpGuard), and when a walk ends, by an exception too (RexGuard in Render).
 
-  bool          bRexOn;   // Set by the backend; GLED_RNR_REX=1 for GL.
-  bool          bRexHeld; // The backend has bindings to let go of.
-  Int_t         mUnsafeOps; // Ops running that the backend let go for.
+  bool            bRexOn;       // Set by the backend; GLED_RNR_REX=1 for GL.
+  bool            bFabricate;   // bRexOn, or a receiver set: the walk asks the renderers to Fabricate.
+  RnrRexReceiver *mRexReceiver; // Set by the backend for a render; gets its ResExtensas.
+  bool            bRexHeld;     // The backend has bindings to let go of.
+  Int_t           mUnsafeOps;   // Ops running that the backend let go for.
 
   virtual void  release_rex() {}
   // Check mode: before a Draw, that the backend let go.

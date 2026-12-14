@@ -307,6 +307,14 @@ bool GLShaderNS::HasFrozenColour(ZGlass* const* mat)
   return false;
 }
 
+void GLShaderNS::TrackedColours(ZGlass* const* mat, UChar_t* tracked)
+{
+  const ZGlMaterial &front = *static_cast<ZGlMaterial*>(mat[0]);
+  const bool         cm    = front.GetModeOp() == ZRnrModBase::O_On;
+  for (int k = 0; k < 2; ++k)
+    tracked[k] = cm && (cm_faces(front.GetModeFace()) & (1 << k)) ? cm_params(front.GetModeColor()) : 0;
+}
+
 void GLShaderNS::LightsBlock(const std::vector<RnrLamp>& lamps, BlockLights& b)
 {
   const int n = std::min<int>(lamps.size(), 8);

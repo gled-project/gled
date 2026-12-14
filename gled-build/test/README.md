@@ -391,6 +391,33 @@ GLED_RNR_CHECK=1 gled --noprompt --auto-exit $GLEDSYS/test/regress/rnr_rex.C
 `shader_rnr_speed.C` times the ResExtensa draws as its seventh way, after
 the six of the glass; leave `GLED_RNR_REX` unset for it.
 
+A second backend can be fed beside the GL driver: a receiver
+(`RnrRexReceiver`, `RnrBase/ResExtensa.h`) set for a render gets every
+ResExtensa that a `Fabricate` hands over, with the state of its label, and
+the render's camera and background, also those the GL driver refuses; not
+in picking and not in a display-list compile. `PovWriter` (`RnrBase`)
+writes them as a POV-Ray 3.7 scene; each mesh goes once to `meshes/`
+beside it, in a file named by the MD5 of its entries. `SetRnrPov(file)`,
+declared in a macro as `SetRnrRex` is, makes the next render of a GL
+driver that is not a pick write the file, and returns the number written.
+**`rnr_pov.C`** draws spheres under several materials, an unlit and a flat
+light model, blending, a scaled and a rotated parent, a colour fader and
+three lamps, two of them in a scope. In one tick it asks for the file and
+dumps the GL picture, then runs `povray` on the file and compares: the
+pixels that are not background must agree in all but 0.02% of the
+picture, and each sphere's mean colour may differ by 24 levels. The
+pupil's back faces are filled for it, as POV-Ray draws no lines. A second
+frame, with one sphere moved, must write no mesh file. A second argument
+of 1 or 2 breaks the written files (the camera mirrored, an object
+scaled), and the test must fail. It must print `rnr_pov: all passed`;
+under `--auto-exit` it ends with status 1 on a failure and 77 when
+`povray` is not in `PATH`. With a directory it keeps its files:
+
+```sh
+cd $GLEDSYS/demos/GledCore
+gled --noprompt --auto-exit "$GLEDSYS/test/regress/rnr_pov.C(\"/tmp/pov\")"
+```
+
 **`xr_rig.C`** checks `XrRig`, the placement of a scene in a headset's space,
 without a headset: recentering puts the ridden frame at the head, facing the
 gaze; the head keeps its place in a ridden frame that turns and moves; one

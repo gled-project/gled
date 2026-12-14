@@ -6,8 +6,8 @@
 // RnrDriver
 //
 // Generic RnrDriver implementation.
-// Currently still GL-only, as infrastructure for POV-Ray rendering is not
-// yet prepared.
+// GL was its only backend from 1999 to 2026. PovWriter now writes a render
+// as a POV-Ray scene, from the ResExtensas that a GL driver hands it.
 
 #include "RnrDriver.h"
 #include "RnrRules.h"
@@ -48,7 +48,8 @@ RnrDriver::RnrDriver(Eye* e, const TString& r) : mEye(e), mRnrName(r)
   bCheckPrograms = getenv("GLED_RNR_CHECK") != 0;
   bMeasureDraws  = false;
   mOpRnr         = 0;
-  bRexOn       = bRexHeld = false;
+  bRexOn         = bFabricate = bRexHeld = false;
+  mRexReceiver   = 0;
   mUnsafeOps     = 0;
   if (bCheckPrograms)
   {
@@ -394,7 +395,7 @@ void RnrDriver::Render(A_Rnr* rnr)
 void RnrDriver::draw_op(A_Rnr* rnr)
 {
   // A renderer that fabricates its ResExtensa draws nothing itself; Draw is how it drew before.
-  if (bRexOn && rnr->Fabricate(this)) return;
+  if (bFabricate && rnr->Fabricate(this)) return;
   OpGuard _op_rex(this, true);
   if (bCheckPrograms) check_let_go(rnr);
   rnr->Draw(this);

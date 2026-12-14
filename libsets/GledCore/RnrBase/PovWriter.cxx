@@ -1,0 +1,551 @@
+// Copyright (C) Matevz Tadel.
+// This file is part of Gled.
+// SPDX-License-Identifier: LGPL-3.0-or-later
+
+#include "PovWriter.h"
+#include "A_Rnr.h"
+#include <Glasses/ZGlass.h>
+#include <Glasses/ZGlBlending.h>
+#include <Glasses/ZGlLightModel.h>
+#include <Glasses/ZGlMaterial.h>
+
+#include <TMD5.h>
+#include <TMath.h>
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <filesystem>
+#include <unistd.h>
+
+using namespace gled;
+
+namespace fs = std::filesystem;
+
+namespace
+{
+  typedef REveRenderData RD;
+
+  // The glasses hold these as GL's numbers.
+  const Int_t s_gl_front = 0x0404, s_gl_back = 0x0405, s_gl_front_and_back = 0x0408;
+  const Int_t s_gl_cw = 0x0900, s_gl_fill = 0x1B02, s_gl_flat = 0x1D00;
+  const Int_t s_gl_src_alpha = 0x0302, s_gl_one_minus_src_alpha = 0x0303, s_gl_func_add = 0x8006;
+  const Int_t s_gl_less = 0x0201, s_gl_lequal = 0x0203;
+
+  const char* const s_invisible = "texture { pigment { rgbt 1 } finish { ambient 0 diffuse 0 specular 0 emission 0 } }";
+
+  Double_t clamp01(Double_t x) { return x < 0 ? 0 : x > 1 ? 1 : x; }
+
+  TString vec(const Double_t* v) { return TString::Format("<%.9g, %.9g, %.9g>", v[0], v[1], v[2]); }
+  TString col(const Double_t* c) { return TString::Format("<%.6g, %.6g, %.6g>", c[0], c[1], c[2]); }
+  TString col(const Float_t* c)  { return TString::Format("<%.6g, %.6g, %.6g>", c[0], c[1], c[2]); }
+  TString col(const ZColor& c)   { return col(c()); }
+
+  void normalize(Double_t* v)
+  {
+    const Double_t l = std::sqrt(v[0]*v[0] + v[1]*v[1] + v[2]*v[2]);
+    if (l > 0) for (int i = 0; i < 3; ++i) v[i] /= l;
+  }
+
+  // GL's attenuation and spot factor of a lamp at a point.
+  Double_t gl_att(const RnrLamp& l, const Double_t* p)
+  {
+    Double_t att = 1, vp[3];
+    if (l.fPos[3] != 0)
+    {
+      Double_t dist = 0;
+      for (int i = 0; i < 3; ++i) { vp[i] = l.fPos[i] / l.fPos[3] - p[i]; dist += vp[i] * vp[i]; }
+      dist = std::sqrt(dist);
+      normalize(vp);
+      att = 1 / (l.fAtten[0] + l.fAtten[1] * dist + l.fAtten[2] * dist * dist);
+    }
+    else
+    {
+      for (int i = 0; i < 3; ++i) vp[i] = l.fPos[i];
+      normalize(vp);
+    }
+    if (l.fSpotCutOff != 180)
+    {
+      Double_t d[3] = { l.fSpotDir[0], l.fSpotDir[1], l.fSpotDir[2] };
+      normalize(d);
+      const Double_t sd = -(vp[0]*d[0] + vp[1]*d[1] + vp[2]*d[2]);
+      att *= sd > std::cos(l.fSpotCutOff * TMath::DegToRad()) ? std::pow(sd, (Double_t) l.fSpotExp) : 0;
+    }
+    return att;
+  }
+
+  Double_t mean3(const Float_t* c) { return (c[0] + c[1] + c[2]) / 3; }
+}
+
+//==============================================================================
+
+void PovWriter::SetFile(const TString& file)
+{
+  std::lock_guard<std::mutex> lock(mFileMutex);
+  mNextFile = file;
+}
+
+void PovWriter::BeginRender(const RnrView& view)
+{
+  {
+    std::lock_guard<std::mutex> lock(mFileMutex);
+    mFile = mNextFile;
+  }
+  mDir = fs::path(mFile.Data()).parent_path().string();
+  if (mDir.IsNull()) mDir = ".";
+  mView = view;
+  mLabels.clear();
+  mObjects.clear();
+  mIncludes.clear();
+  mChecked.clear();
+  mSkipped.clear();
+  bInRender = ! mFile.IsNull();
+}
+
+void PovWriter::ReceiveRex(const ResExtensa& rex, const RnrLabelState& st)
+{
+  if ( ! bInRender) return;
+  ZGlass *lens = rex.fRnr ? rex.fRnr->fImg->fLens : 0;
+  TString who  = lens ? TString::Format("%s %s", lens->VGlassInfo()->fName.Data(), lens->Identify().Data())
+                      : TString("an unknown lens");
+  const MeshFile *m = rex.fKind == ResExtensa::K_LitTriangles && rex.fMesh ? &mesh_file(rex) : 0;
+  if ( ! m || m->fHash.IsNull())
+  {
+    mSkipped.push_back(who + (m ? ": " + m->fComment : TString(": not lit triangles")));
+    return;
+  }
+  Label &L = label(rex, st);
+  Object o;
+  o.fMesh   = include_mesh(*m, *rex.fMesh, L.bFlat);
+  o.fGlobal = rex.fGlobal;
+  o.fColor  = rex.fColor;
+  o.fWho    = who;
+  L.fObjects.push_back(mObjects.size());
+  mObjects.push_back(o);
+}
+
+void PovWriter::EndRender()
+{
+  if ( ! bInRender) return;
+  bInRender = false;
+  if (write_scene(mFile)) ++mFramesWritten;
+  mLabels.clear();
+  mObjects.clear();
+}
+
+//==============================================================================
+// The state of a label, in POV-Ray's terms
+//==============================================================================
+
+PovWriter::Label& PovWriter::label(const ResExtensa& rex, const RnrLabelState& st)
+{
+  auto li = mLabels.find(rex.fLabel);
+  if (li != mLabels.end()) return li->second;
+  Label &L = mLabels[rex.fLabel];
+
+  ZGlass* const *lm  = st.Lenses(ZGlLightModel::GlassInfo());
+  ZGlass* const *mat = st.Lenses(ZGlMaterial::GlassInfo());
+  ZGlass* const *bl  = st.Lenses(ZGlBlending::GlassInfo());
+  L.bLit = L.bTwoSide = L.bFlat = L.bBlend = L.bCW = false;
+  L.bShow[0] = L.bShow[1] = true;
+  L.fLamps = st.fLamps;
+
+  if (lm)
+  {
+    const ZGlLightModel &x = *static_cast<ZGlLightModel*>(lm[0]);
+    L.bLit       = x.GetLightModelOp() == ZRnrModBase::O_On;
+    L.bTwoSide   = x.GetLiMoTwoSide();
+    L.bFlat      = x.GetShadeModel() == s_gl_flat;
+    L.bCW        = x.GetFrontFace() == s_gl_cw;
+    L.fLmAmbient = x.GetLiMoAmbient();
+    if (x.GetFaceCullOp() == ZRnrModBase::O_On)
+    {
+      const Int_t m = x.GetFaceCullMode();
+      L.bShow[0] = m != s_gl_front && m != s_gl_front_and_back;
+      L.bShow[1] = m != s_gl_back  && m != s_gl_front_and_back;
+    }
+    if (L.bShow[0] && x.GetFrontMode() != s_gl_fill)
+      L.fNotes.insert("front faces drawn filled, GL draws them as lines or points");
+    if (x.GetLiMoLocViewer() == false && L.bLit)
+      L.fNotes.insert("highlights seen from the eye, GL takes the viewer at infinity");
+  }
+  else
+  {
+    L.fNotes.insert("no light model in the label: drawn unlit");
+  }
+
+  if (mat)
+  {
+    for (int k = 0; k < 2; ++k)
+    {
+      const ZGlMaterial &x = *static_cast<ZGlMaterial*>(mat[k]);
+      Face &f = L.fFace[k];
+      f.fAmb = x.GetAmbient(); f.fDif = x.GetDiffuse(); f.fSpe = x.GetSpecular(); f.fEmi = x.GetEmission();
+      f.fShin    = x.GetShininess();
+      f.fTracked = st.fTracked[k];
+    }
+  }
+  else
+  {
+    L.bLit = false;
+    L.fNotes.insert("no material in the label: drawn unlit");
+  }
+
+  if (bl)
+  {
+    const ZGlBlending &x = *static_cast<ZGlBlending*>(bl[0]);
+    L.bBlend = x.GetBlendOp() == ZRnrModBase::O_On;
+    if (L.bBlend && (x.GetBSrcFac() != s_gl_src_alpha || x.GetBDstFac() != s_gl_one_minus_src_alpha ||
+                     x.GetBEquation() != s_gl_func_add))
+      L.fNotes.insert("blended by alpha, GL blends with other factors");
+    if (x.GetFogOp() == ZRnrModBase::O_On)
+      L.fNotes.insert("no fog: POV-Ray's fog is the whole scene's");
+    if (x.GetDepthOp() == ZRnrModBase::O_Off ||
+        (x.GetDepthFunc() != s_gl_less && x.GetDepthFunc() != s_gl_lequal))
+      L.fNotes.insert("depth by distance, GL tests depth otherwise or not at all");
+  }
+  if (lm && L.bBlend && L.bShow[1] && static_cast<ZGlLightModel*>(lm[0])->GetBackMode() != s_gl_fill)
+    L.fNotes.insert("back faces drawn filled, GL draws them as lines or points");
+  if (L.bFlat && L.bLit)
+    L.fNotes.insert("flat: lit per pixel with the face's normal, GL lights a face at one vertex");
+  if (L.bTwoSide == false && L.bLit && (L.bBlend || ! L.bShow[0]) && L.bShow[1])
+    L.fNotes.insert("back faces lit from their side, GL lights them with the front's normal");
+  return L;
+}
+
+//==============================================================================
+// Meshes
+//==============================================================================
+
+const PovWriter::MeshFile& PovWriter::mesh_file(const ResExtensa& rex)
+{
+  auto mi = mMeshes.find(rex.fMesh);
+  if (mi != mMeshes.end() && mi->second.fStamp == rex.fMeshStamp) return mi->second;
+
+  MeshFile &m = mMeshes[rex.fMesh];
+  m.fStamp   = rex.fMeshStamp;
+  m.fHash    = "";
+  m.bNormals = false;
+
+  const RD &rd = *rex.fMesh;
+  const RD::Entry *pos = rd.Find("pos"), *nrm = rd.Find("nrm"), *idx = rd.Find("idx");
+  if ( ! pos || pos->GetType() != RD::EType::kF32 || pos->GetItemSize() != 3 ||
+       ! idx || idx->GetType() != RD::EType::kU32 || idx->GetItemSize() != 3 ||
+       idx->GetPrim() != RD::EPrim::kTriangles)
+  {
+    m.fComment = "a mesh without pos as 3 floats and idx as unsigned triangles";
+    return m;
+  }
+  m.bNormals = nrm && nrm->GetType() == RD::EType::kF32 && nrm->GetItemSize() == 3 && nrm->Count() == pos->Count();
+
+  TMD5 md5;
+  auto add = [&](const void* p, size_t n) { md5.Update(static_cast<const UChar_t*>(p), n); };
+  add(rd.GetRnrFunc().data(), rd.GetRnrFunc().size());
+  for (const RD::Entry &e : rd.RefEntries())
+  {
+    const Int_t meta[5] = { (Int_t) e.GetType(), (Int_t) e.GetRole(), (Int_t) e.GetPrim(), e.GetItemSize(),
+                            (Int_t) e.NElements() };
+    add(e.Tag().data(), e.Tag().size() + 1);
+    add(meta, sizeof(meta));
+    add(e.RawData(), e.Bytes());
+  }
+  md5.Final();
+  m.fHash    = md5.AsString();
+  m.fComment = TString::Format("%s, %zu vertices, %zu triangles", rd.GetRnrFunc().c_str(), pos->Count(), idx->Count());
+  return m;
+}
+
+TString PovWriter::include_mesh(const MeshFile& m, const REveRenderData& rd, bool flat)
+{
+  const bool    variant = flat && m.bNormals;
+  const TString id      = "M_" + m.fHash + (variant ? "_f" : "");
+  const TString name    = "meshes/" + m.fHash + (variant ? "_flat" : "") + ".inc";
+  if (mChecked.insert(name).second)
+  {
+    const TString path = mDir + "/" + name;
+    if ( ! fs::exists(path.Data())) write_mesh(path, id, m, rd, m.bNormals && ! flat);
+  }
+  mIncludes[name] = m.fComment + (variant ? ", without normals" : "");
+  return id;
+}
+
+bool PovWriter::write_mesh(const TString& path, const TString& id, const MeshFile& m, const REveRenderData& rd,
+                           bool normals)
+{
+  std::error_code ec;
+  fs::create_directories(fs::path(path.Data()).parent_path(), ec);
+  const TString tmp = path + TString::Format(".%d.tmp", (int) getpid());
+  FILE *f = fopen(tmp, "w");
+  if ( ! f)
+  {
+    printf("PovWriter can not write '%s'.\n", tmp.Data());
+    return false;
+  }
+  const RD::Entry &pos = *rd.Find("pos"), &idx = *rd.Find("idx");
+  const Float_t   *p   = reinterpret_cast<const Float_t*>(pos.RawData());
+  const UInt_t    *t   = reinterpret_cast<const UInt_t*>(idx.RawData());
+  fprintf(f, "// A mesh of Gled: %s. The file is named by the MD5 of its entries.\n", m.fComment.Data());
+  // POV-Ray takes a triangle's outside from its normals, or without them from the winding opposite to GL's.
+  if ( ! normals) fprintf(f, "// Without normals: each triangle written in the reverse order, so that GL's front is POV-Ray's outside.\n");
+  fprintf(f, "#declare %s = mesh2\n{\n  vertex_vectors\n  {\n    %zu", id.Data(), pos.Count());
+  for (size_t i = 0; i < pos.Count(); ++i) fprintf(f, ",\n    <%.9g, %.9g, %.9g>", p[3*i], p[3*i + 1], p[3*i + 2]);
+  fprintf(f, "\n  }\n");
+  if (normals)
+  {
+    const Float_t *n = reinterpret_cast<const Float_t*>(rd.Find("nrm")->RawData());
+    fprintf(f, "  normal_vectors\n  {\n    %zu", pos.Count());
+    for (size_t i = 0; i < pos.Count(); ++i) fprintf(f, ",\n    <%.9g, %.9g, %.9g>", n[3*i], n[3*i + 1], n[3*i + 2]);
+    fprintf(f, "\n  }\n");
+  }
+  fprintf(f, "  face_indices\n  {\n    %zu", idx.Count());
+  for (size_t i = 0; i < idx.Count(); ++i)
+  {
+    if (normals) fprintf(f, ",\n    <%u, %u, %u>", t[3*i], t[3*i + 1], t[3*i + 2]);
+    else         fprintf(f, ",\n    <%u, %u, %u>", t[3*i], t[3*i + 2], t[3*i + 1]);
+  }
+  fprintf(f, "\n  }\n}\n");
+  const bool ok = fclose(f) == 0;
+  std::error_code rc;
+  if (ok) fs::rename(tmp.Data(), path.Data(), rc);
+  if ( ! ok || rc)
+  {
+    printf("PovWriter can not write '%s'.\n", path.Data());
+    fs::remove(tmp.Data(), rc);
+    return false;
+  }
+  return true;
+}
+
+//==============================================================================
+// The scene
+//==============================================================================
+
+TString PovWriter::face_texture(const Label& L, Int_t face, const Object& o, TString& notes)
+{
+  if ( ! L.bShow[face]) return s_invisible;
+  const ZColor &c = o.fColor;
+  if ( ! L.bLit)
+  {
+    const Double_t t = L.bBlend ? 1 - clamp01(c.a()) : 0;
+    return TString::Format("texture { pigment { rgbt <%.6g, %.6g, %.6g, %.6g> } "
+                           "finish { ambient 0 diffuse 0 specular 0 emission 1 } }",
+                           clamp01(c.r()), clamp01(c.g()), clamp01(c.b()), t);
+  }
+
+  // GL 1's sum of emission, ambient, diffuse and specular: diffuse is POV-Ray's, exact; ambient and emission
+  // are divided by the pigment, the diffuse colour, as POV-Ray multiplies them by it.
+  const Face &F = L.fFace[L.bTwoSide ? face : 0];
+  auto pick = [&](const ZColor& x, int bit)
+  {
+    if (F.fTracked & bit) return c;
+    if (std::isnan(x.r()))
+    {
+      notes += " A colour GL froze is taken as the object's.";
+      return c;
+    }
+    return x;
+  };
+  const ZColor amb = pick(F.fAmb, 1), dif = pick(F.fDif, 2), spe = pick(F.fSpe, 4), emi = pick(F.fEmi, 8);
+  const Double_t alpha = clamp01(dif.a());
+
+  Double_t centre[3], asum[3] = { L.fLmAmbient.r(), L.fLmAmbient.g(), L.fLmAmbient.b() }, num = 0, den = 0;
+  for (int i = 0; i < 3; ++i) centre[i] = o.fGlobal.CM(i, 3);
+  for (const RnrLamp &l : L.fLamps)
+  {
+    // A lamp's ambient and specular, which POV-Ray's lights do not have apart, at the object's centre.
+    const Double_t att = gl_att(l, centre);
+    for (int i = 0; i < 3; ++i) asum[i] += att * l.fAmbient[i];
+    num += att * (spe.r() * l.fSpecular[0] + spe.g() * l.fSpecular[1] + spe.b() * l.fSpecular[2]) / 3;
+    den += att * mean3(l.fDiffuse);
+  }
+  const Double_t P[3] = { std::max<Double_t>(dif.r(), 1e-4), std::max<Double_t>(dif.g(), 1e-4),
+                          std::max<Double_t>(dif.b(), 1e-4) };
+  const Double_t A[3] = { amb.r() * asum[0] / P[0], amb.g() * asum[1] / P[1], amb.b() * asum[2] / P[2] };
+  const Double_t E[3] = { emi.r() / P[0], emi.g() / P[1], emi.b() / P[2] };
+  // POV-Ray does not dim a highlight by transmit; GL blends it with the rest.
+  const Double_t t = L.bBlend ? 1 - alpha : 0;
+  const Double_t s = (den > 0 ? num / den : 0) * (L.bBlend ? alpha : 1);
+  TString spec = "specular 0";
+  if (s > 0) spec = TString::Format("specular %.6g roughness %.6g", s, F.fShin >= 1 ? 1 / F.fShin : 1.0);
+  return TString::Format("texture { pigment { rgbt <%.6g, %.6g, %.6g, %.6g> } "
+                         "finish { ambient rgb %s emission rgb %s diffuse 1 %s } }",
+                         P[0], P[1], P[2], t, col(A).Data(), col(E).Data(), spec.Data());
+}
+
+void PovWriter::write_lamp(FILE* f, const RnrLamp& l, const Double_t* centre, Label& L)
+{
+  const Float_t *a = l.fAtten;
+  if (l.fPos[3] == 0)
+  {
+    Double_t d[3] = { l.fPos[0], l.fPos[1], l.fPos[2] };
+    normalize(d);
+    for (int i = 0; i < 3; ++i) d[i] *= 1e6;
+    fprintf(f, "  // Lamp at infinity; diffuse %s, ambient %s, specular %s.\n", col(l.fDiffuse).Data(),
+            col(l.fAmbient).Data(), col(l.fSpecular).Data());
+    fprintf(f, "  light_source { %s color rgb %s parallel point_at <0, 0, 0> }\n", vec(d).Data(),
+            col(l.fDiffuse).Data());
+    if (l.fSpotCutOff != 180) L.fNotes.insert("a spot at infinity drawn without its cone");
+    return;
+  }
+
+  Double_t p[3];
+  for (int i = 0; i < 3; ++i) p[i] = l.fPos[i] / l.fPos[3];
+  fprintf(f, "  // Lamp at %s; diffuse %s, ambient %s, specular %s; attenuation %g %g %g",
+          vec(p).Data(), col(l.fDiffuse).Data(), col(l.fAmbient).Data(),
+          col(l.fSpecular).Data(), a[0], a[1], a[2]);
+  if (l.fSpotCutOff != 180) fprintf(f, "; spot of %g degrees, exponent %g", l.fSpotCutOff, l.fSpotExp);
+  fprintf(f, ".\n");
+
+  // POV-Ray's fade is 2 / (1 + (d/D)^n); GL's attenuation 1 / (c + l d + q d^2). One of l and q matches
+  // exactly; both are fitted at d = 0 and at the distance to the centre of the label's objects.
+  Double_t k = 1;
+  TString  fade;
+  if (a[1] == 0 && a[2] == 0)
+  {
+    k = a[0] > 0 ? 1 / a[0] : 1;
+  }
+  else
+  {
+    const Double_t c = a[0] > 0 ? a[0] : 1e-3;
+    if (a[0] <= 0) L.fNotes.insert("constant attenuation 0 taken as 0.001");
+    Double_t D, n = a[2] > 0 ? 2 : 1;
+    if (a[2] == 0)
+    {
+      D = c / a[1];
+    }
+    else if (a[1] == 0)
+    {
+      D = std::sqrt(c / a[2]);
+    }
+    else
+    {
+      Double_t dr = 0;
+      for (int i = 0; i < 3; ++i) dr += (p[i] - centre[i]) * (p[i] - centre[i]);
+      dr = std::sqrt(dr);
+      D  = dr > 0 ? dr * std::sqrt(c / (a[1] * dr + a[2] * dr * dr)) : std::sqrt(c / a[2]);
+      L.fNotes.insert("linear and quadratic attenuation fitted at the centre of the objects");
+    }
+    k    = 1 / (2 * c);
+    fade = TString::Format(" fade_distance %.9g fade_power %g", D, n);
+  }
+  const Double_t lc[3] = { k * l.fDiffuse[0], k * l.fDiffuse[1], k * l.fDiffuse[2] };
+  TString spot;
+  if (l.fSpotCutOff != 180)
+  {
+    Double_t d[3] = { l.fSpotDir[0], l.fSpotDir[1], l.fSpotDir[2] }, at[3];
+    normalize(d);
+    for (int i = 0; i < 3; ++i) at[i] = p[i] + d[i];
+    // Radius equal to falloff: GL's cone has a hard edge, inside it the cosine to the exponent's power.
+    spot = TString::Format(" spotlight point_at %s radius %g falloff %g tightness %g", vec(at).Data(),
+                           l.fSpotCutOff, l.fSpotCutOff, l.fSpotExp);
+  }
+  fprintf(f, "  light_source { %s color rgb %s%s%s }\n", vec(p).Data(), col(lc).Data(), fade.Data(), spot.Data());
+}
+
+void PovWriter::write_label(FILE* f, Int_t id, Label& L)
+{
+  Double_t centre[3] = { 0, 0, 0 };
+  for (Int_t oi : L.fObjects)
+    for (int i = 0; i < 3; ++i) centre[i] += mObjects[oi].fGlobal.CM(i, 3) / L.fObjects.size();
+
+  fprintf(f, "\n// Label %d: %s%s, %zu lamp%s, %zu object%s.\n", id, L.bLit ? "lit" : "unlit",
+          L.bBlend ? ", blended" : "", L.fLamps.size(), L.fLamps.size() == 1 ? "" : "s",
+          L.fObjects.size(), L.fObjects.size() == 1 ? "" : "s");
+  if (L.bLit)
+  {
+    static const char* const s_names[4] = { "ambient", "diffuse", "specular", "emission" };
+    fprintf(f, "//   Light model ambient %s%s.\n", col(L.fLmAmbient).Data(), L.bTwoSide ? ", two-sided" : "");
+    for (int k = 0; k < (L.bTwoSide ? 2 : 1); ++k)
+    {
+      const Face &F = L.fFace[k];
+      const ZColor *cs[4] = { &F.fAmb, &F.fDif, &F.fSpe, &F.fEmi };
+      fprintf(f, "//   %s material:", k ? "Back" : "Front");
+      for (int p = 0; p < 4; ++p)
+        fprintf(f, " %s %s,", s_names[p], (F.fTracked & (1 << p)) ? "the object's colour" : col(*cs[p]).Data());
+      fprintf(f, " shininess %g.\n", F.fShin);
+    }
+  }
+  const char *culled = ! L.bShow[0] && ! L.bShow[1] ? "front and back" : ! L.bShow[0] ? "front" : ! L.bShow[1] ? "back" : 0;
+  if (culled) fprintf(f, "//   Faces culled: %s%s.\n", culled, L.bCW ? "; front faces clockwise" : "");
+
+  fprintf(f, "light_group\n{\n");
+  for (const RnrLamp &l : L.fLamps) write_lamp(f, l, centre, L);
+  for (Int_t oi : L.fObjects)
+  {
+    const Object &o = mObjects[oi];
+    fprintf(f, "  // %s, colour <%.6g, %.6g, %.6g, %.6g>.\n", o.fWho.Data(), o.fColor.r(), o.fColor.g(),
+            o.fColor.b(), o.fColor.a());
+    if ( ! L.bShow[0] && ! L.bShow[1])
+    {
+      fprintf(f, "  // Not drawn: both faces culled.\n");
+      continue;
+    }
+    // A mesh's outside is GL's front, or its back when front faces are clockwise.
+    const Int_t out = L.bCW ? 1 : 0;
+    TString     notes;
+    TString     tex_out = face_texture(L, out, o, notes), tex_in = face_texture(L, 1 - out, o, notes);
+    if ( ! notes.IsNull()) fprintf(f, "  //%s\n", notes.Data());
+    const ZTrans &t = o.fGlobal;
+    fprintf(f, "  object\n  {\n    %s\n", o.fMesh.Data());
+    // POV-Ray's matrix maps a row vector: its rows are GL's columns, the translation last.
+    fprintf(f, "    matrix <%.9g, %.9g, %.9g,  %.9g, %.9g, %.9g,  %.9g, %.9g, %.9g,  %.9g, %.9g, %.9g>\n",
+            t.CM(0,0), t.CM(1,0), t.CM(2,0), t.CM(0,1), t.CM(1,1), t.CM(2,1), t.CM(0,2), t.CM(1,2), t.CM(2,2),
+            t.CM(0,3), t.CM(1,3), t.CM(2,3));
+    fprintf(f, "    no_shadow\n    %s\n", tex_out.Data());
+    if (tex_in != tex_out) fprintf(f, "    interior_%s\n", tex_in.Data());
+    fprintf(f, "  }\n");
+  }
+  fprintf(f, "  global_lights off\n}\n");
+  for (const TString &n : L.fNotes) fprintf(f, "// Not as GL: %s.\n", n.Data());
+}
+
+bool PovWriter::write_scene(const TString& path)
+{
+  std::error_code ec;
+  if ( ! mDir.IsNull()) fs::create_directories(mDir.Data(), ec);
+  const TString tmp = path + TString::Format(".%d.tmp", (int) getpid());
+  FILE *f = fopen(tmp, "w");
+  if ( ! f)
+  {
+    printf("PovWriter can not write '%s'.\n", tmp.Data());
+    return false;
+  }
+  const RnrView &v   = mView;
+  const TString  out = fs::path(path.Data()).stem().string() + ".tga";
+  fprintf(f, "// A render of a Gled pupil, written by PovWriter: %zu objects in %zu labels.\n",
+          mObjects.size(), mLabels.size());
+  // GL's pictures hold the computed values, without gamma: assumed_gamma 1 and File_Gamma=1 keep POV-Ray's so.
+  fprintf(f, "// povray +I%s +O%s +FT +W%d +H%d -A File_Gamma=1.0 -D\n",
+          fs::path(path.Data()).filename().c_str(), out.Data(), v.fWidth, v.fHeight);
+  fprintf(f, "#version 3.7;\nglobal_settings { assumed_gamma 1.0 ambient_light rgb 1 max_trace_level 10 }\n\n");
+  for (auto &[name, comment] : mIncludes) fprintf(f, "#include \"%s\" // %s\n", name.Data(), comment.Data());
+
+  ZTrans inv(v.fView);
+  inv.Invert();
+  Double_t loc[3], ex[3], ey[3], ez[3];
+  for (int i = 0; i < 3; ++i) { loc[i] = inv.CM(i,3); ex[i] = inv.CM(i,0); ey[i] = inv.CM(i,1); ez[i] = -inv.CM(i,2); }
+  normalize(ex); normalize(ey); normalize(ez);
+  const Double_t h = v.fZFov > 0 ? 2 * std::tan(0.5 * v.fZFov * TMath::DegToRad()) : v.fZSize;
+  for (int i = 0; i < 3; ++i) { ey[i] *= h; ex[i] *= h * v.fAspect; }
+  fprintf(f, "\n// The eye's frame as GL has it; right is given, so POV-Ray's picture is not mirrored. GL clips at"
+             " %g and %g, POV-Ray does not.\n", v.fNear, v.fFar);
+  fprintf(f, "camera\n{\n  %s\n  location  %s\n  direction %s\n  up        %s\n  right     %s\n}\n",
+          v.fZFov > 0 ? "perspective" : "orthographic", vec(loc).Data(), vec(ez).Data(), vec(ey).Data(),
+          vec(ex).Data());
+  fprintf(f, "background { rgb %s }\n", col(v.fBackground).Data());
+
+  for (auto &[id, L] : mLabels) write_label(f, id, L);
+  for (const TString &s : mSkipped) fprintf(f, "\n// Not written: %s.", s.Data());
+  fprintf(f, "\n");
+
+  const bool ok = fclose(f) == 0;
+  std::error_code rc;
+  if (ok) fs::rename(tmp.Data(), path.Data(), rc);
+  if ( ! ok || rc)
+  {
+    printf("PovWriter can not write '%s'.\n", path.Data());
+    fs::remove(tmp.Data(), rc);
+    return false;
+  }
+  return true;
+}

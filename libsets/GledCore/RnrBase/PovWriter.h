@@ -1,0 +1,95 @@
+// Copyright (C) Matevz Tadel.
+// This file is part of Gled.
+// SPDX-License-Identifier: LGPL-3.0-or-later
+
+#ifndef GledCore_PovWriter_H
+#define GledCore_PovWriter_H
+
+#include <RnrBase/ResExtensa.h>
+#include <TString.h>
+
+#include <atomic>
+#include <map>
+#include <mutex>
+#include <set>
+#include <vector>
+
+namespace gled {
+
+// Writes the ResExtensas of a render as a POV-Ray 3.7 scene, a file per render. Each mesh goes once to an
+// include file in meshes/ beside the scene, named by the MD5 of its entries.
+class PovWriter : public RnrRexReceiver
+{
+public:
+  PovWriter() : bInRender(false), mFramesWritten(0) {}
+  virtual ~PovWriter() {}
+
+  // The scene file of the next render received; from any thread.
+  void      SetFile(const TString& file);
+  ULong64_t FramesWritten() const { return mFramesWritten.load(); }
+
+  virtual void BeginRender(const RnrView& view);
+  virtual void ReceiveRex(const ResExtensa& rex, const RnrLabelState& state);
+  virtual void EndRender();
+
+protected:
+  struct Face
+  {
+    ZColor  fAmb, fDif, fSpe, fEmi;
+    Float_t fShin;
+    UChar_t fTracked;
+  };
+  struct Label
+  {
+    bool                 bLit, bTwoSide, bFlat, bBlend, bCW;
+    bool                 bShow[2];  // Front and back faces, as GL names them, not culled.
+    ZColor               fLmAmbient;
+    Face                 fFace[2];
+    std::vector<RnrLamp> fLamps;
+    std::set<TString>    fNotes;    // What the scene file does not draw as GL does.
+    std::vector<Int_t>   fObjects;
+  };
+  struct Object
+  {
+    TString fMesh;  // The identifier of the declared mesh.
+    ZTrans  fGlobal;
+    ZColor  fColor;
+    TString fWho;
+  };
+  struct MeshFile
+  {
+    TimeStamp_t fStamp;
+    TString     fHash;    // Empty for a mesh that cannot be written.
+    TString     fComment;
+    bool        bNormals;
+  };
+
+  std::mutex             mFileMutex;
+  TString                mNextFile;
+  TString                mFile, mDir;
+  bool                   bInRender;
+  RnrView                mView;
+  std::map<Int_t, Label> mLabels;
+  std::vector<Object>    mObjects;
+  std::map<TString, TString> mIncludes; // Mesh file to its comment.
+  std::set<TString>      mChecked;      // Mesh files known to exist in this render.
+  std::vector<TString>   mSkipped;
+  // By address; hashed again only when the stamp moves. A mesh deleted and another made at its address
+  // with an equal stamp would be taken for it.
+  std::map<const REveRenderData*, MeshFile> mMeshes;
+  std::atomic<ULong64_t> mFramesWritten;
+
+  Label&          label(const ResExtensa& rex, const RnrLabelState& st);
+  const MeshFile& mesh_file(const ResExtensa& rex);
+  TString         include_mesh(const MeshFile& m, const REveRenderData& rd, bool flat);
+  bool            write_mesh(const TString& path, const TString& id, const MeshFile& m,
+                             const REveRenderData& rd, bool normals);
+  TString         face_texture(const Label& L, Int_t face, const Object& o, TString& notes);
+  void            write_lamp(FILE* f, const RnrLamp& l, const Double_t* centre, Label& L);
+  void            write_label(FILE* f, Int_t id, Label& L);
+  bool            write_scene(const TString& path);
+};
+
+} // endnamespace gled
+
+#endif
