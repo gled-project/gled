@@ -10,6 +10,7 @@
 #include <Glasses/ZNode.h>
 #include <Glasses/WGlButton.h>
 #include <Glasses/ZRlHandleStyle.h>
+#include <Glasses/ZBigSky.h>
 #include <Gled/GCondition.h>
 #include <Eye/Ray.h>
 
@@ -48,6 +49,8 @@ protected:
   Int_t         mWidth;         // X{gS} Ray{Resize} 7 Value(-range=>[0,4096,1], -join=>1)
   Int_t         mHeight;        // X{gS} Ray{Resize} 7 Value(-range=>[0,4096,1])
   ZColor        mClearColor;    // X{PRGS} 7 ColorButt()
+  // Drawn first, behind every scene of the pupil.
+  ZLink<ZBigSky> mBigSky;       // X{GS} L{}
 
   // CameraInfo.
   ZLink<ZNode>  mCameraBase;    // X{gE} L{}

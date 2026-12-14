@@ -116,6 +116,7 @@ void ckdump()
     "gled::WSTube",
     "gled::WSWalker",
     "gled::WarmAmoeba",
+    "gled::ZBigSky",
     "gled::ZCometBag",
     "gled::ZDeque",
     "gled::ZEunuch",

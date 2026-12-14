@@ -65,6 +65,7 @@ Cylinder		167	Glasses/Cylinder	.
 Text			168	Glasses/Text		.
 ScreenDumper		169	Glasses/ScreenDumper
 ScreenText		170	Glasses/ScreenText	.
+ZBigSky			294	Glasses/ZBigSky		.
 
 # GL State Modifiers
 ZRnrModBase		176	Glasses/ZRnrModBase	.

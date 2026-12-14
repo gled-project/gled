@@ -53,12 +53,16 @@ struct ResExtensa
   enum Shade_e { S_Label, S_Smooth, S_Flat };
   // The roles of textures: the colour texture combines with the draw's colour by its env, as GL 1's unit 0.
   enum TexRole_e { TR_Color, TR_N };
+  // P_Lens: fLocal in the lens's frame. P_Sky: fLocal from a sky's frame to the global axes, placed by the view's
+  // rotation only, and drawn without depth test or writes, faces filled and none culled.
+  enum Place_e { P_Lens, P_Sky };
 
   const REveRenderData *fMesh;     // Shared by lenses of one shape; the backends keep copies by its address.
   TimeStamp_t           fMeshStamp; // Moves when the mesh's arrays are rebuilt; 0 for a mesh that never changes.
   Kind_e                fKind;
   Shade_e               fShade;
   bool                  bUnlit;    // Coloured as GL colours with lighting off.
+  Place_e               fPlace;
   Int_t                 fAlong, fAround; // A stroke's steps per segment; each backend makes the patch they describe.
   const UInt_t         *fRanges;   // fNRanges pairs of first index and index count, the parts drawn; 0 for all.
   Int_t                 fNRanges;
@@ -72,15 +76,15 @@ struct ResExtensa
   Float_t               fUVScale[2], fUVOffset[2];
   A_Rnr                *fRnr;      // Who it is, for picking, as the name stack holds it.
   void                 *fUserData;
-  // Set by the driver: fLocal in the global frame, the colour, the line width and the point size times the fader,
-  // the label. A receiver gets a point size of 0 as the size the backend draws with.
+  // Set by the driver: fLocal in the global frame (a sky's is fLocal), the colour, the line width and the point size
+  // times the fader, the label. A receiver gets a point size of 0 as the size the backend draws with.
   ZTrans                fGlobal;
   Int_t                 fLabel;
 
   ResExtensa(const REveRenderData* mesh, Kind_e kind, A_Rnr* rnr, void* ud = 0) :
-    fMesh(mesh), fMeshStamp(0), fKind(kind), fShade(S_Label), bUnlit(false), fAlong(0), fAround(0), fRanges(0),
-    fNRanges(0), fLineWidth(0), fPointSize(0), fTex{}, fUVScale{1, 1}, fUVOffset{0, 0}, fRnr(rnr), fUserData(ud),
-    fLabel(-1) {}
+    fMesh(mesh), fMeshStamp(0), fKind(kind), fShade(S_Label), bUnlit(false), fPlace(P_Lens), fAlong(0), fAround(0),
+    fRanges(0), fNRanges(0), fLineWidth(0), fPointSize(0), fTex{}, fUVScale{1, 1}, fUVOffset{0, 0}, fRnr(rnr),
+    fUserData(ud), fLabel(-1) {}
 };
 
 // A mesh stamp not given out before in the process, for arrays that are made again: the backends keep meshes
@@ -173,6 +177,10 @@ void MakeFlatMesh(REveRenderData& rd, const Double_t* pos, const UInt_t* idx, In
 // GLU's gluSphere for GLU_FILL, GLU_SMOOTH and GLU_OUTSIDE, without texture coordinates, in entries
 // pos, nrm and idx: its vertices and normals bit for bit, its fans and quad strips as triangles.
 void MakeSphereMesh(REveRenderData& rd, Double_t radius, Int_t slices, Int_t stacks);
+
+// A view as a sky is placed by it: its translation dropped and the columns of its rotation made unit, as a headset's
+// view carries the scale of the scene's placement.
+ZTrans ViewRotation(const ZTrans& view);
 
 } // endnamespace gled
 

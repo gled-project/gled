@@ -242,6 +242,7 @@ GLRnrDriver::GLRnrDriver(Eye* e, const TString& r) : RnrDriver(e, r)
   }
 
   bMarkupNodes = false;
+  bSkyPass     = false;
 
   bRedraw = false;
 
@@ -1842,7 +1843,7 @@ void GLRnrDriver::release_rex()
 void GLRnrDriver::place_rex(ResExtensa& rex, Int_t label, bool fade)
 {
   rex.fLabel  = label;
-  rex.fGlobal = ToGCS() * rex.fLocal;
+  rex.fGlobal = rex.fPlace == ResExtensa::P_Sky ? rex.fLocal : ToGCS() * rex.fLocal;
   if ( ! fade) return;
   const ZGlColorFader &fader = ColorFader();
   const ZColor        &fac   = fader.RefColorFac();
@@ -1898,6 +1899,24 @@ void GLRnrDriver::receive_rex(const ResExtensa& rex)
 
 namespace
 {
+  // A sky's draw: no depth test or writes, faces filled and none culled, no blending, near and far not clipping.
+  struct SkyState
+  {
+    bool fOn;
+    SkyState(bool on) : fOn(on)
+    {
+      if ( ! fOn) return;
+      glPushAttrib(GL_ENABLE_BIT | GL_DEPTH_BUFFER_BIT | GL_POLYGON_BIT | GL_COLOR_BUFFER_BIT);
+      glDisable(GL_DEPTH_TEST);
+      glDepthMask(GL_FALSE);
+      glDisable(GL_CULL_FACE);
+      glDisable(GL_BLEND);
+      glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
+      glEnable(GL_DEPTH_CLAMP);
+    }
+    ~SkyState() { if (fOn) glPopAttrib(); }
+  };
+
   // Bits: flat 1, a colour per vertex 2, unlit 4, instanced 8, textured 16; an instanced program takes both colours
   // without bit 2. 0 when it does not build.
   GLuint rex_program(GLRexStore& store, bool stroke, int variant)
@@ -1980,7 +1999,9 @@ int GLRnrDriver::check_part(ResExtensa& rex, const RexLabel& L, GLRexPart& p)
 {
   p.bStroke = rex.fKind == ResExtensa::K_Stroke;
   if (p.bStroke && (rex.fAlong < 1 || rex.fAround < 1)) return RR_NoSteps;
-  if (L.bUnfilled && (p.bStroke || draws_faces(*rex.fMesh))) return RR_PolygonMode;
+  // A sky fills its faces itself.
+  const bool sky = rex.fPlace == ResExtensa::P_Sky;
+  if (L.bUnfilled && ! sky && (p.bStroke || draws_faces(*rex.fMesh))) return RR_PolygonMode;
   // A colour per vertex takes the place of the draw's colour. The mesh held was looked at when it was bound.
   p.bColours = ! p.bStroke && (bRexHeld && rex.fMesh == mHeldMesh && rex.fMeshStamp == mHeldMeshStamp ?
                                bHeldColours : rex.fMesh->Find("col") != 0);
@@ -1998,7 +2019,8 @@ int GLRnrDriver::check_part(ResExtensa& rex, const RexLabel& L, GLRexPart& p)
   if ( ! rex_program(*mRexStore, p.bStroke, p.fVariant)) return RR_NoShader;
   // The normal matrix inverts the model-view, which a scale or a size of zero makes singular.
   p.fDraw = BlockDraw {};
-  if ( ! DrawBlock(mViewAtBegin * (ToGCS() * rex.fLocal), rex.fColor, ZColor(1, 1, 1, 1), p.fDraw)) return RR_Singular;
+  const ZTrans mv = sky ? ViewRotation(mViewAtBegin) * rex.fLocal : mViewAtBegin * (ToGCS() * rex.fLocal);
+  if ( ! DrawBlock(mv, rex.fColor, ZColor(1, 1, 1, 1), p.fDraw)) return RR_Singular;
   return -1;
 }
 
@@ -2044,12 +2066,14 @@ void GLRnrDriver::draw_part(ResExtensa& rex, Int_t label, bool opaque, GLRexPart
 
   // Under an opaque label the order of draws decides only where faces lie on each other; under any other label
   // only adjacent draws join, which an instanced call draws in their order.
-  if (bRowsOn && mRowsGL > 0 && ! bMeasureDraws && ! stroke && ! rex.fRanges)
+  const bool sky = rex.fPlace == ResExtensa::P_Sky;
+  if (bRowsOn && mRowsGL > 0 && ! bMeasureDraws && ! stroke && ! rex.fRanges && ! sky)
   {
     add_to_row(rex, label, variant, bd, opaque, texp);
     return;
   }
   draw_rows();
+  SkyState _sky(sky);
   // Without rows, an instance of the instanced program, its Draw block in the ring.
   const Int_t first = mRowsGL > 0 && ! stroke && ! rex.fRanges ? ring_alloc(1) : -1;
   if (first >= 0)

@@ -95,6 +95,7 @@ protected:
 
   Bool_t        bInDLRebuild;    // X{gs}
   Bool_t        bMarkupNodes;    // X{gs}
+  Bool_t        bSkyPass;        // X{gs} A pupil draws its sky; a ZBigSky draws nowhere else.
 
   Bool_t        bRedraw;         // X{gs}
 
@@ -478,6 +479,8 @@ public:
   // PopTexture after its glPopAttrib, which also gives the units of the roles back their bindings at the push.
   void PushTexture(const RnrTexture* tex);
   void PopTexture(const RnrTexture* tex);
+  // What GL 1 applies on unit 0 as the renderers told it; 0 for nothing or not known.
+  const RnrTexture* Unit0Texture() const { return bUnit0Known ? mUnit0 : 0; }
 
   // Called by the mods of backend.uses after they set GL in PreDraw and Draw, under the running op's lock;
   // PopFold, in PostDraw, sets GL from the entry below. All do nothing outside BeginRender..EndRender.

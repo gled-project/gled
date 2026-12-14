@@ -184,6 +184,7 @@ void Pupil::_build()
 
   mOverlayImg      = fImg->fEye->DemanglePtr(mInfo->GetOverlay());
   mEventHandlerImg = fImg->fEye->DemanglePtr(mInfo->GetEventHandler());
+  mBigSkyImg       = fImg->fEye->DemanglePtr(mInfo->GetBigSky());
 
   mPickBuffSize = mInfo->GetBuffSize();
   mPickBuff     = 0;
@@ -299,6 +300,7 @@ void Pupil::AbsorbRay(Ray& ray)
       if (mOverlayImg.UpdateImg(fImg->fEye->DemanglePtr(mInfo->GetOverlay())))
         bShowOverlay = true;
       mEventHandlerImg.UpdateImg(fImg->fEye->DemanglePtr(mInfo->GetEventHandler()));
+      mBigSkyImg.UpdateImg(fImg->fEye->DemanglePtr(mInfo->GetBigSky()));
       break;
     }
 
@@ -773,6 +775,16 @@ void Pupil::Render(bool rnr_self, bool rnr_overlay)
   {
     try
     {
+      RenderBigSky();
+    }
+    catch(Exc_t &exc)
+    {
+      std::cout << _eh << "sky exception: '" << exc << "'.\n";
+      gl_depths.Restore(mDriver);
+      mDriver->SetMaxDepth(mInfo->GetMaxRnrDepth());
+    }
+    try
+    {
       mDriver->Render(pupil_rnr);
     }
     catch(Exc_t &exc)
@@ -824,6 +836,23 @@ void Pupil::Render(bool rnr_self, bool rnr_overlay)
     printf("%sGL error: %s.\n", _eh.Data(), gluErrorString(gl_err));
   }
 
+}
+
+void Pupil::RenderBigSky()
+{
+  // An orthographic view looks along parallel rays and sees one colour of a sky at infinity: none is drawn.
+  if ( ! mBigSkyImg || mDriver->GetInPicking() || mDriver->mProjAtBegin.CM(3,2) == 0) return;
+  mDriver->SetSkyPass(true);
+  try
+  {
+    mDriver->Render(mDriver->GetRnr(*mBigSkyImg));
+  }
+  catch (...)
+  {
+    mDriver->SetSkyPass(false);
+    throw;
+  }
+  mDriver->SetSkyPass(false);
 }
 
 /**************************************************************************/

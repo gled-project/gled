@@ -58,6 +58,7 @@ protected:
 
   OptoStructs::ZGlassImgHandle mOverlayImg;
   OptoStructs::ZGlassImgHandle mEventHandlerImg;
+  OptoStructs::ZGlassImgHandle mBigSkyImg;
 
   UInt_t        mPickBuffSize;
   UInt_t*       mPickBuff;
@@ -118,6 +119,9 @@ public:
   void FullScreen(Fl_Window* fsw);
 
   void Render(bool rnr_self=true, bool rnr_overlay=true);
+  // The pupil's ZBigSky, by the GL matrices loaded, between the driver's BeginRender and the scene; Render calls it
+  // for a scene render. Nothing in picking, in an orthographic projection or without a sky.
+  void RenderBigSky();
 
   //--------------------------------------------------------------
   // Picking stuff

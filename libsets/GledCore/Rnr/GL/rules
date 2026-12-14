@@ -9,6 +9,8 @@ ZNodeLink.self   = frame-only
 ZNodeLink.Lens   = instance
 Scene.GlobLamps  = wrap-all
 Text.Font        = wrap-self
+ZBigSky.Image    = wrap-self
+ZBigSky.Fader    = wrap-self
 
 # The mod classes each renderer reads; Color, PointSize and LineWidth of the
 # GL driver read the ZGlColorFader.
@@ -22,6 +24,7 @@ Text.uses         = ZRlFont ZGlColorFader
 WGlButton.uses    = ZRlFont WGlFrameStyle
 WGlDirectory.uses = ZRlFont WGlFrameStyle
 WGlValuator.uses  = ZRlFont WGlFrameStyle
+ZBigSky.uses      = ZGlColorFader
 ZGlBlending.uses  = ZGlColorFader
 
 # The mod classes every draw is made under, whatever its glass.

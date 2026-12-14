@@ -281,3 +281,18 @@ void gled::MakeStrokeMesh(REveRenderData& rd, const StrokePoint* p, Int_t n, Int
     }
   }
 }
+
+ZTrans gled::ViewRotation(const ZTrans& view)
+{
+  ZTrans r(view);
+  for (int c = 0; c < 3; ++c)
+  {
+    Double_t l = 0;
+    for (int i = 0; i < 3; ++i) l += r.CM(i, c) * r.CM(i, c);
+    l = std::sqrt(l);
+    if (l > 0)
+      for (int i = 0; i < 3; ++i) r.CM(i, c) /= l;
+    r.CM(c, 3) = 0;
+  }
+  return r;
+}
