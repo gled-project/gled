@@ -179,6 +179,13 @@ void MakeFlatMesh(REveRenderData& rd, const Double_t* pos, const UInt_t* idx, In
 // pos, nrm and idx: its vertices and normals bit for bit, its fans and quad strips as triangles.
 void MakeSphereMesh(REveRenderData& rd, Double_t radius, Int_t slices, Int_t stacks);
 
+// GLU's gluCylinder and gluPartialDisk for GLU_FILL, GLU_SMOOTH and either orientation, without texture coordinates,
+// appended to entries pos, nrm and idx, moved by z0 along z; false, appending nothing, where GLU draws nothing.
+bool MakeCylinderMesh(REveRenderData& rd, Double_t base, Double_t top, Double_t height, Int_t slices, Int_t stacks,
+                      bool inside, Double_t z0 = 0);
+bool MakeDiskMesh(REveRenderData& rd, Double_t inner, Double_t outer, Int_t slices, Int_t loops, Double_t start,
+                  Double_t sweep, bool inside, Double_t z0 = 0);
+
 // A view as a sky is placed by it: its translation dropped and the columns of its rotation made unit, as a headset's
 // view carries the scale of the scene's placement.
 ZTrans ViewRotation(const ZTrans& view);

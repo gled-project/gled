@@ -117,6 +117,157 @@ void gled::MakeSphereMesh(REveRenderData& rd, Double_t radius, Int_t slices, Int
 }
 
 //==============================================================================
+// GLU's cylinder and disk on the CPU
+//==============================================================================
+
+namespace
+{
+  typedef REveRenderData RD;
+
+  struct MeshAppender
+  {
+    RD::Entry &fPos, &fNrm, &fIdx;
+
+    static RD::Entry& entry(RD& rd, const char* tag, RD::EType type, int size)
+    {
+      RD::Entry *e = rd.Find(tag);
+      return e ? *e : rd.NewEntry(tag, type, size);
+    }
+
+    MeshAppender(RD& rd) :
+      fPos(entry(rd, "pos", RD::EType::kF32, 3).Role(RD::ERole::kVertex)),
+      fNrm(entry(rd, "nrm", RD::EType::kF32, 3).Role(RD::ERole::kVertex)),
+      fIdx(entry(rd, "idx", RD::EType::kU32, 3).Role(RD::ERole::kIndex).Prim(RD::EPrim::kTriangles)) {}
+
+    UInt_t vertex(Float_t x, Float_t y, Float_t z, Float_t nx, Float_t ny, Float_t nz)
+    {
+      fPos.Push(x, y, z);
+      fNrm.Push(nx, ny, nz);
+      return fPos.Count() - 1;
+    }
+
+    // A quad strip from vertex s on, of n quads, as Mesa splits it: both triangles of a quad end on its last vertex.
+    void quad_strip(UInt_t s, int n)
+    {
+      for (int i = 0; i < n; ++i, s += 2)
+      {
+        fIdx.Push(s + 2, s, s + 3);
+        fIdx.Push(s, s + 1, s + 3);
+      }
+    }
+  };
+}
+
+bool gled::MakeCylinderMesh(REveRenderData& rd, Double_t base, Double_t top, Double_t height, Int_t slices,
+                            Int_t stacks, bool inside, Double_t z0)
+{
+  // The arithmetic is GLU's, in its float and double steps; the inside's normals keep the outside's z, as GLU's do.
+  const int cache = 240;
+  if (slices >= cache) slices = cache - 1;
+  if (slices < 2 || stacks < 1 || base < 0.0 || top < 0.0 || height < 0.0) return false;
+  const Float_t delta  = base - top;
+  const Float_t length = std::sqrt(delta * delta + height * height);
+  if (length == 0.0) return false;
+
+  Float_t sin1[cache], cos1[cache], sin2[cache], cos2[cache];
+  const Float_t z_normal = delta / length, xy_ratio = height / length;
+  const Double_t pi = 3.14159265358979323846;
+  for (int i = 0; i < slices; ++i)
+  {
+    const Float_t angle = 2 * pi * i / slices;
+    sin2[i] = (inside ? -xy_ratio : xy_ratio) * std::sin((Double_t) angle);
+    cos2[i] = (inside ? -xy_ratio : xy_ratio) * std::cos((Double_t) angle);
+    sin1[i] = std::sin((Double_t) angle);
+    cos1[i] = std::cos((Double_t) angle);
+  }
+  sin1[slices] = sin1[0];
+  cos1[slices] = cos1[0];
+  sin2[slices] = sin2[0];
+  cos2[slices] = cos2[0];
+
+  MeshAppender m(rd);
+  for (int j = 0; j < stacks; ++j)
+  {
+    const Float_t z_low  = j * height / stacks, z_high = (j + 1) * height / stacks;
+    const Float_t r_low  = base - delta * ((float) j / stacks);
+    const Float_t r_high = base - delta * ((float) (j + 1) / stacks);
+    UInt_t s = 0;
+    for (int i = 0; i <= slices; ++i)
+    {
+      const Float_t r1 = inside ? r_high : r_low, r2 = inside ? r_low : r_high;
+      const Float_t h1 = inside ? z_high : z_low, h2 = inside ? z_low : z_high;
+      const UInt_t  v  = m.vertex(r1 * sin1[i], r1 * cos1[i], h1 + z0, sin2[i], cos2[i], z_normal);
+      m.vertex(r2 * sin1[i], r2 * cos1[i], h2 + z0, sin2[i], cos2[i], z_normal);
+      if (i == 0) s = v;
+    }
+    m.quad_strip(s, slices);
+  }
+  return true;
+}
+
+bool gled::MakeDiskMesh(REveRenderData& rd, Double_t inner, Double_t outer, Int_t slices, Int_t loops,
+                        Double_t start, Double_t sweep, bool inside, Double_t z0)
+{
+  const int cache = 240;
+  if (slices >= cache) slices = cache - 1;
+  if (slices < 2 || loops < 1 || outer <= 0.0 || inner < 0.0 || inner > outer) return false;
+  if (sweep < -360.0) sweep = 360.0;
+  if (sweep > 360.0)  sweep = 360.0;
+  if (sweep < 0)
+  {
+    start += sweep;
+    sweep  = -sweep;
+  }
+
+  const Float_t  delta  = outer - inner;
+  const Double_t pi     = 3.14159265358979323846;
+  const Float_t  offset = start / 180.0 * pi;
+  Float_t sin1[cache], cos1[cache];
+  for (int i = 0; i <= slices; ++i)
+  {
+    const Float_t angle = offset + ((pi * sweep) / 180.0) * i / slices;
+    sin1[i] = std::sin((Double_t) angle);
+    cos1[i] = std::cos((Double_t) angle);
+  }
+  if (sweep == 360.0)
+  {
+    sin1[slices] = sin1[0];
+    cos1[slices] = cos1[0];
+  }
+  const Float_t nz = inside ? -1 : 1;
+
+  MeshAppender m(rd);
+  int finish = loops;
+  if (inner == 0.0)
+  {
+    finish = loops - 1;
+    const Float_t r = outer - delta * ((float) (loops - 1) / loops);
+    const UInt_t  c = m.vertex(0, 0, z0, 0, 0, nz);
+    for (int k = 0; k <= slices; ++k)
+    {
+      const int i = inside ? k : slices - k;
+      m.vertex(r * sin1[i], r * cos1[i], z0, 0, 0, nz);
+    }
+    for (int k = 0; k < slices; ++k) m.fIdx.Push(c, c + 1 + k, c + 2 + k);
+  }
+  for (int j = 0; j < finish; ++j)
+  {
+    const Float_t r_low  = outer - delta * ((float) j / loops);
+    const Float_t r_high = outer - delta * ((float) (j + 1) / loops);
+    const Float_t r1 = inside ? r_high : r_low, r2 = inside ? r_low : r_high;
+    UInt_t s = 0;
+    for (int i = 0; i <= slices; ++i)
+    {
+      const UInt_t v = m.vertex(r1 * sin1[i], r1 * cos1[i], z0, 0, 0, nz);
+      m.vertex(r2 * sin1[i], r2 * cos1[i], z0, 0, 0, nz);
+      if (i == 0) s = v;
+    }
+    m.quad_strip(s, slices);
+  }
+  return true;
+}
+
+//==============================================================================
 // Flat triangles and their edges
 //==============================================================================
 
