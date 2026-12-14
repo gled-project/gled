@@ -43,6 +43,12 @@ bool A_Rnr::IsBlended(RnrDriver* rd)
   return rd->BlendingOn();
 }
 
+bool A_Rnr::Fabricate(RnrDriver* rd)
+{
+  rd->NoteNoFabricate();
+  return false;
+}
+
 /**************************************************************************/
 
 namespace

@@ -187,6 +187,35 @@ protected:
   void draw_op(A_Rnr* rnr);
 
   //----------------------------------------------------------------
+  // Census of a render, kept by a backend (GLED_RNR_CENSUS for GL): the walk tells it each op and what became
+  // of each draw op's Fabricate. Off, it costs a test of bCensus per op.
+
+public:
+  enum CensusKind_e    { CK_Draw, CK_Pre, CK_Post, CK_Mod };
+  // Fabricated: Fabricate returned false; the backend knows whether it refused.
+  enum CensusOutcome_e { CO_Taken, CO_Fabricated, CO_Without, CO_Off };
+
+protected:
+  bool          bCensus;      // Set by the backend for a render it counts.
+  bool          bNoFabricate; // Set by A_Rnr::Fabricate, which a renderer without its own runs.
+
+  virtual void  census_push(A_Rnr* rnr, CensusKind_e kind) {}
+  virtual void  census_pop() {}
+  // Of the draw op on top; for an old draw, after the let-go and before Draw.
+  virtual void  census_outcome(CensusOutcome_e o) {}
+
+  struct CensusOp
+  {
+    RnrDriver *fRD;
+    bool       bOn;
+    CensusOp(RnrDriver* rd, A_Rnr* rnr, CensusKind_e k) : fRD(rd), bOn(rd->bCensus) { if (bOn) rd->census_push(rnr, k); }
+    ~CensusOp() { if (bOn) fRD->census_pop(); }
+  };
+
+  // draw_op, telling the census.
+  void census_draw_op(A_Rnr* rnr);
+
+  //----------------------------------------------------------------
   // Frame trace, written when GLED_RNR_TRACE gives a file prefix.
 
   FILE                      *mTraceFile;
@@ -324,6 +353,8 @@ public:
   // True when the backend draws ResExtensas in this render; false when it only hands them to a receiver.
   bool         RexOn() const { return bRexOn; }
   void         ReleaseRex() { if (bRexHeld) release_rex(); }
+  // Called by A_Rnr::Fabricate, the default: the renderer has no Fabricate of its own.
+  void         NoteNoFabricate() { bNoFabricate = true; }
 
   // Position Matrix Stack
   void PushPM(PMSEntry& pmse) { pmse.fPrev = mPMStack.back(); mPMStack.push_back(&pmse); }

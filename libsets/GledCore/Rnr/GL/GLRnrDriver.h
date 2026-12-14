@@ -336,6 +336,54 @@ protected:
   std::vector<TString>                   mLabelStatsTop;  // Of the last render measured.
   std::vector<TString>                   mLabelStatsByClass; // Of the same render: emitting draws and primitives per glass.
 
+  // GLED_RNR_CENSUS: what became of each draw op of a render, by the lens's class; and what the old way emitted, by
+  // GL_PRIMITIVES_GENERATED queries around old draws, other ops and the code outside the ops, paused for ResExtensa
+  // draws. Not in picking; no query inside a display-list compile, whose content its list's owner draws.
+  enum CensusCol_e { CC_Draws, CC_Taken, CC_Rex, CC_Refused, CC_Declined, CC_Without, CC_Off, CC_Listed, CC_Mixed,
+                     CC_Old, CC_OldEmitting, CC_OldPrims, CC_OldBlended, CC_OtherEmitting, CC_OtherPrims,
+                     CC_Refusal, CC_N = CC_Refusal + RR_N };
+  typedef std::array<ULong64_t, CC_N> CensusCounts;
+  struct CensusClass
+  {
+    GledNS::ClassInfo *fCI;      // 0 for the code outside the ops.
+    TString            fRnrName; // Of its renderer, when not <glass>_GL_Rnr.
+    CensusCounts       fRender = {}, fWindow = {}, fAll = {};
+  };
+  struct CensusFrame
+  {
+    Int_t   fClass, fRec;  // fRec: the record of its queries, -1 before the first.
+    UChar_t fKind, fOutcome;
+    bool    bOld, bBlended, bListed;
+    UInt_t  fRex, fRefused;
+  };
+  struct CensusRec { Int_t fClass; bool bOld; ULong64_t fPrims; };
+
+  std::atomic<Int_t>                            mCensusAsked;   // -1, or the switch from SetCensusOn.
+  Int_t                                         mCensusEvery;   // Renders a census line is printed after; 0 for none.
+  bool                                          bCensusOn, bCensusBlended;
+  Int_t                                         mCensusId;
+  Int_t                                         mCensusQuery;   // The frame whose query is open; -1 for none.
+  std::vector<CensusClass>                      mCensusClasses;
+  std::unordered_map<GledNS::ClassInfo*, Int_t> mCensusIdx;
+  std::vector<CensusFrame>                      mCensusFrames;
+  std::vector<CensusRec>                        mCensusRecs;
+  std::vector<std::pair<Int_t, GLuint>>         mCensusQueries; // Record and query.
+  ULong64_t                                     mCensusRenders[2], mCensusPure[2], mCensusPicks[2]; // Window, all.
+  std::map<TString, CensusCounts>               mCensusPub;     // fAll by glass, for RnrCensus; under its mutex.
+  ULong64_t                                     mCensusPubTot[3];
+
+  Int_t        census_class(A_Rnr* rnr);
+  virtual void census_push(A_Rnr* rnr, CensusKind_e kind);
+  virtual void census_pop();
+  virtual void census_outcome(CensusOutcome_e o);
+  void         census_suspend();
+  void         census_resume();
+  void         census_begin_render();
+  void         census_end_render();
+  void         census_print(bool all);
+  static void  census_print_at_exit();
+
+  GLuint       next_query();
   virtual void measure_draw(A_Rnr* rnr, bool after);
   void         begin_draw_query(Int_t draw);
   void         close_draw_queries();
@@ -452,6 +500,10 @@ public:
   // at once.
   void         SetRowsOn(bool on) { mRowsAsked = on; }
   ULong64_t    RowsDrawn() const  { return mRowsDrawn.load(std::memory_order_relaxed); }
+  // GLED_RNR_CENSUS=N counts from the start and prints every N renders and at exit; SetCensusOn from the next render.
+  void         SetCensusOn(bool on) { mCensusAsked = on; }
+  // A count of the census since it started: of a glass, or of all with glass 0; RnrCensus says what.
+  ULong64_t    CensusCount(const char* glass, const char* what);
   // The receiver of the next render of a GL driver that is not a pick; it is not owned. From any thread.
   static void  ReceiveNextRender(RnrRexReceiver* r);
   ULong64_t    RexDrawn() const  { return mRexDrawn.load(std::memory_order_relaxed); }
@@ -478,6 +530,13 @@ ULong64_t SetRnrRows(Bool_t on);
 // For a test macro: the next render of a GL driver that is not a pick writes this POV-Ray file, its meshes
 // into meshes/ beside it (PovWriter). Returns the files written by then; a null file only asks.
 ULong64_t SetRnrPov(const char* file);
+// For a test macro: switches the census of every GL driver from its next render.
+void      SetRnrCensus(Bool_t on);
+// For a test macro: a count of the census of every GL driver, over the renders counted by their last one. For a
+// glass, by its class name, what is a column of the census lines (draws, taken, rex, refused, declined, without, off,
+// listed, mixed, old, emitting, prims, blended, other, other-prims) or a refusal (texture-in-scope, ...); for all
+// glasses with glass 0 or "", also renders, pure and picks.
+ULong64_t RnrCensus(const char* glass, const char* what);
 
 // A static object of this in a mod renderer's source registers its class at library load, before the rules,
 // apart from the glue. The class must also be in backend.uses: without both, PostDraw restores nothing.

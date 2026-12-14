@@ -51,6 +51,7 @@ RnrDriver::RnrDriver(Eye* e, const TString& r) : mEye(e), mRnrName(r)
   bRexOn         = bFabricate = bRexHeld = false;
   mRexReceiver   = 0;
   mUnsafeOps     = 0;
+  bCensus        = bNoFabricate = false;
   if (bCheckPrograms)
   {
     static bool s_at_exit = false;
@@ -331,7 +332,8 @@ void RnrDriver::Render(A_Rnr* rnr)
     {
       case RnrOp::K_PreDraw:
       {
-        OpGuard _op_rex(this, ! op.fRnr->RexSafe());
+        OpGuard  _op_rex(this, ! op.fRnr->RexSafe());
+        CensusOp _census(this, op.fRnr, CK_Pre);
         if (mTraceFile) trace_op(op.fRnr, "pre");
         // Pre ops of other renderers are mods (links, rnr-mods); the lens's own pre is its frame.
         if (track && op.fRnr != rnr)
@@ -347,7 +349,8 @@ void RnrDriver::Render(A_Rnr* rnr)
       {
         if (op.fRnr->HasOutsideEffects())
         {
-          OpGuard _op_rex(this, true);
+          OpGuard  _op_rex(this, true);
+          CensusOp _census(this, op.fRnr, CK_Mod);
           if (mTraceFile) trace_op(op.fRnr, "draw");
           if (track)
           {
@@ -378,7 +381,8 @@ void RnrDriver::Render(A_Rnr* rnr)
       }
       case RnrOp::K_PostDraw:
       {
-        OpGuard _op_rex(this, ! op.fRnr->RexSafe());
+        OpGuard  _op_rex(this, ! op.fRnr->RexSafe());
+        CensusOp _census(this, op.fRnr, CK_Post);
         if (mTraceFile) trace_op(op.fRnr, "post");
         op.fRnr->PostDraw(this);
         if (track && op.fRnr != rnr && ! mMods.empty()) pop_mod(op.fRnr, depth);
@@ -394,9 +398,24 @@ void RnrDriver::Render(A_Rnr* rnr)
 
 void RnrDriver::draw_op(A_Rnr* rnr)
 {
+  if (bCensus) { census_draw_op(rnr); return; }
   // A renderer that fabricates its ResExtensa draws nothing itself; Draw is how it drew before.
   if (bFabricate && rnr->Fabricate(this)) return;
   OpGuard _op_rex(this, true);
+  if (bCheckPrograms) check_let_go(rnr);
+  rnr->Draw(this);
+}
+
+void RnrDriver::census_draw_op(A_Rnr* rnr)
+{
+  // A draw op nested in Fabricate leaves bNoFabricate as it found it.
+  CensusOp           _census(this, rnr, CK_Draw);
+  RestoreGuard<bool> _no_fab(bNoFabricate);
+  bNoFabricate = false;
+  if (bFabricate && rnr->Fabricate(this)) { census_outcome(CO_Taken); return; }
+  const CensusOutcome_e o = ! bRexOn ? CO_Off : bNoFabricate ? CO_Without : CO_Fabricated;
+  OpGuard _op_rex(this, true);
+  census_outcome(o);
   if (bCheckPrograms) check_let_go(rnr);
   rnr->Draw(this);
 }

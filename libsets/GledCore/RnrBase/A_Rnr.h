@@ -100,7 +100,8 @@ public:
   virtual void PostDraw(RnrDriver* rd) = 0;
   // Hands the driver the render arrays of the lens, rebuilt only when its stamp moved, and the values of
   // this draw (RnrDriver::DrawResExtensa); true when the driver took them. Runs in the Eye, never issues GL.
-  virtual bool Fabricate(RnrDriver* rd) { return false; }
+  // This default tells the driver that the renderer has none.
+  virtual bool Fabricate(RnrDriver* rd);
 
   virtual void CleanUp(RnrDriver* rd) {}
 
