@@ -306,6 +306,8 @@ public:
   // True when every face is drawn as its edges, and lines along the edges draw the same: both faces in line mode,
   // none culled, and lighting off, or one-sided and smooth. False when the backend cannot say.
   virtual bool FacesAsLines() { return false; }
+  // True when faces are shaded flat, by the colour of their last vertex. False when the backend cannot say.
+  virtual bool ShadesFlat() { return false; }
 
   virtual void BeginRender();
   virtual void EndRender();

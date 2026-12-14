@@ -24,6 +24,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
+#include <exception>
 #include <mutex>
 #include <numeric>
 #include <vector>
@@ -38,9 +39,26 @@ namespace gled
     Int_t  fDrivers = 0;
     std::unordered_map<const REveRenderData*, GLShaderNS::GLMesh> fMeshes;
     std::map<std::pair<Int_t, Int_t>, REveRenderData>             fPatches; // A stroke's unit patch, by its steps.
-    // Lit triangles and strokes; by the bits flat 1, a colour per vertex 2, unlit 4.
-    GLuint fPrograms[2][8] = {};
-    bool   fFailed[2][8]   = {};
+    // Lit triangles and strokes; by the bits flat 1, a colour per vertex 2, unlit 4, instanced 8.
+    GLuint fPrograms[2][16] = {};
+    bool   fFailed[2][16]   = {};
+  };
+
+  // A row: ResExtensas of one label, mesh, program and widths, each a Draw block.
+  struct GLRexRow
+  {
+    const REveRenderData              *fMesh;
+    TimeStamp_t                        fMeshStamp;
+    Int_t                              fLabel, fVariant;
+    Float_t                            fLineWidth, fPointSize;
+    std::vector<GLShaderNS::BlockDraw> fDraws;
+  };
+
+  // The open rows of a driver are the first fN; the rest is kept as storage.
+  struct GLRexRows
+  {
+    std::vector<GLRexRow> fRows;
+    Int_t                 fN = 0;
   };
 }
 
@@ -118,6 +136,15 @@ GLRnrDriver::GLRnrDriver(Eye* e, const TString& r) : RnrDriver(e, r)
   const char* rex = getenv("GLED_RNR_REX");
   bRexOn          = rex && rex[0] == '1';
   mRexStore       = 0;
+  const char* rows = getenv("GLED_RNR_ROWS");
+  bRowsOn         = ! (rows && rows[0] == '0');
+  mRows           = new GLRexRows;
+  mRowsAsked      = -1;
+  mRowsGL         = -1;
+  mRowSSBO        = 0;
+  mRowSSBOSize    = mRowSSBOUsed = 0;
+  mRowAlign       = 256;
+  mRowsDrawn      = 0;
   mRexAsked       = -1;
   mRexGL45        = -1;
   mRexVAO         = 0;
@@ -180,6 +207,7 @@ GLRnrDriver::~GLRnrDriver()
     for (ZGlass *g : f.fFirstBottom) delete g;
   }
   delete mReplayBlending;
+  delete mRows;
 
   delete [] mLamps;
   delete [] mClipPlanes;
@@ -249,6 +277,8 @@ void GLRnrDriver::BeginRender()
 
   const Int_t asked = mRexAsked.exchange(-1);
   if (asked >= 0) bRexOn = asked;
+  const Int_t rows_asked = mRowsAsked.exchange(-1);
+  if (rows_asked >= 0) bRowsOn = rows_asked;
   bRexHeld = false;
   if (s_next_receiver.load(std::memory_order_relaxed) && ! bInPicking) begin_receiver();
   bFabricate = bRexOn || mRexReceiver;
@@ -302,6 +332,7 @@ void GLRnrDriver::EndRender()
     bFabricate   = bRexOn;
   }
   mRexDrawn.store(mRexCounts[RC_Drawn], std::memory_order_relaxed);
+  mRowsDrawn.store(mRexCounts[RC_Rows], std::memory_order_relaxed);
   if (bFoldCheck)
   {
     for (FoldStack &f : mFold)
@@ -353,8 +384,10 @@ void GLRnrDriver::EndRender()
       {
         auto per = [&](int k) { return (Double_t) (c[k] - s[k]) / mStatsN; };
         printf("GLRnrDriver stats: ResExtensa per render: drawn %.1f, binds of program %.2f, mesh %.2f, label %.2f, "
-               "lets go %.2f, mesh uploads %.2f\n", per(RC_Drawn), per(RC_ProgramBinds), per(RC_MeshBinds),
-               per(RC_LabelBinds), per(RC_LetGo), per(RC_MeshUploads));
+               "lets go %.2f, mesh uploads %.2f, row draws %.2f, instanced %.2f, draw calls %.1f, uploads of draw "
+               "blocks %.1f, of rows %.2f\n", per(RC_Drawn), per(RC_ProgramBinds), per(RC_MeshBinds),
+               per(RC_LabelBinds), per(RC_LetGo), per(RC_MeshUploads), per(RC_Rows), per(RC_InstancedRows),
+               per(RC_DrawCalls), per(RC_DrawUploads), per(RC_RowUploads));
       }
       std::copy(c, c + RC_N, mStatsRex);
       mStatsN = 0;
@@ -1259,6 +1292,7 @@ GLRnrDriver::RexLabel& GLRnrDriver::rex_label(Int_t label)
   if (mat) TrackedColours(mat, st.fTracked);
   L.fRefusal  = -1;
   L.bUnfilled = false;
+  L.bOpaque   = false;
   if ( ! bl || ! lm || ! mat)
   {
     L.fRefusal = RR_NoFold;
@@ -1274,6 +1308,7 @@ GLRnrDriver::RexLabel& GLRnrDriver::rex_label(Int_t label)
   // Only GL holds a frozen colour, and the draws of another label can change it.
   else if (HasFrozenColour(mat))                  L.fRefusal = RR_FrozenColour;
   L.bFlat = limo.GetShadeModel() == GL_FLAT;
+  L.bOpaque = ! ps.fBlend && ps.fDepthTest && ps.fDepthWrite && (ps.fDepthFunc == GL_LESS || ps.fDepthFunc == GL_LEQUAL);
   return L;
 }
 
@@ -1304,6 +1339,19 @@ void GLRnrDriver::hold_rex()
     ++mRexCounts[RC_Renders];
     mRexRender = mRnrCount;
     std::fill(mRexProj.Array(), mRexProj.Array() + 16, 0.0);
+    if (mRowsGL < 0)
+    {
+      GLint n = 0;
+      glGetIntegerv(GL_MAX_VERTEX_SHADER_STORAGE_BLOCKS, &n);
+      glGetIntegerv(GL_SHADER_STORAGE_BUFFER_OFFSET_ALIGNMENT, &mRowAlign);
+      mRowsGL = n > 0 && (GLEW_VERSION_4_6 || GLEW_ARB_shader_draw_parameters);
+      if ( ! mRowsGL)
+        printf("GLRnrDriver rows need a shader storage block in the vertex stage and the base instance in the "
+               "shader; not here.\n");
+    }
+    // The records of the render before may still be read: a new store for this render's.
+    mRowSSBOUsed = 0;
+    if (mRowSSBO) glNamedBufferData(mRowSSBO, mRowSSBOSize, 0, GL_STREAM_DRAW);
   }
   // A mod can set the projection, as ZGlPerspective does; it is not RexSafe, so a hold follows it.
   ZTrans proj;
@@ -1330,10 +1378,12 @@ void GLRnrDriver::hold_rex()
 
 void GLRnrDriver::release_rex()
 {
+  draw_rows();
   glUseProgram(0);
   glBindVertexArray(0);
   for (int b = 0; b < B_N; ++b) glBindBufferBase(GL_UNIFORM_BUFFER, b, 0);
   glBindBuffer(GL_UNIFORM_BUFFER, 0);
+  glBindBufferBase(GL_SHADER_STORAGE_BUFFER, InstanceBinding, 0);
   // The colour gluSphere would have left in a material that colour material tracks.
   if (bRexColour)
   {
@@ -1403,6 +1453,23 @@ void GLRnrDriver::receive_rex(const ResExtensa& rex)
   mRexReceiver->ReceiveRex(r, rex_label(label).fState);
 }
 
+namespace
+{
+  // Bits: flat 1, a colour per vertex 2, unlit 4, instanced 8; an instanced program takes both colours without bit
+  // 2. 0 when it does not build.
+  GLuint rex_program(GLRexStore& store, bool stroke, int variant)
+  {
+    GLuint &prog = store.fPrograms[stroke][variant];
+    if ( ! prog && ! store.fFailed[stroke][variant])
+    {
+      prog = BuildProgram(variant & 1, false, "", stroke ? ResExtensa::K_Stroke : ResExtensa::K_LitTriangles,
+                          (variant & 2) != 0, (variant & 4) != 0, (variant & 8) != 0);
+      store.fFailed[stroke][variant] = prog == 0;
+    }
+    return prog;
+  }
+}
+
 bool GLRnrDriver::DrawResExtensa(ResExtensa& rex)
 {
   if (mRexReceiver) receive_rex(rex);
@@ -1429,18 +1496,8 @@ bool GLRnrDriver::DrawResExtensa(ResExtensa& rex)
   const bool colours = ! stroke && (bRexHeld && rex.fMesh == mHeldMesh && rex.fMeshStamp == mHeldMeshStamp ?
                                     bHeldColours : rex.fMesh->Find("col") != 0);
   const bool flat    = rex.fShade == ResExtensa::S_Label ? L.bFlat : rex.fShade == ResExtensa::S_Flat;
-  int        variant = (flat ? 1 : 0) | (colours ? 2 : 0) | (rex.bUnlit ? 4 : 0);
-  // A mesh without colours keeps a held program that reads them; the draw's colour is then the attribute's value.
-  const bool constant_colour = ! stroke && ! colours && bRexHeld && mHeldProgram != 0 &&
-                               mHeldProgram == store.fPrograms[0][variant | 2];
-  if (constant_colour) variant |= 2;
-  GLuint &prog = store.fPrograms[stroke][variant];
-  if ( ! prog && ! store.fFailed[stroke][variant])
-  {
-    prog = BuildProgram(flat, false, "", rex.fKind, (variant & 2) != 0, rex.bUnlit);
-    store.fFailed[stroke][variant] = prog == 0;
-  }
-  if ( ! prog) return refuse_rex(RR_NoShader);
+  const int  variant = (flat ? 1 : 0) | (colours ? 2 : 0) | (rex.bUnlit ? 4 : 0);
+  if ( ! rex_program(store, stroke, variant)) return refuse_rex(RR_NoShader);
 
   // What GL holds outside the label can change only in an op that is not RexSafe, which lets go.
   if ( ! bRexHeld)
@@ -1452,6 +1509,64 @@ bool GLRnrDriver::DrawResExtensa(ResExtensa& rex)
 
   place_rex(rex, label, ! colours);
 
+  ZTrans mv = mViewAtBegin * rex.fGlobal;
+  if (bCheckPrograms && ! modelview_is_pm_stack())
+  {
+    const TString msg = TString::Format("GLRnrDriver::DrawResExtensa model-view differs from GL at %s.",
+                                        rex.fRnr->fImg->fLens->Identify().Data());
+    if (mRexWarned.insert(msg).second) printf("%s\n", msg.Data());
+  }
+  BlockDraw bd {};
+  DrawBlock(mv, rex.fColor, ZColor(1, 1, 1, 1), bd);
+  // Lit triangles leave their colour for release_rex, as gluSphere leaves it in GL; a stroke leaves the colour
+  // as it was, as a seed's old draw pops what it set, and so does a colour per vertex, as arrays leave it.
+  if ( ! stroke && ! colours)
+  {
+    for (int i = 0; i < 4; ++i) mRexColour[i] = bd.fColor[i];
+    bRexColour = true;
+  }
+  ++mRexCounts[RC_Drawn];
+
+  // Under an opaque label the order of draws decides only where faces lie on each other.
+  if (bRowsOn && mRowsGL > 0 && ! bMeasureDraws && ! stroke && ! rex.fRanges && L.bOpaque)
+  {
+    add_to_row(rex, label, variant, bd);
+    return true;
+  }
+  draw_rows();
+  if ( ! stroke)
+  {
+    draw_single(variant, label, rex.fMesh, rex.fMeshStamp, bd, rex.fLineWidth, rex.fPointSize, rex.fRanges,
+                rex.fNRanges);
+    return true;
+  }
+
+  // A stroke's mesh is the unit patch of its steps, shared by all strokes with those; its points come apart.
+  bind_rex(store.fPrograms[1][variant], label, stroke_patch(store, rex.fAlong, rex.fAround), 0, true);
+  if (rex.fMesh != mHeldPoints || rex.fMeshStamp != mHeldPointsStamp)
+  {
+    const GLMesh  &gm = store_mesh(store, rex.fMesh, rex.fMeshStamp, mRexCounts[RC_MeshUploads]);
+    const GLEntry *pe = gm.Instances();
+    BindStrokePoints(mRexVAO, pe ? pe->fBuffer : 0);
+    mHeldSegments    = pe ? std::max(pe->fNElements / pe->fItemSize - 1, 0) : 0;
+    mHeldPoints      = rex.fMesh;
+    mHeldPointsStamp = rex.fMeshStamp;
+    ++mRexCounts[RC_PointBinds];
+  }
+  glNamedBufferSubData(mRexUBO[1], 0, sizeof(bd), &bd);
+  ++mRexCounts[RC_DrawUploads];
+  // The line width is the mods' state: given back at once, as the old draws pop it.
+  const bool line_width = rex.fLineWidth > 0 && rex.fLineWidth != mBaseLineWidth;
+  if (line_width) glLineWidth(rex.fLineWidth);
+  if (mHeldIndexCount > 0 && mHeldSegments > 0)
+    glDrawElementsInstanced(GL_TRIANGLES, mHeldIndexCount, mHeldIndexType, 0, mHeldSegments);
+  ++mRexCounts[RC_DrawCalls];
+  if (line_width) glLineWidth(mBaseLineWidth);
+  return true;
+}
+
+void GLRnrDriver::bind_rex(GLuint prog, Int_t label, const REveRenderData* mesh, TimeStamp_t stamp, bool stroke)
+{
   if (prog != mHeldProgram)
   {
     glUseProgram(prog);
@@ -1460,6 +1575,7 @@ bool GLRnrDriver::DrawResExtensa(ResExtensa& rex)
   }
   if (label != mHeldLabel)
   {
+    RexLabel &L = mRexLabels[label];
     if (L.fUploaded != mRnrCount)
     {
       if (L.fUBO[0] == 0)
@@ -1486,12 +1602,9 @@ bool GLRnrDriver::DrawResExtensa(ResExtensa& rex)
     mHeldLabel = label;
     ++mRexCounts[RC_LabelBinds];
   }
-  // A stroke's mesh is the unit patch of its steps, shared by all strokes with those; its points come apart.
-  const REveRenderData *mesh       = stroke ? stroke_patch(store, rex.fAlong, rex.fAround) : rex.fMesh;
-  const TimeStamp_t     mesh_stamp = stroke ? 0 : rex.fMeshStamp;
-  if (mesh != mHeldMesh || mesh_stamp != mHeldMeshStamp)
+  if (mesh != mHeldMesh || stamp != mHeldMeshStamp)
   {
-    const GLMesh  &gm  = store_mesh(store, mesh, mesh_stamp, mRexCounts[RC_MeshUploads]);
+    const GLMesh  &gm  = store_mesh(*mRexStore, mesh, stamp, mRexCounts[RC_MeshUploads]);
     const GLEntry *idx = gm.Index();
     // Locations 2 to 9 are a stroke's points, from the bindings BindStrokePoints sets.
     bool attribs[MaxAttribLocation + 1] = { false, false, stroke, stroke, stroke, stroke, stroke, stroke, stroke, stroke };
@@ -1521,82 +1634,158 @@ bool GLRnrDriver::DrawResExtensa(ResExtensa& rex)
     mHeldPrim        = idx ? idx->fPrim : pos ? pos->fPrim : GL_TRIANGLES;
     mHeldVertexCount = pos ? pos->fNElements / pos->fItemSize : 0;
     mHeldMesh        = mesh;
-    mHeldMeshStamp   = mesh_stamp;
+    mHeldMeshStamp   = stamp;
     mHeldPoints      = 0;
     ++mRexCounts[RC_MeshBinds];
   }
-  if (stroke && (rex.fMesh != mHeldPoints || rex.fMeshStamp != mHeldPointsStamp))
-  {
-    const GLMesh  &gm = store_mesh(store, rex.fMesh, rex.fMeshStamp, mRexCounts[RC_MeshUploads]);
-    const GLEntry *pe = gm.Instances();
-    BindStrokePoints(mRexVAO, pe ? pe->fBuffer : 0);
-    mHeldSegments    = pe ? std::max(pe->fNElements / pe->fItemSize - 1, 0) : 0;
-    mHeldPoints      = rex.fMesh;
-    mHeldPointsStamp = rex.fMeshStamp;
-    ++mRexCounts[RC_PointBinds];
-  }
+}
 
-  ZTrans mv = mViewAtBegin * rex.fGlobal;
-  if (bCheckPrograms && ! modelview_is_pm_stack())
-  {
-    const TString msg = TString::Format("GLRnrDriver::DrawResExtensa model-view differs from GL at %s.",
-                                        rex.fRnr->fImg->fLens->Identify().Data());
-    if (mRexWarned.insert(msg).second) printf("%s\n", msg.Data());
-  }
-  BlockDraw bd {};
-  DrawBlock(mv, rex.fColor, ZColor(1, 1, 1, 1), bd);
+void GLRnrDriver::draw_single(int variant, Int_t label, const REveRenderData* mesh, TimeStamp_t stamp,
+                              const BlockDraw& bd, Float_t line_width, Float_t point_size, const UInt_t* ranges,
+                              Int_t n_ranges)
+{
+  GLRexStore &store = *mRexStore;
+  // A mesh without colours keeps a held program that reads them; the draw's colour is then the attribute's value.
+  const bool constant_colour = ! (variant & 2) && mHeldProgram != 0 && mHeldProgram == store.fPrograms[0][variant | 2];
+  bind_rex(store.fPrograms[0][constant_colour ? variant | 2 : variant], label, mesh, stamp, false);
   glNamedBufferSubData(mRexUBO[1], 0, sizeof(bd), &bd);
   ++mRexCounts[RC_DrawUploads];
   // The line width and the point size are the mods' state: given back at once, as the old draws pop them.
-  const bool line_width = rex.fLineWidth > 0 && rex.fLineWidth != mBaseLineWidth;
-  const bool point_size = rex.fPointSize > 0 && rex.fPointSize != mBasePointSize;
-  if (line_width) glLineWidth(rex.fLineWidth);
-  if (point_size) glPointSize(rex.fPointSize);
+  const bool lw = line_width > 0 && line_width != mBaseLineWidth;
+  const bool ps = point_size > 0 && point_size != mBasePointSize;
+  if (lw) glLineWidth(line_width);
+  if (ps) glPointSize(point_size);
   if (constant_colour) glVertexAttrib4fv(AttribLocation("col"), bd.fColor);
-  // Lit triangles leave their colour for release_rex, as gluSphere leaves it in GL; a stroke leaves the colour
-  // as it was, as a seed's old draw pops what it set, and so does a colour per vertex, as arrays leave it.
-  if (stroke)
+  if (ranges)
   {
-    if (mHeldIndexCount > 0 && mHeldSegments > 0)
-      glDrawElementsInstanced(GL_TRIANGLES, mHeldIndexCount, mHeldIndexType, 0, mHeldSegments);
+    const UInt_t isize = mHeldIndexType == GL_UNSIGNED_SHORT ? 2 : mHeldIndexType == GL_UNSIGNED_BYTE ? 1 : 4;
+    const UInt_t total = std::max(mHeldIndexCount, 0);
+    mRangeCounts.clear();
+    mRangeOffsets.clear();
+    for (Int_t i = 0; i < n_ranges; ++i)
+    {
+      const UInt_t first = ranges[2*i], n = first < total ? std::min(ranges[2*i + 1], total - first) : 0;
+      if (n == 0) continue;
+      mRangeCounts.push_back(n);
+      mRangeOffsets.push_back((const void*) (size_t(first) * isize));
+    }
+    if ( ! mRangeCounts.empty())
+      glMultiDrawElements(mHeldPrim, mRangeCounts.data(), mHeldIndexType, mRangeOffsets.data(), mRangeCounts.size());
   }
-  else
+  else if (mHeldIndexCount > 0)
   {
-    if (rex.fRanges)
+    glDrawElements(mHeldPrim, mHeldIndexCount, mHeldIndexType, 0);
+  }
+  else if (mHeldVertexCount > 0)
+  {
+    glDrawArrays(mHeldPrim, 0, mHeldVertexCount);
+  }
+  if (lw) glLineWidth(mBaseLineWidth);
+  if (ps) glPointSize(mBasePointSize);
+  ++mRexCounts[RC_DrawCalls];
+}
+
+void GLRnrDriver::add_to_row(const ResExtensa& rex, Int_t label, int variant, const BlockDraw& bd)
+{
+  GLRexRows &R = *mRows;
+  for (Int_t i = R.fN - 1; i >= 0; --i)
+  {
+    GLRexRow &r = R.fRows[i];
+    if (r.fMesh == rex.fMesh && r.fMeshStamp == rex.fMeshStamp && r.fLabel == label && r.fVariant == variant &&
+        r.fLineWidth == rex.fLineWidth && r.fPointSize == rex.fPointSize)
     {
-      const UInt_t isize = mHeldIndexType == GL_UNSIGNED_SHORT ? 2 : mHeldIndexType == GL_UNSIGNED_BYTE ? 1 : 4;
-      const UInt_t total = std::max(mHeldIndexCount, 0);
-      mRangeCounts.clear();
-      mRangeOffsets.clear();
-      for (Int_t i = 0; i < rex.fNRanges; ++i)
-      {
-        const UInt_t first = rex.fRanges[2*i], n = first < total ? std::min(rex.fRanges[2*i + 1], total - first) : 0;
-        if (n == 0) continue;
-        mRangeCounts.push_back(n);
-        mRangeOffsets.push_back((const void*) (size_t(first) * isize));
-      }
-      if ( ! mRangeCounts.empty())
-        glMultiDrawElements(mHeldPrim, mRangeCounts.data(), mHeldIndexType, mRangeOffsets.data(),
-                            mRangeCounts.size());
+      r.fDraws.push_back(bd);
+      return;
     }
-    else if (mHeldIndexCount > 0)
+  }
+  if (R.fN == (Int_t) R.fRows.size()) R.fRows.emplace_back();
+  GLRexRow &r = R.fRows[R.fN++];
+  r.fMesh      = rex.fMesh;
+  r.fMeshStamp = rex.fMeshStamp;
+  r.fLabel     = label;
+  r.fVariant   = variant;
+  r.fLineWidth = rex.fLineWidth;
+  r.fPointSize = rex.fPointSize;
+  r.fDraws.clear();
+  r.fDraws.push_back(bd);
+}
+
+void GLRnrDriver::draw_rows()
+{
+  GLRexRows &R = *mRows;
+  const Int_t n_rows = R.fN;
+  if (n_rows == 0) return;
+  R.fN = 0;
+  // A walk that throws ends with its rows undrawn.
+  if (std::uncaught_exceptions() > 0) return;
+  GLRexStore &store = *mRexStore;
+  const Int_t now = bCheckPrograms ? StateLabel() : -1;
+
+  // The records of all rows in one upload, each row's after the row before's, at an aligned offset of the render's
+  // store, which grows by a new store. A region is written once in a render, so no draw before waits for it.
+  size_t n_all = 0;
+  for (Int_t i = 0; i < n_rows; ++i) n_all += R.fRows[i].fDraws.size();
+  const GLsizeiptr bytes = n_all * sizeof(BlockDraw);
+  GLintptr off = (mRowSSBOUsed + mRowAlign - 1) / mRowAlign * mRowAlign;
+  if (mRowSSBO == 0 || off + bytes > mRowSSBOSize)
+  {
+    if (mRowSSBO == 0) glCreateBuffers(1, &mRowSSBO);
+    mRowSSBOSize = std::max<GLsizeiptr>(2 * mRowSSBOSize, std::max<GLsizeiptr>(bytes, 1 << 16));
+    glNamedBufferData(mRowSSBO, mRowSSBOSize, 0, GL_STREAM_DRAW);
+    off = 0;
+  }
+  BlockDraw *dst = static_cast<BlockDraw*>(glMapNamedBufferRange(mRowSSBO, off, bytes, GL_MAP_WRITE_BIT |
+                                                                 GL_MAP_INVALIDATE_RANGE_BIT |
+                                                                 GL_MAP_UNSYNCHRONIZED_BIT));
+  if (dst)
+  {
+    for (Int_t i = 0; i < n_rows; ++i)
+      dst = std::copy(R.fRows[i].fDraws.begin(), R.fRows[i].fDraws.end(), dst);
+    glUnmapNamedBuffer(mRowSSBO);
+    mRowSSBOUsed = off + bytes;
+    glBindBufferRange(GL_SHADER_STORAGE_BUFFER, InstanceBinding, mRowSSBO, off, bytes);
+    ++mRexCounts[RC_RowUploads];
+  }
+
+  GLuint first = 0;
+  for (Int_t i = 0; i < n_rows; ++i)
+  {
+    GLRexRow &r = R.fRows[i];
+    if (bCheckPrograms && (r.fLabel != now || bInPicking || bInDLRebuild))
     {
-      glDrawElements(mHeldPrim, mHeldIndexCount, mHeldIndexType, 0);
+      const TString msg = TString::Format("GLRnrDriver::draw_rows the label of a row differs from GL's state at "
+                                          "its draw: label %d, now %d, picking %d, in a list %d.", r.fLabel, now,
+                                          bInPicking, bInDLRebuild);
+      if (mRexWarned.insert(msg).second) printf("%s\n", msg.Data());
     }
+    const Int_t  n    = r.fDraws.size();
+    const GLuint prog = dst ? rex_program(store, false, (r.fVariant & ~2) | 8) : 0;
+    if ( ! prog)
+    {
+      for (const BlockDraw &bd : r.fDraws)
+        draw_single(r.fVariant, r.fLabel, r.fMesh, r.fMeshStamp, bd, r.fLineWidth, r.fPointSize, 0, 0);
+      mRexCounts[RC_Rows] += n;
+      first += n;
+      continue;
+    }
+    // Rows of one too, and meshes with colours and without, so that a let-go's rows keep one program.
+    bind_rex(prog, r.fLabel, r.fMesh, r.fMeshStamp, false);
+    if ( ! bHeldColours) glVertexAttrib4f(AttribLocation("col"), -1, -1, -1, -1);
+    const bool lw = r.fLineWidth > 0 && r.fLineWidth != mBaseLineWidth;
+    const bool ps = r.fPointSize > 0 && r.fPointSize != mBasePointSize;
+    if (lw) glLineWidth(r.fLineWidth);
+    if (ps) glPointSize(r.fPointSize);
+    if (mHeldIndexCount > 0)
+      glDrawElementsInstancedBaseInstance(mHeldPrim, mHeldIndexCount, mHeldIndexType, 0, n, first);
     else if (mHeldVertexCount > 0)
-    {
-      glDrawArrays(mHeldPrim, 0, mHeldVertexCount);
-    }
-    if ( ! colours)
-    {
-      for (int i = 0; i < 4; ++i) mRexColour[i] = bd.fColor[i];
-      bRexColour = true;
-    }
+      glDrawArraysInstancedBaseInstance(mHeldPrim, 0, mHeldVertexCount, n, first);
+    if (lw) glLineWidth(mBaseLineWidth);
+    if (ps) glPointSize(mBasePointSize);
+    first += n;
+    ++mRexCounts[RC_Rows];
+    if (n > 1) ++mRexCounts[RC_InstancedRows];
+    ++mRexCounts[RC_DrawCalls];
   }
-  if (line_width) glLineWidth(mBaseLineWidth);
-  if (point_size) glPointSize(mBasePointSize);
-  ++mRexCounts[RC_Drawn];
-  return true;
 }
 
 bool GLRnrDriver::BackFacesCulled()
@@ -1616,6 +1805,12 @@ bool GLRnrDriver::FacesAsLines()
   const bool lit = l.GetLightModelOp() == ZRnrModBase::O_On;
   return l.GetFrontMode() == GL_LINE && l.GetBackMode() == GL_LINE && l.GetFaceCullOp() != ZRnrModBase::O_On &&
          ( ! lit || ( ! l.GetLiMoTwoSide() && l.GetShadeModel() == GL_SMOOTH));
+}
+
+bool GLRnrDriver::ShadesFlat()
+{
+  ZGlass* const *lm = FoldTop(ZGlLightModel::GlassInfo());
+  return lm && static_cast<ZGlLightModel*>(lm[0])->GetShadeModel() == GL_FLAT;
 }
 
 void GLRnrDriver::check_let_go(A_Rnr* rnr)
@@ -1644,11 +1839,12 @@ void GLRnrDriver::print_rex()
     return;
   const Double_t r = std::max<ULong64_t>(c[RC_Renders], 1);
   printf("GLRnrDriver ResExtensa draws in %llu renders: drawn %llu; per render: drawn %.1f, binds of program %.2f, "
-         "mesh %.2f, stroke points %.2f, label %.2f, lets go %.2f; uploads per render: render %.2f, draw %.1f, "
-         "scope %.2f, lights %.2f, meshes %.2f\n",
+         "mesh %.2f, stroke points %.2f, label %.2f, lets go %.2f, row draws %.2f, instanced %.2f, draw calls %.1f; "
+         "uploads per render: render %.2f, draw %.1f, rows %.2f, scope %.2f, lights %.2f, meshes %.2f\n",
          (unsigned long long) c[RC_Renders], (unsigned long long) c[RC_Drawn], c[RC_Drawn] / r,
          c[RC_ProgramBinds] / r, c[RC_MeshBinds] / r, c[RC_PointBinds] / r, c[RC_LabelBinds] / r, c[RC_LetGo] / r,
-         c[RC_RenderUploads] / r, c[RC_DrawUploads] / r, c[RC_ScopeUploads] / r, c[RC_LightsUploads] / r,
+         c[RC_Rows] / r, c[RC_InstancedRows] / r, c[RC_DrawCalls] / r, c[RC_RenderUploads] / r,
+         c[RC_DrawUploads] / r, c[RC_RowUploads] / r, c[RC_ScopeUploads] / r, c[RC_LightsUploads] / r,
          c[RC_MeshUploads] / r);
   printf("GLRnrDriver ResExtensa refused:");
   for (int i = 0; i < RR_N; ++i) printf(" %s %llu", s_rex_refusal_names[i], (unsigned long long) mRexRefusals[i]);
@@ -1660,6 +1856,9 @@ void GLRnrDriver::FreeRexGL()
   ReleaseRex();
   if (mRexUBO[0]) glDeleteBuffers(3, mRexUBO);
   std::fill(mRexUBO, mRexUBO + 3, 0);
+  if (mRowSSBO) glDeleteBuffers(1, &mRowSSBO);
+  mRowSSBO     = 0;
+  mRowSSBOSize = mRowSSBOUsed = 0;
   for (RexLabel &L : mRexLabels)
   {
     if (L.fUBO[0]) glDeleteBuffers(2, L.fUBO);
@@ -1694,6 +1893,18 @@ ULong64_t gled::SetRnrPov(const char* file)
     GLRnrDriver::ReceiveNextRender(s_writer);
   }
   return s_writer->FramesWritten();
+}
+
+ULong64_t gled::SetRnrRows(Bool_t on)
+{
+  std::lock_guard<std::mutex> lock(rex_drivers_mutex());
+  ULong64_t n = 0;
+  for (GLRnrDriver *d : rex_drivers())
+  {
+    d->SetRowsOn(on);
+    n += d->RowsDrawn();
+  }
+  return n;
 }
 
 ULong64_t gled::SetRnrRex(Bool_t on)

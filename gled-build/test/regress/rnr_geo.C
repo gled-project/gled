@@ -44,6 +44,7 @@ namespace
   TString        rg_stem, rg_only, rg_pov_dir;
   bool           rg_keep  = false;
   ZGeoNode      *rg_geo   = 0;
+  ZGeoNode      *rg_copy  = 0; // A second import among the first's elements, shown by the scenes of copies.
   ZGlLightModel *rg_lm    = 0; // The geometry's, set by each scene.
   ZGlLightModel *rg_lines = 0; // Of a subtree drawn as lines among filled ones.
   ZGlBlending   *rg_aa    = 0;
@@ -60,9 +61,9 @@ namespace
     return x;
   }
 
-  ZGeoNode* rg_node(const char* name)
+  ZGeoNode* rg_node(const char* name, ZGeoNode* root = 0)
   {
-    ZGeoNode *n = dynamic_cast<ZGeoNode*>(rg_geo->FindLensByPath(name));
+    ZGeoNode *n = dynamic_cast<ZGeoNode*>((root ? root : rg_geo)->FindLensByPath(name));
     if ( ! n) printf("rnr_geo: no node %s.\n", name);
     return n;
   }
@@ -77,6 +78,7 @@ namespace
       GeoUserData *ud = dynamic_cast<GeoUserData*>(g->GetVolumeField());
       if (ud && ud->fMesh && ud->fMesh->fNPolys > 0) ++c;
     }
+    if ( ! n->GetRnrElements()) return c;
     lpZGlass_t l;
     n->CopyList(l);
     for (ZGlass *x : l)
@@ -99,12 +101,12 @@ namespace
   }
 
   // The magnet and its doors, which hide the rest when filled.
-  void rg_shell(bool show)
+  void rg_shell(bool show, ZGeoNode* root = 0)
   {
     const char *names[] = { "L3MO_1", "L3DO_1", "L3DX_1", "L3O1_1", "L3O2_1", "L3O3_1", "L3O4_1" };
     for (const char *n : names)
     {
-      ZGeoNode *g = rg_node(n);
+      ZGeoNode *g = rg_node(n, root);
       GLensWriteHolder wlck(g);
       g->SetRnrSelf(show);
     }
@@ -167,6 +169,32 @@ namespace
     rg_shell(true);
     for (int i = 1; i <= 7; ++i) rg_alpha(GForm("RICH_%d", i), 1, 0);
     rg_alpha("TPC_1", 1, 0);
+    GLensWriteHolder wlck2(rg_copy);
+    rg_copy->SetRnrElements(false);
+    rg_copy->SetPos(0, 0, 0);
+  }
+
+  // The copy shown, filled, at a place in the first's frame, in centimetres.
+  void rg_show_copy(Float_t x, Float_t y, Float_t z)
+  {
+    rg_shell(false, rg_copy);
+    GLensWriteHolder wlck(rg_copy);
+    rg_copy->SetPos(x, y, z);
+    rg_copy->SetRnrElements(true);
+  }
+
+  // Every node under n in one colour.
+  void rg_colour_all(ZNode* n, Float_t r, Float_t g, Float_t b)
+  {
+    lpZGlass_t l;
+    n->CopyList(l);
+    for (ZGlass *x : l)
+    {
+      ZGeoNode *gn = dynamic_cast<ZGeoNode*>(x);
+      if ( ! gn) continue;
+      gn->SetColor(r, g, b, 1);
+      rg_colour_all(gn, r, g, b);
+    }
   }
 
   //----------------------------------------------------------------------------
@@ -523,6 +551,18 @@ void rnr_geo(const char* keep_dir = 0, const char* only = 0, const char* pov_dir
   rg_geo->SetRnrSelf(false);
   rg_geo->ImportNodesRec(3);
 
+  // The copy is an element of the geometry, so its nodes are drawn in the same run as the first's: each mesh is a
+  // row of two. It is in another colour, so that the one drawn first shows where they lie on each other.
+  rg_copy = rg_lens<ZGeoNode>("Copy");
+  rg_copy->SetTNode(gGeoManager->GetTopNode());
+  rg_copy->SetOM(-2);
+  rg_copy->SetUseOM(true);
+  rg_geo->Add(rg_copy);
+  rg_copy->SetRnrSelf(false);
+  rg_copy->ImportNodesRec(3);
+  rg_colour_all(rg_copy, 0.3, 0.85, 0.85);
+  rg_copy->SetRnrElements(false);
+
   ZRnrModList *mods = rg_lens<ZRnrModList>("Geometry mods");
   rg_lm = rg_lens<ZGlLightModel>("Light model");
   rg_aa = rg_lens<ZGlBlending>("Antialias");
@@ -630,6 +670,10 @@ void rnr_geo(const char* keep_dir = 0, const char* only = 0, const char* pov_dir
     sc->GetGlobLamps()->Add(rg_near);
   });
   rg_both("flatnear", []() { rg_reset(); rg_mode(true, GL_FILL, GL_FILL, true, true); rg_shell(false); });
+  // Rows of two: the copy beside the first, and on it, where the first drawn wins the depth test in both ways.
+  rg_both("copies", []() { rg_reset(); rg_filled(); rg_show_copy(700, -900, -300); });
+  rg_both("copies_coincident", []() { rg_reset(); rg_filled(); rg_show_copy(0, 0, 0); });
+
   // Between renders: a colour changed, a node hidden, and a node given another volume, so another mesh.
   rg_both("changed", []()
   {

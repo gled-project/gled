@@ -86,11 +86,15 @@ namespace GLShaderNS
   //----------------------------------------------------------------------------
 
   // Variants by shade model, by where lighting is evaluated, by the kind of drawing, by a colour per vertex,
-  // which per-fragment lighting does not take, and unlit; state, when given, holds GlslConstants in place of the
-  // scope, lights and glass blocks. 0 when it does not build.
+  // which per-fragment lighting does not take, unlit, and instanced; state, when given, holds GlslConstants in
+  // place of the scope, lights and glass blocks. 0 when it does not build.
   GLuint BuildProgram(bool flat, bool per_fragment, const std::string& state = "",
                       ResExtensa::Kind_e kind = ResExtensa::K_LitTriangles, bool vertex_colour = false,
-                      bool unlit = false);
+                      bool unlit = false, bool instanced = false);
+  // An instanced program reads a BlockDraw per instance, by its base instance and gl_InstanceID, from this shader
+  // storage binding; it needs GL_ARB_shader_draw_parameters. It takes the colour per vertex when the attribute's
+  // alpha is not negative, so one program serves meshes with colours and without.
+  const GLuint InstanceBinding = 0;
   // The scope, lights and glass blocks as GLSL constants, which the compiler can fold into the lighting.
   std::string GlslConstants(const BlockScope& s, const BlockLights& l, const BlockGlass& g);
 

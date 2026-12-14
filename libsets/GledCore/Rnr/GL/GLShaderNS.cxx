@@ -141,7 +141,7 @@ layout(location = 6) in vec4 aB[4];
 layout(location = 0) in vec3 aPos;
 layout(location = 1) in vec3 aNrm;
 #endif
-#if VERTEX_COLOUR
+#if VERTEX_COLOUR || INSTANCED
 layout(location = 10) in vec4 aCol;
 #endif
 
@@ -155,10 +155,24 @@ layout(location = 2) INTERP out vec4 vBackPri;
 layout(location = 3) INTERP out vec4 vBackSec;
 #endif
 
+#if INSTANCED
+// The draws of the rows of a let-go, one Draw block an instance; a row starts at its base instance.
+struct DrawRecord { mat4 mv; mat4 nrm; vec4 col; };
+layout(std430, binding = 0) readonly buffer Instances { DrawRecord uInstance[]; };
+#define DRAW_INDEX      (gl_BaseInstanceARB + gl_InstanceID)
+#define DRAW_MODEL_VIEW uInstance[DRAW_INDEX].mv
+#define DRAW_NORMAL     uInstance[DRAW_INDEX].nrm
+#define DRAW_COLOR      uInstance[DRAW_INDEX].col
+#else
+#define DRAW_MODEL_VIEW uModelView
+#define DRAW_NORMAL     uNormalMatrix
+#define DRAW_COLOR      uColor
+#endif
+
 void emit(vec3 pos, vec3 nrm)
 {
-  vec4 eye = uModelView * vec4(pos, 1.0);
-  vec3 n   = normalize(mat3(uNormalMatrix) * nrm);
+  vec4 eye = DRAW_MODEL_VIEW * vec4(pos, 1.0);
+  vec3 n   = normalize(mat3(DRAW_NORMAL) * nrm);
   gl_Position = uProj * eye;
 #if PER_FRAGMENT
   vEyePos = eye.xyz;
@@ -223,10 +237,13 @@ void main()
 #else
 void main()
 {
-#if VERTEX_COLOUR
+#if INSTANCED
+  // A mesh without colours leaves the attribute's value, which the driver sets negative: the instance's colour.
+  sColor = aCol.a < 0.0 ? DRAW_COLOR : aCol;
+#elif VERTEX_COLOUR
   sColor = aCol;
 #else
-  sColor = uColor;
+  sColor = DRAW_COLOR;
 #endif
   emit(aPos, aNrm);
 }
@@ -517,13 +534,17 @@ bool GLShaderNS::HasGL45(const char* who)
 //==============================================================================
 
 GLuint GLShaderNS::BuildProgram(bool flat, bool per_fragment, const std::string& state, ResExtensa::Kind_e kind,
-                                bool vertex_colour, bool unlit)
+                                bool vertex_colour, bool unlit, bool instanced)
 {
-  const std::string common = std::string("#version 450 core\n#define FLAT ") + (flat ? "1" : "0") +
+  const bool        inst   = instanced && kind != ResExtensa::K_Stroke;
+  const std::string common = std::string("#version 450 core\n") +
+                             (inst ? "#extension GL_ARB_shader_draw_parameters : require\n" : "") +
+                             "#define FLAT " + (flat ? "1" : "0") +
                              "\n#define PER_FRAGMENT " + (per_fragment ? "1" : "0") +
                              "\n#define STROKE " + (kind == ResExtensa::K_Stroke ? "1" : "0") +
                              "\n#define VERTEX_COLOUR " + (vertex_colour && ! per_fragment ? "1" : "0") +
                              "\n#define UNLIT " + (unlit ? "1" : "0") +
+                             "\n#define INSTANCED " + (inst ? "1" : "0") +
                              GForm("\n#define MAX_HALF_OPENING %.9g\n", StrokePoint::sMaxHalfOpening) + s_glsl_types +
                              (state.empty() ? std::string(s_glsl_state_blocks) : state) + s_glsl_lighting;
   GLuint vs = compile_stage(GL_VERTEX_SHADER,   common + s_glsl_vertex,   "vertex");

@@ -496,15 +496,21 @@ volume. When the label draws both faces as lines, none culled, unlit or lit
 one-sided and smooth (`RnrDriver::FacesAsLines`), it hands instead the edges
 of its polygons as lines, those the mesh's edge flags mark. The driver
 refuses a face in line or point mode only for draws of faces, so lines are
-drawn under any polygon mode. A node with alpha below 1, after the colour
-fader, is drawn the old way, blended in place, and so are lines lit
-two-sided or flat, faces in line mode partly culled or partly filled, and
-`ZGeoOvl`. **`rnr_geo.C`** compares the two ways on `simple_geo.root` with
-the lamps and camera of `alice_simple.C`: unlit and lit lines, smooth
-lines, the four cases that fall back, filled volumes smooth and flat, a
-subtree as lines among filled volumes, a colour fader, alpha below 1, a
-scale that is not uniform, a lamp close by, and a colour, a node's
-visibility and a node's volume changed between renders. Lines of volumes
+drawn under any polygon mode. A node below alpha 1 blends as its label
+says, as every glass does: under a sorted `ZGlBlending` it is drawn in the
+blended pass, in both ways, and without blending in its label it is drawn
+opaque. Lines lit two-sided or flat, faces in line mode partly culled or
+partly filled, and `ZGeoOvl` are drawn the old way. **`rnr_geo.C`**
+compares the two ways on `simple_geo.root` with the lamps and camera of
+`alice_simple.C`: unlit and lit lines, smooth lines, the four cases that
+fall back, filled volumes smooth and flat, a subtree as lines among filled
+volumes, a colour fader, volumes below alpha 1 under a sorted blending and
+without one, which must draw as the opaque scene, see-through volumes in
+front of the opaque space frame, which comes after them in tree order, and
+over each other, a scale that is not uniform, a lamp close by, a copy of
+the geometry among its elements, beside it and on it, so that each mesh is
+a row of two (below), and a colour, a node's visibility and a node's
+volume changed between renders. Lines of volumes
 that touch lie on each other, and which of them shows turns on the last bit
 of depth: a far plane moved by 0.1% changes about 1000 pixels of the old
 way's own picture. Under the depth test only the pixels covered count, and
@@ -550,6 +556,63 @@ cd $GLEDSYS/demos/GledGTS
 GLED_RNR_CHECK=1 gled --noprompt --auto-exit $GLEDSYS/test/regress/rnr_gts.C
 gled --noprompt --auto-exit "$GLEDSYS/test/regress/rnr_gts.C(\"/tmp/rs\", \"last\", \"/tmp/rs\")"
 GLED_RNR_STATS=50 gled --noprompt --auto-exit --pupil-only "$GLEDSYS/test/regress/gts_speed.C(10, 5, 9)"
+```
+
+A `Box` (GledCore) hands a unit box of 24 vertices, four a face with the
+face's normal, with its sides in the ResExtensa's transform; a box with a
+side of 0 or less is drawn the old way. Mesa splits a quad along the
+diagonal from its first vertex and shades a flat quad by its last vertex,
+so a smooth box splits along that diagonal and a flat one along the other,
+both its triangles ending on the quad's last vertex; the renderer asks the
+driver which (`RnrDriver::ShadesFlat`). The old `Draw` leaves the box's
+colour and its last face's normal current; the ResExtensa way gives back
+only the colour that colour material tracks, as for spheres.
+
+The GL driver draws ResExtensas in rows. Under an opaque label, with
+blending off, the depth test `GL_LESS` or `GL_LEQUAL` and depth writes on,
+a ResExtensa of lit triangles, lines or points without index ranges joins
+the open row of equal label, mesh, program and widths. The rows are drawn
+at the let-go, in the order of their first ResExtensas, each as one
+instanced call, a row of one too. The Draw blocks of a let-go's rows go
+into a shader storage buffer in one upload, and each row reads its own
+from its base instance, so rows need `GL_ARB_shader_draw_parameters`. One
+instanced program serves meshes with a colour per vertex and without. The
+stats line of `GLED_RNR_STATS` gives the row draws, the draw calls and
+the uploads of Draw blocks and of rows per render. Every other ResExtensa, the whole blended pass among them, first draws the open
+rows and then itself. So opaque draws may change their order within a run
+of safe ops, which decides a pixel only where faces lie on each other.
+`GLED_RNR_ROWS=0` turns the rows off; `SetRnrRows`, declared in a macro as
+`SetRnrRex` is, turns them on or off from the next render and returns the
+row draws made by then. In check mode the driver reports a row drawn under
+another label than the state's, or in picking or a display-list compile.
+**`rnr_box.C`** compares the two ways in scenes of boxes and spheres: ties
+and pillars as `coaster.C` has them, large boxes under a lamp close by,
+smooth and flat, pairs of boxes on each other in two colours, where the
+first drawn must win in both ways, boxes of many colours between spheres
+and under a fader, a box with a child linked three times, boxes and spheres
+under depth `GL_ALWAYS`, boxes at alpha 0.5 in the blended pass, a box on
+each side of a scope with depth `GL_ALWAYS`, a scale that is not uniform,
+changes between renders, and a box with a side of 0 among the ties. Back
+faces are culled, as the pupil draws them as lines. Each scene must also
+make its number of ResExtensas and of row draws per render. The arguments
+are those of `rnr_geo.C`; the last scene goes to POV-Ray.
+**`rows_speed.C(secs, scene, n)`** draws a scene the old way, as
+ResExtensas without rows and with rows, in six phases of `secs` seconds;
+its scenes are `boxes`, `spheres` at LOD 8 and `geo`, `n` copies of
+`simple_geo.root` filled, and with none it switches the scene of a macro
+run before it:
+
+```sh
+cd $GLEDSYS/demos/GledCore
+GLED_RNR_CHECK=1 gled --noprompt --auto-exit $GLEDSYS/test/regress/rnr_box.C
+gled --noprompt --auto-exit "$GLEDSYS/test/regress/rnr_box.C(\"/tmp/rb\", \"\", \"/tmp/rb\")"
+GLED_RNR_STATS=50 gled --noprompt --auto-exit --pupil-only "$GLEDSYS/test/regress/rows_speed.C(10, \"boxes\", 10000)"
+GLED_RNR_STATS=10 gled --noprompt --auto-exit --pupil-only "$GLEDSYS/test/regress/rows_speed.C(10, \"spheres\", 5000)"
+GLED_RNR_STATS=50 gled --noprompt --auto-exit --pupil-only "$GLEDSYS/test/regress/rows_speed.C(10, \"geo\", 4)"
+cd $GLEDSYS/demos/Var1
+GLED_RNR_STATS=10 gled --noprompt --auto-exit --pupil-only tringula.C "$GLEDSYS/test/regress/rows_speed.C(20)"
+cd $GLEDSYS/demos/Geom1
+GLED_RNR_STATS=50 gled --noprompt --auto-exit --pupil-only coaster.C "$GLEDSYS/test/regress/rows_speed.C(20)"
 ```
 
 **`xr_rig.C`** checks `XrRig`, the placement of a scene in a headset's space,

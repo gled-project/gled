@@ -25,6 +25,8 @@ namespace gled {
 class ZGlColorFader;
 class GLRnrDriver;
 struct GLRexStore;
+struct GLRexRows;
+namespace GLShaderNS { struct BlockDraw; }
 
 // Implemented by the renderer of a mod class that can draw an item in place of the item's own GL
 // calls; registered with GLItemDrawerRegistration. False leaves the draw to the item's renderer.
@@ -189,7 +191,8 @@ protected:
   enum RexRefusal_e { RR_Picking, RR_DisplayList, RR_NoShader, RR_NoFold, RR_FrozenColour,
                        RR_PolygonMode, RR_ClipPlane, RR_Texture, RR_Program, RR_Fog, RR_N };
   enum RexCount_e   { RC_Renders, RC_Drawn, RC_ProgramBinds, RC_MeshBinds, RC_PointBinds, RC_LabelBinds, RC_LetGo,
-                       RC_RenderUploads, RC_DrawUploads, RC_ScopeUploads, RC_LightsUploads, RC_MeshUploads, RC_N };
+                       RC_RenderUploads, RC_DrawUploads, RC_ScopeUploads, RC_LightsUploads, RC_MeshUploads,
+                       RC_Rows, RC_InstancedRows, RC_RowUploads, RC_DrawCalls, RC_N };
 
   // Per label of a render, from its first ResExtensa: its state, what refuses it, its blocks.
   struct RexLabel
@@ -200,6 +203,9 @@ protected:
     Int_t         fRefusal  = -1;
     bool          bUnfilled = false; // Faces in line or point mode can show: draws of faces are refused.
     bool          bFlat     = false;
+    // Blending off, the depth test less or less-equal, depth writes on: the order of draws decides only where
+    // faces lie on each other, so its ResExtensas join rows.
+    bool          bOpaque   = false;
     GLuint        fUBO[2]   = {}; // The scope and lights blocks.
   };
 
@@ -222,6 +228,16 @@ protected:
   Float_t               mRexColour[4];  // Of the last ResExtensa since the hold, for release_rex.
   bool                  bRexColour;
   std::deque<RexLabel> mRexLabels;     // Indexed by label; kept over renders as storage.
+  // Rows: ResExtensas of an opaque label, equal in mesh, program and widths, drawn as one instanced call at the
+  // let-go, in the order of their first ResExtensas. The records of a let-go's rows go in one upload to an SSBO.
+  GLRexRows            *mRows;
+  std::atomic<Int_t>    mRowsAsked;     // -1, or the switch from SetRowsOn for the next render.
+  bool                  bRowsOn;
+  Int_t                 mRowsGL;        // -1 before the first hold, then whether the vertex stage reads an SSBO.
+  GLuint                mRowSSBO;
+  GLsizeiptr            mRowSSBOSize, mRowSSBOUsed;
+  GLint                 mRowAlign;
+  std::atomic<ULong64_t> mRowsDrawn;   // Published at EndRender for SetRnrRows.
   ULong64_t             mRexCounts[RC_N], mRexRefusals[RR_N];
   std::atomic<ULong64_t> mRexDrawn;    // Published at EndRender for SetRnrRex.
   ULong64_t             mStatsRex[RC_N]; // mRexCounts at the last GLED_RNR_STATS line.
@@ -238,6 +254,15 @@ protected:
   void         receive_rex(const ResExtensa& rex);
   void         hold_rex();
   virtual void release_rex();
+  // Binds what differs from the draw before: the program, the label's blocks, the mesh or a stroke's patch.
+  void         bind_rex(GLuint prog, Int_t label, const REveRenderData* mesh, TimeStamp_t stamp, bool stroke);
+  // One lit draw, not a stroke, with its Draw block; variant as GLRexStore's programs.
+  void         draw_single(int variant, Int_t label, const REveRenderData* mesh, TimeStamp_t stamp,
+                           const GLShaderNS::BlockDraw& bd, Float_t line_width, Float_t point_size,
+                           const UInt_t* ranges, Int_t n_ranges);
+  void         add_to_row(const ResExtensa& rex, Int_t label, int variant, const GLShaderNS::BlockDraw& bd);
+  // Draws the open rows; during an exception drops them.
+  void         draw_rows();
   virtual void check_let_go(A_Rnr* rnr);
   void         print_rex();
 
@@ -362,12 +387,17 @@ public:
   // From the resolved ZGlLightModel on top of its stack.
   virtual bool BackFacesCulled();
   virtual bool FacesAsLines();
+  virtual bool ShadesFlat();
 
   // GLED_RNR_REX=1 turns the ResExtensa draws on, SetRexOn from the next render. Refused in picking, in a
   // display-list compile, without GL 4.5 and in the states GLShaderNS does not draw; the walk then
   // calls the renderer's Draw.
   virtual bool DrawResExtensa(ResExtensa& rex);
   void         SetRexOn(bool on) { mRexAsked = on; }
+  // GLED_RNR_ROWS=0 turns the rows off, SetRowsOn from the next render; without rows each ResExtensa is drawn
+  // at once.
+  void         SetRowsOn(bool on) { mRowsAsked = on; }
+  ULong64_t    RowsDrawn() const  { return mRowsDrawn.load(std::memory_order_relaxed); }
   // The receiver of the next render of a GL driver that is not a pick; it is not owned. From any thread.
   static void  ReceiveNextRender(RnrRexReceiver* r);
   ULong64_t    RexDrawn() const  { return mRexDrawn.load(std::memory_order_relaxed); }
@@ -388,6 +418,9 @@ public:
 // For a test macro, which cannot see this header: switches the ResExtensa draws of every GL driver from
 // its next render, and returns how many they had drawn by their last render.
 ULong64_t SetRnrRex(Bool_t on);
+// For a test macro: switches the rows of every GL driver from its next render, and returns how many row draws
+// they had made by their last render.
+ULong64_t SetRnrRows(Bool_t on);
 // For a test macro: the next render of a GL driver that is not a pick writes this POV-Ray file, its meshes
 // into meshes/ beside it (PovWriter). Returns the files written by then; a null file only asks.
 ULong64_t SetRnrPov(const char* file);
