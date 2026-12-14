@@ -7,6 +7,9 @@
 
 #include <Glasses/Amphitheatre.h>
 #include <Rnr/GL/ZNode_GL_Rnr.h>
+#include <RnrBase/REveRenderData.h>
+
+#include <optional>
 
 namespace gled {
 
@@ -17,6 +20,12 @@ private:
 protected:
   Amphitheatre*  mAmphitheatre;
   GLUquadricObj* mQuadric;
+  // The outlines of the stage and of one chair, as Draw's quadric draws them, and the sides and sizes they were
+  // built for.
+  std::optional<REveRenderData> mRexStage, mRexChair;
+  Int_t                         mRexSides;
+  Float_t                       mRexStageSize, mRexChairSize;
+  TimeStamp_t                   mRexStageStamp, mRexChairStamp;
 
 public:
   Amphitheatre_GL_Rnr(Amphitheatre* idol) :
@@ -25,6 +34,8 @@ public:
   //virtual void PreDraw(RnrDriver* rd);
   virtual void Draw(RnrDriver* rd);
   //virtual void PostDraw(RnrDriver* rd);
+  // Hands the stage and each chair as lines lit with the normal (0, 0, 1) that GLU sets.
+  virtual bool Fabricate(RnrDriver* rd);
 
 }; // endclass Amphitheatre_GL_Rnr
 

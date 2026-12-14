@@ -7,8 +7,10 @@
 
 #include <Glasses/CosmicBall.h>
 #include <Rnr/GL/Sphere_GL_Rnr.h>
+#include <RnrBase/REveRenderData.h>
 
 #include <GL/glew.h>
+#include <optional>
 
 namespace gled {
 
@@ -17,12 +19,18 @@ class CosmicBall_GL_Rnr : public Sphere_GL_Rnr
 {
 protected:
   CosmicBall*        mCosmicBall;
+  // The history's points, rebuilt at every draw.
+  std::optional<REveRenderData> mRexHistory;
+
+  bool history_rex(RnrDriver* rd);
 
 public:
   CosmicBall_GL_Rnr(CosmicBall* idol) :
     Sphere_GL_Rnr(idol), mCosmicBall(idol)
   {}
 
+  // Draws the history after the ball, in the frame around it, and hands it as a ResExtensa when the walk
+  // fabricates.
   virtual void PostDraw(RnrDriver* rd);
 
 }; // endclass CosmicBall_GL_Rnr

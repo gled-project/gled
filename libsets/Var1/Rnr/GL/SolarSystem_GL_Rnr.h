@@ -7,6 +7,10 @@
 
 #include <Glasses/SolarSystem.h>
 #include <Rnr/GL/ZNode_GL_Rnr.h>
+#include <RnrBase/REveRenderData.h>
+
+#include <optional>
+#include <vector>
 
 namespace gled {
 
@@ -17,6 +21,12 @@ private:
 
 protected:
   SolarSystem*  mSolarSystem;
+  // The solid and the stippled rings, one index range per ring, built for the orbit radius mRexMaxR, and the
+  // balls' velocity lines.
+  std::optional<REveRenderData> mRexRings[2], mRexVelocities;
+  std::vector<UInt_t>           mRexRanges[2];
+  Double_t                      mRexMaxR;
+  TimeStamp_t                   mRexRingsStamp;
 
 public:
   SolarSystem_GL_Rnr(SolarSystem* idol) :
@@ -26,6 +36,8 @@ public:
   //virtual void PreDraw(RnrDriver* rd);
   virtual void Draw(RnrDriver* rd);
   //virtual void PostDraw(RnrDriver* rd);
+  // Hands the rings and the velocity lines as unlit lines, with the vertices and widths Draw uses.
+  virtual bool Fabricate(RnrDriver* rd);
 
 }; // endclass SolarSystem_GL_Rnr
 

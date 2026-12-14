@@ -78,17 +78,13 @@ namespace
     return b;
   }
 
-  // Lines, which have no Fabricate yet.
-  Rect* rc_rect(ZList* l, const char* name, Float_t x, Float_t alpha = 1)
+  // A WGlButton serves as the glass without Fabricate, since widgets have none yet.
+  WGlButton* rc_button(ZList* l, const char* name, Float_t x)
   {
-    Rect *r = rc_lens<Rect>(name);
-    r->SetUV(1.6, 1.6);
-    r->SetUStrips(4);
-    r->SetVStrips(4);
-    r->SetColor(0.4, 0.5, 0.9, alpha);
-    r->SetPos(x, 0, 0.8);
-    l->Add(r);
-    return r;
+    WGlButton *b = rc_lens<WGlButton>(name);
+    b->SetPos(x, 0, 0.8);
+    l->Add(b);
+    return b;
   }
 
   // Only the group named draws its elements; every group draws itself, an empty ZNode draw.
@@ -306,11 +302,11 @@ void rnr_census(bool pick = true)
   rc_sphere(mixed, "Mixed sphere", -4.5);
   rc_box(mixed, "Mixed box", -2, 1.4);
   rc_box(mixed, "Flat box", 0, 0);
-  rc_rect(mixed, "Rect", 2);
+  rc_button(mixed, "Button", 2);
   ZNode *scope = rc_node(mixed, "ImageScope", img);
   rc_sphere(scope, "Scoped sphere", 4.5);
 
-  // In the blended pass: a sphere taken, a rect drawn the old way, and the group's own empty draw, which its
+  // In the blended pass: a sphere taken, a button drawn the old way, and the group's own empty draw, which its
   // blending mod also defers.
   ZGlBlending *sorted = rc_lens<ZGlBlending>("Sorted");
   sorted->SetBlendOp(ZRnrModBase::O_On);
@@ -320,7 +316,7 @@ void rnr_census(bool pick = true)
   blended->SetPos(200, 0, 0);
   rc_groups.push_back(blended);
   rc_sphere(blended, "Glass sphere", -1.5, 0.5);
-  rc_rect(blended, "Glass rect", 1.5, 0.5);
+  rc_button(blended, "Glass button", 1.5);
 
   // The overlay, drawn in every render after the scene, and alone in a pick render.
   ZNode *overlay = rc_lens<ZNode>("Overlay");
@@ -332,7 +328,7 @@ void rnr_census(bool pick = true)
   // sphere is taken in every render.
   const std::vector<RcExpect> pure_expect = {
     { "Sphere", "draws", 2 }, { "Sphere", "taken", 2 }, { "Sphere", "rex", 2 }, { "Sphere", "old", 0 },
-    { "Box", "draws", 1 }, { "Box", "taken", 1 }, { "Box", "rex", 1 }, { "Rect", "draws", 0 },
+    { "Box", "draws", 1 }, { "Box", "taken", 1 }, { "Box", "rex", 1 }, { "WGlButton", "draws", 0 },
     { "ZNode", "draws", 5 }, { "ZNode", "without", 5 }, { "ZNode", "old", 5 }, { "ZNode", "emitting", 0 },
     { "Lamp", "draws", 1 }, { "Lamp", "taken", 1 }, { "Lamp", "rex", 0 }, { "Lamp", "emitting", 0 },
     { "", "refused", 0 }, { "", "declined", 0 }, { "", "off", 0 }, { "", "listed", 0 }, { "", "mixed", 0 },
@@ -345,16 +341,16 @@ void rnr_census(bool pick = true)
     { "Sphere", "texture-in-scope", 1 }, { "Sphere", "old", 1 }, { "Sphere", "emitting", 1 }, { "Sphere", "prims", -1 },
     { "Box", "draws", 2 }, { "Box", "taken", 1 }, { "Box", "rex", 1 }, { "Box", "declined", 1 }, { "Box", "old", 1 },
     { "Box", "emitting", 1 },
-    { "Rect", "draws", 1 }, { "Rect", "without", 1 }, { "Rect", "old", 1 }, { "Rect", "emitting", 1 },
-    { "Rect", "blended", 0 },
+    { "WGlButton", "draws", 1 }, { "WGlButton", "without", 1 }, { "WGlButton", "old", 1 },
+    { "WGlButton", "emitting", 1 }, { "WGlButton", "blended", 0 },
     { "ZNode", "draws", 6 }, { "ZNode", "without", 6 }, { "ZNode", "emitting", 0 },
     { "", "refused", 1 }, { "", "texture-in-scope", 1 }, { "", "declined", 1 }, { "", "emitting", 3 },
     { "", "mixed", 0 }, { "", "other", 0 }, { "", "picking", 0 }, { "", "pure", 0 }
   });
   rc_shot("blended", [=]() { rc_show(blended, 200); }, {
     { "Sphere", "draws", 2 }, { "Sphere", "taken", 2 }, { "Sphere", "rex", 2 }, { "Sphere", "old", 0 },
-    { "Rect", "draws", 1 }, { "Rect", "without", 1 }, { "Rect", "old", 1 }, { "Rect", "emitting", 1 },
-    { "Rect", "blended", 1 },
+    { "WGlButton", "draws", 1 }, { "WGlButton", "without", 1 }, { "WGlButton", "old", 1 },
+    { "WGlButton", "emitting", 1 }, { "WGlButton", "blended", 1 },
     { "ZNode", "draws", 5 }, { "ZNode", "blended", 1 }, { "", "blended", 2 }, { "", "emitting", 1 },
     { "", "refused", 0 }, { "", "other", 0 },
     { "", "picking", 0 }, { "", "pure", 0 }

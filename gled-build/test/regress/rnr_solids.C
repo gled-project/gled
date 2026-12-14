@@ -812,8 +812,10 @@ void rnr_solids(const char* keep_dir = 0, const char* only = 0, const char* pov_
     sd_look(800, -10, 3, 90, -12);
   }, n_markers + 1, n_markers + 1);
   sd_both("onifoff", [=]() { reset(); sd_show(onoff); sd_look(900, -9, 4, 90, -20); }, 3, 1);
-  sd_both("cosmic", [=]() { reset(); sd_show(cosmic); sd_look(1000, -11, 8, 90, -35); }, 2 * n_balls + 1,
-          n_balls + 2);
+  // Each ball makes three ResExtensas: the ball, the sphere beside it and its history; the star makes one. A history
+  // lets go before it is rebuilt, which ends the open row.
+  sd_both("cosmic", [=]() { reset(); sd_show(cosmic); sd_look(1000, -11, 8, 90, -35); }, 3 * n_balls + 1,
+          2 * n_balls + 2);
   sd_both("markup", [=]() { reset(); sd_show(mark_g); sd_look(1100, -8, 4, 90, -22); }, 3, 3);
   // Between renders: radii, slices, caps and a colour changed.
   sd_both("changed", [=]()

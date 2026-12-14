@@ -137,7 +137,8 @@ GLRnrDriver::GLRnrDriver(Eye* e, const TString& r) : RnrDriver(e, r)
   bQueryOpen     = false;
   mQueryPoolUsed = 0;
   mPostQuery     = 0;
-  bPostQueryOpen = false;
+  bPostQueryOpen = bPostSegOpen = false;
+  mPostRnr       = 0;
 
   const char* census = getenv("GLED_RNR_CENSUS");
   mCensusEvery   = census ? std::max(atoi(census), 0) : 0;
@@ -1817,6 +1818,7 @@ bool GLRnrDriver::clip_planes_used()
 
 void GLRnrDriver::release_rex()
 {
+  post_segment(false);
   // The rows are ResExtensas, which the census does not count as the old way's.
   if (bCensus) census_suspend();
   draw_rows();
@@ -2021,8 +2023,10 @@ bool GLRnrDriver::DrawResExtensas(ResExtensa* const* parts, Int_t n)
   if ( ! bUnit0Known) return refuse_rex(RR_Texture);
   for (Int_t i = 0; i < n; ++i)
     if (mUnit0 != P[i].fOwn) return refuse_rex(RR_TexScope);
+  post_segment(false);
   if ( ! bRexHeld) hold_rex();
   for (Int_t i = 0; i < n; ++i) draw_part(*parts[i], label, L.bOpaque, P[i]);
+  post_segment(true);
   return true;
 }
 
@@ -2715,22 +2719,37 @@ void GLRnrDriver::check_post_op(A_Rnr* rnr, bool after)
   if ( ! after)
   {
     bPostQueryOpen = bRexHeld && ! bCensus && ! bMeasureDraws && mRexGL45 > 0;
-    if ( ! bPostQueryOpen) return;
-    if ( ! mPostQuery) glGenQueries(1, &mPostQuery);
-    glBeginQuery(GL_PRIMITIVES_GENERATED, mPostQuery);
+    mPostRnr       = rnr;
+    post_segment(true);
     return;
   }
-  if ( ! bPostQueryOpen) return;
+  post_segment(false);
   bPostQueryOpen = false;
+}
+
+void GLRnrDriver::post_segment(bool open)
+{
+  // The query of a post op counts what the old way draws while the driver's bindings are held. It is paused while
+  // the driver draws, the ResExtensas the op hands and the rows a let-go flushes.
+  if ( ! bPostQueryOpen) return;
+  if (open)
+  {
+    if (bPostSegOpen || ! bRexHeld) return;
+    if ( ! mPostQuery) glGenQueries(1, &mPostQuery);
+    glBeginQuery(GL_PRIMITIVES_GENERATED, mPostQuery);
+    bPostSegOpen = true;
+    return;
+  }
+  if ( ! bPostSegOpen) return;
+  bPostSegOpen = false;
   glEndQuery(GL_PRIMITIVES_GENERATED);
   GLuint n = 0;
   glGetQueryObjectuiv(mPostQuery, GL_QUERY_RESULT, &n);
-  // Rows drawn by a let-go in the op are counted too, but then nothing is held any more.
-  if (n == 0 || ! bRexHeld) return;
+  if (n == 0) return;
   const TString msg = TString::Format("GLRnrDriver::check_post_op ResExtensa program or vertex array bound at "
-                                      "the post op of %s.", glass_name(rnr));
+                                      "the post op of %s.", glass_name(mPostRnr));
   if (mRexWarned.insert(msg).second)
-    printf("%s It drew %u primitives at %s.\n", msg.Data(), n, lens_id(rnr).Data());
+    printf("%s It drew %u primitives at %s.\n", msg.Data(), n, lens_id(mPostRnr).Data());
 }
 
 void GLRnrDriver::print_rex()

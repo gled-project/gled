@@ -802,8 +802,8 @@ GLED_RNR_REX=1 GLED_RNR_CENSUS=5 timeout 22 gled --noprompt coaster.C
 **`rnr_census.C`** checks the census in still scenes, each count exactly
 per render: a sphere and a box, taken, among the empty draws of nodes, in
 pure renders; a sphere under an image in scope, refused, a box with a side
-of 0, declined, and a rect, without `Fabricate`, each emitting; a
-blended sphere, taken, and a blended rect, whose draw is old in the
+of 0, declined, and a button, without `Fabricate`, each emitting; a
+blended sphere, taken, and a blended button, whose draw is old in the
 blended pass with the group's own empty draw; and the first scene again
 while pointer moves over the pupil, which has a sphere in its overlay,
 make pick renders, none of which may be counted. The pointer moves come
@@ -908,6 +908,34 @@ goes to POV-Ray, whose mean colour must be within 3 levels of GL's:
 cd $GLEDSYS/demos/GledCore
 GLED_RNR_CHECK=1 gled --noprompt --auto-exit $GLEDSYS/test/regress/rnr_marker.C
 gled --noprompt --auto-exit "$GLEDSYS/test/regress/rnr_marker.C(\"/tmp/rm\", \"\", \"/tmp/rm\")"
+```
+
+A ResExtensa of lines carries GL's line width and, as a draw's own state, a
+line stipple (`fStippleFactor`, `fStipplePattern`); the driver draws it with
+GL's own line raster, which gives the pixels of fixed function also under a
+program. A renderer may hand ResExtensas from its `PostDraw` when the walk
+fabricates (`IsFabricating()`). `PovWriter` writes lines as cones of their width
+in pixels at each end, unlit, a stipple as dashes. A `Rect` (Geom1) hands its
+grid as lines lit with the plane's normal, shared by rects of one shape; a
+`SolarSystem` (Var1) its rings, solid and stippled, each a loop of its own,
+and its balls' velocity lines; a `CosmicBall` its history from its
+`PostDraw`, in the frame around the ball; an `Amphitheatre` (Geom1) the
+stage and chairs that its quadric draws as silhouettes, lit with GLU's
+normal. Lines without a normal of their own are unlit in both ways.
+**`rnr_lines.C`** compares the two ways: a lit grid, a wide one, smoothed,
+under a fader of colour, unlit; rects sharing a shape, a row; two
+systems of rings; balls with velocity lines, then one ball moved; balls
+with histories, one gone round its ring; an amphitheatre. Each scene must
+make its number of ResExtensas and of row draws per render. The arguments
+are those of `rnr_box.C`; the last scene, unlit, goes to POV-Ray. A pixel
+in one picture only counts when the other has none within a pixel; the
+dashed rings, whose dashes llvmpipe places a little apart from GL's count
+of fragments, must have their number of pixels within 25% of GL's:
+
+```sh
+cd $GLEDSYS/demos/GledCore
+GLED_RNR_CHECK=1 gled --noprompt --auto-exit $GLEDSYS/test/regress/rnr_lines.C
+gled --noprompt --auto-exit "$GLEDSYS/test/regress/rnr_lines.C(\"/tmp/rl\", \"\", \"/tmp/rl\")"
 ```
 
 **`yr_rig.C`** checks `YrRig`, the placement of a scene in a headset's space,

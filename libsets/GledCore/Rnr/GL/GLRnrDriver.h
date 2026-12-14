@@ -323,6 +323,9 @@ protected:
   virtual void check_post_op(A_Rnr* rnr, bool after);
   GLuint       mPostQuery;     // Of check_post_op, open from before a post op while bindings are held.
   bool         bPostQueryOpen;
+  bool         bPostSegOpen;   // True while the query counts: bindings held and no draw of the driver's own.
+  A_Rnr       *mPostRnr;
+  void         post_segment(bool open);
   void         print_rex();
 
   // GLED_RNR_LABEL_STATS: the draws of a render that emit primitives, by GL_PRIMITIVES_GENERATED queries,
