@@ -293,6 +293,7 @@ struct PupilXr::Impl
   // The pupil's window mirrors the left eye.
   bool            bMirror = true;
   Target          fMirror;
+  bool            bImagesBad = false;   // The swapchain images cannot be drawn into.
 
   bool ok(XrResult r, const char* what)
   {
@@ -637,9 +638,14 @@ void PupilXr::DrawMirror(int w, int h)
     glClear(GL_COLOR_BUFFER_BIT);
     return;
   }
-  glBindFramebuffer(GL_READ_FRAMEBUFFER, m->fMirror.fFBO);
+  // Its middle at the window's aspect; all of it when it was made at the window's size.
+  const Target &T = m->fMirror;
+  Int_t sw = T.fW, sh = T.fH;
+  if ((Double_t) w / h > (Double_t) sw / sh) sh = sw * h / w; else sw = sh * w / h;
+  const Int_t sx = (T.fW - sw) / 2, sy = (T.fH - sh) / 2;
+  glBindFramebuffer(GL_READ_FRAMEBUFFER, T.fFBO);
   glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
-  glBlitFramebuffer(0, 0, m->fMirror.fW, m->fMirror.fH, 0, 0, w, h, GL_COLOR_BUFFER_BIT, GL_LINEAR);
+  glBlitFramebuffer(sx, sy, sx + sw, sy + sh, 0, 0, w, h, GL_COLOR_BUFFER_BIT, GL_LINEAR);
   glBindFramebuffer(GL_FRAMEBUFFER, 0);
 }
 
@@ -1549,6 +1555,27 @@ void PupilXr::render_eye(int e)
   glBindFramebuffer(GL_FRAMEBUFFER, E.fFBO);
   glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, E.fImages[idx].image, 0);
   glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, E.fDepth);
+  // Without usable images (in the harness, Mesa's llvmpipe refuses lavapipe's
+  // memory) the left eye is drawn for the pupil window only.
+  const bool direct = glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE;
+  if (direct)
+  {
+    if ( ! M.bImagesBad)
+    {
+      printf("PupilXr: the eye images cannot be drawn into; the left eye goes to the pupil window only.\n");
+      fflush(stdout);
+      M.bImagesBad = true;
+    }
+    if (e != 0 || ! M.bMirror)
+    {
+      glBindFramebuffer(GL_FRAMEBUFFER, 0);
+      XrSwapchainImageReleaseInfo ri { XR_TYPE_SWAPCHAIN_IMAGE_RELEASE_INFO };
+      xrReleaseSwapchainImage(E.fSwapchain, &ri);
+      return;
+    }
+    M.fMirror.ensure(E.fW, E.fH, true);
+    glBindFramebuffer(GL_FRAMEBUFFER, M.fMirror.fFBO);
+  }
   glViewport(0, 0, E.fW, E.fH);
 
   // Near and far in metres, as the scene can be scaled by hand.
@@ -1629,7 +1656,7 @@ void PupilXr::render_eye(int e)
   for (int h = 0; h < 2; ++h) render_readout(h);
   glPopAttrib();
 
-  if (e == 0 && M.bMirror)
+  if (e == 0 && M.bMirror && ! direct)
   {
     // The middle of the left eye, at the window's aspect, for the desktop.
     const Int_t w = P.w(), h = P.h();
