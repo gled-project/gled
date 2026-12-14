@@ -5,6 +5,29 @@ shows.
 
 ## GledCore
 
+### ZBigSky
+
+The sky of a pupil, linked as `PupilInfo::BigSky`, so two pupils on one
+scene can have different skies. The pupil draws it once per view before its
+scenes: in the window, in each stereo eye and in each eye of a headset. It is
+turned by the view's rotation only, so it does not move as the camera moves,
+and it is drawn unlit, without depth test or depth writes, with both faces
+filled, and not cut by the near and far planes. A ZBigSky in a list that is
+drawn draws nothing; keep it where nothing draws it, as the coaster keeps it
+in a node with `RnrElements` off. An orthographic pupil draws no sky.
+
+Its content is a gradient by elevation, linear from `Horizon` at the
+horizon to `Zenith` overhead, and from `Ground` just below the horizon to
+`Nadir` underneath; a sky without a step has `Ground` equal to `Horizon`.
+An image linked as `Image`, a ZImage, replaces the gradient. It covers the
+whole sphere: its middle column lies along the sky's +x, its top row at the
+zenith, and it is not mirrored when seen from inside, so the image moves to
+the left as the view turns right. `Color` multiplies either, by the image's
+env mode, and a `ZGlColorFader` linked as `Fader` fades the sky. The same
+fader can also be the scene's mod. `Rot` turns the sky's frame, z up, in the
+pupil's world. In POV-Ray the sky is a `sky_sphere` with the gradient or
+the image as a spherical image map. `Geom1/demos/coaster.C` uses a gradient.
+
 ### ZGlBlending::RnrAlgo
 
 Says where the draws under a blending go:
@@ -22,7 +45,7 @@ Says where the draws under a blending go:
 
 The innermost `ZGlBlending` whose `BlendOp` is not Nop decides. Held-back
 draws are made with depth writes off, unless the innermost blending among
-their mods whose `DepthMaskOp` is not Nop has it On, as the coaster's sky and
+their mods whose `DepthMaskOp` is not Nop has it On, as the coaster's
 cumuli do; `ZGlBlending` is the only mod that sets the depth mask. They start
 from the GL state at the start of the scene, with the scene's lamps on, so
 give them their own mods rather than relying on state left by other parts of
@@ -33,7 +56,7 @@ pupil's overlay, under a `ZGlPerspective` or a `ZRlNameStack`, and for
 lamps. A renderer whose PreDraw moves the GL modelview without going
 through the position stack, as `Extendio`'s does, would be held back to a
 wrong place; `GLED_RNR_CHECK=1` reports it. `GLED_RNR_BLENDED=0` turns the
-pass off. `Geom1/demos/coaster.C` uses both kinds for its sky and clouds.
+pass off. `Geom1/demos/coaster.C` uses both kinds for its sun and clouds.
 
 ### ZRlHandleStyle
 
