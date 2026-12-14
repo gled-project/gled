@@ -4,11 +4,57 @@
 
 #include "Lamp_GL_Rnr.h"
 #include <Rnr/GL/GLRnrDriver.h>
-#include <Rnr/GL/SphereTrings.h>
+#include <RnrBase/ResExtensa.h>
 
 #include <GL/glew.h>
 
+#include <TMath.h>
+
 using namespace gled;
+
+namespace
+{
+  // The marker: an unlit bulb, and for a spot a flared tube along x, the spot's direction, from inside the bulb.
+  const Float_t s_bulb_r   = 0.35;
+  const Int_t   s_bulb_lod = 16, s_tube_lod = 16;
+  const Float_t s_tube_x0 = 0.275, s_tube_len = 0.45;
+  const Float_t s_tube_in[2] = { 0.1, 0.3 }, s_tube_out[2] = { 0.12, 0.32 };
+  const Float_t s_tube_shade = 0.55;
+
+  GLUquadricObj* marker_quadric()
+  {
+    static GLUquadricObj *q = []()
+    {
+      GLUquadricObj *x = gluNewQuadric();
+      gluQuadricDrawStyle(x, GLU_FILL);
+      gluQuadricNormals(x, GLU_SMOOTH);
+      return x;
+    }();
+    return q;
+  }
+
+  const REveRenderData* bulb_mesh()
+  {
+    static REveRenderData s_mesh("Lamp bulb");
+    static bool s_made = []() { MakeSphereMesh(s_mesh, s_bulb_r, s_bulb_lod, s_bulb_lod); return true; }();
+    return s_made ? &s_mesh : 0;
+  }
+
+  // The tube as Draw makes it, its base at z = 0.
+  const REveRenderData* tube_mesh()
+  {
+    static REveRenderData s_mesh("Lamp tube");
+    static bool s_made = []()
+    {
+      MakeCylinderMesh(s_mesh, s_tube_in[0], s_tube_in[1], s_tube_len, s_tube_lod, 1, true);
+      MakeCylinderMesh(s_mesh, s_tube_out[0], s_tube_out[1], s_tube_len, s_tube_lod, 1, false);
+      MakeDiskMesh(s_mesh, s_tube_in[0], s_tube_out[0], s_tube_lod, 1, 0, 360, true, 0);
+      MakeDiskMesh(s_mesh, s_tube_in[1], s_tube_out[1], s_tube_lod, 1, 0, 360, false, s_tube_len);
+      return true;
+    }();
+    return s_made ? &s_mesh : 0;
+  }
+}
 
 
 //__________________________________________________________________________
@@ -25,16 +71,52 @@ void Lamp_GL_Rnr::Draw(RnrDriver* rd)
     else if(mLamp->bOffIfOn) LampOff(rd);
   }
   if(mLampID != -1 && mLamp->bDrawLamp) {
-    glPushMatrix();
-    glPushAttrib(GL_CURRENT_BIT | GL_TRANSFORM_BIT);
-    glEnable(GL_NORMALIZE);
-    rd->GL()->Color(mLamp->mDiffuse);
-    glScalef(1, 0.5, 0.5);
-    SphereTrings::EnableGL(0);
-    SphereTrings::DrawAndDisableGL(0);
+    GLRnrDriver   *gl = rd->GL();
+    GLUquadricObj *q  = marker_quadric();
+    const ZColor  &c  = mLamp->mDiffuse;
+    glPushAttrib(GL_CURRENT_BIT | GL_ENABLE_BIT);
+    glDisable(GL_LIGHTING);
+    gl->Color(c);
+    gluSphere(q, s_bulb_r, s_bulb_lod, s_bulb_lod);
+    if(is_spot()) {
+      gl->Color(s_tube_shade * c.r(), s_tube_shade * c.g(), s_tube_shade * c.b(), c.a());
+      glPushMatrix();
+      glRotatef(90, 0, 1, 0);
+      glTranslatef(0, 0, s_tube_x0);
+      gluQuadricOrientation(q, GLU_INSIDE);
+      gluCylinder(q, s_tube_in[0], s_tube_in[1], s_tube_len, s_tube_lod, 1);
+      gluQuadricOrientation(q, GLU_OUTSIDE);
+      gluCylinder(q, s_tube_out[0], s_tube_out[1], s_tube_len, s_tube_lod, 1);
+      gluQuadricOrientation(q, GLU_INSIDE);
+      gluDisk(q, s_tube_in[0], s_tube_out[0], s_tube_lod, 1);
+      gluQuadricOrientation(q, GLU_OUTSIDE);
+      glTranslatef(0, 0, s_tube_len);
+      gluDisk(q, s_tube_in[1], s_tube_out[1], s_tube_lod, 1);
+      glPopMatrix();
+    }
     glPopAttrib();
-    glPopMatrix();
   }
+}
+
+bool Lamp_GL_Rnr::is_spot() const
+{
+  return mLamp->mLampScale > 0 && mLamp->mSpotCutOff <= 90;
+}
+
+bool Lamp_GL_Rnr::Fabricate(RnrDriver* rd)
+{
+  if (mLampID == -1 && mLamp->bOnIfOff) return false;
+  // Draw draws nothing then.
+  if (mLampID == -1 || ! mLamp->bDrawLamp) return true;
+  const ZColor &c = mLamp->mDiffuse;
+  ResExtensa bulb(bulb_mesh(), ResExtensa::K_LitTriangles, this), tube(tube_mesh(), ResExtensa::K_LitTriangles, this);
+  bulb.bUnlit = tube.bUnlit = true;
+  bulb.fColor = c;
+  tube.fColor.rgba(s_tube_shade * c.r(), s_tube_shade * c.g(), s_tube_shade * c.b(), c.a());
+  tube.fLocal.RotateLF(3, 1, TMath::PiOver2());
+  tube.fLocal.MoveLF(3, s_tube_x0);
+  ResExtensa *parts[2] = { &bulb, &tube };
+  return rd->DrawResExtensas(parts, is_spot() ? 2 : 1);
 }
 
 void Lamp_GL_Rnr::CleanUp(RnrDriver* rd)

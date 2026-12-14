@@ -334,7 +334,7 @@ void rnr_census(bool pick = true)
     { "Sphere", "draws", 2 }, { "Sphere", "taken", 2 }, { "Sphere", "rex", 2 }, { "Sphere", "old", 0 },
     { "Box", "draws", 1 }, { "Box", "taken", 1 }, { "Box", "rex", 1 }, { "Rect", "draws", 0 },
     { "ZNode", "draws", 5 }, { "ZNode", "without", 5 }, { "ZNode", "old", 5 }, { "ZNode", "emitting", 0 },
-    { "Lamp", "draws", 1 }, { "Lamp", "without", 1 }, { "Lamp", "emitting", 0 },
+    { "Lamp", "draws", 1 }, { "Lamp", "taken", 1 }, { "Lamp", "rex", 0 }, { "Lamp", "emitting", 0 },
     { "", "refused", 0 }, { "", "declined", 0 }, { "", "off", 0 }, { "", "listed", 0 }, { "", "mixed", 0 },
     { "", "emitting", 0 }, { "", "prims", 0 }, { "", "other", 0 }, { "", "other-prims", 0 },
     { "", "picking", 0 }, { "", "pure", 1 }

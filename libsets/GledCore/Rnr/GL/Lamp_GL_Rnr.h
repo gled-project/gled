@@ -17,10 +17,15 @@ protected:
   Lamp*         mLamp;
   Int_t         mLampID;        // X{G}
 
+  // A spot, as LampOn sets it up: its marker shows the direction.
+  bool is_spot() const;
+
 public:
   Lamp_GL_Rnr(Lamp* idol) : ZNode_GL_Rnr(idol), mLamp(idol), mLampID(-1) {}
 
   virtual void Draw(RnrDriver* rd);
+  // The marker; a draw that turns the light on is Draw's.
+  virtual bool Fabricate(RnrDriver* rd);
   virtual void CleanUp(RnrDriver* rd);
   // Its draw switches the lamp on for what follows, so it is never deferred.
   virtual bool IsBlended(RnrDriver*) { return false; }
