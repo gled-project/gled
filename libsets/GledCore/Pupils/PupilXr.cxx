@@ -208,6 +208,8 @@ struct PupilXr::Impl
 
   // The ridden frame's view and the camera base, the head.
   ZTrans          fLook, fBase, fHead;
+  Double_t        fHeadAt[3] = { 0, 0, 0 };   // The last located head in the scene, for the renderers,
+  bool            bHeadAt    = false;         // once there was one.
 
   YrOverlay       fOverlay;
   Memoria         fMemoria;     // The last impressios.
@@ -1090,15 +1092,18 @@ void PupilXr::frame()
   read_input(t);
   act(dt);
 
-  // Both eyes take the head as the rig placed it this frame, and one time. A head not located keeps the last one.
+  // Both eyes take the head as the rig placed it this frame, and one time.
+  // A head not located keeps the last one, held here because the desktop
+  // Pupil's frames release the driver's.
   if (M.fCur && M.fCur->Located())
   {
     ZTrans world_from_ref = M.fCortex.fRig.RefFromWorld();
     world_from_ref.Invert();
-    const ZPoint   head = world_from_ref.Multiply(M.fCur->fData[Datum::S_Head].fPose[0].GetPos());
-    const Double_t h[3] = { head.x, head.y, head.z };
-    P.mDriver->SetFrameHead(h);
+    const ZPoint head = world_from_ref.Multiply(M.fCur->fData[Datum::S_Head].fPose[0].GetPos());
+    M.fHeadAt[0] = head.x; M.fHeadAt[1] = head.y; M.fHeadAt[2] = head.z;
+    M.bHeadAt = true;
   }
+  if (M.bHeadAt) P.mDriver->SetFrameHead(M.fHeadAt);
   P.mDriver->SetFrameTime(GTime::Now().ToDouble());
 
   XrCompositionLayerProjectionView pv[2];
