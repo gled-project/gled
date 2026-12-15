@@ -28,6 +28,7 @@
 #include "sun_demos.C"
 #include "eye.C"
 #include "xr_tools.C"
+#include <RnrBase/RnrDriver.h>
 
 #include <TRandom3.h>
 
@@ -734,7 +735,7 @@ void coaster(Double_t mpu=0.2, Bool_t flight=false, const char* music=0)
   coaster_cart(C);
 
   CREATE_ADD_GLASS(etor, Eventor, C.scene, "Eventor", 0);
-  etor->SetInterBeatMS(gSystem->Getenv("GLED_XR") ? 11 : 20);
+  etor->SetInterBeatMS(RnrEnvFlag("GLED_XR", false) ? 11 : 20);
   CREATE_ADD_GLASS(tmaker, TimeMaker, etor, "TimeMaker", 0);
   CREATE_ATT_GLASS(walker, WSWalker, tmaker, AddClient, "Walker", 0);
   walker->SetSeed(C.line);

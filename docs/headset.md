@@ -39,6 +39,9 @@ Environment variables, read when a session starts:
 | `GLED_XR_FLY` | flying acceleration of a fully pushed stick, m/s² (default 3) |
 | `GLED_XR_DESKTOP` | keep the window's own camera view instead of the mirror |
 
+`GLED_XR` and `GLED_XR_DESKTOP` are switches: unset, empty or `0` is off,
+any other value on.
+
 ## Riding the camera base
 
 Gled's camera is a camera base, a node in the scene, with the camera's own

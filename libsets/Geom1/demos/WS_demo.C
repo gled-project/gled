@@ -12,6 +12,7 @@
 #include "sun_demos.C"
 #include "eye.C"
 #include "xr_tools.C"
+#include <RnrBase/RnrDriver.h>
 
 using namespace gled;
 
@@ -128,7 +129,7 @@ void WS_demo(Double_t lift=0)
 
   CREATE_ADD_GLASS(etor, Eventor, wsdemo, "Eventor", 0);
   // In the headset, about one beat per frame at 90 Hz.
-  etor->SetInterBeatMS(gSystem->Getenv("GLED_XR") ? 11 : 50);
+  etor->SetInterBeatMS(RnrEnvFlag("GLED_XR", false) ? 11 : 50);
   CREATE_ADD_GLASS(tmaker, TimeMaker, etor, "TimeMaker", 0);
   CREATE_ATT_GLASS(wker, WSWalker, tmaker, AddClient, "WSWalker", 0);
   wker->SetLoop(true);

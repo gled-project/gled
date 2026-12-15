@@ -1176,7 +1176,7 @@ void Pupil::draw()
     mCreationThread = GThread::Self();
 
   // With GLED_XR set, the first pupil drawn takes the headset.
-  static bool s_xr_env = getenv("GLED_XR") != 0;
+  static bool s_xr_env = RnrEnvFlag("GLED_XR", false);
   if (s_xr_env)
   {
     s_xr_env        = false;
