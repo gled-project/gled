@@ -210,7 +210,7 @@ line gives the time it takes.
   rolls. Under `GLED_XR` the eventor beats every 11 ms, about once per headset
   frame. The seed's points have collars to grab: move and turn them with the
   hand, and change their width, spread and tension with the sticks.
-- `Geom1/demos/WS_gallery.C` — a corridor of four weaver symbols, a marker
+- `Geom1/demos/WS_gallery.C` — a corridor of six weaver symbols, a marker
   before each, 0.8 m apart; entering a marker's region starts its symbol's
   flow and leaving it stops the flow. Walk, or fly with the left stick.
 - `Geom1/demos/coaster.C(mpu, flight)` — a roller coaster with a banked track
