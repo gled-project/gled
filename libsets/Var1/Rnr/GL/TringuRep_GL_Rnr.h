@@ -43,6 +43,7 @@ protected:
   TringTvor_GL_Rnr *mTTvorRnr;
   TringTvor        *mTTvor;      // The one mTTvorRnr was made for.
   UInt_t            mPatchStamp;
+  TimeStamp_t       mTringulaStamp; // The Tringula's tring stamp, which moves when it takes another mesh.
   std::vector<Int_t> mVisPatches;
 
   // The terrain as a ResExtensa: arrays with the view's colours, and what they were made of.
@@ -51,7 +52,8 @@ protected:
   TringTvor                        *mRexTvor;
   Int_t                             mRexNVerts, mRexNTrings;
   UInt_t                            mRexPatchStamp;
-  TimeStamp_t                       mRexStampTring, mRexMeshStampTring;
+  // The tring stamps of the TringuRep, its Tringula and the mesh; the Tringula's moves when it takes another mesh.
+  TimeStamp_t                       mRexStampTring, mRexTringulaStampTring, mRexMeshStampTring;
   TimeStamp_t                       mRexStamp;   // ResExtensa::fMeshStamp; 0 when none could be made.
   bool                              bRexSmooth;
   std::vector<std::array<Int_t, 4>> mRexRuns;

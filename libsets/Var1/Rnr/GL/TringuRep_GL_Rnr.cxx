@@ -37,7 +37,9 @@ TringuRep_GL_Rnr::TringuRep_GL_Rnr(TringuRep* idol) :
   mTTvorRnr(0),
   mTTvor(0),
   mPatchStamp(0),
-  mRexTvor(0), mRexNVerts(0), mRexNTrings(0), mRexPatchStamp(0), mRexStampTring(0), mRexMeshStampTring(0),
+  mTringulaStamp(0),
+  mRexTvor(0), mRexNVerts(0), mRexNTrings(0), mRexPatchStamp(0), mRexStampTring(0), mRexTringulaStampTring(0),
+  mRexMeshStampTring(0),
   mRexStamp(0), bRexSmooth(false),
   mSoundDir(0)
 {}
@@ -97,7 +99,7 @@ void TringuRep_GL_Rnr::Draw(RnrDriver* rd)
   Tringula  &T  = * TR.GetTringula();
   TringTvor *TT = T.GetMesh()->GetTTvor();
 
-  if (TT != mTTvor || TT->mPatchStamp != mPatchStamp)
+  if (TT != mTTvor || TT->mPatchStamp != mPatchStamp || T.GetStampReqTring() != mTringulaStamp)
   {
     Triangulate(rd);
     bRebuildDL = true;
@@ -155,6 +157,7 @@ bool TringuRep_GL_Rnr::Fabricate(RnrDriver* rd)
 
   if (TT != mRexTvor || TT->mNVerts != mRexNVerts || TT->mNTrings != mRexNTrings ||
       TT->mPatchStamp != mRexPatchStamp || TR.GetStampReqTring() != mRexStampTring ||
+      T->GetStampReqTring() != mRexTringulaStampTring ||
       T->GetMesh()->GetStampReqTring() != mRexMeshStampTring || TR.bSmoothShading != bRexSmooth)
   {
     // The mesh is refilled in place, where an open row may name it.
@@ -198,6 +201,7 @@ void TringuRep_GL_Rnr::make_rex_mesh(TringTvor* TT)
   mRexNTrings        = TT->mNTrings;
   mRexPatchStamp     = TT->mPatchStamp;
   mRexStampTring     = TR.GetStampReqTring();
+  mRexTringulaStampTring = TR.GetTringula()->GetStampReqTring();
   mRexMeshStampTring = TR.GetTringula()->GetMesh()->GetStampReqTring();
   bRexSmooth         = TR.bSmoothShading;
   mRexStamp          = 0;
@@ -259,6 +263,7 @@ void TringuRep_GL_Rnr::Triangulate(RnrDriver* rd)
   mTTvorRnr = new TringTvor_GL_Rnr(T.GetMesh()->GetTTvor());
   mTTvor      = T.GetMesh()->GetTTvor();
   mPatchStamp = mTTvor->mPatchStamp;
+  mTringulaStamp = T.GetStampReqTring();
 
   const TringTvor &TT = * T.GetMesh()->GetTTvor();
   const char *stats = getenv("GLED_RNR_STATS");

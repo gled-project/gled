@@ -75,7 +75,7 @@ private:
 
 protected:
   ZLink<ParaSurf>    mParaSurf;     //  X{GS} L{aA}
-  ZLink<TriMesh>     mMesh;         //  X{GS} L{aA}
+  ZLink<TriMesh>     mMesh;         //  X{GST} L{aA}
   ZColor             mColor;        //  X{GSPRT} 7 ColorButt()
   Float_t            mMaxFlyerH;    //  X{GS}   7 Value(-const=>1,-join=>1)
   Float_t            mMaxCameraH;   //  X{GS}   7 Value()
