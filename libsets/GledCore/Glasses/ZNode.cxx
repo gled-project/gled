@@ -158,7 +158,8 @@ void ZNode::Move(ZNode* ref, Int_t vi, Double_t amount)
     mTrans.MoveLF(vi, amount);
   } else {
     std::unique_ptr<ZTrans> a( BtoA(*mParent, ref) );
-    throw _eh + "no path from " + Identify() + " to reference node " + ref->Identify() + ".";
+    if(a.get() == 0)
+      throw _eh + "no path from " + Identify() + " to reference node " + ref->Identify() + ".";
     mTrans.Move(*a, vi, amount);
   }
   mStampReqTrans = Stamp(FID());
@@ -174,7 +175,8 @@ void ZNode::Move3(ZNode* ref, Double_t x, Double_t y, Double_t z)
     mTrans.Move3LF(x, y, z);
   } else {
     std::unique_ptr<ZTrans> a( BtoA(*mParent, ref) );
-    throw _eh + "no path from " + Identify() + " to reference node " + ref->Identify() + ".";
+    if(a.get() == 0)
+      throw _eh + "no path from " + Identify() + " to reference node " + ref->Identify() + ".";
     mTrans.Move3(*a, x, y, z);
   }
   mStampReqTrans = Stamp(FID());
@@ -432,10 +434,12 @@ ZTrans* ZNode::BtoA(ZNode* a, ZNode* b, ZNode* top)
     top = FindCommonParent(a, b);
     if(top == 0) return 0;
   }
-  std::unique_ptr<ZTrans> at (a->ToNode(top));
+  // When one node is above the other, the upper one is the common top, and its
+  // transform to the top is the identity.
+  std::unique_ptr<ZTrans> at (a == top ? new ZTrans : a->ToNode(top));
   if(at.get() == 0) return 0;
   at->Invert();
-  std::unique_ptr<ZTrans> bt (b->ToNode(top));
+  std::unique_ptr<ZTrans> bt (b == top ? new ZTrans : b->ToNode(top));
   if(bt.get() == 0) return 0;
   *at *= *bt;
   return at.release();

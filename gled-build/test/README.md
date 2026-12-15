@@ -1044,6 +1044,16 @@ cd $GLEDSYS/demos/GledCore
 timeout 30 saturn --noprompt $GLEDSYS/test/regress/cortex.C < /dev/null
 ```
 
+**`znode_move.C`** checks `ZNode`'s `Move` and `Move3` along the axes of a
+sibling and of a cousin, both turned a quarter about z, `Move` along the
+parent's axes, and `Rotate` about the sibling's z. A move along a node in no
+tree must throw. It must print `znode_move: all passed`:
+
+```sh
+cd $GLEDSYS/demos/GledCore
+timeout 30 saturn --noprompt $GLEDSYS/test/regress/znode_move.C < /dev/null
+```
+
 **`ws_motion.C`** checks the motion along a `WSSeed` and the cart's up, without
 a display: `MotionAtTime`'s velocity and acceleration are the derivatives of
 its position; with `UpFromPoints` the up is the point's z axis at each point
