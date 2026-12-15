@@ -31,6 +31,9 @@ class ZGlBlending;
 struct ResExtensa;
 class RnrRexReceiver;
 
+// A node of the chain a headset rides, and its transform as read at the start of a frame.
+struct RnrRiddenNode { const ZNode* fNode; ZTrans fTrans; };
+
 class RnrDriver : public OptoStructs::ImageConsumer
 {
 private:
@@ -149,6 +152,8 @@ protected:
   Double_t      mFrameTime;     // GTime's seconds.
   bool          bFrameTimeSet;
   Double_t      mRenderTime;
+
+  std::vector<RnrRiddenNode> mRidden; // From the camera base up to its scene; empty outside a headset frame.
 
   static UInt_t sFrameCount;
 
@@ -345,6 +350,13 @@ public:
   void     SetFrameHead(const Double_t* head) { for (int i = 0; i < 3; ++i) mHeadPos[i] = head[i]; bHeadSet = true; }
   void     SetFrameTime(Double_t t) { mFrameTime = t; bFrameTimeSet = true; }
   void     ReleaseFrame() { bHeadSet = bFrameTimeSet = false; }
+  // Set by the headset pupil for a frame and cleared after it. ZNode's renderer draws a ridden node with
+  // the transform kept here, so the drawn node agrees with the camera even when a mover moves it in between.
+  void     SetRidden(std::vector<RnrRiddenNode> r) { mRidden = std::move(r); }
+  const std::vector<RnrRiddenNode>& Ridden() const { return mRidden; }
+  // The transform of n kept for the frame, or 0 when the frame does not ride n.
+  const ZTrans* RiddenTrans(const ZNode* n) const
+  { for (const RnrRiddenNode &r : mRidden) if (r.fNode == n) return &r.fTrans; return 0; }
   // The head in the current lens's frame, and the frame time; SetRnrHead and SetRnrFrameTime override both.
   void     GetLocalHeadPos(Double_t* head);
   Double_t FrameTime() const;

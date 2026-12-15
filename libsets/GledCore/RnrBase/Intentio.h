@@ -43,6 +43,9 @@ public:
     virtual void       Refuse(int hand) = 0;   // Three short pulses.
     // The ridden frame's view, which the headset follows.
     virtual const ZTrans& Look() = 0;
+    // The transform from node to the pupil's frame. A node the headset rides
+    // keeps the transform read at the start of the frame.
+    virtual ZTrans*    ToPupilFrame(ZNode* node);
     // Whether the pupil shows an overlay; the box of its drawn pixels, x0,
     // y0, x1, y1 (GL's y up), and the window's height.
     virtual bool       Overlay(Int_t box[4], Int_t& win_h) = 0;

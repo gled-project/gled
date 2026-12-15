@@ -4,8 +4,12 @@
 
 #include "Intentio.h"
 #include "Cortex.h"
+#include <Glasses/PupilInfo.h>
 
 using namespace gled;
+
+ZTrans* Intentio::Effector::ToPupilFrame(ZNode* node)
+{ return Info()->ToPupilFrame(node); }
 
 bool Intentio::Take(Cortex& cx, int hand, Impressio::Part_e p)
 { return cx.fTabula.Take(hand, p, mPlace); }

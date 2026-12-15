@@ -39,8 +39,11 @@ void ZNode_GL_Rnr::PreDraw(RnrDriver* rd)
     dom = mNode->mOM - prev_pmse.fNode->mOM;
   }
 
-  if(mNode->mStampReqTrans > mStampTrans || dom != mExDOM) {
-    mPMSE.fLocal = mNode->mTrans;
+  // A node the headset rides is drawn with the transform the pupil read at the start of the frame.
+  // Setting mStampTrans to 0 makes the next render outside that frame read mTrans again.
+  const ZTrans* ridden = rd->RiddenTrans(mNode);
+  if(ridden || mNode->mStampReqTrans > mStampTrans || dom != mExDOM) {
+    mPMSE.fLocal = ridden ? *ridden : mNode->mTrans;
     bNormP = false;
     if(mNode->bUseScale) {
       mPMSE.fLocal.Scale(mNode->mSx, mNode->mSy, mNode->mSz);
@@ -52,7 +55,7 @@ void ZNode_GL_Rnr::PreDraw(RnrDriver* rd)
       bNormP = true;
     }
     mExDOM = dom;
-    mStampTrans  = mNode->mTimeStamp;
+    mStampTrans  = ridden ? 0 : mNode->mTimeStamp;
   }
   glPushMatrix();
   glMultMatrixd(mPMSE.fLocal.Array());

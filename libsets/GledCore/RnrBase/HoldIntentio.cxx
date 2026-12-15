@@ -262,7 +262,7 @@ bool HoldIntentio::take(Cortex& cx, const ZTrans& pose)
   ZNode     *node = dynamic_cast<ZNode*>(cx.Fx().Lens(H.fId));
   if ( ! node || ! node->GetParent()) return false;
 
-  std::unique_ptr<ZTrans> pw(pi->ToPupilFrame(node->GetParent()));
+  std::unique_ptr<ZTrans> pw(cx.Fx().ToPupilFrame(node->GetParent()));
   if ( ! pw) return false;
 
   // Slowly, 20 cm, 60 and 90 degrees double a value; dead zones of 8 mm and
@@ -296,7 +296,7 @@ void HoldIntentio::move(Cortex& cx, const ZTrans& pose)
   ZNode *node = dynamic_cast<ZNode*>(cx.Fx().Lens(H.fId));
   if ( ! node || ! node->GetParent()) { H.fId = 0; return; }
 
-  std::unique_ptr<ZTrans> pw(cx.Fx().Info()->ToPupilFrame(node->GetParent()));
+  std::unique_ptr<ZTrans> pw(cx.Fx().ToPupilFrame(node->GetParent()));
   if ( ! pw) return;
   const ZTrans rfw = cx.fRig.RefFromWorld();
   if (H.bRetake)       { H.fGrab.Take(pose, rfw, *pw, H.fLocal); H.bRetake = false; }

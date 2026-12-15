@@ -473,7 +473,7 @@ void Pupil::SetAbsRelCamera()
     mCamBaseTrans.UnitTrans();
     if (cam_base != 0)
     {
-      std::unique_ptr<ZTrans> t( mInfo->ToPupilFrame(cam_base) );
+      std::unique_ptr<ZTrans> t( ToPupilFrame(cam_base) );
       if (t.get() != 0)
       {
         mCamBase = cam_base;
@@ -493,7 +493,7 @@ void Pupil::SetAbsRelCamera()
   ZTrans z;
   if (mCamBase)
   {
-    std::unique_ptr<ZTrans> t( mInfo->ToPupilFrame(mCamBase) );
+    std::unique_ptr<ZTrans> t( ToPupilFrame(mCamBase) );
     if (t.get() != 0)
     {
       mCamBaseTrans = *t;
@@ -521,7 +521,7 @@ void Pupil::SetAbsRelCamera()
 
   if (look_at != 0)
   {
-    std::unique_ptr<ZTrans> t( mInfo->ToPupilFrame(look_at) );
+    std::unique_ptr<ZTrans> t( ToPupilFrame(look_at) );
     if (t.get() != 0)
     {
       ZPoint o_pos((*t)(1,4), (*t)(2,4), (*t)(3,4));
@@ -544,7 +544,7 @@ void Pupil::SetAbsRelCamera()
 
   if (up_ref != 0)
   {
-    std::unique_ptr<ZTrans> t( mInfo->ToPupilFrame(up_ref) );
+    std::unique_ptr<ZTrans> t( ToPupilFrame(up_ref) );
     if (t.get() != 0)
     {
       z_vec = t->GetBaseVec( mInfo->GetUpRefAxis() );
@@ -646,7 +646,7 @@ ZTrans Pupil::RideFrame()
     GLensReadHolder _lck(n);
     n = n->GetParent();
   }
-  std::unique_ptr<ZTrans> nt(n ? mInfo->ToPupilFrame(n) : 0);
+  std::unique_ptr<ZTrans> nt(n ? ToPupilFrame(n) : 0);
 
   const ZTrans &cam = mCamAbsTrans;
   ZTrans b;
@@ -668,6 +668,21 @@ ZTrans Pupil::RideFrame()
     b.SetBaseVec(4, ZPoint(cam.CM(0, 3), cam.CM(1, 3), cam.CM(2, 3)));
   }
   return b;
+}
+
+ZTrans* Pupil::ToPupilFrame(ZNode* node)
+{
+  // The ridden chain runs from the camera base up to its scene. A ridden node's
+  // transform is multiplied by those above it, as PupilInfo::ToPupilFrame does.
+  const std::vector<RnrRiddenNode> &rc = mDriver->Ridden();
+  for (size_t i = 0; i < rc.size(); ++i)
+  {
+    if (rc[i].fNode != node) continue;
+    ZTrans *t = new ZTrans(rc[i].fTrans);
+    for (size_t j = i + 1; j < rc.size(); ++j) t->MultLeft(rc[j].fTrans);
+    return t;
+  }
+  return mInfo->ToPupilFrame(node);
 }
 
 /**************************************************************************/

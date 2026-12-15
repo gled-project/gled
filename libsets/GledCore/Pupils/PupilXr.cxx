@@ -49,20 +49,30 @@ namespace
   const XrSpaceLocationFlags kPoseValid =
     XR_SPACE_LOCATION_POSITION_VALID_BIT | XR_SPACE_LOCATION_ORIENTATION_VALID_BIT;
 
-  // Read locks on the camera base and its parents for one frame, so the
-  // ridden frame and both eyes see a moving base at the same place. The
-  // PupilInfo goes first, as in its MIRs that lock the chain (SetCameraBase).
-  struct BaseChainLock
+  // The camera base and its parents up to the pupil's scene, each read under
+  // its own lock, one at a time. Empty when there is no base or it is not in a scene.
+  std::vector<RnrRiddenNode> read_ridden(PupilInfo* pi)
   {
-    std::vector<ZGlass*> fLocked;
-    BaseChainLock(PupilInfo* pi)
+    std::vector<RnrRiddenNode> rc;
+    ZNode *n;
+    { GLensReadHolder _lck(pi); n = pi->GetCameraBase(); }
+    if ( ! n) return rc;
+    lpZGlass_t scenes;
+    pi->CopyList(scenes);
+    while (n)
     {
-      pi->ReadLock(); fLocked.push_back(pi);
-      ZNode *n = pi->GetCameraBase();
-      while (n) { n->ReadLock(); fLocked.push_back(n); n = n->GetParent(); }
+      ZNode *p;
+      {
+        GLensReadHolder _lck(n);
+        rc.push_back({ n, n->RefTrans() });
+        p = n->GetParent();
+      }
+      if (std::find(scenes.begin(), scenes.end(), n) != scenes.end()) return rc;
+      n = p;
     }
-    ~BaseChainLock() { for (auto i = fLocked.rbegin(); i != fLocked.rend(); ++i) (*i)->ReadUnlock(); }
-  };
+    rc.clear();
+    return rc;
+  }
 
   ZTrans pose_to_trans(const XrPosef& pose)
   {
@@ -85,8 +95,9 @@ namespace
   ZPoint axis_of(const ZTrans& t, int i) { return ZPoint(t.CM(0, i), t.CM(1, i), t.CM(2, i)); }
 
   // The markers drawn under node, with their frames in gled's world; the
-  // frames are made as ZNode's renderer makes them.
-  void find_markers(ZNode* node, ZNode* parent, const ZTrans& above, int depth,
+  // frames are made as ZNode's renderer makes them, with the ridden nodes'
+  // transforms read at the start of the frame.
+  void find_markers(const RnrDriver& rd, ZNode* node, ZNode* parent, const ZTrans& above, int depth,
                     std::vector<Intentio::Effector::Marker>& markers)
   {
     if (depth > 64) return;
@@ -94,7 +105,8 @@ namespace
     bool   elements;
     {
       GLensReadHolder _lck(node);
-      t *= node->RefTrans();
+      const ZTrans *ridden = rd.RiddenTrans(node);
+      t *= ridden ? *ridden : node->RefTrans();
       if (node->GetUseScale()) t.Scale(node->GetSx(), node->GetSy(), node->GetSz());
       if (parent && node->GetUseOM() && parent->GetUseOM() && node->GetOM() != parent->GetOM())
       {
@@ -110,7 +122,7 @@ namespace
     lpZGlass_t list;
     node->CopyList(list);
     for (ZGlass *g : list)
-      if (ZNode *n = dynamic_cast<ZNode*>(g)) find_markers(n, node, t, depth + 1, markers);
+      if (ZNode *n = dynamic_cast<ZNode*>(g)) find_markers(rd, n, node, t, depth + 1, markers);
   }
 
   // A texture to render into, with depth if asked for.
@@ -350,6 +362,7 @@ struct PupilXr::Fx : public Intentio::Effector
     x->m->fPulseNext[hand] = 0;
   }
   const ZTrans& Look() override { return x->m->fLook; }
+  ZTrans* ToPupilFrame(ZNode* node) override { return P().ToPupilFrame(node); }
   bool Overlay(Int_t box[4], Int_t& win_h) override
   {
     for (int i = 0; i < 4; ++i) box[i] = x->m->fBox[i];
@@ -366,7 +379,7 @@ struct PupilXr::Fx : public Intentio::Effector
     lpZGlass_t scenes;
     P().mInfo->CopyList(scenes);
     for (ZGlass *g : scenes)
-      if (ZNode *n = dynamic_cast<ZNode*>(g)) find_markers(n, 0, ZTrans(), 0, markers);
+      if (ZNode *n = dynamic_cast<ZNode*>(g)) find_markers(*P().mDriver, n, 0, ZTrans(), 0, markers);
   }
 };
 
@@ -764,13 +777,8 @@ ZNode* PupilXr::pick_node(const ZTrans& pose, bool box, ZNode** refused, Double_
 
   // Not the camera base or its parents: the headset rides them, so moving
   // them would move the hand's place and them again.
-  std::vector<ZGlass*> ridden;
-  {
-    ZNode *b;
-    { GLensReadHolder _lck(P.mInfo); b = P.mInfo->GetCameraBase(); }
-    for ( ; b; b = b->GetParent()) ridden.push_back(b);
-  }
-  auto is_ridden = [&](ZGlass* g) { return std::find(ridden.begin(), ridden.end(), g) != ridden.end(); };
+  const std::vector<RnrRiddenNode> &ridden = P.mDriver->Ridden();
+  auto is_ridden = [&](ZGlass* g) { for (auto &r : ridden) if (r.fNode == g) return true; return false; };
 
   // Selection depths are in [0, 2]; to metres from the pose.
   auto dist = [&](float z) { return box ? (0.5 * z - 0.5) * 2 * n : n * f / (f - 0.5 * z * (f - n)); };
@@ -1050,7 +1058,9 @@ void PupilXr::frame()
 
   // The eyes, the head between them, and the frame the headset rides.
   M.bViewsOk = false;
-  std::unique_ptr<BaseChainLock> chain_lock;
+  // The ride, the cortex and both eyes use the ridden chain read below, so they
+  // see a moving base at one place. The guard clears it when the frame ends.
+  struct RiddenGuard { RnrDriver *d; ~RiddenGuard() { d->SetRidden({}); } } ridden_guard { P.mDriver };
   if (fs.shouldRender)
   {
     XrViewLocateInfo li { XR_TYPE_VIEW_LOCATE_INFO };
@@ -1070,7 +1080,7 @@ void PupilXr::frame()
       M.fHead.CM(2, 3) = (a.z + b.z) / 2;
       try
       {
-        chain_lock.reset(new BaseChainLock(P.mInfo));
+        P.mDriver->SetRidden(read_ridden(P.mInfo));
         ZTrans ride = P.RideFrame();
         ride.Invert();
         // Gled's frame (x forward, y left, z up) to GL's eye axes (x right, y up, -z forward).
@@ -1126,7 +1136,6 @@ void PupilXr::frame()
       pv[e].subImage.swapchain        = M.fEyes[e].fSwapchain;
       pv[e].subImage.imageRect.extent = { M.fEyes[e].fW, M.fEyes[e].fH };
     }
-    chain_lock.reset();
     layer.space     = M.fSpace;
     layer.viewCount = 2;
     layer.views     = pv;

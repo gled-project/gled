@@ -113,6 +113,9 @@ public:
   void SetCameraView();
   // The frame a headset rides, x forward, y left, z up, in the pupil's world.
   ZTrans RideFrame();
+  // PupilInfo::ToPupilFrame, except that a node the headset rides keeps the
+  // transform read at the start of the frame.
+  ZTrans* ToPupilFrame(ZNode* node);
 
   void TurnCamTowards(ZGlass* lens, Float_t max_dist);
 
