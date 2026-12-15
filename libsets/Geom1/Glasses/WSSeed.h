@@ -65,7 +65,6 @@ protected:
   Float_t       mDtexV;         // X{GS} 7 Value(-range=>[-100,100,1,1000])
 
   TubeTvor*     pTuber;         //!
-  Bool_t        bTextured;      //!
   WSPoint*      m_first_point;  //!
   WSPoint*      m_last_point;   //!
   Int_t         m_num_points;   //!

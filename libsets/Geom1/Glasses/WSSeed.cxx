@@ -49,7 +49,7 @@ void WSSeed::_init()
 
   mDtexU = mDtexV = 0;
 
-  pTuber = 0;     bTextured = false;
+  pTuber = 0;
   m_first_point = m_last_point = 0; m_num_points = 0;
 
   bAnimRunning = false;
@@ -189,9 +189,9 @@ void WSSeed::Triangulate()
     return;
   }
 
-  bTextured = (mTexture != 0);
   if(pTuber == 0) pTuber = new TubeTvor;
-  pTuber->Init(0, mTLevel*(m_num_points - 1) + 1, mPLevel, false, bTextured);
+  // Texture coordinates are made whether or not a texture is linked, so linking one needs no new tube.
+  pTuber->Init(0, mTLevel*(m_num_points - 1) + 1, mPLevel, false, true);
 
   Float_t len_fac = (bRenormLen) ? mLength / mTrueLength : 1;
 
