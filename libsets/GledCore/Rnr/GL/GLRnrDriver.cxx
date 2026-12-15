@@ -128,7 +128,7 @@ GLRnrDriver::GLRnrDriver(Eye* e, const TString& r) : RnrDriver(e, r)
   const char* stats = getenv("GLED_RNR_STATS");
   mStatsEvery = stats ? atoi(stats) : 0;
   mStatsN = 0;
-  mStatsSum = mStatsMax = mStatsCulled = mStatsCulledParts = mStatsBlended = mStatsReplays = 0;
+  mStatsSum = mStatsMax = mStatsCulled = mStatsCulledParts = mStatsBlended = mStatsReplays = mStatsPassMs = 0;
 
   const char* label_stats = getenv("GLED_RNR_LABEL_STATS");
   mLabelStatsEvery = label_stats ? atoi(label_stats) : 0;
@@ -474,9 +474,9 @@ void GLRnrDriver::EndRender()
     mStatsReplays     += mReplayCount;
     if (++mStatsN == mStatsEvery)
     {
-      printf("GLRnrDriver stats: %d renders, mean %.2f ms, max %.2f ms, mean culled %.1f lenses, %.1f parts, mean blended %.1f in %.1f replays\n",
+      printf("GLRnrDriver stats: %d renders, mean %.2f ms, max %.2f ms, mean culled %.1f lenses, %.1f parts, mean blended %.1f in %.1f replays, blended pass %.2f ms\n",
              mStatsN, mStatsSum / mStatsN, mStatsMax, mStatsCulled / mStatsN, mStatsCulledParts / mStatsN,
-             mStatsBlended / mStatsN, mStatsReplays / mStatsN);
+             mStatsBlended / mStatsN, mStatsReplays / mStatsN, mStatsPassMs / mStatsN);
       const ULong64_t *c = mRexCounts, *s = mStatsRex;
       if (c[RC_Drawn] > s[RC_Drawn])
       {
@@ -489,7 +489,7 @@ void GLRnrDriver::EndRender()
       }
       std::copy(c, c + RC_N, mStatsRex);
       mStatsN = 0;
-      mStatsSum = mStatsMax = mStatsCulled = mStatsCulledParts = mStatsBlended = mStatsReplays = 0;
+      mStatsSum = mStatsMax = mStatsCulled = mStatsCulledParts = mStatsBlended = mStatsReplays = mStatsPassMs = 0;
     }
   }
 
@@ -499,6 +499,13 @@ void GLRnrDriver::EndRender()
 void GLRnrDriver::FlushBlended()
 {
   // In-order draws first, in tree order; then the rest back to front by eye-space depth.
+  // The timer is made first, so that it also counts the let-go and clearing at the end.
+  struct PassTimer
+  {
+    GLRnrDriver *fRD;
+    GTime        fStart;
+    ~PassTimer() { if (fRD->mStatsEvery > 0) fRD->mStatsPassMs += 1000 * fStart.TimeUntilNow().ToDouble(); }
+  } _timer { this, GTime::Now() };
   struct ClearGuard
   {
     GLRnrDriver *fRD;
