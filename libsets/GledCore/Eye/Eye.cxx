@@ -367,7 +367,9 @@ Int_t Eye::Manage(int fd)
       OS::ZGlassImg* a = fAlphaImg = alpha_it->second;
 
       {
-        GLensReadHolder(a->fLens);
+        // The alpha lens stays read-locked while its image and views absorb the ray; work that must not run
+        // under that lock is queued with AfterRay.
+        GLensReadHolder _lck(a->fLens);
 
         a->PreAbsorption(ray);
 
