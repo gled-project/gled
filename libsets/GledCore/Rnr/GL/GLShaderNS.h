@@ -72,6 +72,9 @@ namespace GLShaderNS
     GLenum fDepthFunc;
     bool   fCull;
     GLenum fCullMode, fFrontFace, fFrontMode, fBackMode;
+    bool   fDepthClamp;
+    Int_t  fStippleFactor;  // 0 for no line stipple.
+    UShort_t fStipplePattern;
 
     // A triangle mesh shows its diagonals in line mode and draws its points in another order in point
     // mode. Filled front faces of a closed mesh hide its back faces but for a few pixels at the outline.

@@ -107,6 +107,14 @@ struct ResExtensa
   }
 };
 
+// An item of a render's frame list holds a copy of a ResExtensa, made at its hand-over after the driver placed it.
+struct RnrFrameItem
+{
+  ResExtensa fRex;
+  bool       bRefused; // GL refused it, and the renderer's Draw drew it; only a receiver takes it.
+  Int_t      fState;   // The pipeline-state key: its label with its own state, numbered per render; -1 when refused.
+};
+
 // A mesh stamp not given out before in the process, for arrays that are made again: the backends keep meshes
 // by address, and an address can be used again.
 TimeStamp_t NewMeshStamp();

@@ -52,6 +52,7 @@ RnrDriver::RnrDriver(Eye* e, const TString& r) : mEye(e), mRnrName(r)
   bMeasureDraws  = false;
   mOpRnr         = 0;
   bRexOn         = bFabricate = bRexHeld = false;
+  mFrameSubmitted = 0;
   mRexReceiver   = 0;
   mUnsafeOps     = 0;
   bCensus        = bNoFabricate = false;
@@ -690,6 +691,8 @@ void RnrDriver::BeginRender()
     flush_retired_views();
   if (mTraceFile) { mTrace.clear(); mRnrDepth = 0; }
   clear_blended();
+  mFrame.clear();
+  mFrameSubmitted = 0;
   bDeferBlended = bBlendedPass;
   mBlendedCount = mReplayCount = 0;
   mNoteTarget   = -1;

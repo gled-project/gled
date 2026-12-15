@@ -710,9 +710,10 @@ transform; the old `Draw` pushes the shift, so that it does not reach the
 terrain's children. The quad modes, triangle strips and the size study
 are drawn the old way. The renderer makes its mesh anew when colours or
 texture coordinates appear or go, and lets go before it refills the mesh.
-In check mode a row keeps a hash of its mesh, and the driver prints
-`... of a row changed before the row was drawn` when a mesh was refilled
-while an open row named it, which `run_demos.sh` counts as a failure.
+In check mode each ResExtensa waiting in the frame list keeps a hash of
+its mesh and index ranges, and the driver prints `... changed before they
+were drawn` when they were refilled before its let-go, which
+`run_demos.sh` counts as a failure.
 
 A `Board`, `RectTerrain`, `SMorph` or `WSSeed` names its image's texture
 in its ResExtensa: a value (`RnrTexture`, `RnrBase/ResExtensa.h`) that the

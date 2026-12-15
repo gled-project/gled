@@ -7,6 +7,7 @@
 
 #include "A_Rnr.h"
 #include "PMSEntry.h"
+#include "ResExtensa.h"
 #include <Gled/GledNS.h>
 #include <Stones/ZTrans.h>
 #include <Stones/ZColor.h>
@@ -167,8 +168,13 @@ protected:
   bool            bRexOn;       // Set by the backend; GLED_RNR_REX=1 for GL.
   bool            bFabricate;   // bRexOn, or a receiver set: the walk asks the renderers to Fabricate.
   RnrRexReceiver *mRexReceiver; // Set by the backend for a render; gets its ResExtensas.
-  bool            bRexHeld;     // The backend has bindings to let go of.
+  bool            bRexHeld;     // ResExtensas wait in the frame list for the backend's let-go, which draws them.
   Int_t           mUnsafeOps;   // Ops running that the backend let go for.
+
+  // The frame list: the placed ResExtensas of a render, in the order they were handed over. Those before
+  // mFrameSubmitted were drawn. The list is kept until the next render begins, for passes after the walk.
+  std::vector<RnrFrameItem> mFrame;
+  Int_t                     mFrameSubmitted;
 
   virtual void  release_rex() {}
   // Check mode: before a Draw, that the backend let go; around a safe renderer's PostDraw, that it lets go before it

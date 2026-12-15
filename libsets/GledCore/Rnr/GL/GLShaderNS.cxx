@@ -585,6 +585,10 @@ void GLShaderNS::GetPipelineState(const ZGlBlending& b, const ZGlLightModel& l, 
   p.fFrontFace  = l.GetFrontFace();
   p.fFrontMode  = l.GetFrontMode();
   p.fBackMode   = l.GetBackMode();
+  // The mods set neither the depth clamp nor the line stipple; a draw's own state can set both.
+  p.fDepthClamp     = false;
+  p.fStippleFactor  = 0;
+  p.fStipplePattern = 0xffff;
 }
 
 int GLShaderNS::GLFallbackReason(bool clip_planes, bool* tex_2d)

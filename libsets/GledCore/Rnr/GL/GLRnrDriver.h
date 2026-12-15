@@ -29,6 +29,7 @@ struct GLRexStore;
 struct GLRexRows;
 struct GLRexTex;
 struct GLRexPart;
+struct GLFrameRec;
 
 // Implemented by the renderer of a mod class that can draw an item in place of the item's own GL
 // calls; registered with GLItemDrawerRegistration. False leaves the draw to the item's renderer.
@@ -253,6 +254,16 @@ protected:
   std::set<std::pair<GLuint, TimeStamp_t>> mTexelsChecked; // Check mode: textures compared with GL, by name and stamp.
   std::deque<RexLabel> mRexLabels;     // Indexed by label; kept over renders as storage.
   std::vector<GLRexPart> *mRexParts;   // The parts of a draw, checked before any is drawn.
+  // Per item of the frame list, how GL draws it. A run is the items between two let-gos: they share the label and
+  // the projection read at the run's first item, and they are drawn at the let-go that ends it.
+  std::vector<GLFrameRec> *mFrameRecs;
+  // The pipeline-state keys of a render: a label with a draw's own state, as GL draws it. Check mode compares GL
+  // with the key at the first item of each key in a run.
+  std::vector<GLShaderNS::PipelineState> mStateKeys;
+  std::unordered_map<ULong64_t, Int_t>   mStateKeyIds;
+  std::vector<Int_t>                     mStateKeysChecked;
+  ZTrans                mRunProj;
+  bool                  bRunBound;     // Inside a submit, while the run's bindings are made.
   // Rows: equal ResExtensas of an opaque label, drawn at the let-go as one instanced call each; under any other label,
   // only adjacent ones, drawn before the next draw.
   GLRexRows            *mRows;
@@ -277,14 +288,20 @@ protected:
   bool         refuse_rex(Int_t reason);
   // A part's refusal, -1 for none; its program, texture and Draw block. Before any hold, so the walk can call Draw.
   int          check_part(ResExtensa& rex, const RexLabel& L, GLRexPart& p);
-  void         draw_part(ResExtensa& rex, Int_t label, bool opaque, GLRexPart& p);
+  // Places a part that was taken and adds it to the frame list.
+  void         list_part(ResExtensa& rex, Int_t label, bool opaque, GLRexPart& p);
+  Int_t        state_key(const ResExtensa& rex, const RexLabel& L);
+  void         check_state(const ResExtensa& rex, Int_t key);
   // The driver's values of a ResExtensa: its label, its global transform, the colour times the fader. The fader
   // is not read for a mesh with a colour per vertex, which it leaves as it is.
   void         place_rex(ResExtensa& rex, Int_t label, bool fade);
   // Takes the receiver asked for and gives it the camera; the ResExtensas follow, but not in a display-list
   // compile, whose content later renders replay without the walk.
   void         begin_receiver();
-  void         receive_rex(const ResExtensa& rex);
+  // Refuses a draw, -1 for no count; a receiver still gets its parts, which go to the frame list as refused.
+  bool         refuse_parts(ResExtensa* const* parts, Int_t n, Int_t reason);
+  void         feed_receiver(const ResExtensa& rex);
+  // Opens a run at its first item: sets up what a render needs once, and reads the projection.
   void         hold_rex();
   void         base_widths();
   // What GL 1 applies on unit 0 at a hold, from GL_TEXTURE_2D and the top of the stack.
@@ -300,7 +317,11 @@ protected:
   // confirms both against GL.
   UInt_t       lamp_candidates();
   bool         clip_planes_used();
+  // The let-go: draws the run and gives the bindings back.
   virtual void release_rex();
+  void         submit_frame();
+  void         bind_run();
+  void         draw_item(const ResExtensa& rex, const GLFrameRec& r, Int_t key);
   // Binds what differs from the draw before: the program, the label's blocks, the mesh or a stroke's patch.
   void         bind_rex(GLuint prog, Int_t label, const REveRenderData* mesh, TimeStamp_t stamp, bool stroke);
   // One lit draw, not a stroke, with its Draw block; variant as GLRexStore's programs.
@@ -321,9 +342,9 @@ protected:
   void         draw_rows();
   virtual void check_let_go(A_Rnr* rnr);
   virtual void check_post_op(A_Rnr* rnr, bool after);
-  GLuint       mPostQuery;     // Of check_post_op, open from before a post op while bindings are held.
+  GLuint       mPostQuery;     // The query of check_post_op, open from before a post op while a run is open.
   bool         bPostQueryOpen;
-  bool         bPostSegOpen;   // True while the query counts: bindings held and no draw of the driver's own.
+  bool         bPostSegOpen;   // True while the query counts: a run is open and the driver draws nothing itself.
   A_Rnr       *mPostRnr;
   void         post_segment(bool open);
   void         print_rex();
