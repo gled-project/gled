@@ -7,7 +7,6 @@
 
 #include <Glasses/ZGlass.h>
 #include <RnrBase/A_Rnr.h>
-class RnrDriver;
 
 #include <GL/glew.h>
 
