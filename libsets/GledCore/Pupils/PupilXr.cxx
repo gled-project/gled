@@ -339,8 +339,8 @@ struct PupilXr::Fx : public Intentio::Effector
   bool Spirit() override      { return P().mEventHandlerImg && P().bUseEventHandler; }
   ZGlass* Lens(ID_t id) override { return P().fImg->fEye->DemangleID2Lens(id); }
   void Send(ZMIR& mir) override  { P().fImg->fEye->Send(mir); }
-  ZNode* Pick(const ZTrans& pose, bool box, ZNode** refused) override
-  { return x->pick_node(pose, box, refused); }
+  ZNode* Pick(const ZTrans& pose, bool box, ZNode** refused, Double_t* dist) override
+  { return x->pick_node(pose, box, refused, dist); }
   void Buzz(int hand, float amplitude, Long64_t ns) override { x->m->buzz(hand, amplitude, ns); }
   void Refuse(int hand) override
   {
@@ -733,7 +733,7 @@ ZColor PupilXr::hold_color(int state)
   return hs ? hs->Color(state) : ZRlHandleStyle::DefaultColor((ZRlHandleStyle::State_e) state);
 }
 
-ZNode* PupilXr::pick_node(const ZTrans& pose, bool box, ZNode** refused)
+ZNode* PupilXr::pick_node(const ZTrans& pose, bool box, ZNode** refused, Double_t* dist_hit)
 {
   // Picks along the laser from pose, in a frustum 1 degree across, or in a
   // 10 cm box about a hand, and returns a node that has a parent: of the
@@ -774,7 +774,7 @@ ZNode* PupilXr::pick_node(const ZTrans& pose, bool box, ZNode** refused)
   auto dist = [&](float z) { return box ? (0.5 * z - 0.5) * 2 * n : n * f / (f - 0.5 * z * (f - n)); };
   ZNode   *best = 0, *skipped = 0;
   size_t   best_depth = 0;
-  Double_t near = 0;
+  Double_t near = 0, best_dist = 0;
   bool     first = true;
   for (auto &pld : picks)
   {
@@ -789,7 +789,7 @@ ZNode* PupilXr::pick_node(const ZTrans& pose, bool box, ZNode** refused)
       {
         if ( ! is_ridden(node))
         {
-          if ( ! best || depth > best_depth) { best = node; best_depth = depth; }
+          if ( ! best || depth > best_depth) { best = node; best_depth = depth; best_dist = dist(pld.z); }
           break;
         }
         if ( ! skipped) skipped = node;
@@ -797,7 +797,8 @@ ZNode* PupilXr::pick_node(const ZTrans& pose, bool box, ZNode** refused)
       --depth;
     }
   }
-  if (refused) *refused = best ? 0 : skipped;
+  if (refused)  *refused  = best ? 0 : skipped;
+  if (dist_hit) *dist_hit = best_dist;
   return best;
 }
 

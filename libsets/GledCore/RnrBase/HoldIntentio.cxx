@@ -100,7 +100,7 @@ void HoldIntentio::Intend(Impressio& imp, Cortex& cx)
            cx.Fx().Info()->GetXrPick() != PupilInfo::XP_Off)
   {
     ZNode *refused = 0;
-    if (ZNode *node = cx.Fx().Pick(d.fPose[0], true, &refused))
+    if (ZNode *node = cx.Fx().Pick(d.fPose[0], true, &refused, 0))
       start(cx, node, false, I.bTrigger && Free(cx, mHand, Impressio::P_Trigger));
     else if (refused)
       refuse(cx, false, refused, "the headset rides it or a node in it");
@@ -148,6 +148,49 @@ void HoldIntentio::Act(Impressio& imp, Cortex& cx)
     I.bBack = true;
     for (int i = 0; i < 3; ++i) { I.fBack[i] = b.fLocal.CM(i, 3); I.fBack[3 + i] = b.fValue[i]; }
   }
+  place_readout(imp);
+  I.fHeldAt = H.fAt;
+  I.fReadoutSide[0] = H.fSide[0];
+  I.fReadoutSide[1] = H.fSide[1];
+}
+
+void HoldIntentio::place_readout(const Impressio& imp)
+{
+  // The readout goes beside the held point, on its side toward the head's
+  // line of sight; it changes side when the point crosses that line by 5
+  // degrees. With both hands holding, it goes outward.
+  Hold        &H = mHold;
+  const Datum &d = imp.fData[mHand], &head = imp.fData[Datum::S_Head];
+  const int pose = H.bLaser ? 1 : 0;
+  if (d.Valid(pose))
+  {
+    const ZTrans &t = d.fPose[pose];
+    H.fAt = t.GetPos();
+    if (H.bLaser)
+    {
+      ZPoint z = t.GetBaseVec(3);
+      z.Normalize();
+      H.fAt -= z * H.fLen;
+    }
+  }
+  if (mOther && mOther->mHold.fId) H.fSide[0] = mHand ? 1 : -1;
+  if ( ! head.Valid(0)) return;
+
+  const ZTrans &h = head.fPose[0];
+  ZPoint r = h.GetBaseVec(1), u = h.GetBaseVec(2), f = h.GetBaseVec(3);
+  r.Normalize(); u.Normalize(); f.Normalize();
+  ZPoint v = H.fAt;
+  v -= h.GetPos();
+  const Double_t ahead = -v.Dot(f), b = std::tan(5 * TMath::DegToRad());
+  if (ahead < 0.05) return;
+  const Double_t tx = v.Dot(r) / ahead, ty = v.Dot(u) / ahead;
+  if ( ! (mOther && mOther->mHold.fId))
+  {
+    if      (tx >  b) H.fSide[0] = -1;
+    else if (tx < -b) H.fSide[0] =  1;
+  }
+  if      (ty >  b) H.fSide[1] = -1;
+  else if (ty < -b) H.fSide[1] =  1;
 }
 
 void HoldIntentio::possess(Cortex& cx)
@@ -176,7 +219,7 @@ bool HoldIntentio::take_on_laser(const Impressio& imp, Cortex& cx)
   const Datum &d = imp.fData[mHand];
   if ( ! d.Valid(1)) return false;
   ZNode *refused = 0;
-  ZNode *node = cx.Fx().Pick(d.fPose[1], false, &refused);
+  ZNode *node = cx.Fx().Pick(d.fPose[1], false, &refused, 0);
   if ( ! node && refused) refuse(cx, true, refused, "the headset rides it or a node in it");
   return node && start(cx, node, true, imp.fHand[mHand].bGrab && d.Valid(0) &&
                                       Free(cx, mHand, Impressio::P_Squeeze));
@@ -196,6 +239,7 @@ bool HoldIntentio::start(Cortex& cx, ZNode* node, bool laser, bool other_down)
   H.bTrig   = laser || other_down;
   H.bAdjust = other_down;
   H.bTake   = true;
+  H.fSide[0] = mHand ? 1 : -1;   // Outward, until the point is off the line of sight.
   possess(cx);
   cx.Fx().Buzz(mHand);
   printf("PupilXr: %s %s took %s.\n", mHand ? "right" : "left", laser ? "laser" : "grip", node->Identify().Data());

@@ -46,7 +46,10 @@ struct Impressio
     ID_t     fHeld     = 0;      // The node the hand holds, or 0,
     UChar_t  fState    = 0;      // as a ZRlHandleStyle::State_e,
     bool     bLaser    = false;  // on its laser, else at the hand.
-    ID_t     fHover    = 0;      // The node a free laser points at.
+    ZPoint   fHeldAt;            // Where it is held, the hand or the laser's end, in the reference space,
+    Char_t   fReadoutSide[2] = { 1, 1 };  // and its readout's side of that: right 1, left -1; up 1, down -1.
+    ID_t     fHover    = 0;      // The node a free laser points at,
+    TString  fHoverName;         // and its name.
     bool     bTrigger  = false;  // The trigger is held,
     bool     bTriggerChanged = false;
     Double_t fLaserLen = 30;     // The laser's length, m.

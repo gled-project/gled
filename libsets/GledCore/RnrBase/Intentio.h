@@ -36,8 +36,9 @@ public:
     virtual ZGlass*    Lens(ID_t id) = 0;
     virtual void       Send(ZMIR& mir) = 0;
     // A node along the laser from pose, or in a 10 cm box about it; refused
-    // gets one skipped because the headset rides it.
-    virtual ZNode*     Pick(const ZTrans& pose, bool box, ZNode** refused) = 0;
+    // gets one skipped because the headset rides it, dist how far along the
+    // laser the node was hit, in metres.
+    virtual ZNode*     Pick(const ZTrans& pose, bool box, ZNode** refused, Double_t* dist) = 0;
     virtual void       Buzz(int hand, float amplitude=0.4f, Long64_t ns=15000000) = 0;
     virtual void       Refuse(int hand) = 0;   // Three short pulses.
     // The ridden frame's view, which the headset follows.

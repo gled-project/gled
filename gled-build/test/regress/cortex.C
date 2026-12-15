@@ -51,7 +51,8 @@ namespace
   struct TestFx : public Intentio::Effector
   {
     PupilInfo *fInfo = 0;
-    ZNode     *fPick = 0, *fSkipped = 0;   // What a pick finds, and skips as ridden.
+    ZNode     *fPick = 0, *fSkipped = 0;   // What a pick finds, and skips as ridden,
+    Double_t   fDist = 2.5;                // and how far along the laser it hits.
     bool       bTaken = false;             // Whether the scene's handlers take a laser event.
     bool       bOverlay = false;
     ZTrans     fLook;
@@ -63,8 +64,8 @@ namespace
     bool Spirit() override      { return false; }
     ZGlass* Lens(ID_t id) override { return Gled::theOne->GetSaturn()->DemangleID(id); }
     void Send(ZMIR&) override   { ++nSend; }
-    ZNode* Pick(const ZTrans&, bool, ZNode** refused) override
-    { ++nPick; if (refused) *refused = fSkipped; return fPick; }
+    ZNode* Pick(const ZTrans&, bool, ZNode** refused, Double_t* dist) override
+    { ++nPick; if (refused) *refused = fSkipped; if (dist) *dist = fDist; return fPick; }
     void Buzz(int h, float, Long64_t) override { ++nBuzz[h]; }
     void Refuse(int h) override { ++nRefuse[h]; }
     const ZTrans& Look() override { return fLook; }
@@ -141,6 +142,9 @@ void cortex()
   ZNode *node = new ZNode("Node");
   g_queen->CheckIn(node);
   scene->Add(node);
+  ZNode *other = new ZNode("Other");
+  g_queen->CheckIn(other);
+  scene->Add(other);
   PupilInfo *pupil = new PupilInfo("Pupil");
   g_queen->CheckIn(pupil);
   pupil->Add(scene);
@@ -179,6 +183,30 @@ void cortex()
   check("grip: the possession lasts from the take", hs.Pos(R, Impressio::P_Squeeze).fSince == took &&
                                                     hs.Pos(R, Impressio::P_Aim).fSince == took);
   check("grip: the readout has the node's position", hs.H(R).fValue[0] != 0 || hs.H(R).fValue[1] != 0);
+
+  // The readout goes beside the held point, on its side toward the head's
+  // line of sight, and changes side past 5 degrees; with both hands holding,
+  // outward.
+  auto side = [&](int h, int x, int y) { return hs.H(h).fReadoutSide[0] == x && hs.H(h).fReadoutSide[1] == y; };
+  check("readout: the point right of and below the line of sight, it goes up and left",
+        side(R, -1, 1) && hs.H(R).fHeldAt.Distance(ZPoint(0.3, 1.2, -0.3)) < 1e-9);
+  hs.fGrip[R] = at(-0.02, 1.2, -0.3);
+  hs.Step();
+  check("readout: the point 4 degrees across the line, it stays", side(R, -1, 1));
+  hs.fGrip[R] = at(-0.1, 1.2, -0.3);
+  hs.Step();
+  check("readout: further across, it goes right", side(R, 1, 1));
+  hs.fGrip[R] = at(0.3, 1.2, -0.3);
+  hs.Step();
+  check("readout: back right of the line, it goes left", side(R, -1, 1));
+  fx.fPick = other;
+  hs.fSqueeze[L] = 1;
+  hs.Step(2);
+  check("readout: both hands hold, each goes outward",
+        hs.H(L).fHeld == other->GetSaturnID() && side(L, -1, 1) && side(R, 1, 1));
+  hs.fSqueeze[L] = 0;
+  hs.Step(2);
+  fx.fPick = node;
 
   // The trigger pressed too adjusts; with both up the hold lets go.
   hs.fTrigger[R] = 1;
@@ -336,16 +364,26 @@ void cortex()
   fx.fPick = node;
   hs.Step(4);
   check("hover: both free lasers", hs.H(L).fHover == id && hs.H(R).fHover == id);
+  check("hover: the lasers end at the hit", hs.H(L).fLaserLen == fx.fDist && hs.H(R).fLaserLen == fx.fDist);
+  check("hover: the node's name", hs.H(L).fHoverName == node->GetName() && hs.H(R).fHoverName == node->GetName());
   hs.fSqueeze[R] = 1;
   hs.Step(2);
   check("attention: a hold suppresses its laser's hover",
         hs.Standing(R, Impressio::K_Hover) == Impressio::S_Suppressed &&
         hs.Standing(L, Impressio::K_Hover) == Impressio::S_Normal && hs.H(R).fHover == 0);
+  check("hover: the held laser is the hold's stub, the other ends at the hit",
+        hs.H(R).fLaserLen == 0.1 && hs.H(L).fLaserLen == fx.fDist);
   hs.fSqueeze[R] = 0;
   hs.Step(2);
   hs.Step(4);
   check("attention: let go, it hovers again",
         hs.Standing(R, Impressio::K_Hover) == Impressio::S_Normal && hs.H(R).fHover == id);
+  fx.fPick = 0;
+  hs.Step(40);
+  check("hover: nothing hit, re-picked within 40 frames, the lasers are 30 m long and unnamed",
+        hs.H(L).fHover == 0 && hs.H(R).fHover == 0 && hs.H(L).fLaserLen == 30 && hs.H(R).fLaserLen == 30 &&
+        hs.H(L).fHoverName.IsNull() && hs.H(R).fHoverName.IsNull());
+  fx.fPick = node;
   pupil->SetXrPick(PupilInfo::XP_Press);
 
   // A suppressed percepto reports nothing, and gives no false press when it

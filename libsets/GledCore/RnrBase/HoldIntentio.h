@@ -40,6 +40,8 @@ class HoldIntentio : public Intentio
     bool   bRetake = false;              // or again from fLocal.
     ZTrans fLocal;                       // Its transform as last sent.
     Double_t fLen  = 0;                  // From the hand, for the laser.
+    ZPoint   fAt;                        // The hand, or the laser's end,
+    Char_t   fSide[2] = { 1, 1 };        // and the readout's side of it.
     Knob   fKnobs[3];
     YrDial fDials[3];                    // The aim's height, pitch and roll; set up at the take.
 
@@ -70,6 +72,7 @@ class HoldIntentio : public Intentio
   void send_knob(Cortex& cx, ZGlass* lens, const Knob& k);
   void possess(Cortex& cx);
   void let_go(Cortex& cx);
+  void place_readout(const Impressio& imp);
 
 public:
   HoldIntentio(int hand) : mHand(hand) {}

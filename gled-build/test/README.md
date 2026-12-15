@@ -977,9 +977,14 @@ frame it is given back in, so the scene gets no release for a press a hold
 took; a laser take on a hand whose grip carries the scene leaves the grip to
 the rig until it opens; B and Y work a hold, else the scene and the binding;
 a node the other hand holds, or the headset rides, is refused; losing focus
-lets go. Attention: hover is suppressed unless XrPick is at hover, and on a
-laser a hold or the panel has; X suppresses the panel's percepto; a
-suppressed percepto reports nothing and, running again, no false press.
+lets go. A hovering laser ends where it hits the node and carries the
+node's name; it is 30 m long, with no name, when it hits nothing. A
+hold's readout goes beside the held point, on its side toward the head's
+line of sight, keeps that side within 5 degrees of the line, and goes
+outward when both hands hold. Attention: hover is suppressed unless
+XrPick is at hover, and on a laser a hold or the panel has; X suppresses
+the panel's percepto; a suppressed percepto reports nothing and, running
+again, no false press.
 Markers: the head entering a marker's region, a column, pushes it once,
 with its callback and a pulse on both hands, and leaving it calls the leave
 method, 5 % of the radius beyond the edge; the column's height counts, not

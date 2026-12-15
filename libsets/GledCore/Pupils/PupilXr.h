@@ -36,7 +36,7 @@ class PupilXr
   void   sticks_off();
   int    laser_event(int ev, int button, const ZTrans& aim);
   void   overlay_event(int ev, int x, int y);
-  ZNode* pick_node(const ZTrans& pose, bool box, ZNode** refused=0);
+  ZNode* pick_node(const ZTrans& pose, bool box, ZNode** refused=0, double* dist=0);
   void   publish_holds();
   ZRlHandleStyle_GL_Rnr* handle_style();
   ZColor hold_color(int state);

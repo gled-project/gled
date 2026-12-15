@@ -12,9 +12,10 @@ namespace gled {
 
 class FTFont;
 
-// The aids drawn into a headset's view: the lasers, the panel, and a readout
-// above each holding hand. Drawn from an Impressio and the Memoria alone, in the
-// reference space, with GL's modelview at the eye's view.
+// The aids drawn into a headset's view: the lasers, the panel, a readout
+// beside each held node, and a disk and a name where a hovering laser hits.
+// Drawn from an Impressio and the Memoria alone, in the reference space, with
+// GL's modelview at the eye's view.
 class YrOverlay
 {
 public:
@@ -28,9 +29,11 @@ public:
   };
 
 private:
-  FTFont *mFont = 0;   // Loaded at the first readout.
+  FTFont *mFont = 0;   // Loaded at the first text.
 
+  bool font();
   void draw_readout(int hand, const Impressio& now, const Memoria& memoria, const Look& look);
+  void draw_hover(int hand, const Impressio& now, const Look& look);
 
 public:
   YrOverlay() {}

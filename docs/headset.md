@@ -85,9 +85,12 @@ Index finger: trigger. Middle finger: grip. Each hand works on its own.
 | | panel above the left hand | X; the right laser and trigger work it |
 | | end the session | left menu button |
 
-The readout above a holding hand shows x, y and z in the parent and the
+The readout of a holding hand shows x, y and z in the parent and the
 knobs: the value now on the left, the last 6 s, and the value an undo goes
-back to as a line and on the right. `PupilInfo::XrDialZone` and `XrDialRate`
+back to as a line and on the right. It stands beside the held node, at the
+hand or at the laser's end, on the side of it toward your line of sight,
+so it does not cover the node; it changes side when the node crosses that
+line by 5 degrees. With both hands holding, the two readouts go outward. `PupilInfo::XrDialZone` and `XrDialRate`
 scale the adjusting dead zones and speed; `XrPick` turns picking off or adds
 the hover glow ("Pick" on the panel shows it).
 
@@ -157,7 +160,9 @@ free, glowing pale yellow when a laser points at it (what the trigger would
 take, with `XrPick` at `Hover`), blue held, cyan adjusting, red carried,
 purple adjusting a carried one. An idle laser is grey. For hover a free laser picks
 along itself when it moved by 3 mm or 0.3 degrees in the scene, or every 30
-frames; `PupilXr`'s frame-rate line gives the time it takes.
+frames, and ends where it hits the node it would take, with a disk there and
+the node's name beside it; `PupilXr`'s frame-rate line gives the time the
+picks take.
 
 **Adjusting.** With both of a holding hand's buttons down, the node stays
 put and the hand's motion works up to three members

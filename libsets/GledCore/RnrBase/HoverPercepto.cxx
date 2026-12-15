@@ -40,8 +40,9 @@ void HoverPercepto::Perceive(Impressio& imp, Cortex& cx)
       if (imp.fFrame - mFrame >= 30 || last.GetPos().Distance(aim.GetPos()) > 0.003 ||
           a.Dot(b) < std::cos(0.3 * TMath::DegToRad()))
       {
-        ZNode *node = cx.Fx().Pick(aim, false, 0);
+        ZNode *node = cx.Fx().Pick(aim, false, 0, &mDist);
         mHover = node ? node->GetSaturnID() : 0;
+        if (node) { GLensReadHolder _lck(node); mName = node->GetName(); }
         ZTrans inv(rfw);
         inv.Invert();
         mAim   = inv * aim;
@@ -50,4 +51,9 @@ void HoverPercepto::Perceive(Impressio& imp, Cortex& cx)
     }
   }
   I.fHover = mHover;
+  if (mHover)
+  {
+    I.fHoverName = mName;
+    I.fLaserLen  = mDist;
+  }
 }

@@ -42,8 +42,9 @@ and pull the trigger.
    that frame, so no other unit reacts to the release; they are free in the
    next frame.
 7. **Remembering.** Each Impressio is kept for 6 s, in the *Memoria*. The
-   lasers, the panel and the readout above the hand are drawn from these
-   records alone.
+   lasers, the panel, the readout beside the held node, and the disk and
+   the name where a hovering laser hits, are drawn from these records
+   alone.
 
 The *Cortex* holds the perceptos, the intentios and the Tabula, and runs
 them in every frame.
