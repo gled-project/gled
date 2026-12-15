@@ -265,7 +265,10 @@ protected:
   // The pipeline-state keys of a render: a label with a draw's own state, as GL draws it. Check mode compares GL
   // with the key at the first item of each key in a run.
   std::vector<GLShaderNS::PipelineState> mStateKeys;
-  std::unordered_map<ULong64_t, Int_t>   mStateKeyIds;
+  // Each key's index and the render that numbered it. The map is kept across renders, so that a render allocates
+  // no entries for keys seen before.
+  struct StateKeyId { UInt_t fRender; Int_t fId; };
+  std::unordered_map<ULong64_t, StateKeyId> mStateKeyIds;
   std::vector<Int_t>                     mStateKeysChecked;
   ZTrans                mRunProj;
   bool                  bRunBound;     // Inside a submit, while the run's bindings are made.
@@ -299,7 +302,8 @@ protected:
   void         check_state(const ResExtensa& rex, Int_t key);
   // The driver's values of a ResExtensa: its label, its global transform, the colour times the fader. The fader
   // is not read for a mesh with a colour per vertex, which it leaves as it is.
-  void         place_rex(ResExtensa& rex, Int_t label, bool fade);
+  // With global_set, rex already holds the global transform that check_part computed.
+  void         place_rex(ResExtensa& rex, Int_t label, bool fade, bool global_set = false);
   // Takes the receiver asked for and gives it the camera; the ResExtensas follow, but not in a display-list
   // compile, whose content later renders replay without the walk.
   void         begin_receiver();

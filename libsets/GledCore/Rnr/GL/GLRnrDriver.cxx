@@ -382,7 +382,6 @@ void GLRnrDriver::BeginRender()
   mFrameRecs->clear();
   mRunsInRender = 0;
   mStateKeys.clear();
-  mStateKeyIds.clear();
   if (bCheckPrograms && ! mTexStack.empty())
   {
     const TString msg = TString::Format("GLRnrDriver::BeginRender %zu textures were pushed and not popped.",
@@ -1917,10 +1916,10 @@ void GLRnrDriver::submit_frame()
   bRunBound = false;
 }
 
-void GLRnrDriver::place_rex(ResExtensa& rex, Int_t label, bool fade)
+void GLRnrDriver::place_rex(ResExtensa& rex, Int_t label, bool fade, bool global_set)
 {
   rex.fLabel  = label;
-  rex.fGlobal = rex.fPlace == ResExtensa::P_Sky ? rex.fLocal : ToGCS() * rex.fLocal;
+  if ( ! global_set) rex.fGlobal = rex.fPlace == ResExtensa::P_Sky ? rex.fLocal : ToGCS() * rex.fLocal;
   if ( ! fade) return;
   const ZGlColorFader &fader = ColorFader();
   const ZColor        &fac   = fader.RefColorFac();
@@ -2189,14 +2188,16 @@ int GLRnrDriver::check_part(ResExtensa& rex, const RexLabel& L, GLRexPart& p)
   // The normal matrix inverts the model, which a scale or a size of zero makes singular. A sky keeps its local
   // transform as the model, without the origin.
   p.fDraw = BlockDraw {};
-  ZTrans model = sky ? rex.fLocal : ToGCS() * rex.fLocal;
+  // The global transform is computed once here; list_part's place_rex takes it from rex.
+  rex.fGlobal = sky ? rex.fLocal : ToGCS() * rex.fLocal;
+  ZTrans model = rex.fGlobal;
   if ( ! sky)
     for (int i = 0; i < 3; ++i) model.CM(i,3) -= mFrameOrigin[i];
   if ( ! DrawBlock(model, rex.fColor, ZColor(1, 1, 1, 1), p.fDraw)) return RR_Singular;
   if (bCheckPrograms && ! sky)
   {
     // Compares the view with the origin times the model with the model-view computed as one product.
-    const ZTrans a = mRexView * model, b = mViewAtBegin * (ToGCS() * rex.fLocal);
+    const ZTrans a = mRexView * model, b = mViewAtBegin * rex.fGlobal;
     Double_t d = 0, m = 0;
     for (int i = 0; i < 16; ++i)
     {
@@ -2226,7 +2227,7 @@ void GLRnrDriver::list_part(ResExtensa& rex, Int_t label, bool opaque, GLRexPart
       check_texels(*p.fOwn);
     }
   }
-  place_rex(rex, label, ! p.bColours);
+  place_rex(rex, label, ! p.bColours, true);
   BlockDraw &bd = p.fDraw;
   bd.fColor[0] = rex.fColor.r();
   bd.fColor[1] = rex.fColor.g();
@@ -2263,12 +2264,13 @@ Int_t GLRnrDriver::state_key(const ResExtensa& rex, const RexLabel& L)
                                   (ULong64_t) rex.bFilled << 26 | (ULong64_t) rex.fDepthWrite << 27 |
                                   (ULong64_t) rex.fBlend << 29 | (ULong64_t) rex.fCull << 31;
   const ULong64_t key = (ULong64_t) rex.fLabel << 33 | own;
-  auto i = mStateKeyIds.find(key);
-  if (i != mStateKeyIds.end()) return i->second;
+  auto [i, fresh] = mStateKeyIds.try_emplace(key);
+  if ( ! fresh && i->second.fRender == mRnrCount) return i->second.fId;
   GLShaderNS::PipelineState ps = L.fPS;
   own_state(ps, rex);
   mStateKeys.push_back(ps);
-  return mStateKeyIds[key] = mStateKeys.size() - 1;
+  i->second = StateKeyId { mRnrCount, (Int_t) mStateKeys.size() - 1 };
+  return i->second.fId;
 }
 
 void GLRnrDriver::check_state(const ResExtensa& rex, Int_t key)
