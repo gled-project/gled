@@ -220,9 +220,14 @@ protected:
   std::atomic<Int_t>    mRexAsked;     // -1, or the switch from SetRexOn for the next render.
   bool                  bSceneRender;  // From SetSceneRender.
   Int_t                 mRexGL45;       // -1 before the first ResExtensa.
-  GLuint                mRexVAO, mRexUBO[4]; // The render, draw, glass and texture blocks.
+  GLuint                mRexVAO, mRexUBO[5]; // The render, draw, glass and texture blocks, and the sky's render block.
   UInt_t                mRexRender;     // mRnrCount at the last render's first ResExtensa.
   ZTrans                mRexProj;       // In the render block.
+  // Records hold global positions less this point, the frame's head or the render's eye, which keeps floats precise
+  // far from the global origin; the render block's view adds it back.
+  Double_t              mFrameOrigin[3];
+  ZTrans                mRexView;       // The render's view with the origin added.
+  ZTrans                mSkyProj;       // The projection in the sky's render block.
   GLuint                mHeldProgram;
   const REveRenderData *mHeldMesh, *mHeldPoints; // The mesh or a stroke's patch; a stroke's points.
   TimeStamp_t           mHeldMeshStamp, mHeldPointsStamp;

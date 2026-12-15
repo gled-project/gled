@@ -28,8 +28,8 @@ namespace GLShaderNS
   enum Block_e { B_Render, B_Draw, B_Scope, B_Lights, B_Glass, B_N };
   extern const char* const BlockNames[B_N];
 
-  struct BlockRender { Float_t fProj[16]; };
-  struct BlockDraw   { Float_t fModelView[16], fNormal[16], fColor[4]; };
+  struct BlockRender { Float_t fProj[16], fView[16], fViewNormal[16]; };
+  struct BlockDraw   { Float_t fModel[16], fNormal[16], fColor[4]; };
   struct Std140Mat   { Float_t fAmb[4], fDif[4], fSpe[4], fEmi[4], fShin[4]; };
   struct BlockScope  { Float_t fLmAmbient[4]; Int_t fLmFlags[4], fCmFlags[4]; Std140Mat fMat[2]; };
   struct Std140Light { Float_t fPos[4], fAmb[4], fDif[4], fSpe[4], fSpot[4], fAtten[4]; Int_t fFlags[4]; };
@@ -43,10 +43,12 @@ namespace GLShaderNS
   const GLuint TextureBinding = 5, TextureUnit = 1;
   void TextureBlock(const RnrTexture& t, const Float_t* uv_scale, const Float_t* uv_offset, BlockTexture& b);
 
+  // A draw's eye position is view times model times its vertex; without a view the model is the model-view.
+  void RenderBlock(const ZTrans& proj, const ZTrans& view, BlockRender& b);
   void RenderBlock(const ZTrans& proj, BlockRender& b);
-  // The normal matrix is the inverse transpose of the model-view; the colour is col times fac. False when the
-  // model-view has no inverse with finite values.
-  bool DrawBlock(const ZTrans& mv, const ZColor& col, const ZColor& fac, BlockDraw& b);
+  // The normal matrix is the inverse transpose of the model; the colour is col times fac. False when the model has
+  // no inverse with finite values.
+  bool DrawBlock(const ZTrans& model, const ZColor& col, const ZColor& fac, BlockDraw& b);
   // mat is the front and the back ZGlMaterial. A colour that colour material froze is read back from GL.
   void ScopeBlock(const ZGlLightModel& l, ZGlass* const* mat, BlockScope& b, ULong64_t& frozen);
   void LightsBlock(const std::vector<RnrLamp>& lamps, BlockLights& b);

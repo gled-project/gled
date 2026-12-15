@@ -36,8 +36,8 @@ struct Material { vec4 amb; vec4 dif; vec4 spe; vec4 emi; vec4 shin; };
 // flags.x: a spot.
 struct Light    { vec4 pos; vec4 amb; vec4 dif; vec4 spe; vec4 spot; vec4 atten; ivec4 flags; };
 
-layout(std140, binding = 0) uniform Render { mat4 uProj; };
-layout(std140, binding = 1) uniform Draw   { mat4 uModelView; mat4 uNormalMatrix; vec4 uColor; };
+layout(std140, binding = 0) uniform Render { mat4 uProj; mat4 uView; mat4 uViewNormal; };
+layout(std140, binding = 1) uniform Draw   { mat4 uModel; mat4 uNormalMatrix; vec4 uColor; };
 
 // The colour lit or shown: uColor, or the vertex's with VERTEX_COLOUR.
 vec4 sColor;
@@ -170,22 +170,22 @@ layout(location = 3) INTERP out vec4 vBackSec;
 
 #if INSTANCED
 // The draws of the rows of a let-go, one Draw block an instance; a row starts at its base instance.
-struct DrawRecord { mat4 mv; mat4 nrm; vec4 col; };
+struct DrawRecord { mat4 model; mat4 nrm; vec4 col; };
 layout(std430, binding = 0) readonly buffer Instances { DrawRecord uInstance[]; };
 #define DRAW_INDEX      (gl_BaseInstanceARB + gl_InstanceID)
-#define DRAW_MODEL_VIEW uInstance[DRAW_INDEX].mv
+#define DRAW_MODEL      uInstance[DRAW_INDEX].model
 #define DRAW_NORMAL     uInstance[DRAW_INDEX].nrm
 #define DRAW_COLOR      uInstance[DRAW_INDEX].col
 #else
-#define DRAW_MODEL_VIEW uModelView
+#define DRAW_MODEL      uModel
 #define DRAW_NORMAL     uNormalMatrix
 #define DRAW_COLOR      uColor
 #endif
 
 void emit(vec3 pos, vec3 nrm)
 {
-  vec4 eye = DRAW_MODEL_VIEW * vec4(pos, 1.0);
-  vec3 n   = normalize(mat3(DRAW_NORMAL) * nrm);
+  vec4 eye = uView * (DRAW_MODEL * vec4(pos, 1.0));
+  vec3 n   = normalize(mat3(uViewNormal) * (mat3(DRAW_NORMAL) * nrm));
   gl_Position = uProj * eye;
 #if PER_FRAGMENT
   vEyePos = eye.xyz;
@@ -389,13 +389,50 @@ void main()
 const char* const GLShaderNS::BlockNames[B_N] = { "render", "draw", "scope", "lights", "glass" };
 const size_t      GLShaderNS::BlockSizes[B_N] = { sizeof(BlockRender), sizeof(BlockDraw), sizeof(BlockScope),
                                                   sizeof(BlockLights), sizeof(BlockGlass) };
-static_assert(sizeof(GLShaderNS::BlockRender) == 64 && sizeof(GLShaderNS::BlockDraw) == 144 &&
+static_assert(sizeof(GLShaderNS::BlockRender) == 192 && sizeof(GLShaderNS::BlockDraw) == 144 &&
               sizeof(GLShaderNS::BlockScope) == 208 && sizeof(GLShaderNS::BlockLights) == 912 &&
               sizeof(GLShaderNS::BlockGlass) == 16 && sizeof(GLShaderNS::BlockTexture) == 48, "std140 block sizes");
 
+namespace
+{
+  // The inverse transpose of t's rotation and scale, in a std140 mat4; false when t has no inverse with finite values.
+  bool normal_matrix(const ZTrans& t, Float_t* n)
+  {
+    ZTrans inv(t);
+    // Invert throws on a determinant of 0; a tiny one gives values that are not finite.
+    try
+    {
+      inv.Invert();
+    }
+    catch (Exc_t&)
+    {
+      return false;
+    }
+    for (int c = 0; c < 3; ++c)
+    {
+      for (int r = 0; r < 3; ++r)
+      {
+        n[4*c + r] = inv.CM(c, r);
+        if ( ! std::isfinite(n[4*c + r])) return false;
+      }
+    }
+    return true;
+  }
+}
+
+void GLShaderNS::RenderBlock(const ZTrans& proj, const ZTrans& view, BlockRender& b)
+{
+  for (int i = 0; i < 16; ++i)
+  {
+    b.fProj[i] = proj[i];
+    b.fView[i] = view[i];
+  }
+  normal_matrix(view, b.fViewNormal);
+}
+
 void GLShaderNS::RenderBlock(const ZTrans& proj, BlockRender& b)
 {
-  for (int i = 0; i < 16; ++i) b.fProj[i] = proj[i];
+  RenderBlock(proj, ZTrans(), b);
 }
 
 void GLShaderNS::TextureBlock(const RnrTexture& t, const Float_t* uv_scale, const Float_t* uv_offset, BlockTexture& b)
@@ -411,27 +448,10 @@ void GLShaderNS::TextureBlock(const RnrTexture& t, const Float_t* uv_scale, cons
   b.fUV[3] = uv_offset[1];
 }
 
-bool GLShaderNS::DrawBlock(const ZTrans& mv, const ZColor& col, const ZColor& fac, BlockDraw& b)
+bool GLShaderNS::DrawBlock(const ZTrans& model, const ZColor& col, const ZColor& fac, BlockDraw& b)
 {
-  ZTrans inv(mv);
-  // Invert throws on a determinant of 0; a tiny one gives values that are not finite.
-  try
-  {
-    inv.Invert();
-  }
-  catch (Exc_t&)
-  {
-    return false;
-  }
-  for (int i = 0; i < 16; ++i) b.fModelView[i] = mv[i];
-  for (int c = 0; c < 3; ++c)
-  {
-    for (int r = 0; r < 3; ++r)
-    {
-      b.fNormal[4*c + r] = inv.CM(c, r);
-      if ( ! std::isfinite(b.fNormal[4*c + r])) return false;
-    }
-  }
+  if ( ! normal_matrix(model, b.fNormal)) return false;
+  for (int i = 0; i < 16; ++i) b.fModel[i] = model[i];
   b.fColor[0] = col.r() * fac.r();
   b.fColor[1] = col.g() * fac.g();
   b.fColor[2] = col.b() * fac.b();

@@ -221,7 +221,7 @@ GLRnrDriver::GLRnrDriver(Eye* e, const TString& r) : RnrDriver(e, r)
   mRexAsked       = -1;
   mRexGL45        = -1;
   mRexVAO         = 0;
-  std::fill(mRexUBO, mRexUBO + 4, 0);
+  std::fill(mRexUBO, mRexUBO + 5, 0);
   mUnit0          = 0;
   bUnit0Known     = true;
   std::fill(mUnitName, mUnitName + ResExtensa::TR_N, 0);
@@ -345,6 +345,11 @@ void GLRnrDriver::BeginRender()
       e[i] = ortho ? inv.CM(i,2) : inv.CM(i,3);
     e[3] = ortho ? 0 : 1;
     SetEyePos(e);
+    for (int i = 0; i < 3; ++i) mFrameOrigin[i] = bHeadSet ? mHeadPos[i] : ortho ? 0 : e[i];
+    mRexView = mViewAtBegin;
+    for (int i = 0; i < 3; ++i)
+      mRexView.CM(i,3) = mViewAtBegin.CM(i,0) * mFrameOrigin[0] + mViewAtBegin.CM(i,1) * mFrameOrigin[1] +
+                         mViewAtBegin.CM(i,2) * mFrameOrigin[2] + mViewAtBegin.CM(i,3);
   }
 
   if(mFaderStack == 0) {
@@ -1757,15 +1762,17 @@ void GLRnrDriver::hold_rex()
     }
     if (mRexUBO[0] == 0)
     {
-      const size_t sizes[4] = { sizeof(BlockRender), sizeof(BlockDraw), sizeof(BlockGlass), sizeof(BlockTexture) };
-      glCreateBuffers(4, mRexUBO);
-      for (int i = 0; i < 4; ++i) glNamedBufferData(mRexUBO[i], sizes[i], 0, GL_DYNAMIC_DRAW);
+      const size_t sizes[5] = { sizeof(BlockRender), sizeof(BlockDraw), sizeof(BlockGlass), sizeof(BlockTexture),
+                                sizeof(BlockRender) };
+      glCreateBuffers(5, mRexUBO);
+      for (int i = 0; i < 5; ++i) glNamedBufferData(mRexUBO[i], sizes[i], 0, GL_DYNAMIC_DRAW);
       const BlockGlass bg {};
       glNamedBufferSubData(mRexUBO[2], 0, sizeof(bg), &bg);
     }
     ++mRexCounts[RC_Renders];
     mRexRender = mRnrCount;
     std::fill(mRexProj.Array(), mRexProj.Array() + 16, 0.0);
+    std::fill(mSkyProj.Array(), mSkyProj.Array() + 16, 0.0);
     if (mRowsGL < 0)
     {
       GLint n = 0;
@@ -1787,7 +1794,7 @@ void GLRnrDriver::bind_run()
   if (std::memcmp(mRunProj.Array(), mRexProj.Array(), 16 * sizeof(Double_t)) != 0)
   {
     BlockRender br {};
-    RenderBlock(mRunProj, br);
+    RenderBlock(mRunProj, mRexView, br);
     glNamedBufferSubData(mRexUBO[0], 0, sizeof(br), &br);
     mRexProj = mRunProj;
     ++mRexCounts[RC_RenderUploads];
@@ -2164,10 +2171,30 @@ int GLRnrDriver::check_part(ResExtensa& rex, const RexLabel& L, GLRexPart& p)
   const bool flat = rex.fShade == ResExtensa::S_Label ? L.bFlat : rex.fShade == ResExtensa::S_Flat;
   p.fVariant = (flat ? 1 : 0) | (p.bColours ? 2 : 0) | (rex.bUnlit ? 4 : 0) | (p.fOwn ? 16 : 0);
   if ( ! rex_program(*mRexStore, p.bStroke, p.fVariant)) return RR_NoShader;
-  // The normal matrix inverts the model-view, which a scale or a size of zero makes singular.
+  // The normal matrix inverts the model, which a scale or a size of zero makes singular. A sky keeps its local
+  // transform as the model, without the origin.
   p.fDraw = BlockDraw {};
-  const ZTrans mv = sky ? ViewRotation(mViewAtBegin) * rex.fLocal : mViewAtBegin * (ToGCS() * rex.fLocal);
-  if ( ! DrawBlock(mv, rex.fColor, ZColor(1, 1, 1, 1), p.fDraw)) return RR_Singular;
+  ZTrans model = sky ? rex.fLocal : ToGCS() * rex.fLocal;
+  if ( ! sky)
+    for (int i = 0; i < 3; ++i) model.CM(i,3) -= mFrameOrigin[i];
+  if ( ! DrawBlock(model, rex.fColor, ZColor(1, 1, 1, 1), p.fDraw)) return RR_Singular;
+  if (bCheckPrograms && ! sky)
+  {
+    // Compares the view with the origin times the model with the model-view computed as one product.
+    const ZTrans a = mRexView * model, b = mViewAtBegin * (ToGCS() * rex.fLocal);
+    Double_t d = 0, m = 0;
+    for (int i = 0; i < 16; ++i)
+    {
+      d = std::max(d, std::abs(a[i] - b[i]));
+      m = std::max(m, std::abs(b[i]));
+    }
+    if (d > 1e-9 * std::max(m, 1.0))
+    {
+      const TString msg = TString::Format("GLRnrDriver::check_part the record and view of %s differ from the "
+                                          "model-view by %g.", glass_name(rex.fRnr), d);
+      if (mRexWarned.insert(msg).second) printf("%s\n", msg.Data());
+    }
+  }
   return -1;
 }
 
@@ -2310,6 +2337,26 @@ void GLRnrDriver::draw_item(const ResExtensa& rex, const GLFrameRec& r, Int_t ke
   }
   draw_rows();
   DrawState _state(rex);
+  // A sky is placed by the view's rotation alone, with a render block of its own.
+  struct SkyBlock
+  {
+    GLRnrDriver *fRD;
+    bool         bOn;
+    SkyBlock(GLRnrDriver* rd, bool on) : fRD(rd), bOn(on)
+    {
+      if ( ! bOn) return;
+      if (std::memcmp(fRD->mRunProj.Array(), fRD->mSkyProj.Array(), 16 * sizeof(Double_t)) != 0)
+      {
+        BlockRender br {};
+        RenderBlock(fRD->mRunProj, ViewRotation(fRD->mViewAtBegin), br);
+        glNamedBufferSubData(fRD->mRexUBO[4], 0, sizeof(br), &br);
+        fRD->mSkyProj = fRD->mRunProj;
+        ++fRD->mRexCounts[RC_RenderUploads];
+      }
+      glBindBufferBase(GL_UNIFORM_BUFFER, B_Render, fRD->mRexUBO[4]);
+    }
+    ~SkyBlock() { if (bOn) glBindBufferBase(GL_UNIFORM_BUFFER, B_Render, fRD->mRexUBO[0]); }
+  } _sky(this, rex.fPlace == ResExtensa::P_Sky);
   if (bCheckPrograms) check_state(rex, key);
   // Without rows, an instance of the instanced program, its Draw block in the ring.
   const Int_t first = mRowsGL > 0 && ! stroke && ! rex.fRanges ? ring_alloc(1) : -1;
@@ -2953,8 +3000,8 @@ void GLRnrDriver::print_rex()
 void GLRnrDriver::FreeRexGL()
 {
   ReleaseRex();
-  if (mRexUBO[0]) glDeleteBuffers(4, mRexUBO);
-  std::fill(mRexUBO, mRexUBO + 4, 0);
+  if (mRexUBO[0]) glDeleteBuffers(5, mRexUBO);
+  std::fill(mRexUBO, mRexUBO + 5, 0);
   mTexBlockRender = 0;
   bTexBlockLast   = false;
   free_ring();
