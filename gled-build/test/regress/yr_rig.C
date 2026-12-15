@@ -156,6 +156,53 @@ void yr_rig()
   for (int i = 0; i < 30; ++i) rig.Fly(down, push, 0.02);
   check("fly: level, no change in height", std::abs(apply(rig.RefFromWorld(), far).y - y0));
 
+  // The sticks: left y drives along the gaze, left x slides sideways at the
+  // slide rate; right x turns about the head at the turn rate, right y climbs
+  // as the push squared past its dead zone. The right stick near one axis
+  // works it only; the left one moves along both.
+  {
+    const ZTrans fh = pose(0.2, 1.6, -0.3, 0.4);
+    const ZPoint wp(5, 3, 1);
+    auto heading = [&](const YrRig& r) { const ZPoint x = rotate(r.RefFromWorld(), ZPoint(1, 0, 0)); return std::atan2(x.z, x.x); };
+    // How much the scene turned, how far it moved up or down, and how far the
+    // point under the head went sideways or along, in 1 s.
+    auto run = [&](Float_t lx, Float_t ly, Float_t rx, Float_t ry, Double_t& turned, Double_t& climbed, Double_t& moved)
+    {
+      YrRig f(0.2);
+      f.Follow(look_of(ride), fh);
+      ZTrans inv = f.RefFromWorld();
+      inv.Invert();
+      const ZPoint   under = apply(inv, ZPoint(0.2, 1.6, -0.3));
+      const Double_t a0 = heading(f), y0 = apply(f.RefFromWorld(), wp).y;
+      const Float_t  st[4] = { lx, ly, rx, ry };
+      for (int i = 0; i < 50; ++i) f.Fly(fh, st, 0.02);
+      const ZPoint u = apply(f.RefFromWorld(), under);
+      turned  = std::abs(std::remainder(heading(f) - a0, 2 * TMath::Pi()));
+      climbed = std::abs(apply(f.RefFromWorld(), wp).y - y0);
+      moved   = std::hypot(u.x - 0.2, u.z + 0.3);
+    };
+    Double_t t, c, m;
+    run(0, 0, 1, 0.45f, t, c, m);
+    check("fly: right stick sideways, a little up: turns 1.6 rad in 1 s", std::abs(t - 1.6), 1e-6);
+    check("fly: ... and does not move", c + m);
+    run(0, 0, 0, 1, t, c, m);
+    check("fly: right stick up: climbs 1 m in 1 s, no turn", std::abs(c - 1) + t + m, 1e-6);
+    run(0, 0, 0, 0.6f, t, c, m);
+    check("fly: right stick 0.6 up: climbs a quarter as fast", std::abs(c - 0.25), 1e-6);
+    run(0, 0, 0, 0.15f, t, c, m);
+    check("fly: right stick 0.15 up, in the dead zone: no climb", c);
+    run(0, 0, 0.4f, 1, t, c, m);
+    check("fly: right stick up, a little sideways: no turn", t);
+    run(0, 0, 0.8f, 0.8f, t, c, m);
+    check("fly: right stick diagonal: turns and climbs", (t > 0.5 && c > 0.3) ? 0 : 1);
+    run(1, 0, 0, 0, t, c, m);
+    check("fly: left stick sideways: slides 2 m in 1 s", std::abs(m - 2) + t + c, 1e-6);
+    run(0.1f, 0, 0, 0, t, c, m);
+    check("fly: left stick 0.1 sideways, in the dead zone: no slide", m);
+    run(0.6f, 1, 0, 0, t, c, m);
+    check("fly: left stick diagonal: drives and slides, no turn", (m > 1 && t == 0 && c == 0) ? 0 : 1);
+  }
+
   // Realigning keeps the head's world point and the scale, and faces the
   // ridden frame along the gaze.
   head = pose(0.1, 1.6, 0.4, -1.1);

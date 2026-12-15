@@ -118,8 +118,12 @@ For Oculus Touch controllers:
 it through `PupilInfo`; Tringula's `TringuCam` reads them like its keys: left
 y forward and back, left x sideways, right x turns, right y up and down.
 Without a spirit the sticks fly the platform: left y accelerates along the
-gaze and left x strafes, both kept level; right x turns about the head; right
-y moves down when pushed.
+gaze and left x slides sideways, at up to 2 m a second, both kept level;
+right x turns about the head, at up to 1.6 radians, about 90 degrees, a
+second; right y moves down when pushed and up when pulled, at up to 1 m a
+second, slowly near the middle. Pushed within about 27 degrees of sideways
+the right stick only turns, and within 27 degrees of up or down it only
+climbs, so a turn does not bob.
 
 **The lasers** come from both controllers. The right one's events go to the
 overlay panel, where it works the overlay's widgets as the mouse does, or to

@@ -6,6 +6,7 @@
 
 #include <TMath.h>
 
+#include <algorithm>
 #include <cmath>
 
 using namespace gled;
@@ -13,6 +14,13 @@ using namespace gled;
 namespace
 {
   ZPoint pos_of(const ZTrans& t) { return ZPoint(t.CM(0, 3), t.CM(1, 3), t.CM(2, 3)); }
+
+  // A stick's axis past its dead zone, from 0 at the zone's edge to 1 at full push.
+  Double_t past_dead(Double_t v, Double_t dead)
+  {
+    const Double_t a = std::abs(v);
+    return a <= dead ? 0 : std::copysign(std::min(1.0, (a - dead) / (1 - dead)), v);
+  }
 
   // The rotation taking the unit vector u to +y, about the axis u x y.
   ZTrans to_up(const ZPoint& u)
@@ -53,7 +61,7 @@ Double_t YrRig::YawOf(const ZTrans& t)
 YrRig::YrRig(Double_t metres_per_unit) :
   bRecenter(true), bRealign(false), bLevel(false), bKeepUp(false),
   fGrabMask(0), fDist0(1), fYaw0(0),
-  fSpeed(0), bPlaced(false), fFlyAccel(3)
+  fSpeed(0), bPlaced(false), fFlyAccel(3), fTurnRate(1.6), fSlideRate(2), fClimbRate(1)
 {
   fW = fWStart = Scaling(metres_per_unit);
 }
@@ -177,20 +185,29 @@ bool YrRig::Grab(const ZTrans* hands[2])
 
 void YrRig::Fly(const ZTrans& head, const Float_t stick[4], Double_t dt)
 {
+  // Left: y speeds up along the gaze, x slides sideways. Right: x turns
+  // about the head, y climbs as the push squared, for fine steps; within 27
+  // degrees of sideways it only turns, within 27 of up or down it only climbs.
+  Double_t rx = stick[2], ry = stick[3];
+  if      (std::abs(ry) < 0.5 * std::abs(rx)) ry = 0;
+  else if (std::abs(rx) < 0.5 * std::abs(ry)) rx = 0;
   if (std::abs(stick[1]) > 0.15)
     fSpeed = TMath::Range(-50.0, 50.0, fSpeed + stick[1] * fFlyAccel * dt);
   else
     fSpeed *= std::exp(-dt / 0.4);
+  const Double_t slide = fSlideRate * past_dead(stick[0], 0.15);
+  const Double_t turn  = fTurnRate  * past_dead(rx, 0.15);
+  const Double_t climb = past_dead(ry, 0.2);
 
   // The world moves against the head, along the gaze and sideways, both kept
   // level; up and down only by the right stick.
-  const Double_t f = fSpeed * dt, s = 2 * stick[0] * dt, u = 2 * stick[3] * dt;
+  const Double_t f = fSpeed * dt, s = slide * dt, u = fClimbRate * climb * std::abs(climb) * dt;
   const Double_t a = YawOf(head), sa = std::sin(a), ca = std::cos(a);
   ZTrans move = Translation(f * sa - s * ca, u, f * ca + s * sa);
-  if (std::abs(stick[2]) > 0.15)
+  if (turn != 0)
   {
     const ZPoint h = pos_of(head);
-    move = Translation(h.x, h.y, h.z) * Yaw(stick[2] * dt) * Translation(-h.x, -h.y, -h.z) * move;
+    move = Translation(h.x, h.y, h.z) * Yaw(turn * dt) * Translation(-h.x, -h.y, -h.z) * move;
   }
   fW = move * fW;
 }

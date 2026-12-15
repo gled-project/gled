@@ -30,7 +30,9 @@ class YrRig
   bool      bPlaced;       // A Follow has placed the scene.
 
 public:
-  Double_t  fFlyAccel;     // Of a fully pushed stick, in metres per second squared.
+  // At full push of a stick: the acceleration along the gaze, m/s^2, the
+  // turn, rad/s, the slide sideways and the climb, m/s.
+  Double_t  fFlyAccel, fTurnRate, fSlideRate, fClimbRate;
 
   YrRig(Double_t metres_per_unit=0.2);
 
@@ -51,8 +53,9 @@ public:
   bool Grab(const ZTrans* hands[2]);
 
   // For scenes without a spirit to move the camera. Sticks: left x, y, right
-  // x, y. Left y speeds up along the gaze, left x strafes, both level; right x
-  // turns, right y goes down when pushed.
+  // x, y. Left y speeds up along the gaze, left x slides, both level; right x
+  // turns, right y goes down when pushed. The right stick near sideways only
+  // turns and near up or down only climbs.
   void Fly(const ZTrans& head, const Float_t stick[4], Double_t dt);
 
   // Reference-space coordinates of a point in gled's world; valid once

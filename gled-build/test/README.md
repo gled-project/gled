@@ -942,7 +942,10 @@ gled --noprompt --auto-exit "$GLEDSYS/test/regress/rnr_lines.C(\"/tmp/rl\", \"\"
 without a headset: recentering puts the ridden frame at the head, facing the
 gaze; the head keeps its place in a ridden frame that turns and moves; one
 hand carries the scene rigidly and keeps it level; two hands scale it by their
-distance; flying keeps the height; realigning keeps the place and the scale
+distance; flying keeps the height; the left stick drives and slides, the
+right one turns, at the turn rate, and climbs, as the push squared past
+its dead zone, near sideways or up and down working that axis only;
+realigning keeps the place and the scale
 and turns the ridden frame to the gaze; a ridden frame that pitches and rolls
 keeps its up as the headset's up, and in level mode keeps the world's up. It
 must print `yr_rig: all passed`:
