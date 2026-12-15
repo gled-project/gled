@@ -179,7 +179,8 @@ vertex buffers; `GLED_RNR_VBO=0` turns them off. Check mode confirms the flat
 buffers when they are built and reports GL errors after each render.
 `GLED_RNR_STATS=<n>` prints the
 mean and maximum render time and the culled lenses and parts every n renders,
-and when ResExtensas were drawn, their draws, binds and uploads per render.
+the blended draws, their replays and the CPU time of the blended pass, and
+when ResExtensas were drawn, their draws, binds and uploads per render.
 It calls `glFinish`, so measure with vsync off (`__GL_SYNC_TO_VBLANK=0` on
 NVIDIA). The terrain draws flat by default; `regress/tringula_shading.C`, run
 after it, switches to smooth shading, and with `strips=1` to triangle strips:
@@ -628,6 +629,46 @@ faces lie on each other.
 `SetRnrRex` is, turns them on or off from the next render and returns the
 row draws made by then. In check mode the driver reports a row drawn under
 another label than the state's, or in picking or a display-list compile.
+The GL driver keeps the ResExtensas of a render in a frame list
+(`RnrFrameItem`, `RnrBase/ResExtensa.h`), in the order the walk hands them
+over, each placed: its label, its transform in the global frame, its
+colour and widths through the fader. A run is the items between two
+let-gos. The let-go draws its run, the rows from its opaque items and the
+other items in their order, so old draws still come between the
+ResExtensas as the walk has them. The list is kept until the next render
+begins. A receiver gets each item from the list as it is handed over, and
+also the parts of a draw that GL refuses, which the list holds as refused.
+Each item has a pipeline-state key, numbered per render: its label with
+the state the draw sets itself (culling, blending, depth writes, filled
+faces, a line stipple) or a sky's fixed state. The Draw blocks hold an
+item's transform less the frame's origin, the head that the pupil sets or
+else the render's eye, and the render block holds the projection and the
+view with that origin added back, so that the Draw blocks hold small
+numbers far from the global origin. In check mode the driver reports an
+item whose label at its hand-over differs from GL's state at its draw, a
+key that differs from GL's state at the first draw of the key in a run, an
+item whose Draw block and view differ from its model-view as one product,
+and a post op that draws while ResExtensas wait for the let-go;
+`run_demos.sh` counts all of them as failures. With `GLED_RNR_CENSUS` the
+census adds the items of the frame list and the runs drawn per render;
+`RnrCensus` names them `frame-items` and `runs`.
+**`rnr_frame.C`** compares the two ways with the census on: spheres and
+boxes between texts drawn the old way, each over the one before on the
+screen under depth `GL_ALWAYS`, where the let-go must draw a run before
+the text that ends it; a small scene near the origin and the same scene
+2^14 m away along x and y, which must also agree with each other in each
+way; lit spheres and boxes seen by a camera turned, pitched and rolled,
+under a lamp close by; and spheres under thirty plain nodes, a run each.
+Each scene must make its numbers of ResExtensas, items listed, row draws
+and runs per render. The last scene goes to POV-Ray, whose file must hold
+each object once. The arguments are those of `rnr_box.C`:
+
+```sh
+cd $GLEDSYS/demos/GledCore
+GLED_RNR_CHECK=1 gled --noprompt --auto-exit $GLEDSYS/test/regress/rnr_frame.C
+gled --noprompt --auto-exit "$GLEDSYS/test/regress/rnr_frame.C(\"/tmp/rf\", \"\", \"/tmp/rf\")"
+```
+
 **`rnr_box.C`** compares the two ways in scenes of boxes and spheres: ties
 and pillars as `coaster.C` has them, large boxes under a lamp close by,
 smooth and flat, pairs of boxes on each other in two colours, where the
@@ -807,7 +848,8 @@ of 0, declined, and a button, without `Fabricate`, each emitting; a
 blended sphere, taken, and a blended button, whose draw is old in the
 blended pass with the group's own empty draw; and the first scene again
 while pointer moves over the pupil, which has a sphere in its overlay,
-make pick renders, none of which may be counted. The pointer moves come
+make pick renders, none of which may be counted. Each scene also counts
+the items of the frame list and the runs drawn. The pointer moves come
 from `python3` with Xlib's XTEST; `rnr_census.C(false)` leaves that scene
 out:
 

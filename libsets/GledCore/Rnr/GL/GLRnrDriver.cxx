@@ -158,7 +158,10 @@ GLRnrDriver::GLRnrDriver(Eye* e, const TString& r) : RnrDriver(e, r)
   std::fill(mCensusRenders, mCensusRenders + 2, 0);
   std::fill(mCensusPure,    mCensusPure + 2,    0);
   std::fill(mCensusPicks,   mCensusPicks + 2,   0);
-  std::fill(mCensusPubTot,  mCensusPubTot + 3,  0);
+  std::fill(mCensusItems,   mCensusItems + 2,   0);
+  std::fill(mCensusRuns,    mCensusRuns + 2,    0);
+  std::fill(mCensusPubTot,  mCensusPubTot + 5,  0);
+  mRunsInRender = 0;
   if (mCensusEvery > 0)
   {
     static int s_count = 0;
@@ -377,6 +380,7 @@ void GLRnrDriver::BeginRender()
   if (rows_asked >= 0) bRowsOn = rows_asked;
   bRexHeld = false;
   mFrameRecs->clear();
+  mRunsInRender = 0;
   mStateKeys.clear();
   mStateKeyIds.clear();
   if (bCheckPrograms && ! mTexStack.empty())
@@ -1467,6 +1471,11 @@ void GLRnrDriver::census_end_render()
     }
     ++mCensusRenders[0];
     ++mCensusRenders[1];
+    for (int w = 0; w < 2; ++w)
+    {
+      mCensusItems[w] += mFrame.size();
+      mCensusRuns[w]  += mRunsInRender;
+    }
     if (prims == 0)
     {
       ++mCensusPure[0];
@@ -1476,7 +1485,7 @@ void GLRnrDriver::census_end_render()
     {
       census_print(false);
       for (CensusClass &k : mCensusClasses) k.fWindow.fill(0);
-      mCensusRenders[0] = mCensusPure[0] = mCensusPicks[0] = 0;
+      mCensusRenders[0] = mCensusPure[0] = mCensusPicks[0] = mCensusItems[0] = mCensusRuns[0] = 0;
     }
   }
   std::lock_guard<std::mutex> lock(census_mutex());
@@ -1484,6 +1493,8 @@ void GLRnrDriver::census_end_render()
   mCensusPubTot[0] = mCensusRenders[1];
   mCensusPubTot[1] = mCensusPure[1];
   mCensusPubTot[2] = mCensusPicks[1];
+  mCensusPubTot[3] = mCensusItems[1];
+  mCensusPubTot[4] = mCensusRuns[1];
 }
 
 void GLRnrDriver::census_print(bool all)
@@ -1501,10 +1512,12 @@ void GLRnrDriver::census_print(bool all)
   printf("GLRnrDriver %s, driver %d, %llu renders, per render: draw ops %.1f, taken %.1f, ResExtensas %.1f, refused "
          "%.1f, declined %.1f, without Fabricate %.1f, path off %.1f, in a list compile %.1f, mixed %.1f; old draws "
          "%.1f, emitting %.1f, primitives %.0f, in the blended pass %.1f; other ops emitting %.1f, primitives %.0f; "
-         "pure renders %llu; pick renders not counted %llu\n", what, mCensusId, (unsigned long long) n,
+         "frame list items %.1f in %.1f runs; pure renders %llu; pick renders not counted %llu\n", what, mCensusId,
+         (unsigned long long) n,
          t[CC_Draws] / r, t[CC_Taken] / r, t[CC_Rex] / r, t[CC_Refused] / r, t[CC_Declined] / r, t[CC_Without] / r,
          t[CC_Off] / r, t[CC_Listed] / r, t[CC_Mixed] / r, t[CC_Old] / r, t[CC_OldEmitting] / r, t[CC_OldPrims] / r,
-         t[CC_OldBlended] / r, t[CC_OtherEmitting] / r, t[CC_OtherPrims] / r, (unsigned long long) mCensusPure[w],
+         t[CC_OldBlended] / r, t[CC_OtherEmitting] / r, t[CC_OtherPrims] / r, mCensusItems[w] / r, mCensusRuns[w] / r,
+         (unsigned long long) mCensusPure[w],
          (unsigned long long) mCensusPicks[w]);
   TString refusals;
   for (int i = 0; i < RR_N; ++i)
@@ -1555,8 +1568,9 @@ ULong64_t GLRnrDriver::CensusCount(const char* glass, const char* what)
   for (int i = 0; i < CC_Refusal; ++i) if (w == s_census_cols[i])        col = i;
   for (int i = 0; i < RR_N; ++i)       if (w == s_rex_refusal_names[i]) col = CC_Refusal + i;
   std::lock_guard<std::mutex> lock(census_mutex());
-  if (all && (w == "renders" || w == "pure" || w == "picks"))
-    return mCensusPubTot[w == "renders" ? 0 : w == "pure" ? 1 : 2];
+  const char *tots[5] = { "renders", "pure", "picks", "frame-items", "runs" };
+  for (int i = 0; i < 5 && all; ++i)
+    if (w == tots[i]) return mCensusPubTot[i];
   if (col < 0)
   {
     printf("GLRnrDriver::CensusCount no count '%s'.\n", what);
@@ -1879,6 +1893,7 @@ void GLRnrDriver::submit_frame()
   if (drawn == 0 || std::uncaught_exceptions() > 0) return;
   bind_run();
   mStateKeysChecked.clear();
+  ++mRunsInRender;
   for (Int_t i = first; i < n; ++i)
     if ( ! mFrame[i].bRefused) draw_item(mFrame[i].fRex, (*mFrameRecs)[i], mFrame[i].fState);
   draw_rows();

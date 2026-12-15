@@ -409,8 +409,11 @@ protected:
   std::vector<CensusRec>                        mCensusRecs;
   std::vector<std::pair<Int_t, GLuint>>         mCensusQueries; // Record and query.
   ULong64_t                                     mCensusRenders[2], mCensusPure[2], mCensusPicks[2]; // Window, all.
+  // The items of the frame list and the runs drawn, window and all; a submit that drew items counts a run.
+  ULong64_t                                     mCensusItems[2], mCensusRuns[2];
+  UInt_t                                        mRunsInRender;
   std::map<TString, CensusCounts>               mCensusPub;     // fAll by glass, for RnrCensus; under its mutex.
-  ULong64_t                                     mCensusPubTot[3];
+  ULong64_t                                     mCensusPubTot[5];
 
   Int_t        census_class(A_Rnr* rnr);
   virtual void census_push(A_Rnr* rnr, CensusKind_e kind);
@@ -546,7 +549,8 @@ public:
   ULong64_t    RowsDrawn() const  { return mRowsDrawn.load(std::memory_order_relaxed); }
   // GLED_RNR_CENSUS=N counts from the start and prints every N renders and at exit; SetCensusOn from the next render.
   void         SetCensusOn(bool on) { mCensusAsked = on; }
-  // A count of the census since it started: of a glass, or of all with glass 0; RnrCensus says what.
+  // A count of the census since it started: of a glass, or of all with glass 0; RnrCensus says what. Of all only:
+  // renders, pure, picks, frame-items (the frame list's items) and runs.
   ULong64_t    CensusCount(const char* glass, const char* what);
   // The receiver of the next render of a GL driver that is not a pick; it is not owned. From any thread.
   static void  ReceiveNextRender(RnrRexReceiver* r);
