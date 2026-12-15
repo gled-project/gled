@@ -33,14 +33,14 @@ class RectTerrain : public ZNode
   void _init();
 
  protected:
-  Int_t         mNx;    // X{gS}  7 ValOut(-join=>1)
-  Int_t         mNy;    // X{gS}  7 ValOut()
+  Int_t         mNx;    // X{gST} 7 ValOut(-join=>1)
+  Int_t         mNy;    // X{gST} 7 ValOut()
   Float_t       mDx;    // X{gST} 7 Value(-range=>[0,1000,1,1000],-join=>1)
   Float_t       mDy;    // X{gST} 7 Value(-range=>[0,1000,1,1000])
   TMatrixF      mP;
 
-  Float_t       mMinZ;   // X{gS} 7 ValOut(-join=>1)
-  Float_t       mMaxZ;   // X{gS} 7 ValOut()
+  Float_t       mMinZ;   // X{gST} 7 ValOut(-join=>1)
+  Float_t       mMaxZ;   // X{gST} 7 ValOut()
 
   ZColor         mMinCol;  // X{PGST} 7 ColorButt(-join=>1)
   ZColor         mMaxCol;  // X{PGST} 7 ColorButt()
