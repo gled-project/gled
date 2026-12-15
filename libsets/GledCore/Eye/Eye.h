@@ -8,7 +8,9 @@
 #include <Glasses/ZGlass.h>
 #include "OptoStructs.h"
 
+#include <functional>
 #include <unordered_set>
+#include <vector>
 
 class TSocket;
 class TMessage;
@@ -67,6 +69,7 @@ protected:
   OptoStructs::ZGlassImg *fAlphaImg;
   OptoStructs::ZGlassImg *fBetaImg;
   OptoStructs::ZGlassImg *fGammaImg;
+  std::vector<std::function<void()>> mAfterRay; //! Queued by AfterRay.
 
 public:
   Eye(TSocket* sock, EyeInfo* ei);
@@ -111,6 +114,9 @@ public:
   void Send(ZMIR& c);
 
   void BreakManageLoop() { bBreakManageLoop = true; }
+  // Queues f to run right after the current ray's absorption, outside the alpha lens's lock and before the next
+  // ray. Views use it for work that renders or locks other lenses.
+  void AfterRay(std::function<void()> f) { mAfterRay.push_back(std::move(f)); }
 
   static void EyeFdMonitor(int fd, void* arg);
 

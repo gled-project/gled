@@ -353,31 +353,37 @@ void Pupil::AbsorbRay(Ray& ray)
 
     case PupilInfo::PRQN_redraw:
     {
+      bool signal;
       TBuffer &b = ray.LockCustomBuffer();
-      b  >> bSignalDumpFinish;
+      b  >> signal;
       ray.UnlockCustomBuffer();
 
-      if (visible_r())
+      // The render runs right after this ray, outside the PupilInfo's lock.
+      fImg->fEye->AfterRay([this, signal]()
       {
-        // This used to be:
-        //   fImg->fEye->BreakManageLoop();
-        //   redraw();
-        // But then draw() never got called when window was resized to a
-        // smaller(!) width/height and ScreenDumper was running in an
-        // update thread (Var1, tringula.C demo).
+        bSignalDumpFinish = signal;
+        if (visible_r())
+        {
+          // This used to be:
+          //   fImg->fEye->BreakManageLoop();
+          //   redraw();
+          // But then draw() never got called when window was resized to a
+          // smaller(!) width/height and ScreenDumper was running in an
+          // update thread (Var1, tringula.C demo).
 
-        make_current();
-        draw();
-        valid(1);
-        swap_buffers();
-        // Let fltk handle input before the next frame's rays.
-        fImg->fEye->BreakManageLoop();
-      }
-      else if (bSignalDumpFinish)
-      {
-        mInfo->ReceiveDumpFinishedSignal();
-        bSignalDumpFinish = false;
-      }
+          make_current();
+          draw();
+          valid(1);
+          swap_buffers();
+          // Let fltk handle input before the next frame's rays.
+          fImg->fEye->BreakManageLoop();
+        }
+        else if (bSignalDumpFinish)
+        {
+          mInfo->ReceiveDumpFinishedSignal();
+          bSignalDumpFinish = false;
+        }
+      });
       break;
     }
 

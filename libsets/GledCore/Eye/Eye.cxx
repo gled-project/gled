@@ -385,6 +385,11 @@ Int_t Eye::Manage(int fd)
         a->PostAbsorption(ray);
       }
 
+      // A request that throws drops the requests after it.
+      std::vector<std::function<void()>> after;
+      after.swap(mAfterRay);
+      for (auto &f : after) f();
+
       if (ray.fRQN == RayNS::RQN_death)
       {
         RemoveImage(a, true);

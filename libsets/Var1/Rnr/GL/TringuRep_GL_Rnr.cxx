@@ -415,6 +415,9 @@ void TringuRep_GL_Rnr::TringulaSpy::AbsorbRay(Ray& ray)
   if (ray.fRQN < RayNS::RQN_user_0)
     return;
 
+  // The handlers lock the pupil info and its lists, so they run right after this ray, outside the Tringula's lock.
+  Eye              *eye = fImg->fEye;
+  TringuRep_GL_Rnr *m   = mMaster;
   switch (ray.fRQN)
   {
     case Tringula::PRQN_extendio_exploding:
@@ -424,9 +427,12 @@ void TringuRep_GL_Rnr::TringulaSpy::AbsorbRay(Ray& ray)
       ID_t expid = GledNS::ReadLensID(b);
       ray.UnlockCustomBuffer();
 
-      Extendio *ext = dynamic_cast<Extendio*>(fImg->fEye->DemangleID2Lens(extid));
-      ExtendioExplosion *exp = dynamic_cast<ExtendioExplosion*>(fImg->fEye->DemangleID2Lens(expid));
-      mMaster->ExtendioExploding(ext, exp);
+      eye->AfterRay([=]()
+      {
+        Extendio *ext = dynamic_cast<Extendio*>(eye->DemangleID2Lens(extid));
+        ExtendioExplosion *exp = dynamic_cast<ExtendioExplosion*>(eye->DemangleID2Lens(expid));
+        m->ExtendioExploding(ext, exp);
+      });
       break;
     }
     case Tringula::PRQN_extendio_dying:
@@ -435,8 +441,11 @@ void TringuRep_GL_Rnr::TringulaSpy::AbsorbRay(Ray& ray)
       ID_t extid = GledNS::ReadLensID(b);
       ray.UnlockCustomBuffer();
 
-      Extendio *ext = dynamic_cast<Extendio*>(fImg->fEye->DemangleID2Lens(extid));
-      mMaster->ExtendioDying(ext);
+      eye->AfterRay([=]()
+      {
+        Extendio *ext = dynamic_cast<Extendio*>(eye->DemangleID2Lens(extid));
+        m->ExtendioDying(ext);
+      });
       break;
     }
     case Tringula::PRQN_extendio_sound:
@@ -447,8 +456,11 @@ void TringuRep_GL_Rnr::TringulaSpy::AbsorbRay(Ray& ray)
       b >> effect;
       ray.UnlockCustomBuffer();
 
-      Extendio *ext = dynamic_cast<Extendio*>(fImg->fEye->DemangleID2Lens(extid));
-      mMaster->ExtendioSound(ext, effect);
+      eye->AfterRay([=]()
+      {
+        Extendio *ext = dynamic_cast<Extendio*>(eye->DemangleID2Lens(extid));
+        m->ExtendioSound(ext, effect);
+      });
       break;
     }
     default:
