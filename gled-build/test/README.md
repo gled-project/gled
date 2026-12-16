@@ -154,18 +154,30 @@ Blended ResExtensas (below), those under a `ZGlBlending` with blending on
 and an `RnrAlgo` of `RA_Sorted` or `RA_Ordered`, are listed at the walk
 and drawn after the rest of the scene, back to front or in tree order;
 `RA_InPlace`, the default, `GLED_RNR_BLENDED=0` and draws the old way are
-drawn in place (`docs/glasses.md`). **`blended.C`** draws two overlapping
-spheres of alpha 0.5 as ResExtensas, the near one first in the tree, dumps
-images under each `RnrAlgo` and checks the colour of the overlap. One run
-cannot turn the pass off, so the macro reads
-`GLED_RNR_BLENDED` and expects the colours of the pass in place when it is 0.
-Both runs must print `blended: all passed`; on an off-screen X server
-(`Xvnc :77`, as at the top of this file):
+drawn in place (`docs/glasses.md`). The walk lists a blended part with
+its op's sort point, and the key of its pipeline state has depth writes
+off unless a blending in scope sets them; the let-go leaves it, and
+`FlushBlended` draws the parts from their labels and keys, adjacent equal
+ones in a row. **`rnr_blended.C`** draws as ResExtensas: two overlapping
+spheres of alpha 0.5, the near one first in the tree, under each
+`RnrAlgo` and the old way, and checks the colour of the overlap; the far
+one sorted and the near one in order, which is drawn first; four spheres
+along the view in two branches at interleaved depths, against the same
+spheres put in order by hand; two spheres around one centre, whose tie the
+tree order decides; a marker above a puff, whose sphere, wall and ring sort
+by the marker's one point although the wall and the ring lie below the
+puff; a board on a flat and a smooth path in one render, against two
+boards; and an `Amphitheatre`'s lines of no width of their own under a
+blending of line width 4, sorted and in place. It counts the parts listed
+for the blended pass per render through the census. One run cannot turn
+the pass off, so the macro reads `GLED_RNR_BLENDED` and expects every draw
+in place when it is 0. Check mode reports a mesh that changed between its
+hand-over and its draw, also in the blended pass.
 
 ```sh
-cd $GLEDSYS/demos/GledCore
-DISPLAY=:77 timeout 30 gled --noprompt $GLEDSYS/test/regress/blended.C
-DISPLAY=:77 GLED_RNR_BLENDED=0 timeout 30 gled --noprompt $GLEDSYS/test/regress/blended.C
+cd $GLEDSYS/demos/Geom1
+GLED_RNR_CHECK=1 gled --noprompt --auto-exit $GLEDSYS/test/regress/rnr_blended.C
+GLED_RNR_BLENDED=0 gled --noprompt --auto-exit $GLEDSYS/test/regress/rnr_blended.C
 ```
 
 The proofs below that compare the two ways leave out the scenes with a
