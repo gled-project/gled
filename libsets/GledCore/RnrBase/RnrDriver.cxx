@@ -693,6 +693,7 @@ void RnrDriver::BeginRender()
   clear_blended();
   mFrame.clear();
   mFrameSubmitted = 0;
+  mFrameRanges.clear();
   bDeferBlended = bBlendedPass;
   mBlendedCount = mReplayCount = 0;
   mNoteTarget   = -1;

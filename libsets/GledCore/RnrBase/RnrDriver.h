@@ -180,6 +180,7 @@ protected:
   // mFrameSubmitted were drawn. The list is kept until the next render begins, for passes after the walk.
   std::vector<RnrFrameItem> mFrame;
   Int_t                     mFrameSubmitted;
+  std::vector<UInt_t>       mFrameRanges; // The items' copies of their ranges, as RnrFrameItem::fRangesAt places them.
 
   virtual void  release_rex() {}
   // Check mode: before a Draw, that the backend let go; around a safe renderer's PostDraw, that it lets go before it

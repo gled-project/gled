@@ -26,8 +26,9 @@ const REveRenderData* TriMesh_GL_Rnr::RexMesh(RnrDriver* rd, TimeStamp_t& stamp,
   // Read without the mesh's lock, as the old draw reads it.
   TringTvor *tt = mTriMesh->GetTTvor();
   if ( ! tt) return 0;
-  if (mRexStamp == 0 || tt != mRexTvor || tt->mNVerts != mRexNVerts || tt->mNTrings != mRexNTrings ||
-      mTriMesh->GetStampReqTring() != mRexStampTring)
+  if (mRexMark.First(rd) &&
+      (mRexStamp == 0 || tt != mRexTvor || tt->mNVerts != mRexNVerts || tt->mNTrings != mRexNTrings ||
+       mTriMesh->GetStampReqTring() != mRexStampTring))
   {
     // An open row names the mesh, which is refilled or freed here.
     if (mRexMesh) rd->ReleaseRex();

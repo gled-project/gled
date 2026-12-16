@@ -17,6 +17,7 @@ class ZGlass_GL_Rnr : public A_Rnr
 protected:
   ZGlass      *mGlass;
   TimeStamp_t  mStampTring;
+  RnrRenderMark mTringMark; // Triangulate runs only at the first visit in a render.
   GLuint       mDispList;
   bool         bRebuildDL;
   Float_t      mDLFader[6]; // The colour fader's factors at the list's compile: colour, point size, line width.

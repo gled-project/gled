@@ -18,7 +18,7 @@ void SolarSystem_GL_Rnr::_init()
   // ZNode_GL_Rnr's PreDraw and PostDraw draw nothing, but the node markup, which lets go first.
   bRexSafe       = true;
   mRexMaxR       = -1;
-  mRexRingsStamp = 0;
+  mRexRingsStamp = mRexVelocitiesStamp = 0;
 }
 
 /**************************************************************************/
@@ -85,8 +85,9 @@ bool SolarSystem_GL_Rnr::Fabricate(RnrDriver* rd)
   typedef REveRenderData RD;
   SolarSystem &SS = *mSolarSystem;
 
+  const bool     first = mRexMark.First(rd);
   const Double_t max_r = SS.mOrbitMaxR;
-  if (max_r != mRexMaxR)
+  if (first && max_r != mRexMaxR)
   {
     // Let go before the arrays are rebuilt at the same address, as an open row may still point at them.
     if (mRexRingsStamp) rd->ReleaseRex();
@@ -134,23 +135,28 @@ bool SolarSystem_GL_Rnr::Fabricate(RnrDriver* rd)
     parts[n++]   = &r;
   }
 
-  // The balls move between renders, so their lines are rebuilt every time.
-  if (mRexVelocities) rd->ReleaseRex();
-  mRexVelocities.emplace("SolarSystem velocities");
-  RD::Entry &pos = mRexVelocities->NewEntry("pos", RD::EType::kF32, 3).Role(RD::ERole::kVertex).Prim(RD::EPrim::kLines);
-  AList::Stepper<CosmicBall> stepper(SS.GetBalls());
-  while (stepper.step())
+  // The balls move between renders, so their lines are made again in each.
+  if (first)
   {
-    const Double_t *P = stepper->RefTrans().ArrT();
-    const HPointD  &V = stepper->RefV();
-    pos.Push((Float_t) P[0], (Float_t) P[1], (Float_t) P[2]);
-    pos.Push((Float_t) (P[0] + 100*V.x), (Float_t) (P[1] + 100*V.y), (Float_t) (P[2] + 100*V.z));
+    if (mRexVelocities) rd->ReleaseRex();
+    mRexVelocities.emplace("SolarSystem velocities");
+    RD::Entry &pos = mRexVelocities->NewEntry("pos", RD::EType::kF32, 3).Role(RD::ERole::kVertex)
+                                                                       .Prim(RD::EPrim::kLines);
+    AList::Stepper<CosmicBall> stepper(SS.GetBalls());
+    while (stepper.step())
+    {
+      const Double_t *P = stepper->RefTrans().ArrT();
+      const HPointD  &V = stepper->RefV();
+      pos.Push((Float_t) P[0], (Float_t) P[1], (Float_t) P[2]);
+      pos.Push((Float_t) (P[0] + 100*V.x), (Float_t) (P[1] + 100*V.y), (Float_t) (P[2] + 100*V.z));
+    }
+    mRexVelocitiesStamp = NewMeshStamp();
   }
   ResExtensa velocities(&*mRexVelocities, ResExtensa::K_LitTriangles, this);
-  velocities.fMeshStamp = NewMeshStamp();
+  velocities.fMeshStamp = mRexVelocitiesStamp;
   velocities.bUnlit     = true;
   velocities.fColor.rgba(1, 0, 0, 1);
   velocities.fLineWidth = 2;
-  if (pos.Count() > 0) parts[n++] = &velocities;
+  if (mRexVelocities->Find("pos")->Count() > 0) parts[n++] = &velocities;
   return n == 0 || rd->DrawResExtensas(parts, n);
 }

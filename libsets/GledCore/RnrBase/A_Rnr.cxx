@@ -53,6 +53,14 @@ bool A_Rnr::Fabricate(RnrDriver* rd)
   return false;
 }
 
+bool RnrRenderMark::First(RnrDriver* rd)
+{
+  if (rd == fRD && rd->GetRnrCount() == fRender) return false;
+  fRD     = rd;
+  fRender = rd->GetRnrCount();
+  return true;
+}
+
 /**************************************************************************/
 
 namespace

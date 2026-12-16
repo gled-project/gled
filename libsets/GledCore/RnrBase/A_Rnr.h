@@ -110,6 +110,16 @@ public:
   static const int sMaxRnrLevel;
 };
 
+// Within a render no mesh or texture that a renderer handed over may change, so a renderer that keeps one refreshes it
+// at most once per render, at its first visit. First is true at the first call in a driver's render.
+struct RnrRenderMark
+{
+  RnrDriver *fRD     = 0;
+  UInt_t     fRender = 0;
+
+  bool First(RnrDriver* rd);
+};
+
 /**************************************************************************/
 // RnrOp, RnrScheme, RnrProgram
 /**************************************************************************/

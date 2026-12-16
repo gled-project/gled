@@ -1673,11 +1673,11 @@ namespace
   }
 
   // Check mode: hashes the mesh and the bytes of the ranges drawn, to see whether they change before the draw.
-  ULong64_t item_hash(const ResExtensa& rex)
+  ULong64_t item_hash(const REveRenderData& mesh, const UInt_t* ranges, Int_t n_ranges)
   {
-    ULong64_t      h = mesh_hash(*rex.fMesh);
-    const UChar_t *p = reinterpret_cast<const UChar_t*>(rex.fRanges);
-    for (size_t i = 0; p && i < 2 * sizeof(UInt_t) * rex.fNRanges; ++i) h = (h ^ p[i]) * 1099511628211ull;
+    ULong64_t      h = mesh_hash(mesh);
+    const UChar_t *p = reinterpret_cast<const UChar_t*>(ranges);
+    for (size_t i = 0; p && i < 2 * sizeof(UInt_t) * n_ranges; ++i) h = (h ^ p[i]) * 1099511628211ull;
     return h;
   }
 
@@ -1894,7 +1894,7 @@ void GLRnrDriver::submit_frame()
   mStateKeysChecked.clear();
   ++mRunsInRender;
   for (Int_t i = first; i < n; ++i)
-    if ( ! mFrame[i].bRefused) draw_item(mFrame[i].fRex, (*mFrameRecs)[i], mFrame[i].fState);
+    if ( ! mFrame[i].bRefused) draw_item(mFrame[i], (*mFrameRecs)[i]);
   draw_rows();
   // Texture bindings are attribute state: the old way's pushes are not to keep the new path's names.
   for (int k = 0; k < ResExtensa::TR_N; ++k)
@@ -2249,8 +2249,13 @@ void GLRnrDriver::list_part(ResExtensa& rex, Int_t label, bool opaque, GLRexPart
   if (bCensus) ++mCensusFrames.back().fRex;
   r.fPart   = p;
   r.bOpaque = opaque;
-  r.fHash   = bCheckPrograms ? item_hash(rex) : 0;
+  r.fHash   = bCheckPrograms ? item_hash(*rex.fMesh, rex.fRanges, rex.fNRanges) : 0;
   mFrame.push_back({ rex, false, state_key(rex, mRexLabels[label]) });
+  if (rex.fRanges)
+  {
+    mFrame.back().fRangesAt = mFrameRanges.size();
+    mFrameRanges.insert(mFrameRanges.end(), rex.fRanges, rex.fRanges + 2 * rex.fNRanges);
+  }
   mFrameRecs->push_back(r);
 }
 
@@ -2314,16 +2319,19 @@ void GLRnrDriver::check_state(const ResExtensa& rex, Int_t key)
   if (mRexWarned.insert(msg).second) printf("%s At %s.\n", msg.Data(), lens_id(rex.fRnr).Data());
 }
 
-void GLRnrDriver::draw_item(const ResExtensa& rex, const GLFrameRec& r, Int_t key)
+void GLRnrDriver::draw_item(const RnrFrameItem& it, const GLFrameRec& r)
 {
-  GLRexStore      &store   = *mRexStore;
-  const GLRexPart &p       = r.fPart;
-  const bool       stroke  = p.bStroke;
-  const int        variant = p.fVariant;
-  const Int_t      label   = rex.fLabel;
-  const GLRexTex  *texp    = p.fOwn ? &r.fTex : 0;
-  const BlockDraw &bd      = p.fDraw;
-  if (bCheckPrograms && item_hash(rex) != r.fHash)
+  GLRexStore       &store   = *mRexStore;
+  const ResExtensa &rex     = it.fRex;
+  const Int_t       key     = it.fState;
+  const GLRexPart  &p       = r.fPart;
+  const bool        stroke  = p.bStroke;
+  const int         variant = p.fVariant;
+  const Int_t       label   = rex.fLabel;
+  const GLRexTex   *texp    = p.fOwn ? &r.fTex : 0;
+  const BlockDraw  &bd      = p.fDraw;
+  const UInt_t     *ranges  = it.fRangesAt >= 0 ? &mFrameRanges[it.fRangesAt] : 0;
+  if (bCheckPrograms && item_hash(*rex.fMesh, ranges, rex.fNRanges) != r.fHash)
   {
     const TString msg = TString::Format("GLRnrDriver::submit_frame the mesh '%s' or the ranges of %s changed before "
                                         "they were drawn.", rex.fMesh->GetRnrFunc().c_str(), glass_name(rex.fRnr));
@@ -2346,7 +2354,7 @@ void GLRnrDriver::draw_item(const ResExtensa& rex, const GLFrameRec& r, Int_t ke
   // Under an opaque label the order of draws decides only where faces lie on each other; under any other label
   // only adjacent draws join, which an instanced call draws in their order.
   const bool own = rex.fPlace == ResExtensa::P_Sky || rex.OwnState();
-  if (bRowsOn && mRowsGL > 0 && ! bMeasureDraws && ! stroke && ! rex.fRanges && ! own)
+  if (bRowsOn && mRowsGL > 0 && ! bMeasureDraws && ! stroke && ! ranges && ! own)
   {
     if (bCheckPrograms) check_state(rex, key);
     add_to_row(rex, label, variant, bd, r.bOpaque, texp);
@@ -2376,7 +2384,7 @@ void GLRnrDriver::draw_item(const ResExtensa& rex, const GLFrameRec& r, Int_t ke
   } _sky(this, rex.fPlace == ResExtensa::P_Sky);
   if (bCheckPrograms) check_state(rex, key);
   // Without rows, an instance of the instanced program, its Draw block in the ring.
-  const Int_t first = mRowsGL > 0 && ! stroke && ! rex.fRanges ? ring_alloc(1) : -1;
+  const Int_t first = mRowsGL > 0 && ! stroke && ! ranges ? ring_alloc(1) : -1;
   if (first >= 0)
   {
     mRingPtr[first] = bd;
@@ -2386,7 +2394,7 @@ void GLRnrDriver::draw_item(const ResExtensa& rex, const GLFrameRec& r, Int_t ke
   }
   if ( ! stroke)
   {
-    draw_single(variant, label, rex.fMesh, rex.fMeshStamp, bd, rex.fLineWidth, rex.fPointSize, rex.fRanges,
+    draw_single(variant, label, rex.fMesh, rex.fMeshStamp, bd, rex.fLineWidth, rex.fPointSize, ranges,
                 rex.fNRanges, texp);
     return;
   }

@@ -111,8 +111,11 @@ struct ResExtensa
 struct RnrFrameItem
 {
   ResExtensa fRex;
-  bool       bRefused; // GL refused it, and the renderer's Draw drew it; only a receiver takes it.
-  Int_t      fState;   // The pipeline-state key: its label with its own state, numbered per render; -1 when refused.
+  bool       bRefused;  // GL refused it, and the renderer's Draw drew it; only a receiver takes it.
+  Int_t      fState;    // The pipeline-state key: its label with its own state, numbered per render; -1 when refused.
+  // Where the driver keeps its copy of fRex's ranges, as a renderer may refill them in the render; -1 for none.
+  // fRex.fRanges is the renderer's and is read only at the hand-over.
+  Int_t      fRangesAt = -1;
 };
 
 // A mesh stamp not given out before in the process, for arrays that are made again: the backends keep meshes

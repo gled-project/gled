@@ -122,7 +122,8 @@ void Board_GL_Rnr::_init()
 {
   // ZNode_GL_Rnr's PreDraw and PostDraw draw nothing, but the node markup, which lets go first.
   bRexSafe = true;
-  mRexKey.fill(0);
+  mRexKey[0].fill(0);
+  mRexKey[1].fill(0);
 }
 
 bool Board_GL_Rnr::Fabricate(RnrDriver* rd)
@@ -132,18 +133,22 @@ bool Board_GL_Rnr::Fabricate(RnrDriver* rd)
   // A single quad splits by the shading, as Mesa splits it; the strips' split serves both.
   const bool flat = B.mUDivs == 0 && B.mVDivs == 0 && rd->ShadesFlat();
   auto bits = [](Float_t f) { return std::bit_cast<UInt_t>(f); };
-  const Key_t key { (UInt_t) B.mUDivs, (UInt_t) B.mVDivs, bits(B.mULen), bits(B.mVLen), bits(B.mTexX0),
-                    bits(B.mTexY0), bits(B.mTexX1), bits(B.mTexY1), (UInt_t) flat };
-  if ( ! mRexMesh || key != mRexKey)
+  std::shared_ptr<BoardRexMesh> &mesh = mRexMesh[flat];
+  if (mRexMark[flat].First(rd))
   {
-    // An open row may name the mesh, which can go with this board.
-    rd->ReleaseRex();
-    const Shape shape { B.mUDivs, B.mVDivs, B.mULen, B.mVLen, B.mTexX0, B.mTexY0, B.mTexX1, B.mTexY1 };
-    mRexMesh = rex_mesh(key, shape, flat);
-    mRexKey  = key;
+    const Key_t key { (UInt_t) B.mUDivs, (UInt_t) B.mVDivs, bits(B.mULen), bits(B.mVLen), bits(B.mTexX0),
+                      bits(B.mTexY0), bits(B.mTexX1), bits(B.mTexY1), (UInt_t) flat };
+    if ( ! mesh || key != mRexKey[flat])
+    {
+      // An open row may name the mesh, which can go with this board.
+      rd->ReleaseRex();
+      const Shape shape { B.mUDivs, B.mVDivs, B.mULen, B.mVLen, B.mTexX0, B.mTexY0, B.mTexX1, B.mTexY1 };
+      mesh          = rex_mesh(key, shape, flat);
+      mRexKey[flat] = key;
+    }
   }
-  ResExtensa rex(&mRexMesh->fMesh, ResExtensa::K_LitTriangles, this);
-  rex.fMeshStamp = mRexMesh->fStamp;
+  ResExtensa rex(&mesh->fMesh, ResExtensa::K_LitTriangles, this);
+  rex.fMeshStamp = mesh->fStamp;
   rex.fColor     = B.mColor;
   rex.bOpen      = true;
   if (B.mTexture.is_set()) rex.fTex[ResExtensa::TR_Color] = ZImage_GL_Rnr::TextureOf(rd, B.mTexture.get());

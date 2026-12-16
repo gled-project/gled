@@ -330,7 +330,7 @@ protected:
   virtual void release_rex();
   void         submit_frame();
   void         bind_run();
-  void         draw_item(const ResExtensa& rex, const GLFrameRec& r, Int_t key);
+  void         draw_item(const RnrFrameItem& it, const GLFrameRec& r);
   // Binds what differs from the draw before: the program, the label's blocks, the mesh or a stroke's patch.
   void         bind_rex(GLuint prog, Int_t label, const REveRenderData* mesh, TimeStamp_t stamp, bool stroke);
   // One lit draw, not a stroke, with its Draw block; variant as GLRexStore's programs.

@@ -22,11 +22,12 @@ private:
 protected:
   SolarSystem*  mSolarSystem;
   // The solid and the stippled rings, one index range per ring, built for the orbit radius mRexMaxR, and the
-  // balls' velocity lines.
+  // balls' velocity lines; both made only at the first visit in a render.
   std::optional<REveRenderData> mRexRings[2], mRexVelocities;
   std::vector<UInt_t>           mRexRanges[2];
   Double_t                      mRexMaxR;
-  TimeStamp_t                   mRexRingsStamp;
+  TimeStamp_t                   mRexRingsStamp, mRexVelocitiesStamp;
+  RnrRenderMark                 mRexMark;
 
 public:
   SolarSystem_GL_Rnr(SolarSystem* idol) :

@@ -82,7 +82,10 @@ void ZGlass_GL_Rnr::PreDraw(RnrDriver* rd)
 {
   if (mGlass->bUseNameStack) rd->GL()->PushName(this);
 
-  if (mGlass->mStampReqTring > mStampTring)
+  // Nothing handed over may change within a render, so a lens changed after the first visit is triangulated in the
+  // next render.
+  const bool first = mTringMark.First(rd);
+  if (first && mGlass->mStampReqTring > mStampTring)
   {
     Triangulate(rd);
     mStampTring = mGlass->mTimeStamp;
