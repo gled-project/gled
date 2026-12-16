@@ -91,9 +91,6 @@ public:
   // True when the draw is blended, so that its ResExtensas go to the blended pass unless the blending in scope draws
   // in place; by default when a ZGlBlending in scope turned blending on (RnrDriver::BlendingOn).
   virtual bool IsBlended(RnrDriver* rd);
-  // False for a mod that a replay would apply wrongly, eg one that sets the
-  // matrices: blended draws under it are drawn in place.
-  virtual bool IsReplayable(RnrDriver* rd) { return true; }
 
   virtual void PreDraw(RnrDriver* rd) = 0;
   virtual void Draw(RnrDriver* rd) = 0;

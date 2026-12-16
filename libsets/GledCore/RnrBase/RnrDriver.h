@@ -12,7 +12,6 @@
 #include <Stones/ZTrans.h>
 #include <Stones/ZColor.h>
 
-#include <deque>
 #include <list>
 #include <map>
 #include <set>
@@ -27,7 +26,6 @@ namespace gled {
 /**************************************************************************/
 
 class GLRnrDriver;
-class ZGlBlending;
 struct ResExtensa;
 class RnrRexReceiver;
 
@@ -158,7 +156,6 @@ protected:
   static UInt_t sFrameCount;
 
   virtual void check_entry_frame(A_Rnr* rnr) {}
-  virtual void check_deferred_frame(A_Rnr* rnr) {}
   // Check mode: the backend's state against the mods in scope, before and after a draw.
   virtual void check_fold(A_Rnr* rnr, bool after) {}
 
@@ -252,76 +249,21 @@ public:
   // sorted ones.
   enum BlendedPass_e { BP_None, BP_Sorted, BP_Ordered };
 
-  // A mod to replay around a deferred draw: PreDraw and PostDraw, or Draw for an unscoped one.
-  struct BlendedMod
-  {
-    A_Rnr   *fRnr;
-    ZNode   *fNode;  // Top of the position stack at the mod's op.
-    ZTrans   fGCS;
-    UChar_t  fKind;
-  };
-  struct BlendedItem
-  {
-    A_Rnr   *fRnr;
-    ZNode   *fNode;
-    ZTrans   fGCS;
-    Double_t fPos[3];          // Global sort point: the cull-box centre or the origin.
-    Int_t    fModBeg, fModEnd; // Range in mBlendedMods; consecutive draws under the same mods share it.
-    Bool_t   bSorted;          // Back to front; otherwise in tree order, before the sorted ones.
-  };
-
 protected:
-  // Mods active at the current op, in the order they were applied.
-  struct ModEntry
-  {
-    A_Rnr       *fRnr;
-    PMSEntry    *fPM;
-    ZGlBlending *fBlend;              // Set through NoteBlending while the mod's op runs.
-    UChar_t      fKind;               // K_PreDraw, or K_Draw for an unscoped mod.
-    Bool_t       bInPlace;            // Not replayable: blended draws under it are drawn in place.
-    Int_t        fDepth;              // Index in mCalls of the op's program.
-    Int_t        fEndDepth, fEndOp;   // Unscoped: the post op that ends its synthesised scope.
-  };
-  struct CallFrame
-  {
-    const vRnrOp_t *fOps;
-    Int_t           fOp;
-    PMSEntry       *fEntryPM; // Position entry at the lens's entry, the frame of its cull box.
-  };
-
-  std::vector<ModEntry>    mMods;
-  std::vector<CallFrame>   mCalls;
-  Int_t                    mNoteTarget;
-  UInt_t                   mModGen, mDeferGen; // Changes of mMods; mModGen at the last deferral.
-  std::vector<BlendedItem> mBlended;
-  std::vector<BlendedMod>  mBlendedMods;
-  std::deque<PMSEntry>     mBlendedPMS; // Position entries for the replay; PMSEntry must not be copied.
-  Bool_t                   bBlendedPass;   // X{gs} The blended pass; GLED_RNR_BLENDED=0 turns it off.
-  Bool_t                   bDeferBlended;  // From BeginRender until FlushBlended.
-  UInt_t                   mBlendedCount;  // X{g} Parts listed for the blended pass in the last render.
-  UInt_t                   mReplayCount;   // X{g} Mod replays in the last render.
-
+  Bool_t   bBlendedPass;  // X{gs} The blended pass; GLED_RNR_BLENDED=0 turns it off.
+  Bool_t   bDeferBlended; // From BeginRender until FlushBlended.
+  UInt_t   mBlendedCount; // X{g} Parts listed for the blended pass in the last render.
   // The blended pass of the draw op running, set before its Fabricate: its parts are listed for it with the op's sort
   // point, global, and drawn by FlushBlended; BP_None draws them at the let-go.
-  UChar_t                  mOpPass;
-  Double_t                 mOpPoint[3];
+  UChar_t  mOpPass;
+  Double_t mOpPoint[3];
+  Int_t    mCallDepth;    // Of the Render calls of the walk; 0 outside them.
 
   // The pass of a blended draw by the backend's state; BP_None draws it in place.
   virtual UChar_t blended_pass() { return BP_None; }
   // The cull-box centre through the frame at the lens's entry, else the origin of the op's frame; entry is 0 for a
   // draw through a link, whose box is another lens's.
   void            op_sort_point(A_Rnr* rnr, PMSEntry* entry);
-
-  void push_mod(A_Rnr* rnr, UChar_t kind, Int_t depth);
-  void push_unscoped(A_Rnr* rnr, Int_t depth);
-  void pop_mod(A_Rnr* rnr, Int_t depth);
-  void end_unscoped(Int_t depth, Int_t op);
-  void end_program(Int_t depth);
-  bool may_defer();
-  void defer_blended(A_Rnr* rnr, A_Rnr* owner, Int_t depth);
-  void clear_blended();
-
-  virtual bool can_defer() { return false; }
 
 public:
   RnrDriver(Eye* e, const TString& r);
@@ -391,13 +333,10 @@ public:
   virtual void BeginRender();
   virtual void EndRender();
 
-  // Called by ZGlBlending renderers; attaches the blending to the mod being applied.
-  void         NoteBlending(ZGlBlending* b) { if (mNoteTarget >= 0) mMods[mNoteTarget].fBlend = b; }
-  ZGlBlending* ActiveBlending();
   // True when a mod in scope turned blending on, as the backend's state says; A_Rnr::IsBlended by default.
   virtual bool BlendingOn() { return false; }
   // Draws the parts listed for the blended pass; later draws in the render are drawn in place.
-  virtual void FlushBlended() { clear_blended(); }
+  virtual void FlushBlended() { bDeferBlended = false; }
 
   // Called by Fabricate. True when the backend draws it; false refuses it, and the walk calls Draw.
   virtual bool DrawResExtensa(ResExtensa& rex) { return false; }

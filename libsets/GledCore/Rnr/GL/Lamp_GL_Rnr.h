@@ -27,7 +27,7 @@ public:
   // The marker; a draw that turns the light on is Draw's.
   virtual bool Fabricate(RnrDriver* rd);
   virtual void CleanUp(RnrDriver* rd);
-  // Its draw switches the lamp on for what follows, so it is never deferred.
+  // Its draw switches the lamp on for what follows, so it is never blended.
   virtual bool IsBlended(RnrDriver*) { return false; }
 
   int LampOn(RnrDriver* rd, const ZTrans* t=0);

@@ -192,10 +192,9 @@ GLRnrDriver::GLRnrDriver(Eye* e, const TString& r) : RnrDriver(e, r)
   bBaseState = bBasePushed = false; mBaseAttribDepth = 0;
   bInFlush   = false;
 
-  bFoldActive = bFoldCheck = bFoldSetUp = bFoldInReplay = false;
+  bFoldActive = bFoldCheck = bFoldSetUp = false;
   mBlendFold      = -1;
   mFoldNUses      = 0;
-  mReplayBlending = 0;
   mFoldDrawChecks = mFoldCallChecks = 0;
 
   mMaxLamps = 8;
@@ -304,7 +303,6 @@ GLRnrDriver::~GLRnrDriver()
     for (ZGlass *g : f.fBase)        delete g;
     for (ZGlass *g : f.fFirstBottom) delete g;
   }
-  delete mReplayBlending;
   delete mRows;
   delete mRexParts;
   delete mFrameRecs;
@@ -749,95 +747,6 @@ void GLRnrDriver::pop_to_base()
   ++mLightsSerial;
 }
 
-void GLRnrDriver::push_blended_frame(PMSEntry& pmse, ZNode* node, const ZTrans& gcs)
-{
-  pmse.fNode  = node;
-  pmse.fLocal = gcs;
-  pmse.bTo = pmse.bFrom = false;
-  PushPM(pmse);
-  pmse.fPrev = &mBotPMSE; // fLocal is already global.
-  glLoadMatrixd((mViewAtBegin * gcs).Array());
-}
-
-void GLRnrDriver::draw_blended(UInt_t ob, UInt_t oe)
-{
-  // Mods are replayed by their own calls, as GL state is not data. Depth writes are
-  // off unless a mod turns them on.
-  const BlendedItem &first = mBlended[mBlendedOrder[ob]];
-  const Int_t nm = first.fModEnd - first.fModBeg;
-  if ((Int_t) mBlendedPMS.size() < nm + 1) mBlendedPMS.resize(nm + 1);
-  ++mReplayCount;
-
-  // The entries live in mBlendedPMS; pop them, and clear the op renderer, also
-  // when a renderer throws.
-  struct PMGuard
-  {
-    GLRnrDriver *fRD;
-    Int_t        fSize;
-    ~PMGuard() { while (fRD->SizePM() > fSize) fRD->PopPM(); fRD->mOpRnr = 0; fRD->bFoldInReplay = false; }
-  } _pm_guard { this, SizePM() };
-
-  ReleaseRex();
-  glPushAttrib(GL_ALL_ATTRIB_BITS);
-  glDepthMask(GL_FALSE);
-  glEnable(GL_NORMALIZE);
-  if (bFoldActive) fold_replay_begin();
-
-  for (Int_t k = 0; k < nm; ++k)
-  {
-    const BlendedMod &m = mBlendedMods[first.fModBeg + k];
-    push_blended_frame(mBlendedPMS[k], m.fNode, m.fGCS);
-    if (mTraceFile) trace_op(m.fRnr, m.fKind == RnrOp::K_PreDraw ? "blended-pre" : "blended-mod");
-    mOpRnr = m.fRnr;
-    GLensReadHolder _lck(m.fRnr->fImg->fLens);
-    OpGuard         _op_rex(this, m.fKind != RnrOp::K_PreDraw || ! m.fRnr->RexSafe());
-    CensusOp        _census(this, m.fRnr, m.fKind == RnrOp::K_PreDraw ? CK_Pre : CK_Mod);
-    if (m.fKind == RnrOp::K_PreDraw)
-    {
-      m.fRnr->PreDraw(this);
-    }
-    else
-    {
-      if (bCheckPrograms) check_let_go(m.fRnr);
-      m.fRnr->Draw(this);
-    }
-  }
-  for (UInt_t o = ob; o < oe; ++o)
-  {
-    const BlendedItem &it = mBlended[mBlendedOrder[o]];
-    push_blended_frame(mBlendedPMS[nm], it.fNode, it.fGCS);
-    if (mTraceFile) trace_op(it.fRnr, "blended-draw");
-    mOpRnr = it.fRnr;
-    GLensReadHolder _lck(it.fRnr->fImg->fLens);
-    if (bCheckPrograms) check_fold(it.fRnr, false);
-    if (bMeasureDraws)  measure_draw(it.fRnr, false);
-    draw_op(it.fRnr);
-    if (bMeasureDraws)  measure_draw(it.fRnr, true);
-    if (bCheckPrograms) check_fold(it.fRnr, true);
-    PopPM();
-  }
-  for (Int_t k = nm - 1; k >= 0; --k)
-  {
-    const BlendedMod &m = mBlendedMods[first.fModBeg + k];
-    if (m.fKind == RnrOp::K_PreDraw)
-    {
-      glLoadMatrixd((mViewAtBegin * m.fGCS).Array());
-      if (mTraceFile) trace_op(m.fRnr, "blended-post");
-      mOpRnr = m.fRnr;
-      GLensReadHolder _lck(m.fRnr->fImg->fLens);
-      OpGuard         _op_rex(this, ! m.fRnr->RexSafe());
-      CensusOp        _census(this, m.fRnr, CK_Post);
-      m.fRnr->PostDraw(this);
-    }
-    PopPM();
-  }
-
-  // Before the pop, which restores the material that colour material changed.
-  ReleaseRex();
-  glPopAttrib();
-  if (bFoldActive) fold_replay_end();
-}
-
 /**************************************************************************/
 // The resolved lenses of the mods of backend.uses, kept beside GL and equal to
 // it at every draw; check mode verifies that
@@ -903,12 +812,6 @@ void GLRnrDriver::fold_setup()
     construct_lenses(f.fBase, ci, f.fFuncs.fNLenses);
     mFold.push_back(f);
     if (ci == ZGlBlending::GlassInfo()) mBlendFold = mFold.size() - 1;
-    if (ci == ZGlBlending::GlassInfo())
-    {
-      // draw_blended turns depth writes off.
-      mReplayBlending = new ZGlBlending;
-      mReplayBlending->SetDepthMaskOp(ZRnrModBase::O_Off);
-    }
   }
   for (auto &[fid, f] : reg)
   {
@@ -969,7 +872,6 @@ void GLRnrDriver::fold_begin()
     fold_check_bottom();
     mFoldPrevDiffs.clear();
   }
-  bFoldInReplay = false;
 }
 
 GLRnrDriver::FoldStack* GLRnrDriver::find_fold_stack(GledNS::ClassInfo* ci)
@@ -1005,8 +907,7 @@ void GLRnrDriver::fold_note_call(FoldStack& s, const char* call, A_Rnr* rnr)
     if (&f != &s && f.fTop > 0) ++others;
   // 'op' also for a ZRnrModList's elements (OpRnrHolder); a glass only when a renderer calls a mod itself.
   const char *via = mOpRnr == rnr ? "op" : glass_name(mOpRnr);
-  ++mFoldCalls[TString::Format("%s %s via %s%s depth %d others %d", s.fCI->fName.Data(), call,
-                               bFoldInReplay ? "replay-" : "", via, s.fTop, others)];
+  ++mFoldCalls[TString::Format("%s %s via %s depth %d others %d", s.fCI->fName.Data(), call, via, s.fTop, others)];
 }
 
 void GLRnrDriver::fold_compare(A_Rnr* rnr, FoldWhen_e when)
@@ -1112,7 +1013,6 @@ void GLRnrDriver::UnwindFolds()
   bUnit0Known = false;
   for (int k = 0; k < ResExtensa::TR_N && mRexStore; ++k) glBindTextureUnit(GLShaderNS::TextureUnit + k, 0);
   if ( ! bFoldActive) return;
-  bFoldInReplay = false;
   for (FoldStack &f : mFold)
   {
     f.fTop = 0;
@@ -1134,40 +1034,6 @@ void GLRnrDriver::fold_reset_to_base()
     f.fFuncs.fCopy(f.entry(0), f.fBase.data());
     f.fContent[0] = -1;
     f.fSet[0]     = 0;
-  }
-}
-
-void GLRnrDriver::fold_replay_begin()
-{
-  // An entry over the state at the flush, on every stack, with the replay's depth writes off.
-  bFoldInReplay = true;
-  for (FoldStack &f : mFold)
-  {
-    if (++f.fTop == (Int_t) f.fPushers.size())
-    {
-      construct_lenses(f.fEntries, f.fCI, f.fFuncs.fNLenses);
-      f.fPushers.push_back(0);
-      f.fContent.push_back(-1);
-    }
-    f.fFuncs.fCopy(f.entry(f.fTop), f.entry(f.fTop - 1));
-    f.fPushers[f.fTop] = 0;
-    f.fContent[f.fTop] = -1;
-    if (f.fCI == ZGlBlending::GlassInfo()) f.fFuncs.fFold(f.entry(f.fTop), mReplayBlending);
-  }
-}
-
-void GLRnrDriver::fold_replay_end()
-{
-  bFoldInReplay = false;
-  for (FoldStack &f : mFold)
-  {
-    if (f.fTop == 0 || f.fPushers[f.fTop] != 0)
-    {
-      fold_warn(TString::Format("GLRnrDriver::fold_replay_end fold stack of %s unbalanced in a replay.",
-                                f.fCI->fName.Data()));
-      continue;
-    }
-    --f.fTop;
   }
 }
 
@@ -1198,7 +1064,7 @@ Int_t GLRnrDriver::StateLabel()
   }
   if (mLabelLightsAt != mLightsSerial)
   {
-    // By content: the blended pass turns the same lamps on again for each replay.
+    // By content: a lamp turned on again in another scope is the same lamp.
     mLabelLightsAt = mLightsSerial;
     GLShaderNS::ReadLamps(mLabelLamps, &mViewAtBegin, lamp_candidates());
     mLabelBytes.clear();
@@ -1248,7 +1114,7 @@ void GLRnrDriver::measure_draw(A_Rnr* rnr, bool after)
     for (Int_t i = 0; i < mMaxClipPlanes; ++i) AppendBytes(mLabelBytes, mClipPlanes[i]);
     const Int_t by_rnr = mLabelByRnrIds.emplace(mLabelBytes, mLabelByRnrIds.size()).first->second;
     const Int_t d = mDrawsMeasured.size();
-    mDrawsMeasured.push_back({ label, by_rnr, rnr->fImg->GetCI(), 0, ! bFoldInReplay });
+    mDrawsMeasured.push_back({ label, by_rnr, rnr->fImg->GetCI(), 0, true });
     mDrawsOpen.push_back(d);
     begin_draw_query(d);
     return;
@@ -1300,7 +1166,7 @@ TString GLRnrDriver::label_pushers()
     ZGlass *p = f.fPushers[f.fTop];
     s += k ? ", " : "";
     s += f.fCI->fName + " ";
-    s += p ? TString("'") + p->GetName() + "'" : TString(f.fTop == 0 ? "bottom" : "replay");
+    s += p ? TString("'") + p->GetName() + "'" : TString("bottom");
     s += TString::Format(" [%d]", mLabelKey[k]);
   }
   Int_t nl = 0, nc = 0;
@@ -3285,15 +3151,6 @@ void GLRnrDriver::check_entry_frame(A_Rnr* rnr)
   // The cull test assumes the GL modelview is the view times the PM stack.
   if ( ! modelview_is_pm_stack())
     printf("GLRnrDriver::check_entry_frame GL modelview differs from the PM stack at %s.\n",
-           rnr->fImg->fLens->Identify().Data());
-}
-
-void GLRnrDriver::check_deferred_frame(A_Rnr* rnr)
-{
-  // The replay draws at the PM stack's frame; a PreDraw that moves the
-  // modelview without pushing a PM entry would be drawn elsewhere.
-  if ( ! modelview_is_pm_stack())
-    printf("GLRnrDriver::check_deferred_frame GL modelview differs from the PM stack at blended %s.\n",
            rnr->fImg->fLens->Identify().Data());
 }
 

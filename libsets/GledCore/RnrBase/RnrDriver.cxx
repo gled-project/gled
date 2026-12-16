@@ -14,7 +14,6 @@
 #include <Eye/Eye.h>
 #include <Glasses/ZGlass.h>
 #include <Glasses/ZNode.h>
-#include <Glasses/ZGlBlending.h>
 #include <Gled/GTime.h>
 
 #include <algorithm>
@@ -78,11 +77,10 @@ RnrDriver::RnrDriver(Eye* e, const TString& r) : mEye(e), mRnrName(r)
 
   bBlendedPass  = RnrEnvFlag("GLED_RNR_BLENDED", true);
   bDeferBlended = false;
+  mBlendedCount = 0;
   mOpPass       = BP_None;
   mOpPoint[0] = mOpPoint[1] = mOpPoint[2] = 0;
-  mBlendedCount = mReplayCount = 0;
-  mNoteTarget   = -1;
-  mModGen = mDeferGen = 0;
+  mCallDepth    = 0;
 
   mTraceFile = 0;
   mRnrDepth  = 0;
@@ -251,14 +249,6 @@ namespace
   };
 
   template<class T>
-  struct PopBackGuard
-  {
-    std::vector<T> &fVec;
-    PopBackGuard(std::vector<T>& v) : fVec(v) {}
-    ~PopBackGuard() { if ( ! fVec.empty()) fVec.pop_back(); }
-  };
-
-  template<class T>
   struct RestoreGuard
   {
     T &fRef;
@@ -313,7 +303,6 @@ void RnrDriver::Render(A_Rnr* rnr)
 
   const vRnrOp_t &ops   = rnr->mProgram->fOps;
   const Int_t     n     = ops.size();
-  const Int_t     depth = mCalls.size();
   // The frame of the lens's cull box.
   PMSEntry       *entry = mPMStack.back();
   // The backend lets go at the end of the walk and of a Render called inside an op it let go for.
@@ -322,20 +311,16 @@ void RnrDriver::Render(A_Rnr* rnr)
     RnrDriver *fRD;
     bool       bOuter;
     ~RexGuard() { if (fRD->bRexHeld && (bOuter || fRD->mUnsafeOps > 0)) fRD->release_rex(); }
-  } _rex_guard { this, depth == 0 };
-  // Mods are tracked only where a draw could be deferred.
-  const bool      track = can_defer();
-  mCalls.push_back({ &ops, 0, mPMStack.back() });
-  PopBackGuard<CallFrame> _call_guard(mCalls);
+  } _rex_guard { this, mCallDepth == 0 };
+  RestoreGuard<Int_t>  _depth_guard(mCallDepth);
+  ++mCallDepth;
   // A Draw may call Render; mOpRnr is its op's renderer again when that returns.
-  RestoreGuard<A_Rnr*>    _op_guard(mOpRnr);
+  RestoreGuard<A_Rnr*> _op_guard(mOpRnr);
 
   for (Int_t i = 0; i < n; ++i)
   {
     const RnrOp &op = ops[i];
-    mCalls[depth].fOp = i;
     mOpRnr = op.fRnr;
-    if ( ! mMods.empty()) end_unscoped(depth, i);
 
     if (op.fKind == RnrOp::K_Call)
     {
@@ -351,14 +336,7 @@ void RnrDriver::Render(A_Rnr* rnr)
         OpGuard  _op_rex(this, ! op.fRnr->RexSafe());
         CensusOp _census(this, op.fRnr, CK_Pre);
         if (mTraceFile) trace_op(op.fRnr, "pre");
-        // Pre ops of other renderers are mods (links, rnr-mods); the lens's own pre is its frame.
-        if (track && op.fRnr != rnr)
-        {
-          push_mod(op.fRnr, RnrOp::K_PreDraw, depth);
-          mNoteTarget = mMods.size() - 1;
-        }
         op.fRnr->PreDraw(this);
-        mNoteTarget = -1;
         break;
       }
       case RnrOp::K_Draw:
@@ -368,16 +346,10 @@ void RnrDriver::Render(A_Rnr* rnr)
           OpGuard  _op_rex(this, true);
           CensusOp _census(this, op.fRnr, CK_Mod);
           if (mTraceFile) trace_op(op.fRnr, "draw");
-          if (track)
-          {
-            push_unscoped(op.fRnr, depth);
-            mNoteTarget = mMods.size() - 1;
-          }
           if (bCheckPrograms) check_fold(op.fRnr, false);
           if (bCheckPrograms) check_let_go(op.fRnr);
           op.fRnr->Draw(this);
           if (bCheckPrograms) check_fold(op.fRnr, true);
-          mNoteTarget = -1;
         }
         else
         {
@@ -410,12 +382,10 @@ void RnrDriver::Render(A_Rnr* rnr)
           ~PostCheck() { if (bOn) fRD->check_post_op(fRnr, true); }
         } _post_check(this, op.fRnr, bCheckPrograms && op.fRnr->RexSafe());
         op.fRnr->PostDraw(this);
-        if (track && op.fRnr != rnr && ! mMods.empty()) pop_mod(op.fRnr, depth);
         break;
       }
     }
   }
-  if ( ! mMods.empty()) end_program(depth);
 
   if (mTraceFile) --mRnrDepth;
   ++mMaxDepth;
@@ -449,71 +419,6 @@ void RnrDriver::census_draw_op(A_Rnr* rnr)
 // Blended pass
 /**************************************************************************/
 
-void RnrDriver::push_mod(A_Rnr* rnr, UChar_t kind, Int_t depth)
-{
-  mMods.push_back({ rnr, mPMStack.back(), 0, kind, ! rnr->IsReplayable(this), depth, -1, -1 });
-  ++mModGen;
-}
-
-void RnrDriver::push_unscoped(A_Rnr* rnr, Int_t depth)
-{
-  // An unscoped mod lasts until the post op of the innermost enclosing pair,
-  // here or in a caller; with none, until the end of the render.
-  push_mod(rnr, RnrOp::K_Draw, depth);
-  ModEntry &e = mMods.back();
-  for (Int_t d = depth; d >= 0 && e.fEndDepth < 0; --d)
-  {
-    const vRnrOp_t &o = *mCalls[d].fOps;
-    const Int_t     i = mCalls[d].fOp;
-    for (Int_t p = i - 1; p >= 0; --p)
-    {
-      if (o[p].fKind == RnrOp::K_PreDraw && o[p].fPair > i)
-      {
-        e.fEndDepth = d;
-        e.fEndOp    = o[p].fPair;
-        break;
-      }
-    }
-  }
-}
-
-void RnrDriver::pop_mod(A_Rnr* rnr, Int_t depth)
-{
-  // Pairs can cross (pre A, pre B, post A, post B), so the entry need not be on top.
-  for (Int_t k = mMods.size() - 1; k >= 0; --k)
-  {
-    const ModEntry &e = mMods[k];
-    if (e.fRnr == rnr && e.fKind == RnrOp::K_PreDraw && e.fDepth == depth)
-    {
-      mMods.erase(mMods.begin() + k);
-      ++mModGen;
-      return;
-    }
-  }
-}
-
-void RnrDriver::end_unscoped(Int_t depth, Int_t op)
-{
-  auto i = std::remove_if(mMods.begin(), mMods.end(), [=](const ModEntry& e)
-                          { return e.fKind == RnrOp::K_Draw && e.fEndDepth == depth && e.fEndOp == op; });
-  if (i != mMods.end()) { mMods.erase(i, mMods.end()); ++mModGen; }
-}
-
-void RnrDriver::end_program(Int_t depth)
-{
-  // Unpaired pre ops end with their program.
-  auto i = std::remove_if(mMods.begin(), mMods.end(), [=](const ModEntry& e)
-                          { return e.fKind == RnrOp::K_PreDraw ? e.fDepth >= depth : e.fEndDepth >= depth; });
-  if (i != mMods.end()) { mMods.erase(i, mMods.end()); ++mModGen; }
-}
-
-ZGlBlending* RnrDriver::ActiveBlending()
-{
-  for (auto i = mMods.rbegin(); i != mMods.rend(); ++i)
-    if (i->fBlend) return i->fBlend;
-  return 0;
-}
-
 void RnrDriver::op_sort_point(A_Rnr* rnr, PMSEntry* entry)
 {
   Float_t box[6];
@@ -528,66 +433,6 @@ void RnrDriver::op_sort_point(A_Rnr* rnr, PMSEntry* entry)
     const ZTrans &t = ToGCS();
     for (int i = 0; i < 3; ++i) mOpPoint[i] = t.CM(i,3);
   }
-}
-
-bool RnrDriver::may_defer()
-{
-  // Not under a mod that cannot be replayed, nor under a blending drawn in place.
-  ZGlBlending *b = 0;
-  for (auto i = mMods.rbegin(); i != mMods.rend(); ++i)
-  {
-    if (i->bInPlace) return false;
-    if ( ! b) b = i->fBlend;
-  }
-  return ! b || b->GetRnrAlgo() != ZGlBlending::RA_InPlace;
-}
-
-void RnrDriver::defer_blended(A_Rnr* rnr, A_Rnr* owner, Int_t depth)
-{
-  if (bCheckPrograms) check_deferred_frame(rnr);
-  BlendedItem it;
-  it.fRnr  = rnr;
-  it.fNode = TopPMNode();
-  it.fGCS  = ToGCS();
-  // The cull box is in the frame at the lens's entry; a lens drawn through a link has none.
-  Float_t box[6];
-  if (rnr == owner && rnr->GetCullBox(this, box))
-  {
-    const ZTrans &t = mCalls[depth].fEntryPM->ToGCS();
-    for (int i = 0; i < 3; ++i)
-      it.fPos[i] = t.CM(i,0)*box[0] + t.CM(i,1)*box[1] + t.CM(i,2)*box[2] + t.CM(i,3);
-  }
-  else
-  {
-    for (int i = 0; i < 3; ++i) it.fPos[i] = it.fGCS.CM(i,3);
-  }
-  ZGlBlending *b = ActiveBlending();
-  it.bSorted = ! b || b->GetRnrAlgo() == ZGlBlending::RA_Sorted;
-  if ( ! mBlended.empty() && mDeferGen == mModGen)
-  {
-    it.fModBeg = mBlended.back().fModBeg;
-    it.fModEnd = mBlended.back().fModEnd;
-  }
-  else
-  {
-    it.fModBeg = mBlendedMods.size();
-    for (const ModEntry &e : mMods)
-      mBlendedMods.push_back({ e.fRnr, e.fPM->fNode, e.fPM->ToGCS(), e.fKind });
-    it.fModEnd = mBlendedMods.size();
-    mDeferGen = mModGen;
-  }
-  mBlended.push_back(it);
-  ++mBlendedCount;
-}
-
-void RnrDriver::clear_blended()
-{
-  bDeferBlended = false;
-  mBlended.clear();
-  mBlendedMods.clear();
-  mMods.clear();
-  mCalls.clear();
-  ++mModGen;
 }
 
 void RnrDriver::SetFrustum(const ZTrans& m)
@@ -704,15 +549,14 @@ void RnrDriver::BeginRender()
   if ( ! mRetiredViews.empty() && mEye->GetCurrentRay() == 0)
     flush_retired_views();
   if (mTraceFile) { mTrace.clear(); mRnrDepth = 0; }
-  clear_blended();
   mFrame.clear();
   mFrameSubmitted = 0;
   mFrameRanges.clear();
   bDeferBlended = bBlendedPass;
-  mBlendedCount = mReplayCount = 0;
-  mNoteTarget   = -1;
+  mBlendedCount = 0;
   mUnsafeOps    = 0;
   mOpPass       = BP_None;
+  mCallDepth    = 0;
 }
 
 

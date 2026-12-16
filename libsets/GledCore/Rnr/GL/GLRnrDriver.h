@@ -131,15 +131,10 @@ protected:
   void         flush_state(const RnrFrameItem& it, const GLFrameRec& r, FlushCache& c);
   bool         bInFlush;     // While FlushBlended draws the items, from their labels and keys and not from the folds.
 
-  // Selection has no blending or depth order, so blended draws are picked in place.
-  virtual bool can_defer() { return bDeferBlended && ! bInPicking && ! bInDLRebuild; }
-
-  void push_blended_frame(PMSEntry& pmse, ZNode* node, const ZTrans& gcs);
-  void draw_blended(UInt_t ob, UInt_t oe);
-
   // GL state at the start of the scene, restored before the blended draws so
   // that state leaked in the scene does not reach them; lamps are kept. Only
-  // once the driver has deferred a draw, so other scenes are left as they were.
+  // once the driver has listed a part for the pass, so other scenes are left
+  // as they were.
   bool  bBaseState, bBasePushed;
   GLint mBaseAttribDepth;
   void  pop_to_base();
@@ -153,7 +148,7 @@ protected:
     // Resolved lenses, fFuncs.fNLenses per entry. Made by ConstructLens, in no queen: no ID, no ray, no lock;
     // ~GLRnrDriver deletes them. Kept over renders as storage only; every render refolds them.
     std::vector<ZGlass*> fEntries;
-    // The mod that pushed each entry; 0 for the bottom and for a replay's entry (fold_replay_end).
+    // The mod that pushed each entry; 0 for the bottom.
     std::vector<ZGlass*> fPushers;
     // The bottom at BeginRender; top-level unscoped mods change entry 0, pop_to_base resets it from this.
     std::vector<ZGlass*> fBase;
@@ -176,9 +171,7 @@ protected:
   bool                           bFoldActive;     // BeginRender to EndRender.
   bool                           bFoldCheck;      // Check mode, not picking.
   bool                           bFoldSetUp;
-  bool                           bFoldInReplay;
   Int_t                          mFoldNUses;      // The classes of backend.uses at the last set-up.
-  ZGlBlending                   *mReplayBlending; // Only DepthMaskOp Off, as draw_blended sets GL.
   std::vector<GLFoldDiffs::Diff> mFoldPrevDiffs;  // The differences at the last check.
   // Check mode: the counts printed at exit.
   std::map<TString, ULong64_t>   mFoldDiffs, mFoldCalls;
@@ -194,8 +187,6 @@ protected:
   void       fold_note_call(FoldStack& s, const char* call, A_Rnr* rnr);
   void       fold_warn(const TString& msg);
   void       fold_reset_to_base();
-  void       fold_replay_begin();
-  void       fold_replay_end();
   void       print_fold();
 
   // The state label: per render, numbers for the content of the stack tops, for the lamps and clip planes on, and
@@ -489,7 +480,6 @@ public:
   Double_t      mStatsPassMs;    // CPU time of the blended pass, without waiting for the GPU.
   GTime         mStatsStart;
   virtual void  check_entry_frame(A_Rnr* rnr);
-  virtual void  check_deferred_frame(A_Rnr* rnr);
   bool          modelview_is_pm_stack();
   virtual void  CheckCulled(const TString& what, const Float_t* ctr_ext);
 

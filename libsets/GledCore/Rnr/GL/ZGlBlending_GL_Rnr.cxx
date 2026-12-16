@@ -48,7 +48,6 @@ void ZGlBlending_GL_Rnr::PostDraw(RnrDriver* rd)
 
 void ZGlBlending_GL_Rnr::SetupGL(RnrDriver* rd)
 {
-  if (mZGlBlending->mBlendOp != ZRnrModBase::O_Nop) rd->NoteBlending(mZGlBlending);
   write_gl(*mZGlBlending, rd->GL(), false);
 }
 
