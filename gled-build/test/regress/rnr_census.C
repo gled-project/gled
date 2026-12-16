@@ -306,8 +306,8 @@ void rnr_census(bool pick = true)
   ZNode *scope = rc_node(mixed, "ImageScope", img);
   rc_sphere(scope, "Scoped sphere", 4.5);
 
-  // In the blended pass: a sphere taken, a button drawn the old way, and the group's own empty draw, which its
-  // blending mod also defers.
+  // In the blended pass: a sphere taken and a button drawn the old way. The group's own empty draw is taken and lists
+  // nothing.
   ZGlBlending *sorted = rc_lens<ZGlBlending>("Sorted");
   sorted->SetBlendOp(ZRnrModBase::O_On);
   sorted->SetRnrAlgo(ZGlBlending::RA_Sorted);
@@ -329,7 +329,7 @@ void rnr_census(bool pick = true)
   const std::vector<RcExpect> pure_expect = {
     { "Sphere", "draws", 2 }, { "Sphere", "taken", 2 }, { "Sphere", "rex", 2 }, { "Sphere", "old", 0 },
     { "Box", "draws", 1 }, { "Box", "taken", 1 }, { "Box", "rex", 1 }, { "WGlButton", "draws", 0 },
-    { "ZNode", "draws", 5 }, { "ZNode", "without", 5 }, { "ZNode", "old", 5 }, { "ZNode", "emitting", 0 },
+    { "ZNode", "draws", 5 }, { "ZNode", "taken", 5 }, { "ZNode", "old", 0 }, { "ZNode", "emitting", 0 },
     { "Lamp", "draws", 1 }, { "Lamp", "taken", 1 }, { "Lamp", "rex", 0 }, { "Lamp", "emitting", 0 },
     { "", "refused", 0 }, { "", "declined", 0 }, { "", "off", 0 }, { "", "listed", 0 }, { "", "mixed", 0 },
     { "", "emitting", 0 }, { "", "prims", 0 }, { "", "other", 0 }, { "", "other-prims", 0 },
@@ -343,7 +343,7 @@ void rnr_census(bool pick = true)
     { "Box", "emitting", 1 },
     { "WGlButton", "draws", 1 }, { "WGlButton", "without", 1 }, { "WGlButton", "old", 1 },
     { "WGlButton", "emitting", 1 }, { "WGlButton", "blended", 0 },
-    { "ZNode", "draws", 6 }, { "ZNode", "without", 6 }, { "ZNode", "emitting", 0 },
+    { "ZNode", "draws", 6 }, { "ZNode", "taken", 6 }, { "ZNode", "emitting", 0 },
     { "", "refused", 1 }, { "", "texture-in-scope", 1 }, { "", "declined", 1 }, { "", "emitting", 3 },
     { "", "mixed", 0 }, { "", "other", 0 }, { "", "picking", 0 }, { "", "pure", 0 }, { "", "frame-items", 3 },
     { "", "runs", 2 }
@@ -352,7 +352,7 @@ void rnr_census(bool pick = true)
     { "Sphere", "draws", 2 }, { "Sphere", "taken", 2 }, { "Sphere", "rex", 2 }, { "Sphere", "old", 0 },
     { "WGlButton", "draws", 1 }, { "WGlButton", "without", 1 }, { "WGlButton", "old", 1 },
     { "WGlButton", "emitting", 1 }, { "WGlButton", "blended", 1 },
-    { "ZNode", "draws", 5 }, { "ZNode", "blended", 1 }, { "", "blended", 2 }, { "", "emitting", 1 },
+    { "ZNode", "draws", 5 }, { "ZNode", "blended", 0 }, { "", "blended", 1 }, { "", "emitting", 1 },
     { "", "refused", 0 }, { "", "other", 0 },
     { "", "picking", 0 }, { "", "pure", 0 }, { "", "frame-items", 2 }, { "", "runs", 2 }
   });

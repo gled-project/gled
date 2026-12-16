@@ -674,9 +674,8 @@ and pillars as `coaster.C` has them, large boxes under a lamp close by,
 smooth and flat, pairs of boxes on each other in two colours, where the
 first drawn must win in both ways, boxes of many colours between spheres
 and under a fader, a box with a child linked three times, boxes and spheres
-under depth `GL_ALWAYS`, boxes at alpha 0.5 in the blended pass, two rows
-there, as the scope's own draw sorts between them and lets go, a box on
-each side of a scope with depth `GL_ALWAYS`, a scale that is not uniform,
+under depth `GL_ALWAYS`, boxes at alpha 0.5 in the blended pass, a row
+there, a box on each side of a scope with depth `GL_ALWAYS`, a scale that is not uniform,
 changes between renders, a box with a side of 0 among the ties, and a box
 under a `ZGlPerspective` between two boxes, refused for its model-view. Back
 faces are culled, as the pupil draws them as lines. Each scene must also
@@ -813,7 +812,8 @@ GLED_RNR_STATS=5 gled --noprompt --auto-exit --pupil-only coaster.C "$GLEDSYS/te
 `GLED_RNR_CENSUS=<n>` counts what became of every draw op of a render, by
 the class of the lens, and prints the counts per render every n renders
 and, at exit, over all renders. A draw op is taken when `Fabricate`
-returned true, with the ResExtensas the driver drew; refused when the
+returned true, with the ResExtensas the driver drew, as is the empty draw
+of a plain node, with none; refused when the
 driver refused a ResExtensa it was handed, counted by reason; declined
 when `Fabricate` returned false without handing one, as a box with a side
 of 0 does; without when the renderer has no `Fabricate`; off when the
@@ -823,7 +823,7 @@ draws it, and is counted. Refused, declined, without and off draws are old
 draws. A `GL_PRIMITIVES_GENERATED` query around each old draw, each other
 op (a pre or post op, a mod's draw, the replays of the blended pass) and
 the code between the ops, paused while ResExtensas are drawn, tells which
-emitted primitives; the draws of plain nodes emit none. A render in which
+emitted primitives. A render in which
 nothing of the old way emitted a primitive is pure. Mixed counts a draw
 taken with a part refused, which is lost, and a draw refused with a part
 drawn, which is drawn twice. The line of a class names its renderer when
@@ -842,11 +842,11 @@ GLED_RNR_REX=1 GLED_RNR_CENSUS=5 timeout 22 gled --noprompt coaster.C
 ```
 
 **`rnr_census.C`** checks the census in still scenes, each count exactly
-per render: a sphere and a box, taken, among the empty draws of nodes, in
-pure renders; a sphere under an image in scope, refused, a box with a side
+per render: a sphere and a box, taken, among the empty draws of nodes,
+taken too, in pure renders; a sphere under an image in scope, refused, a box with a side
 of 0, declined, and a button, without `Fabricate`, each emitting; a
 blended sphere, taken, and a blended button, whose draw is old in the
-blended pass with the group's own empty draw; and the first scene again
+blended pass; and the first scene again
 while pointer moves over the pupil, which has a sphere in its overlay,
 make pick renders, none of which may be counted. Each scene also counts
 the items of the frame list and the runs drawn. The pointer moves come

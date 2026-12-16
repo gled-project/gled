@@ -708,9 +708,8 @@ void rnr_box(const char* keep_dir = 0, const char* only = 0, const char* pov_dir
           n_mixed_boxes + n_mixed_spheres + 4, 6);
   rb_both("linked", [=]() { reset(); rb_show({ links }); rb_look(400, -8, 4, 90, -20); }, 6, 3);
   rb_both("nodepth", [=]() { reset(); rb_show({ nodepth }); rb_look(500, -9, 3, 90, -15); }, 12, 0);
-  // Adjacent in the blended pass, the glass boxes make rows; the scope's own draw, sorted among them, lets go between
-  // two rows of three. The box behind them is a row of its own.
-  rb_both("blended", [=]() { reset(); rb_show({ glass }); rb_look(600, -12, 6, 90, -25); }, 7, 3);
+  // Adjacent in the blended pass, the glass boxes make a row. The box behind them is a row of its own.
+  rb_both("blended", [=]() { reset(); rb_show({ glass }); rb_look(600, -12, 6, 90, -25); }, 7, 2);
   rb_both("fence", [=]() { reset(); rb_show({ fence }); rb_look(700, -10, 4, 90, -20); }, 4, 2);
   rb_both("scaled", [=]()
   {

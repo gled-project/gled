@@ -12,6 +12,8 @@
 
 #include <GL/glew.h>
 
+#include <typeinfo>
+
 using namespace gled;
 
 #define PARENT ZGlass_GL_Rnr
@@ -103,5 +105,11 @@ void ZNode_GL_Rnr::PostDraw(RnrDriver* rd)
   if(bNormP && bNormWasOffP) glDisable(GL_NORMALIZE);
   glPopMatrix();
   PARENT::PostDraw(rd);
+}
+
+bool ZNode_GL_Rnr::Fabricate(RnrDriver* rd)
+{
+  if (typeid(*this) != typeid(ZNode_GL_Rnr)) return PARENT::Fabricate(rd);
+  return true;
 }
 
