@@ -51,6 +51,7 @@ struct GLFoldFuncs
   void (*fCompareGL)(ZGlass* const* x, GLRnrDriver* rd, GLFoldDiffs& c);
   void (*fToGL)     (ZGlass* const* x, GLRnrDriver* rd);
   void (*fContent)  (ZGlass* const* x, std::string& bytes); // Appends what Copy copies, for the state label.
+  UInt_t (*fGroups) (const ZGlass* mod); // The groups the mod sets, by the class's bits; 0 for a class without Groups.
 };
 
 // Appends the bytes of each value; equal bytes, not equal values, so a NaN equals itself.
@@ -113,6 +114,23 @@ protected:
   RadixSort<UInt_t, UInt_t> mBlendedRadix;
   std::vector<UInt_t>       mBlendedKeys, mBlendedRanks, mBlendedIdx, mBlendedOrder;
 
+  // The pass by the resolved ZGlBlending: of the innermost blending that set the blend op, its algorithm; with none,
+  // sorted, for a renderer blended by its own state. None in picking and in a display-list compile.
+  virtual UChar_t blended_pass();
+  // The GL state of the blended pass as set for the item before: its key; its label, and by value the label's blend
+  // colour, smoothing and hints, which labels of other content share; GL's widths.
+  struct FlushCache
+  {
+    Int_t   fKey = -1, fLabel = -1;
+    bool    bLabelState = false;
+    Float_t fBlendColor[4] = {};
+    Int_t   fPointHint = 0, fLineHint = 0;
+    bool    bPointSmooth = false, bLineSmooth = false;
+    Float_t fLineWidth = -1, fPointSize = -1;
+  };
+  void         flush_state(const RnrFrameItem& it, const GLFrameRec& r, FlushCache& c);
+  bool         bInFlush;     // While FlushBlended draws the items, from their labels and keys and not from the folds.
+
   // Selection has no blending or depth order, so blended draws are picked in place.
   virtual bool can_defer() { return bDeferBlended && ! bInPicking && ! bInDLRebuild; }
 
@@ -139,6 +157,8 @@ protected:
     std::vector<ZGlass*> fPushers;
     // The bottom at BeginRender; top-level unscoped mods change entry 0, pop_to_base resets it from this.
     std::vector<ZGlass*> fBase;
+    // Per entry the groups that mods in scope set, by the class's bits (GLFoldFuncs::fGroups); 0 at the bottom.
+    std::vector<UInt_t>  fSet;
     std::vector<ZGlass*> fFirstBottom; // The bottom of the first render, to see what leaks across renders.
     Int_t                fTop;
     // Per entry the number of its content in fContentIds, -1 once the entry changed; StateLabel fills it.
@@ -152,6 +172,7 @@ protected:
   // Per driver, so per pupil. Down a stack is scope; across the stacks, the tops together
   // are the state a draw is made under.
   std::vector<FoldStack>         mFold;
+  Int_t                          mBlendFold;      // The index of ZGlBlending's stack; -1 for none.
   bool                           bFoldActive;     // BeginRender to EndRender.
   bool                           bFoldCheck;      // Check mode, not picking.
   bool                           bFoldSetUp;
@@ -295,10 +316,11 @@ protected:
   RexLabel&   rex_label(Int_t label);
   bool         refuse_rex(Int_t reason);
   // A part's refusal, -1 for none; its program, texture and Draw block. Before any hold, so the walk can call Draw.
-  int          check_part(ResExtensa& rex, const RexLabel& L, GLRexPart& p);
-  // Places a part that was taken and adds it to the frame list.
-  void         list_part(ResExtensa& rex, Int_t label, bool opaque, GLRexPart& p);
-  Int_t        state_key(const ResExtensa& rex, const RexLabel& L);
+  // With depth_off the label's state is judged with depth writes off, as the blended pass draws the part.
+  int          check_part(ResExtensa& rex, const RexLabel& L, GLRexPart& p, bool depth_off);
+  // Places a part that was taken and adds it to the frame list, for the let-go or for the blended pass.
+  void         list_part(ResExtensa& rex, Int_t label, bool opaque, GLRexPart& p, UChar_t pass, bool depth_off);
+  Int_t        state_key(const ResExtensa& rex, const RexLabel& L, bool depth_off);
   void         check_state(const ResExtensa& rex, Int_t key);
   // The driver's values of a ResExtensa: its label, its global transform, the colour times the fader. The fader
   // is not read for a mesh with a colour per vertex, which it leaves as it is.
@@ -330,6 +352,7 @@ protected:
   virtual void release_rex();
   void         submit_frame();
   void         bind_run();
+  void         unbind_run();
   void         draw_item(const RnrFrameItem& it, const GLFrameRec& r);
   // Binds what differs from the draw before: the program, the label's blocks, the mesh or a stroke's patch.
   void         bind_rex(GLuint prog, Int_t label, const REveRenderData* mesh, TimeStamp_t stamp, bool stroke);
@@ -384,7 +407,7 @@ protected:
   // GLED_RNR_CENSUS: what became of each draw op, by the lens's class, and what the old way emitted, by queries around
   // the old draws, the other ops and the code between them. Not in picking; no query in a display-list compile.
   enum CensusCol_e { CC_Draws, CC_Taken, CC_Rex, CC_Refused, CC_Declined, CC_Without, CC_Off, CC_Listed, CC_Mixed,
-                     CC_Old, CC_OldEmitting, CC_OldPrims, CC_OldBlended, CC_OtherEmitting, CC_OtherPrims,
+                     CC_Old, CC_OldEmitting, CC_OldPrims, CC_Blended, CC_OtherEmitting, CC_OtherPrims,
                      CC_Refusal, CC_N = CC_Refusal + RR_N };
   typedef std::array<ULong64_t, CC_N> CensusCounts;
   struct CensusClass
@@ -397,14 +420,14 @@ protected:
   {
     Int_t   fClass, fRec;  // fRec: the record of its queries, -1 before the first.
     UChar_t fKind, fOutcome;
-    bool    bOld, bBlended, bListed;
-    UInt_t  fRex, fRefused;
+    bool    bOld, bListed;
+    UInt_t  fRex, fRefused, fBlended; // fBlended: of fRex, those listed for the blended pass.
   };
   struct CensusRec { Int_t fClass; bool bOld; ULong64_t fPrims; };
 
   std::atomic<Int_t>                            mCensusAsked;   // -1, or the switch from SetCensusOn.
   Int_t                                         mCensusEvery;   // Renders a census line is printed after; 0 for none.
-  bool                                          bCensusOn, bCensusBlended;
+  bool                                          bCensusOn;
   Int_t                                         mCensusId;
   Int_t                                         mCensusQuery;   // The frame whose query is open; -1 for none.
   std::vector<CensusClass>                      mCensusClasses;
@@ -462,7 +485,7 @@ public:
 
   // Render times, printed every mStatsEvery renders when GLED_RNR_STATS gives it.
   Int_t         mStatsEvery, mStatsN;
-  Double_t      mStatsSum, mStatsMax, mStatsCulled, mStatsCulledParts, mStatsBlended, mStatsReplays;
+  Double_t      mStatsSum, mStatsMax, mStatsCulled, mStatsCulledParts, mStatsBlended;
   Double_t      mStatsPassMs;    // CPU time of the blended pass, without waiting for the GPU.
   GTime         mStatsStart;
   virtual void  check_entry_frame(A_Rnr* rnr);
@@ -536,6 +559,8 @@ public:
   // Equal within a render exactly when the stack tops have equal content and equal lamps and clip planes
   // are on; -1 outside a render. Not the colour fader.
   Int_t StateLabel();
+  // Blending that a mod in scope turned on, by the resolved ZGlBlending; the pupil's own does not count.
+  virtual bool BlendingOn();
   // From the resolved ZGlLightModel on top of its stack.
   virtual bool BackFacesCulled();
   virtual bool FacesAsLines();
@@ -594,7 +619,7 @@ template<class G, class R, int N = 1>
 struct GLFoldRegistration
 {
   GLFoldRegistration()
-  { GLRnrDriver::RegisterFold(G::FID(), { N, fold, copy, from_gl, compare_gl, to_gl, content }); }
+  { GLRnrDriver::RegisterFold(G::FID(), { N, fold, copy, from_gl, compare_gl, to_gl, content, groups }); }
 
   // The renderer's statics of these names; N is the lenses per entry. Fold, FromGL and CompareGL
   // take one lens, or with N > 1 the array of an entry's lenses.
@@ -626,6 +651,11 @@ struct GLFoldRegistration
   { for (int i = 0; i < N; ++i) R::ToGL(static_cast<const G&>(*x[i]), rd); }
   static void content(ZGlass* const* x, std::string& bytes)
   { for (int i = 0; i < N; ++i) R::Content(static_cast<const G&>(*x[i]), bytes); }
+  static UInt_t groups(const ZGlass* mod)
+  {
+    if constexpr (requires (const G& g) { R::Groups(g); }) return R::Groups(static_cast<const G&>(*mod));
+    else                                                    return 0;
+  }
 };
 
 // A static object of this in a mod renderer's source registers its class as the item drawer.

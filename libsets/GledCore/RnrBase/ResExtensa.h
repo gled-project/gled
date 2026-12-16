@@ -116,6 +116,9 @@ struct RnrFrameItem
   // Where the driver keeps its copy of fRex's ranges, as a renderer may refill them in the render; -1 for none.
   // fRex.fRanges is the renderer's and is read only at the hand-over.
   Int_t      fRangesAt = -1;
+  // RnrDriver::BlendedPass_e: the blended pass draws it, not the let-go; then fPoint is its op's sort point, global.
+  UChar_t    fPass     = 0;
+  Double_t   fPoint[3] = {};
 };
 
 // A mesh stamp not given out before in the process, for arrays that are made again: the backends keep meshes

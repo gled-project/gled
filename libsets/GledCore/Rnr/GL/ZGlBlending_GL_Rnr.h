@@ -34,9 +34,13 @@ public:
 
   void SetupGL(RnrDriver* rd);
 
+  // The groups a mod sets, by bit, as Groups gives them: the blend op with the algorithm, and the depth writes.
+  enum Group_e { G_Blend = 1, G_DepthMask = 2 };
+
   // The resolved lenses the GL driver keeps (docs/render-rules.md). ToGL also sets the values
   // of an Off group: a resolved lens holds them as GL had them.
   static void Fold(ZGlBlending& into, const ZGlBlending& mod);
+  static UInt_t Groups(const ZGlBlending& mod);
   static void Copy(ZGlBlending& into, const ZGlBlending& from);
   static void FromGL(ZGlBlending& x, GLRnrDriver* rd);
   static void CompareGL(const ZGlBlending& x, GLRnrDriver* rd, GLFoldDiffs& c);

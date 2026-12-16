@@ -244,9 +244,14 @@ protected:
   void trace_op(A_Rnr* rnr, const char* op);
 
   //----------------------------------------------------------------
-  // Blended pass: blended draws are deferred with their state and drawn after the rest.
+  // Blended pass: the backend lists the parts of a blended draw with its op's sort point, and draws them after the rest
+  // of the scene.
 
 public:
+  // Where the parts of a blended draw go: not to the blended pass, sorted back to front, or in tree order before the
+  // sorted ones.
+  enum BlendedPass_e { BP_None, BP_Sorted, BP_Ordered };
+
   // A mod to replay around a deferred draw: PreDraw and PostDraw, or Draw for an unscoped one.
   struct BlendedMod
   {
@@ -291,10 +296,21 @@ protected:
   std::vector<BlendedItem> mBlended;
   std::vector<BlendedMod>  mBlendedMods;
   std::deque<PMSEntry>     mBlendedPMS; // Position entries for the replay; PMSEntry must not be copied.
-  Bool_t                   bBlendedPass;   // X{gs} Defer blended draws; GLED_RNR_BLENDED=0 turns it off.
+  Bool_t                   bBlendedPass;   // X{gs} The blended pass; GLED_RNR_BLENDED=0 turns it off.
   Bool_t                   bDeferBlended;  // From BeginRender until FlushBlended.
-  UInt_t                   mBlendedCount;  // X{g} Draws deferred in the last render.
+  UInt_t                   mBlendedCount;  // X{g} Parts listed for the blended pass in the last render.
   UInt_t                   mReplayCount;   // X{g} Mod replays in the last render.
+
+  // The blended pass of the draw op running, set before its Fabricate: its parts are listed for it with the op's sort
+  // point, global, and drawn by FlushBlended; BP_None draws them at the let-go.
+  UChar_t                  mOpPass;
+  Double_t                 mOpPoint[3];
+
+  // The pass of a blended draw by the backend's state; BP_None draws it in place.
+  virtual UChar_t blended_pass() { return BP_None; }
+  // The cull-box centre through the frame at the lens's entry, else the origin of the op's frame; entry is 0 for a
+  // draw through a link, whose box is another lens's.
+  void            op_sort_point(A_Rnr* rnr, PMSEntry* entry);
 
   void push_mod(A_Rnr* rnr, UChar_t kind, Int_t depth);
   void push_unscoped(A_Rnr* rnr, Int_t depth);
@@ -378,8 +394,9 @@ public:
   // Called by ZGlBlending renderers; attaches the blending to the mod being applied.
   void         NoteBlending(ZGlBlending* b) { if (mNoteTarget >= 0) mMods[mNoteTarget].fBlend = b; }
   ZGlBlending* ActiveBlending();
-  bool         BlendingOn();
-  // Draws the deferred blended draws; later draws in the render are not deferred.
+  // True when a mod in scope turned blending on, as the backend's state says; A_Rnr::IsBlended by default.
+  virtual bool BlendingOn() { return false; }
+  // Draws the parts listed for the blended pass; later draws in the render are drawn in place.
   virtual void FlushBlended() { clear_blended(); }
 
   // Called by Fabricate. True when the backend draws it; false refuses it, and the walk calls Draw.

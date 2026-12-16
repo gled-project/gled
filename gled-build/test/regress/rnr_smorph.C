@@ -244,8 +244,10 @@ namespace
       size_t over = 0, npx = 1;
       int    dmax = 0;
       if ( ! ref || ! rm_diff(ref->fName, s.fName, over, dmax, npx, rows ? rm_tol : 0)) pass = false;
-      const double share = (double) over / npx;
-      if (rows ? share > rm_max_share : over > 0) pass = false;
+      // Only ResExtensas go to the blended pass: the old way draws the sorted puffs in place.
+      const bool   in_place = rows && base == "kinds";
+      const double share    = (double) over / npx;
+      if (rows ? share > rm_max_share && ! in_place : over > 0) pass = false;
       TString pov;
       if (s.fPovObjects >= 0)
       {
@@ -256,9 +258,10 @@ namespace
       if ( ! pass) ++failed;
       if (rows)
         printf("rnr_smorph: %-10s off - rex max %3d, over %d %5zu of %zu (%.4f%%, max %.2f%%); ResExtensa drawn %llu, "
-               "%d a render; row draws %llu, %d a render%s  %s\n", base.Data(), dmax, rm_tol, over, npx, 100 * share,
-               100 * rm_max_share, (unsigned long long) s.fDrawn, s.fExpect, (unsigned long long) s.fRowsDrawn,
-               s.fRows, pov.Data(), pass ? "ok" : "FAILED");
+               "%d a render; row draws %llu, %d a render%s%s  %s\n", base.Data(), dmax, rm_tol, over, npx,
+               100 * share, 100 * rm_max_share, (unsigned long long) s.fDrawn, s.fExpect,
+               (unsigned long long) s.fRowsDrawn, s.fRows, pov.Data(),
+               in_place ? "; the old way draws the blended in place, not compared" : "", pass ? "ok" : "FAILED");
       else
         printf("rnr_smorph: %-10s rex - norows max %3d, %zu pixels differ (none may); ResExtensa drawn %llu, %d a "
                "render; row draws %llu  %s\n", base.Data(), dmax, over, (unsigned long long) s.fDrawn, s.fExpect,

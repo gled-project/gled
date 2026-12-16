@@ -88,8 +88,8 @@ public:
   // True when a draw changes state for what is drawn after the lens.
   bool         HasOutsideEffects() const { return bOutsideEffects; }
   bool         RexSafe() const { return bRexSafe; }
-  // True when the draw is blended, and so deferred where the driver allows;
-  // by default when the active ZGlBlending blends.
+  // True when the draw is blended, so that its ResExtensas go to the blended pass unless the blending in scope draws
+  // in place; by default when a ZGlBlending in scope turned blending on (RnrDriver::BlendingOn).
   virtual bool IsBlended(RnrDriver* rd);
   // False for a mod that a replay would apply wrongly, eg one that sets the
   // matrices: blended draws under it are drawn in place.

@@ -1,6 +1,7 @@
-// Two overlapping translucent spheres, the near one first in the tree, under
-// each ZGlBlending::RnrAlgo; checks the colour of the overlap in dumped images.
-// With GLED_RNR_BLENDED=0 it expects the colours of the pass off; see test/README.md.
+// Two overlapping translucent spheres, the near one first in the tree, drawn as
+// ResExtensas under each ZGlBlending::RnrAlgo; checks the colour of the overlap
+// in dumped images. With GLED_RNR_BLENDED=0 it expects the colours of the pass
+// off; see test/README.md.
 #include <Gled/GledNS.h>
 
 #include "sun_demos.C"
@@ -11,6 +12,9 @@
 #include <vector>
 
 using namespace gled;
+
+// In GledCore's GL renderer library: the ResExtensa switch.
+namespace gled { ULong64_t SetRnrRex(Bool_t on); }
 
 namespace
 {
@@ -95,7 +99,9 @@ void blended_tick()
   static int k = 0;
   switch (k++)
   {
-    case 0:  g_pupil->SetCameraBase((ZNode*) g_scene->FindLensByPath("Cam")); g_pupil->EmitCameraHomeRay(); break;
+    // Only ResExtensas go to the blended pass.
+    case 0:  g_pupil->SetCameraBase((ZNode*) g_scene->FindLensByPath("Cam")); g_pupil->EmitCameraHomeRay();
+             SetRnrRex(true); break;
     case 1:  bl_far->SetRnrSelf(false); break;
     case 2:  g_pupil->EmitDumpImageRay(bl_file(0), 1, false, false); break;
     case 3:  bl_far->SetRnrSelf(true); bl_near->SetRnrSelf(false); break;

@@ -160,7 +160,7 @@ void ZGlBlending_GL_Rnr::write_gl(const ZGlBlending& x, GLRnrDriver* rd, bool re
 
 void ZGlBlending_GL_Rnr::Fold(ZGlBlending& into, const ZGlBlending& mod)
 {
-  // mRnrAlgo is not GL state: it says how the blended draws are rendered. An
+  // mRnrAlgo is not GL state: it says how the blended draws are rendered, and goes with the blend op. An
   // Off that only disables leaves the values in GL, and so in the resolved lens.
   if (mod.mBlendOp == ZRnrModBase::O_On)
   {
@@ -169,10 +169,12 @@ void ZGlBlending_GL_Rnr::Fold(ZGlBlending& into, const ZGlBlending& mod)
     into.mBDstFac   = mod.mBDstFac;
     into.mBEquation = mod.mBEquation;
     into.mBConstCol = mod.mBConstCol;
+    into.mRnrAlgo   = mod.mRnrAlgo;
   }
   else if (mod.mBlendOp == ZRnrModBase::O_Off)
   {
     into.mBlendOp = ZRnrModBase::O_Off;
+    into.mRnrAlgo = mod.mRnrAlgo;
   }
   if (mod.mAntiAliasOp == ZRnrModBase::O_On)
   {
@@ -218,6 +220,12 @@ void ZGlBlending_GL_Rnr::Fold(ZGlBlending& into, const ZGlBlending& mod)
   }
 }
 
+UInt_t ZGlBlending_GL_Rnr::Groups(const ZGlBlending& mod)
+{
+  return (mod.mBlendOp     != ZRnrModBase::O_Nop ? G_Blend     : 0) |
+         (mod.mDepthMaskOp != ZRnrModBase::O_Nop ? G_DepthMask : 0);
+}
+
 void ZGlBlending_GL_Rnr::Copy(ZGlBlending& into, const ZGlBlending& from)
 {
   into.mBlendOp     = from.mBlendOp;
@@ -225,6 +233,7 @@ void ZGlBlending_GL_Rnr::Copy(ZGlBlending& into, const ZGlBlending& from)
   into.mBDstFac     = from.mBDstFac;
   into.mBEquation   = from.mBEquation;
   into.mBConstCol   = from.mBConstCol;
+  into.mRnrAlgo     = from.mRnrAlgo;
   into.mAntiAliasOp = from.mAntiAliasOp;
   into.bPointSmooth = from.bPointSmooth;
   into.mPointSize   = from.mPointSize;
@@ -246,7 +255,7 @@ void ZGlBlending_GL_Rnr::Copy(ZGlBlending& into, const ZGlBlending& from)
 
 void ZGlBlending_GL_Rnr::Content(const ZGlBlending& x, std::string& bytes)
 {
-  AppendBytes(bytes, x.mBlendOp, x.mBSrcFac, x.mBDstFac, x.mBEquation, x.mBConstCol,
+  AppendBytes(bytes, x.mBlendOp, x.mBSrcFac, x.mBDstFac, x.mBEquation, x.mBConstCol, x.mRnrAlgo,
               x.mAntiAliasOp, x.bPointSmooth, x.mPointSize, x.mPointHint, x.bLineSmooth, x.mLineWidth, x.mLineHint,
               x.mFogOp, x.mFogMode, x.mFogHint, x.mFogColor, x.mFogDensity, x.mFogBeg, x.mFogEnd,
               x.mDepthOp, x.mDepthFunc, x.mDepthMaskOp);
@@ -260,6 +269,7 @@ void ZGlBlending_GL_Rnr::FromGL(ZGlBlending& x, GLRnrDriver* rd)
   const ZGlColorFader &fader = rd->PeekColorFader();
 
   x.mBlendOp = glIsEnabled(GL_BLEND) ? ZRnrModBase::O_On : ZRnrModBase::O_Off;
+  x.mRnrAlgo = ZGlBlending::RA_InPlace;
   glGetIntegerv(GL_BLEND_SRC_RGB, &i);      x.mBSrcFac   = i;
   glGetIntegerv(GL_BLEND_DST_RGB, &i);      x.mBDstFac   = i;
   glGetIntegerv(GL_BLEND_EQUATION_RGB, &i); x.mBEquation = i;

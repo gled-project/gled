@@ -8,6 +8,7 @@
 
 #include "GLRnrDriver.h"
 #include "GLShaderNS.h"
+#include "ZGlBlending_GL_Rnr.h"
 #include <RnrBase/Fl_Event_Enums.h>
 #include <RnrBase/PovWriter.h>
 #include <RnrBase/RnrRules.h>
@@ -89,6 +90,10 @@ namespace gled
     GLRexTex  fTex;
     bool      bOpaque;
     ULong64_t fHash;   // Check mode: of the mesh's entries and the ranges when the item was handed over.
+    // In the blended pass: GL's line width and point size at the hand-over, for a draw of no width of its own, and
+    // the label statistics' draw of its op, -1 for none.
+    Float_t   fLineWidth, fPointSize;
+    Int_t     fMeasured;
   };
 }
 
@@ -136,7 +141,7 @@ GLRnrDriver::GLRnrDriver(Eye* e, const TString& r) : RnrDriver(e, r)
   const char* stats = getenv("GLED_RNR_STATS");
   mStatsEvery = stats ? atoi(stats) : 0;
   mStatsN = 0;
-  mStatsSum = mStatsMax = mStatsCulled = mStatsCulledParts = mStatsBlended = mStatsReplays = mStatsPassMs = 0;
+  mStatsSum = mStatsMax = mStatsCulled = mStatsCulledParts = mStatsBlended = mStatsPassMs = 0;
 
   const char* label_stats = getenv("GLED_RNR_LABEL_STATS");
   mLabelStatsEvery = label_stats ? atoi(label_stats) : 0;
@@ -152,7 +157,6 @@ GLRnrDriver::GLRnrDriver(Eye* e, const TString& r) : RnrDriver(e, r)
   mCensusEvery   = census ? std::max(atoi(census), 0) : 0;
   mCensusAsked   = -1;
   bCensusOn      = mCensusEvery > 0;
-  bCensusBlended = false;
   mCensusId      = 0;
   mCensusQuery   = -1;
   std::fill(mCensusRenders, mCensusRenders + 2, 0);
@@ -186,8 +190,10 @@ GLRnrDriver::GLRnrDriver(Eye* e, const TString& r) : RnrDriver(e, r)
   }
 
   bBaseState = bBasePushed = false; mBaseAttribDepth = 0;
+  bInFlush   = false;
 
   bFoldActive = bFoldCheck = bFoldSetUp = bFoldInReplay = false;
+  mBlendFold      = -1;
   mFoldNUses      = 0;
   mReplayBlending = 0;
   mFoldDrawChecks = mFoldCallChecks = 0;
@@ -493,12 +499,11 @@ void GLRnrDriver::EndRender()
     mStatsCulled      += mCullCount;
     mStatsCulledParts += mCullPartCount;
     mStatsBlended     += mBlendedCount;
-    mStatsReplays     += mReplayCount;
     if (++mStatsN == mStatsEvery)
     {
-      printf("GLRnrDriver stats: %d renders, mean %.2f ms, max %.2f ms, mean culled %.1f lenses, %.1f parts, mean blended %.1f in %.1f replays, blended pass %.2f ms\n",
+      printf("GLRnrDriver stats: %d renders, mean %.2f ms, max %.2f ms, mean culled %.1f lenses, %.1f parts, mean blended %.1f, blended pass %.2f ms\n",
              mStatsN, mStatsSum / mStatsN, mStatsMax, mStatsCulled / mStatsN, mStatsCulledParts / mStatsN,
-             mStatsBlended / mStatsN, mStatsReplays / mStatsN, mStatsPassMs / mStatsN);
+             mStatsBlended / mStatsN, mStatsPassMs / mStatsN);
       const ULong64_t *c = mRexCounts, *s = mStatsRex;
       if (c[RC_Drawn] > s[RC_Drawn])
       {
@@ -511,7 +516,7 @@ void GLRnrDriver::EndRender()
       }
       std::copy(c, c + RC_N, mStatsRex);
       mStatsN = 0;
-      mStatsSum = mStatsMax = mStatsCulled = mStatsCulledParts = mStatsBlended = mStatsReplays = mStatsPassMs = 0;
+      mStatsSum = mStatsMax = mStatsCulled = mStatsCulledParts = mStatsBlended = mStatsPassMs = 0;
     }
   }
 
@@ -520,46 +525,41 @@ void GLRnrDriver::EndRender()
 
 void GLRnrDriver::FlushBlended()
 {
-  // In-order draws first, in tree order; then the rest back to front by eye-space depth.
-  // The timer is made first, so that it also counts the let-go and clearing at the end.
+  // In-order parts first, in tree order; then the rest back to front by the eye-space depth of their op's sort point.
+  // The timer is made first, so that it also counts the let-go at the start.
   struct PassTimer
   {
     GLRnrDriver *fRD;
     GTime        fStart;
     ~PassTimer() { if (fRD->mStatsEvery > 0) fRD->mStatsPassMs += 1000 * fStart.TimeUntilNow().ToDouble(); }
   } _timer { this, GTime::Now() };
-  struct ClearGuard
-  {
-    GLRnrDriver *fRD;
-    ~ClearGuard() { fRD->bCensusBlended = false; fRD->ReleaseRex(); fRD->clear_blended(); }
-  } _clear { this };
 
   ReleaseRex();
   bDeferBlended = false;
   if (bMeasureDraws) close_draw_queries();
   pop_to_base();
-  const UInt_t n = mBlended.size();
-  if (n == 0) return;
+  if (mBlendedCount == 0) return;
 
+  const UInt_t n = mFrame.size();
   mBlendedOrder.clear();
   mBlendedKeys.clear();
   mBlendedIdx.clear();
   for (UInt_t i = 0; i < n; ++i)
-    if ( ! mBlended[i].bSorted) mBlendedOrder.push_back(i);
+    if (mFrame[i].fPass == BP_Ordered) mBlendedOrder.push_back(i);
   for (UInt_t i = 0; i < n; ++i)
   {
-    const BlendedItem &it = mBlended[i];
-    if ( ! it.bSorted) continue;
+    const RnrFrameItem &it = mFrame[i];
+    if (it.fPass != BP_Sorted) continue;
     const ZTrans &v = mViewAtBegin;
-    const Float_t z = v.CM(2,0)*it.fPos[0] + v.CM(2,1)*it.fPos[1] + v.CM(2,2)*it.fPos[2] + v.CM(2,3);
+    const Float_t z = v.CM(2,0)*it.fPoint[0] + v.CM(2,1)*it.fPoint[1] + v.CM(2,2)*it.fPoint[2] + v.CM(2,3);
     // Distance along the view is -z; map the float to a monotone key, inverted for descending.
     const UInt_t u   = std::bit_cast<UInt_t>(-z);
     const UInt_t key = (u & 0x80000000u) ? ~u : (u | 0x80000000u);
     mBlendedKeys.push_back(~key);
     mBlendedIdx.push_back(i);
   }
-  // Both sorts are stable. The radix sort's fixed cost of its histograms made
-  // std::stable_sort faster below about 256 keys (measured, g++ -O2).
+  // Both sorts are stable, so the parts of an op, which share its point, stay in their order. The radix sort's fixed
+  // cost of its histograms made std::stable_sort faster below about 256 keys (measured, g++ -O2).
   const UInt_t ns = mBlendedKeys.size();
   if (ns >= 256)
   {
@@ -574,18 +574,120 @@ void GLRnrDriver::FlushBlended()
   }
   for (UInt_t r : mBlendedRanks) mBlendedOrder.push_back(mBlendedIdx[r]);
 
-  bCensusBlended = true;
-  glMatrixMode(GL_MODELVIEW);
-  glPushMatrix();
-  // Consecutive draws under the same mods share one replay.
-  const UInt_t no = mBlendedOrder.size();
-  for (UInt_t b = 0, e; b < no; b = e)
+  // The items draw from their labels and keys; one push keeps GL as the scene left it for the overlay. The census
+  // does not count them as draws of the old way.
+  struct FlushGuard
   {
-    const Int_t beg = mBlended[mBlendedOrder[b]].fModBeg;
-    for (e = b + 1; e < no && mBlended[mBlendedOrder[e]].fModBeg == beg; ++e) ;
-    draw_blended(b, e);
+    GLRnrDriver *fRD;
+    FlushGuard(GLRnrDriver* rd) : fRD(rd)
+    {
+      if (fRD->bCensus) fRD->census_suspend();
+      glPushAttrib(GL_ALL_ATTRIB_BITS);
+      fRD->bInFlush = true;
+    }
+    ~FlushGuard()
+    {
+      fRD->bInFlush = fRD->bRexHeld = false;
+      glPopAttrib();
+      if (fRD->bCensus) fRD->census_resume();
+    }
+  } _flush { this };
+  hold_rex();
+  bind_run();
+  mStateKeysChecked.clear();
+  ++mRunsInRender;
+  FlushCache cache;
+  Int_t      measured = -1;
+  for (UInt_t o : mBlendedOrder)
+  {
+    const RnrFrameItem &it = mFrame[o];
+    const GLFrameRec   &r  = (*mFrameRecs)[o];
+    if (mTraceFile) trace_op(it.fRex.fRnr, "blended");
+    flush_state(it, r, cache);
+    // The label statistics count each op's parts in a query of their own.
+    if (bMeasureDraws && r.fMeasured != measured)
+    {
+      if (bQueryOpen) { glEndQuery(GL_PRIMITIVES_GENERATED); bQueryOpen = false; }
+      measured = r.fMeasured;
+      if (measured >= 0)
+      {
+        MeasuredDraw m = mDrawsMeasured[measured];
+        m.fPrims   = 0;
+        m.bInPlace = false;
+        mDrawsMeasured.push_back(m);
+        begin_draw_query(mDrawsMeasured.size() - 1);
+      }
+    }
+    draw_item(it, r);
   }
-  glPopMatrix();
+  draw_rows();
+  if (bMeasureDraws) close_draw_queries();
+  unbind_run();
+}
+
+void GLRnrDriver::flush_state(const RnrFrameItem& it, const GLFrameRec& r, FlushCache& c)
+{
+  // What differs from the item before: its key's pipeline state, its label's blend colour and smoothing, GL's
+  // widths. The open rows were drawn under the state before.
+  const bool key = it.fState != c.fKey, label = it.fRex.fLabel != c.fLabel;
+  const bool widths = r.fLineWidth != c.fLineWidth || r.fPointSize != c.fPointSize;
+  if ( ! key && ! label && ! widths) return;
+  draw_rows();
+  auto cap = [](GLenum e, bool on) { if (on) glEnable(e); else glDisable(e); };
+  if (key)
+  {
+    const GLShaderNS::PipelineState &k = mStateKeys[it.fState];
+    const GLShaderNS::PipelineState *w = c.fKey >= 0 ? &mStateKeys[c.fKey] : 0;
+    if ( ! w || k.fBlend != w->fBlend) cap(GL_BLEND, k.fBlend);
+    if ( ! w || k.fBlendSrc != w->fBlendSrc || k.fBlendDst != w->fBlendDst) glBlendFunc(k.fBlendSrc, k.fBlendDst);
+    if ( ! w || k.fBlendEq != w->fBlendEq) glBlendEquation(k.fBlendEq);
+    if ( ! w || k.fDepthTest != w->fDepthTest) cap(GL_DEPTH_TEST, k.fDepthTest);
+    if ( ! w || k.fDepthFunc != w->fDepthFunc) glDepthFunc(k.fDepthFunc);
+    if ( ! w || k.fDepthWrite != w->fDepthWrite) glDepthMask(k.fDepthWrite);
+    if ( ! w || k.fCull != w->fCull) cap(GL_CULL_FACE, k.fCull);
+    if ( ! w || k.fCullMode != w->fCullMode) glCullFace(k.fCullMode);
+    if ( ! w || k.fFrontFace != w->fFrontFace) glFrontFace(k.fFrontFace);
+    if ( ! w || k.fFrontMode != w->fFrontMode) glPolygonMode(GL_FRONT, k.fFrontMode);
+    if ( ! w || k.fBackMode != w->fBackMode) glPolygonMode(GL_BACK, k.fBackMode);
+    if ( ! w || k.fDepthClamp != w->fDepthClamp) cap(GL_DEPTH_CLAMP, k.fDepthClamp);
+    if ( ! w || k.fStippleFactor != w->fStippleFactor || k.fStipplePattern != w->fStipplePattern)
+    {
+      cap(GL_LINE_STIPPLE, k.fStippleFactor > 0);
+      if (k.fStippleFactor > 0) glLineStipple(k.fStippleFactor, k.fStipplePattern);
+    }
+    c.fKey = it.fState;
+  }
+  if (label)
+  {
+    const RnrLabelState &st     = mRexLabels[it.fRex.fLabel].fState;
+    const ZGlBlending   &b      = *static_cast<ZGlBlending*>(st.Lenses(ZGlBlending::GlassInfo())[0]);
+    const ZColor         k      = b.GetBConstCol();
+    const Float_t        col[4] = { k.r(), k.g(), k.b(), k.a() };
+    const bool           was    = c.bLabelState;
+    if ( ! was || ! std::equal(col, col + 4, c.fBlendColor)) glBlendColor(col[0], col[1], col[2], col[3]);
+    if ( ! was || b.GetPointHint() != c.fPointHint)        glHint(GL_POINT_SMOOTH_HINT, b.GetPointHint());
+    if ( ! was || b.GetLineHint() != c.fLineHint)          glHint(GL_LINE_SMOOTH_HINT, b.GetLineHint());
+    if ( ! was || b.GetPointSmooth() != c.bPointSmooth)    cap(GL_POINT_SMOOTH, b.GetPointSmooth());
+    if ( ! was || b.GetLineSmooth() != c.bLineSmooth)      cap(GL_LINE_SMOOTH, b.GetLineSmooth());
+    std::copy(col, col + 4, c.fBlendColor);
+    c.fPointHint   = b.GetPointHint();
+    c.fLineHint    = b.GetLineHint();
+    c.bPointSmooth = b.GetPointSmooth();
+    c.bLineSmooth  = b.GetLineSmooth();
+    c.bLabelState  = true;
+    c.fLabel       = it.fRex.fLabel;
+  }
+  if (widths)
+  {
+    // GL refuses a width or a size of 0 or less, which a fader's factor can give; GL's is then kept.
+    if (r.fLineWidth > 0) glLineWidth(r.fLineWidth);
+    if (r.fPointSize > 0) glPointSize(r.fPointSize);
+    glGetFloatv(GL_LINE_WIDTH, &mBaseLineWidth);
+    glGetFloatv(GL_POINT_SIZE, &mBasePointSize);
+    bBaseWidths  = true;
+    c.fLineWidth = r.fLineWidth;
+    c.fPointSize = r.fPointSize;
+  }
 }
 
 void GLRnrDriver::pop_to_base()
@@ -793,12 +895,14 @@ void GLRnrDriver::fold_setup()
                "its mods are not folded.\n", ci->fName.Data());
       continue;
     }
-    FoldStack f { ci, r->second, {}, {}, {}, {}, 0, {}, {} };
+    FoldStack f { ci, r->second, {}, {}, {}, {}, {}, 0, {}, {} };
     construct_lenses(f.fEntries, ci, f.fFuncs.fNLenses);
     f.fPushers.push_back(0);
     f.fContent.push_back(-1);
+    f.fSet.push_back(0);
     construct_lenses(f.fBase, ci, f.fFuncs.fNLenses);
     mFold.push_back(f);
+    if (ci == ZGlBlending::GlassInfo()) mBlendFold = mFold.size() - 1;
     if (ci == ZGlBlending::GlassInfo())
     {
       // draw_blended turns depth writes off.
@@ -858,6 +962,7 @@ void GLRnrDriver::fold_begin()
     f.fFuncs.fFromGL(f.entry(0), this);
     f.fFuncs.fCopy(f.fBase.data(), f.entry(0));
     f.fContent[0] = -1;
+    f.fSet[0]     = 0;
   }
   if (bFoldCheck)
   {
@@ -954,12 +1059,14 @@ void GLRnrDriver::PushFold(A_Rnr* rnr, ZGlass* mod)
     construct_lenses(s->fEntries, s->fCI, s->fFuncs.fNLenses);
     s->fPushers.push_back(0);
     s->fContent.push_back(-1);
+    s->fSet.push_back(0);
   }
   ZGlass **e = s->entry(s->fTop);
   s->fFuncs.fCopy(e, s->entry(s->fTop - 1));
   s->fFuncs.fFold(e, mod);
   s->fPushers[s->fTop] = mod;
   s->fContent[s->fTop] = -1;
+  s->fSet[s->fTop]     = s->fSet[s->fTop - 1] | s->fFuncs.fGroups(mod);
   if (bFoldCheck) fold_compare(rnr, FW_AfterPre);
 }
 
@@ -970,6 +1077,7 @@ void GLRnrDriver::FoldUnscoped(A_Rnr* rnr, ZGlass* mod)
   if (bFoldCheck) fold_note_call(*s, "draw", rnr);
   s->fFuncs.fFold(s->entry(s->fTop), mod);
   s->fContent[s->fTop] = -1;
+  s->fSet[s->fTop]    |= s->fFuncs.fGroups(mod);
   if (bFoldCheck) fold_compare(rnr, FW_AfterDraw);
 }
 
@@ -1025,6 +1133,7 @@ void GLRnrDriver::fold_reset_to_base()
     f.fTop = 0;
     f.fFuncs.fCopy(f.entry(0), f.fBase.data());
     f.fContent[0] = -1;
+    f.fSet[0]     = 0;
   }
 }
 
@@ -1360,8 +1469,8 @@ void GLRnrDriver::census_resume()
 void GLRnrDriver::census_push(A_Rnr* rnr, CensusKind_e kind)
 {
   census_suspend();
-  mCensusFrames.push_back({ census_class(rnr), -1, (UChar_t) kind, (UChar_t) CO_Taken, false, bCensusBlended,
-                            (bool) bInDLRebuild, 0, 0 });
+  mCensusFrames.push_back({ census_class(rnr), -1, (UChar_t) kind, (UChar_t) CO_Taken, false, (bool) bInDLRebuild,
+                            0, 0, 0 });
   census_resume();
 }
 
@@ -1374,7 +1483,8 @@ void GLRnrDriver::census_pop()
   {
     CensusCounts &c = mCensusClasses[f.fClass].fRender;
     ++c[CC_Draws];
-    c[CC_Rex] += f.fRex;
+    c[CC_Rex]     += f.fRex;
+    c[CC_Blended] += f.fBlended;
     if (f.bListed)
     {
       ++c[CC_Listed];
@@ -1388,11 +1498,7 @@ void GLRnrDriver::census_pop()
         case CO_Without:    ++c[CC_Without]; break;
         case CO_Off:        ++c[CC_Off]; break;
       }
-      if (f.bOld)
-      {
-        ++c[CC_Old];
-        if (f.bBlended) ++c[CC_OldBlended];
-      }
+      if (f.bOld) ++c[CC_Old];
     }
     // A part refused in a draw taken is lost; a part drawn in a draw refused is drawn twice.
     if (f.fOutcome == CO_Taken ? f.fRefused > 0 : f.fRex > 0) ++c[CC_Mixed];
@@ -1429,7 +1535,6 @@ void GLRnrDriver::census_begin_render()
     return;
   }
   bCensus        = true;
-  bCensusBlended = false;
   mCensusFrames.clear();
   mCensusRecs.clear();
   mCensusQueries.clear();
@@ -1508,14 +1613,14 @@ void GLRnrDriver::census_print(bool all)
     for (int i = 0; i < CC_N; ++i) t[i] += counts(k)[i];
 
   const char *what = all ? "census over all renders" : "census";
-  printf("GLRnrDriver %s, driver %d, %llu renders, per render: draw ops %.1f, taken %.1f, ResExtensas %.1f, refused "
-         "%.1f, declined %.1f, without Fabricate %.1f, path off %.1f, in a list compile %.1f, mixed %.1f; old draws "
-         "%.1f, emitting %.1f, primitives %.0f, in the blended pass %.1f; other ops emitting %.1f, primitives %.0f; "
+  printf("GLRnrDriver %s, driver %d, %llu renders, per render: draw ops %.1f, taken %.1f, ResExtensas %.1f, in the "
+         "blended pass %.1f, refused %.1f, declined %.1f, without Fabricate %.1f, path off %.1f, in a list compile "
+         "%.1f, mixed %.1f; old draws %.1f, emitting %.1f, primitives %.0f; other ops emitting %.1f, primitives %.0f; "
          "frame list items %.1f in %.1f runs; pure renders %llu; pick renders not counted %llu\n", what, mCensusId,
          (unsigned long long) n,
-         t[CC_Draws] / r, t[CC_Taken] / r, t[CC_Rex] / r, t[CC_Refused] / r, t[CC_Declined] / r, t[CC_Without] / r,
-         t[CC_Off] / r, t[CC_Listed] / r, t[CC_Mixed] / r, t[CC_Old] / r, t[CC_OldEmitting] / r, t[CC_OldPrims] / r,
-         t[CC_OldBlended] / r, t[CC_OtherEmitting] / r, t[CC_OtherPrims] / r, mCensusItems[w] / r, mCensusRuns[w] / r,
+         t[CC_Draws] / r, t[CC_Taken] / r, t[CC_Rex] / r, t[CC_Blended] / r, t[CC_Refused] / r, t[CC_Declined] / r,
+         t[CC_Without] / r, t[CC_Off] / r, t[CC_Listed] / r, t[CC_Mixed] / r, t[CC_Old] / r, t[CC_OldEmitting] / r,
+         t[CC_OldPrims] / r, t[CC_OtherEmitting] / r, t[CC_OtherPrims] / r, mCensusItems[w] / r, mCensusRuns[w] / r,
          (unsigned long long) mCensusPure[w],
          (unsigned long long) mCensusPicks[w]);
   TString refusals;
@@ -1533,14 +1638,14 @@ void GLRnrDriver::census_print(bool all)
   for (const CensusClass *k : v)
   {
     const CensusCounts &c = counts(*k);
-    TString l = TString::Format("GLRnrDriver %s-class %d %-22s draws %6.1f taken %6.1f rex %6.1f refused %6.1f "
-                                "declined %6.1f without %6.1f off %6.1f listed %5.1f old %6.1f emitting %6.1f prims "
-                                "%8.0f blended %5.1f other %5.1f prims %7.0f", all ? "census-all" : "census",
+    TString l = TString::Format("GLRnrDriver %s-class %d %-22s draws %6.1f taken %6.1f rex %6.1f blended %5.1f "
+                                "refused %6.1f declined %6.1f without %6.1f off %6.1f listed %5.1f old %6.1f emitting "
+                                "%6.1f prims %8.0f other %5.1f prims %7.0f", all ? "census-all" : "census",
                                 mCensusId, k->fCI ? k->fCI->fName.Data() : s_census_outside, c[CC_Draws] / r,
-                                c[CC_Taken] / r, c[CC_Rex] / r, c[CC_Refused] / r, c[CC_Declined] / r,
-                                c[CC_Without] / r, c[CC_Off] / r, c[CC_Listed] / r, c[CC_Old] / r,
-                                c[CC_OldEmitting] / r, c[CC_OldPrims] / r, c[CC_OldBlended] / r,
-                                c[CC_OtherEmitting] / r, c[CC_OtherPrims] / r);
+                                c[CC_Taken] / r, c[CC_Rex] / r, c[CC_Blended] / r, c[CC_Refused] / r,
+                                c[CC_Declined] / r, c[CC_Without] / r, c[CC_Off] / r, c[CC_Listed] / r, c[CC_Old] / r,
+                                c[CC_OldEmitting] / r, c[CC_OldPrims] / r, c[CC_OtherEmitting] / r,
+                                c[CC_OtherPrims] / r);
     if (c[CC_Mixed] > 0) l += TString::Format(" mixed %.1f", c[CC_Mixed] / r);
     bool by = false;
     for (int i = 0; i < RR_N; ++i)
@@ -1886,16 +1991,22 @@ void GLRnrDriver::submit_frame()
   const Int_t first = mFrameSubmitted, n = mFrame.size();
   mFrameSubmitted = n;
   // A walk that throws ends with its run undrawn. A refused item was drawn by its renderer and went to a receiver at
-  // once.
+  // once; an item of the blended pass waits for FlushBlended.
+  auto here  = [this](Int_t i) { return ! mFrame[i].bRefused && mFrame[i].fPass == BP_None; };
   Int_t drawn = 0;
-  for (Int_t i = first; i < n; ++i) drawn += ! mFrame[i].bRefused;
+  for (Int_t i = first; i < n; ++i) drawn += here(i);
   if (drawn == 0 || std::uncaught_exceptions() > 0) return;
   bind_run();
   mStateKeysChecked.clear();
   ++mRunsInRender;
   for (Int_t i = first; i < n; ++i)
-    if ( ! mFrame[i].bRefused) draw_item(mFrame[i], (*mFrameRecs)[i]);
+    if (here(i)) draw_item(mFrame[i], (*mFrameRecs)[i]);
   draw_rows();
+  unbind_run();
+}
+
+void GLRnrDriver::unbind_run()
+{
   // Texture bindings are attribute state: the old way's pushes are not to keep the new path's names.
   for (int k = 0; k < ResExtensa::TR_N; ++k)
     if (mUnitsUsed & (1u << k)) glBindTextureUnit(TextureUnit + k, 0);
@@ -2116,12 +2227,16 @@ bool GLRnrDriver::DrawResExtensas(ResExtensa* const* parts, Int_t n)
     mRexStore = &rex_stores()[mEye];
     ++mRexStore->fDrivers;
   }
+  // The blended pass draws without depth writes, unless a blending in scope set them.
+  const UChar_t pass      = mOpPass;
+  const bool    depth_off = pass != BP_None &&
+                            ! (mFold[mBlendFold].fSet[mFold[mBlendFold].fTop] & ZGlBlending_GL_Rnr::G_DepthMask);
   // Every part is checked before any is drawn: a draw is drawn whole, or by Draw.
   std::vector<GLRexPart> &P = *mRexParts;
   P.resize(n);
   for (Int_t i = 0; i < n; ++i)
   {
-    const int reason = check_part(*parts[i], L, P[i]);
+    const int reason = check_part(*parts[i], L, P[i], depth_off);
     if (reason >= 0) return refuse_parts(parts, n, reason);
   }
   // What GL holds outside the label can change only in an op that is not RexSafe, which lets go.
@@ -2142,7 +2257,7 @@ bool GLRnrDriver::DrawResExtensas(ResExtensa* const* parts, Int_t n)
   if ( ! bRexHeld) hold_rex();
   for (Int_t i = 0; i < n; ++i)
   {
-    list_part(*parts[i], label, L.bOpaque, P[i]);
+    list_part(*parts[i], label, L.bOpaque, P[i], pass, depth_off);
     if (mRexReceiver) feed_receiver(mFrame.back().fRex);
   }
   // Lets go at once, so that the label statistics count each op's own draws.
@@ -2162,13 +2277,16 @@ namespace
   }
 }
 
-int GLRnrDriver::check_part(ResExtensa& rex, const RexLabel& L, GLRexPart& p)
+int GLRnrDriver::check_part(ResExtensa& rex, const RexLabel& L, GLRexPart& p, bool depth_off)
 {
   p.bStroke = rex.fKind == ResExtensa::K_Stroke;
   if (p.bStroke && (rex.fAlong < 1 || rex.fAround < 1)) return RR_NoSteps;
   // A sky fills its faces itself.
   const bool sky = rex.fPlace == ResExtensa::P_Sky;
-  const bool unfilled = rex.OwnState() ? own_unfilled(L.fPS, rex) : rex.bOpen ? L.bUnfilledOpen : L.bUnfilled;
+  PipelineState ps = L.fPS;
+  if (depth_off) ps.fDepthWrite = false;
+  const bool unfilled = rex.OwnState() ? own_unfilled(ps, rex) : depth_off ? ps.UnfilledFacesShow(rex.bOpen) :
+                        rex.bOpen ? L.bUnfilledOpen : L.bUnfilled;
   if (unfilled && ! sky && (p.bStroke || draws_faces(*rex.fMesh))) return RR_PolygonMode;
   // A colour per vertex takes the place of the draw's colour. The mesh held was looked at when it was bound.
   p.bColours = ! p.bStroke && (bRexHeld && rex.fMesh == mHeldMesh && rex.fMeshStamp == mHeldMeshStamp ?
@@ -2214,9 +2332,10 @@ int GLRnrDriver::check_part(ResExtensa& rex, const RexLabel& L, GLRexPart& p)
   return -1;
 }
 
-void GLRnrDriver::list_part(ResExtensa& rex, Int_t label, bool opaque, GLRexPart& p)
+void GLRnrDriver::list_part(ResExtensa& rex, Int_t label, bool opaque, GLRexPart& p, UChar_t pass, bool depth_off)
 {
   GLFrameRec r {};
+  r.fMeasured = -1;
   if (p.fOwn)
   {
     r.fTex.fName[ResExtensa::TR_Color] = p.fOwn->fName;
@@ -2248,30 +2367,46 @@ void GLRnrDriver::list_part(ResExtensa& rex, Int_t label, bool opaque, GLRexPart
   ++mRexCounts[RC_Drawn];
   if (bCensus) ++mCensusFrames.back().fRex;
   r.fPart   = p;
-  r.bOpaque = opaque;
+  r.bOpaque = opaque && pass == BP_None;
   r.fHash   = bCheckPrograms ? item_hash(*rex.fMesh, rex.fRanges, rex.fNRanges) : 0;
-  mFrame.push_back({ rex, false, state_key(rex, mRexLabels[label]) });
+  if (pass != BP_None)
+  {
+    // GL's widths as the fold has them, which check mode confirms at each draw.
+    const ZGlBlending   &b = *static_cast<ZGlBlending*>(mFold[mBlendFold].entry(mFold[mBlendFold].fTop)[0]);
+    const ZGlColorFader &f = PeekColorFader();
+    r.fLineWidth = b.GetLineWidth() * f.GetLineWidthFac();
+    r.fPointSize = b.GetPointSize() * f.GetPointSizeFac();
+    if (bMeasureDraws && ! mDrawsOpen.empty()) r.fMeasured = mDrawsOpen.back();
+    ++mBlendedCount;
+    if (bCensus) ++mCensusFrames.back().fBlended;
+  }
+  mFrame.push_back({ rex, false, state_key(rex, mRexLabels[label], depth_off) });
+  RnrFrameItem &it = mFrame.back();
   if (rex.fRanges)
   {
-    mFrame.back().fRangesAt = mFrameRanges.size();
+    it.fRangesAt = mFrameRanges.size();
     mFrameRanges.insert(mFrameRanges.end(), rex.fRanges, rex.fRanges + 2 * rex.fNRanges);
   }
+  it.fPass = pass;
+  if (pass != BP_None) std::copy(mOpPoint, mOpPoint + 3, it.fPoint);
   mFrameRecs->push_back(r);
 }
 
-Int_t GLRnrDriver::state_key(const ResExtensa& rex, const RexLabel& L)
+Int_t GLRnrDriver::state_key(const ResExtensa& rex, const RexLabel& L, bool depth_off)
 {
   // The key packs a sky in bit 0, the stipple pattern in bits 1 to 16 and its factor in 17 to 25, and filled faces in
-  // bit 26. The draw's own depth writes, blending and culling take two bits each from bit 27; the label starts at 33.
+  // bit 26. The draw's own depth writes, blending and culling take two bits each from bit 27, the blended pass's depth
+  // writes off bit 33; the label starts at 34.
   const bool      sky = rex.fPlace == ResExtensa::P_Sky;
   const ULong64_t fac = rex.fStippleFactor > 0 ? std::min(rex.fStippleFactor, 256) : 0;
   const ULong64_t own = sky ? 1 : (fac ? (ULong64_t) rex.fStipplePattern << 1 : 0) | fac << 17 |
                                   (ULong64_t) rex.bFilled << 26 | (ULong64_t) rex.fDepthWrite << 27 |
                                   (ULong64_t) rex.fBlend << 29 | (ULong64_t) rex.fCull << 31;
-  const ULong64_t key = (ULong64_t) rex.fLabel << 33 | own;
+  const ULong64_t key = (ULong64_t) rex.fLabel << 34 | (ULong64_t) depth_off << 33 | own;
   auto [i, fresh] = mStateKeyIds.try_emplace(key);
   if ( ! fresh && i->second.fRender == mRnrCount) return i->second.fId;
   GLShaderNS::PipelineState ps = L.fPS;
+  if (depth_off) ps.fDepthWrite = false;
   own_state(ps, rex);
   mStateKeys.push_back(ps);
   i->second = StateKeyId { mRnrCount, (Int_t) mStateKeys.size() - 1 };
@@ -2333,12 +2468,14 @@ void GLRnrDriver::draw_item(const RnrFrameItem& it, const GLFrameRec& r)
   const UInt_t     *ranges  = it.fRangesAt >= 0 ? &mFrameRanges[it.fRangesAt] : 0;
   if (bCheckPrograms && item_hash(*rex.fMesh, ranges, rex.fNRanges) != r.fHash)
   {
-    const TString msg = TString::Format("GLRnrDriver::submit_frame the mesh '%s' or the ranges of %s changed before "
-                                        "they were drawn.", rex.fMesh->GetRnrFunc().c_str(), glass_name(rex.fRnr));
+    const TString msg = TString::Format("GLRnrDriver::draw_item the mesh '%s' or the ranges of %s changed before "
+                                        "they were drawn%s.", rex.fMesh->GetRnrFunc().c_str(), glass_name(rex.fRnr),
+                                        bInFlush ? " in the blended pass" : "");
     if (mRexWarned.insert(msg).second) printf("%s\n", msg.Data());
   }
-  // Only an op that is not RexSafe changes the state, and it lets go before it does.
-  if (bCheckPrograms && rex.fLabel != StateLabel())
+  // Only an op that is not RexSafe changes the state, and it lets go before it does. The blended pass sets GL from
+  // the keys, not from the folds.
+  if (bCheckPrograms && ! bInFlush && rex.fLabel != StateLabel())
   {
     const TString msg = TString::Format("GLRnrDriver::submit_frame the label of %s at its hand-over differs from "
                                         "GL's state at its draw.", glass_name(rex.fRnr));
@@ -2755,10 +2892,10 @@ void GLRnrDriver::draw_rows()
   R.bInOrder = false;
   // A walk that throws ends with its rows undrawn.
   if (std::uncaught_exceptions() > 0) return;
-  const Int_t now = bCheckPrograms ? StateLabel() : -1;
+  const Int_t now = bCheckPrograms && ! bInFlush ? StateLabel() : -1;
   auto check_label = [&](const GLRexRow& r)
   {
-    if ( ! bCheckPrograms || (r.fLabel == now && ! bInPicking && ! bInDLRebuild)) return;
+    if ( ! bCheckPrograms || bInFlush || (r.fLabel == now && ! bInPicking && ! bInDLRebuild)) return;
     const TString msg = TString::Format("GLRnrDriver::draw_rows the label of a row differs from GL's state at "
                                         "its draw: label %d, now %d, picking %d, in a list %d.", r.fLabel, now,
                                         bInPicking, bInDLRebuild);
@@ -2908,6 +3045,27 @@ void GLRnrDriver::free_ring()
   mRingPtr      = 0;
   mRingPartSize = mRingUsed = 0;
   mRingPart     = -1;
+}
+
+bool GLRnrDriver::BlendingOn()
+{
+  if ( ! bFoldActive || mBlendFold < 0) return false;
+  FoldStack &f = mFold[mBlendFold];
+  return (f.fSet[f.fTop] & ZGlBlending_GL_Rnr::G_Blend) &&
+         static_cast<ZGlBlending*>(f.entry(f.fTop)[0])->GetBlendOp() == ZRnrModBase::O_On;
+}
+
+UChar_t GLRnrDriver::blended_pass()
+{
+  if ( ! bFoldActive || mBlendFold < 0 || bInPicking || bInDLRebuild) return BP_None;
+  FoldStack &f = mFold[mBlendFold];
+  if ( ! (f.fSet[f.fTop] & ZGlBlending_GL_Rnr::G_Blend)) return BP_Sorted;
+  switch (static_cast<ZGlBlending*>(f.entry(f.fTop)[0])->GetRnrAlgo())
+  {
+    case ZGlBlending::RA_Sorted:  return BP_Sorted;
+    case ZGlBlending::RA_Ordered: return BP_Ordered;
+    default:                      return BP_None;
+  }
 }
 
 bool GLRnrDriver::BackFacesCulled()

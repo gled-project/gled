@@ -78,6 +78,8 @@ RnrDriver::RnrDriver(Eye* e, const TString& r) : mEye(e), mRnrName(r)
 
   bBlendedPass  = RnrEnvFlag("GLED_RNR_BLENDED", true);
   bDeferBlended = false;
+  mOpPass       = BP_None;
+  mOpPoint[0] = mOpPoint[1] = mOpPoint[2] = 0;
   mBlendedCount = mReplayCount = 0;
   mNoteTarget   = -1;
   mModGen = mDeferGen = 0;
@@ -312,6 +314,8 @@ void RnrDriver::Render(A_Rnr* rnr)
   const vRnrOp_t &ops   = rnr->mProgram->fOps;
   const Int_t     n     = ops.size();
   const Int_t     depth = mCalls.size();
+  // The frame of the lens's cull box.
+  PMSEntry       *entry = mPMStack.back();
   // The backend lets go at the end of the walk and of a Render called inside an op it let go for.
   struct RexGuard
   {
@@ -375,13 +379,13 @@ void RnrDriver::Render(A_Rnr* rnr)
           if (bCheckPrograms) check_fold(op.fRnr, true);
           mNoteTarget = -1;
         }
-        else if (track && op.fRnr->IsBlended(this) && may_defer())
-        {
-          if (mTraceFile) trace_op(op.fRnr, "defer");
-          defer_blended(op.fRnr, rnr, depth);
-        }
         else
         {
+          // A draw nested in this one, as a Render called from it, has a pass of its own.
+          RestoreGuard<UChar_t> _pass(mOpPass);
+          mOpPass = bDeferBlended && bRexOn ? blended_pass() : (UChar_t) BP_None;
+          if (mOpPass != BP_None && ! op.fRnr->IsBlended(this)) mOpPass = BP_None;
+          if (mOpPass != BP_None) op_sort_point(op.fRnr, op.fRnr == rnr ? entry : 0);
           if (mTraceFile) trace_op(op.fRnr, "draw");
           if (bCheckPrograms) check_fold(op.fRnr, false);
           if (bMeasureDraws)  measure_draw(op.fRnr, false);
@@ -510,10 +514,20 @@ ZGlBlending* RnrDriver::ActiveBlending()
   return 0;
 }
 
-bool RnrDriver::BlendingOn()
+void RnrDriver::op_sort_point(A_Rnr* rnr, PMSEntry* entry)
 {
-  ZGlBlending *b = ActiveBlending();
-  return b && b->GetBlendOp() == ZRnrModBase::O_On;
+  Float_t box[6];
+  if (entry && rnr->GetCullBox(this, box))
+  {
+    const ZTrans &t = entry->ToGCS();
+    for (int i = 0; i < 3; ++i)
+      mOpPoint[i] = t.CM(i,0)*box[0] + t.CM(i,1)*box[1] + t.CM(i,2)*box[2] + t.CM(i,3);
+  }
+  else
+  {
+    const ZTrans &t = ToGCS();
+    for (int i = 0; i < 3; ++i) mOpPoint[i] = t.CM(i,3);
+  }
 }
 
 bool RnrDriver::may_defer()
@@ -698,6 +712,7 @@ void RnrDriver::BeginRender()
   mBlendedCount = mReplayCount = 0;
   mNoteTarget   = -1;
   mUnsafeOps    = 0;
+  mOpPass       = BP_None;
 }
 
 

@@ -291,13 +291,15 @@ namespace
       size_t over = 0, cover = 0, npx = 1;
       int    dmax = 0;
       if ( ! off || ! rg_diff(off->fName, s.fName, over, dmax, npx, s.fTol, &cover)) pass = false;
-      const double share = (double) (s.bCoverage ? cover : over) / npx;
-      if (share > rg_max_share) pass = false;
+      // Only ResExtensas go to the blended pass: the old way draws the sorted volumes in place.
+      const bool   in_place = base == "alpha" || base == "seethrough" || base == "seethrough_pair";
+      const double share    = (double) (s.bCoverage ? cover : over) / npx;
+      if (share > rg_max_share && ! in_place) pass = false;
       if ( ! pass) ++failed;
       printf("rnr_geo: %-16s off - rex max %3d, over %d %5zu, covered in one %4zu of %zu (%s %.4f%%, max %.2f%%); "
-             "ResExtensa drawn %llu, %d a render  %s\n", base.Data(), dmax, s.fTol, over, cover, npx,
+             "ResExtensa drawn %llu, %d a render%s  %s\n", base.Data(), dmax, s.fTol, over, cover, npx,
              s.bCoverage ? "covered" : "over", 100 * share, 100 * rg_max_share, (unsigned long long) s.fDrawn, expect,
-             pass ? "ok" : "FAILED");
+             in_place ? "; the old way draws the blended in place, not compared" : "", pass ? "ok" : "FAILED");
     }
 
     // Pictures that must differ: what the scene changed reaches the ResExtensa way.

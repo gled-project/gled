@@ -306,8 +306,8 @@ void rnr_census(bool pick = true)
   ZNode *scope = rc_node(mixed, "ImageScope", img);
   rc_sphere(scope, "Scoped sphere", 4.5);
 
-  // In the blended pass: a sphere taken and a button drawn the old way. The group's own empty draw is taken and lists
-  // nothing.
+  // Under a sorted blending: a sphere taken and listed for the blended pass, and a button drawn the old way, in place.
+  // The group's own empty draw is taken and lists nothing.
   ZGlBlending *sorted = rc_lens<ZGlBlending>("Sorted");
   sorted->SetBlendOp(ZRnrModBase::O_On);
   sorted->SetRnrAlgo(ZGlBlending::RA_Sorted);
@@ -351,7 +351,7 @@ void rnr_census(bool pick = true)
   rc_shot("blended", [=]() { rc_show(blended, 200); }, {
     { "Sphere", "draws", 2 }, { "Sphere", "taken", 2 }, { "Sphere", "rex", 2 }, { "Sphere", "old", 0 },
     { "WGlButton", "draws", 1 }, { "WGlButton", "without", 1 }, { "WGlButton", "old", 1 },
-    { "WGlButton", "emitting", 1 }, { "WGlButton", "blended", 1 },
+    { "WGlButton", "emitting", 1 }, { "WGlButton", "blended", 0 }, { "Sphere", "blended", 1 },
     { "ZNode", "draws", 5 }, { "ZNode", "blended", 0 }, { "", "blended", 1 }, { "", "emitting", 1 },
     { "", "refused", 0 }, { "", "other", 0 },
     { "", "picking", 0 }, { "", "pure", 0 }, { "", "frame-items", 2 }, { "", "runs", 2 }

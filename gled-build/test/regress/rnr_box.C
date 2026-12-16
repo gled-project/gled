@@ -239,13 +239,15 @@ namespace
       size_t over = 0, npx = 1;
       int    dmax = 0;
       if ( ! off || ! rb_diff(off->fName, s.fName, over, dmax, npx, rb_tol)) pass = false;
-      const double share = (double) over / npx;
-      if (share > rb_max_share) pass = false;
+      // Only ResExtensas go to the blended pass: the old way draws the blended boxes in place.
+      const bool   in_place = base == "blended";
+      const double share    = (double) over / npx;
+      if (share > rb_max_share && ! in_place) pass = false;
       if ( ! pass) ++failed;
       printf("rnr_box: %-12s off - rex max %3d, over %d %5zu of %zu (%.4f%%, max %.2f%%); ResExtensa drawn %llu, "
-             "%d a render; row draws %llu, %d a render  %s\n", base.Data(), dmax, rb_tol, over, npx, 100 * share,
+             "%d a render; row draws %llu, %d a render%s  %s\n", base.Data(), dmax, rb_tol, over, npx, 100 * share,
              100 * rb_max_share, (unsigned long long) s.fDrawn, s.fExpect, (unsigned long long) s.fRowsDrawn,
-             s.fRows, pass ? "ok" : "FAILED");
+             s.fRows, in_place ? "; the old way draws the blended in place, not compared" : "", pass ? "ok" : "FAILED");
     }
 
     // Pictures that must differ: what the scene changed reaches the ResExtensa way.

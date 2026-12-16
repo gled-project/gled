@@ -150,12 +150,14 @@ cd $GLEDSYS/demos/GledCore
 GLED_RNR_CHECK=1 timeout 22 gled --noprompt $GLEDSYS/test/regress/rnr_cycle.C
 ```
 
-Blended draws, those under a `ZGlBlending` with blending on and an
-`RnrAlgo` of `RA_Sorted` or `RA_Ordered`, are deferred and drawn after the
-opaque ones, back to front or in tree order; `RA_InPlace`, the default, and
-`GLED_RNR_BLENDED=0` draw them in place (`docs/glasses.md`). **`blended.C`** draws two overlapping spheres of alpha 0.5, the near
-one first in the tree, dumps images under each `RnrAlgo` and checks the
-colour of the overlap. One run cannot turn the pass off, so the macro reads
+Blended ResExtensas (below), those under a `ZGlBlending` with blending on
+and an `RnrAlgo` of `RA_Sorted` or `RA_Ordered`, are listed at the walk
+and drawn after the rest of the scene, back to front or in tree order;
+`RA_InPlace`, the default, `GLED_RNR_BLENDED=0` and draws the old way are
+drawn in place (`docs/glasses.md`). **`blended.C`** draws two overlapping
+spheres of alpha 0.5 as ResExtensas, the near one first in the tree, dumps
+images under each `RnrAlgo` and checks the colour of the overlap. One run
+cannot turn the pass off, so the macro reads
 `GLED_RNR_BLENDED` and expects the colours of the pass in place when it is 0.
 Both runs must print `blended: all passed`; on an off-screen X server
 (`Xvnc :77`, as at the top of this file):
@@ -165,6 +167,12 @@ cd $GLEDSYS/demos/GledCore
 DISPLAY=:77 timeout 30 gled --noprompt $GLEDSYS/test/regress/blended.C
 DISPLAY=:77 GLED_RNR_BLENDED=0 timeout 30 gled --noprompt $GLEDSYS/test/regress/blended.C
 ```
+
+The proofs below that compare the two ways leave out the scenes with a
+sorted or an ordered blending, where the old way draws in place:
+`rnr_rex.C`'s blended scene, `rnr_box.C`'s blended, `rnr_geo.C`'s alpha,
+seethrough and seethrough_pair, `rnr_marker.C`'s sorted and
+`rnr_smorph.C`'s kinds.
 
 Lenses whose renderer gives a box (so far Extendio, in `tringula.C`) are culled
 against the view frustum; `GLED_RNR_CULL=0` turns that off. Check mode also
@@ -179,7 +187,7 @@ vertex buffers; `GLED_RNR_VBO=0` turns them off. Check mode confirms the flat
 buffers when they are built and reports GL errors after each render.
 `GLED_RNR_STATS=<n>` prints the
 mean and maximum render time and the culled lenses and parts every n renders,
-the blended draws, their replays and the CPU time of the blended pass, and
+the ResExtensas listed for the blended pass and its CPU time, and
 when ResExtensas were drawn, their draws, binds and uploads per render.
 It calls `glFinish`, so measure with vsync off (`__GL_SYNC_TO_VBLANK=0` on
 NVIDIA). The terrain draws flat by default; `regress/tringula_shading.C`, run
@@ -260,21 +268,21 @@ changes, for a render vector that would sort the draws by state. The GL
 driver gives each draw a state label, equal for two draws of a render
 exactly when the resolved lenses on top of the fold stacks have equal
 content and the lamps and clip planes that are on are equal as GL holds
-them, read back when one is turned on or off; a lamp turned on again, in
-another scope or in a replay of the blended pass, is the same lamp. A
-`GL_PRIMITIVES_GENERATED` query around each draw of a renderer that
-is not a mod, in place or in the blended pass, tells whether the draw
-emitted anything. Every n renders the driver prints, per render, the draw
-ops, the draws that emitted primitives, the primitives, the label changes
-between consecutive emitting draws and the distinct labels among them, the
+them, read back when one is turned on or off; a lamp turned on again in
+another scope is the same lamp. A `GL_PRIMITIVES_GENERATED` query around
+each draw of a renderer that is not a mod, and around the parts of each
+draw in the blended pass, tells whether the draw emitted anything.
+Every n renders the driver prints, per render, the draw ops, the draws
+that emitted primitives, the primitives, the label changes between
+consecutive emitting draws and the distinct labels among them, the
 same two for the pair of label and glass class, the runs of emitting draws
 with an equal pair and the longest run; then the label changes and labels
 with the lamps and clip planes taken by renderer; and the emitting draws,
 label changes and labels of the draws in place only, since the blended pass
 keeps its depth order. At exit
 it prints the ten labels with the most emitting draws in the last render it
-measured, with the mod that pushed the top of each fold stack (`bottom`,
-or `replay` for the blended pass's own entry), the number of lamps and clip
+measured, with the mod that pushed the top of each fold stack (`bottom`
+for none), the number of lamps and clip
 planes on, and in brackets the number of each part of the label, which
 differs also where an unscoped mod changed an entry. The queries slow the
 render, hence a variable of its own; picking renders and display-list
@@ -365,7 +373,7 @@ uploaded once per render. When the renderer hands none, or the driver
 refuses it, the walk lets go of the bindings and calls the renderer's
 `Draw`, which for `Sphere` is `gluSphere`. The driver also lets go before
 the other ops of renderers not marked `RexSafe`, at the end of the walk and
-in the blended pass before each replay. It refuses a ResExtensa in
+before the blended pass. It refuses a ResExtensa in
 picking, in a display-list compile, without GL 4.5, and in a state the
 shader does not draw: a face in line or point mode that can show, a clip
 plane, a texture other than the draw's own (below), a program, fog, a
@@ -529,8 +537,9 @@ faces, as they do on a closed mesh; a draw of an open surface
 (`ResExtensa::bOpen`), such as a `Board`, is refused whenever its label
 draws back faces unfilled and does not cull them. A node below alpha 1 blends as its label
 says, as every glass does: under a sorted `ZGlBlending` it is drawn in the
-blended pass, in both ways, and without blending in its label it is drawn
-opaque. Lines lit two-sided or flat, faces in line mode partly culled or
+blended pass as a ResExtensa and in place the old way, and without blending
+in its label it is drawn opaque. Lines lit two-sided or flat, faces in
+line mode partly culled or
 partly filled, and `ZGeoOvl` are drawn the old way. **`rnr_geo.C`**
 compares the two ways on `simple_geo.root` with the lamps and camera of
 `alice_simple.C`: unlit and lit lines, smooth lines, the four cases that
@@ -819,9 +828,10 @@ when `Fabricate` returned false without handing one, as a box with a side
 of 0 does; without when the renderer has no `Fabricate`; off when the
 ResExtensa draws are off; and in a list compile when it ran while a
 display list was compiled, which draws nothing then: the list's owner
-draws it, and is counted. Refused, declined, without and off draws are old
+draws it, and is counted. The ResExtensas listed for the blended pass are
+counted as blended too. Refused, declined, without and off draws are old
 draws. A `GL_PRIMITIVES_GENERATED` query around each old draw, each other
-op (a pre or post op, a mod's draw, the replays of the blended pass) and
+op (a pre or post op, a mod's draw) and
 the code between the ops, paused while ResExtensas are drawn, tells which
 emitted primitives. A render in which
 nothing of the old way emitted a primitive is pure. Mixed counts a draw

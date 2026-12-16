@@ -43,20 +43,20 @@ Says where the draws under a blending go:
   ones. Use it for what must come first, or must not swap as the view moves:
   a sky dome, a distant sun, flat panels in the scene.
 
-The innermost `ZGlBlending` whose `BlendOp` is not Nop decides. Held-back
-draws are made with depth writes off, unless the innermost blending among
-their mods whose `DepthMaskOp` is not Nop has it On, as the coaster's
-cumuli do; `ZGlBlending` is the only mod that sets the depth mask. They start
-from the GL state at the start of the scene, with the scene's lamps on, so
-give them their own mods rather than relying on state left by other parts of
-the scene.
+The innermost `ZGlBlending` whose `BlendOp` is not Nop decides. Only the
+draws that the GL driver takes as ResExtensas (`GLED_RNR_REX=1`) are held
+back, as their state is known as data: the walk lists them with the state
+of their place in the scene, lamps included, and the point they are sorted
+by. Held-back draws are made with depth writes off, unless a blending among
+their mods sets `DepthMaskOp`, as the coaster's cumuli do; `ZGlBlending` is
+the only mod that sets the depth mask.
 
-Draws are always made in place in picking, in display lists, in the
-pupil's overlay, under a `ZGlPerspective` or a `ZRlNameStack`, and for
-lamps. A renderer whose PreDraw moves the GL modelview without going
-through the position stack, as `Extendio`'s does, would be held back to a
-wrong place; `GLED_RNR_CHECK=1` reports it. `GLED_RNR_BLENDED=0` turns the
-pass off. `Geom1/demos/coaster.C` uses both kinds for its sun and clouds.
+Draws are always made in place when they are drawn the old way: with the
+ResExtensa draws off, for a renderer without a `Fabricate`, where the driver
+refuses the ResExtensa (as under a `ZGlPerspective`, or in picking and in
+display lists), in the pupil's overlay, and for lamps. `GLED_RNR_BLENDED=0`
+turns the pass off. `Geom1/demos/coaster.C` uses both kinds for its sun and
+clouds.
 
 ### ZRlHandleStyle
 
