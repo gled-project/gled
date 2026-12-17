@@ -28,19 +28,19 @@ void ZGlBlending_GL_Rnr::PreDraw(RnrDriver* rd)
 {
   PARENT::PreDraw(rd);
   SetupGL(rd);
-  rd->GL()->PushState(this, mZGlBlending);
+  rd->GL()->StateTracker().PushState(this, mZGlBlending);
 }
 
 void ZGlBlending_GL_Rnr::Draw(RnrDriver* rd)
 {
   SetupGL(rd);
-  rd->GL()->ApplyUnscoped(this, mZGlBlending);
+  rd->GL()->StateTracker().ApplyUnscoped(this, mZGlBlending);
 }
 
 void ZGlBlending_GL_Rnr::PostDraw(RnrDriver* rd)
 {
   // Sets GL from the stack's lens below this mod's.
-  rd->GL()->PopState(this, mZGlBlending);
+  rd->GL()->StateTracker().PopState(this, mZGlBlending);
   PARENT::PostDraw(rd);
 }
 

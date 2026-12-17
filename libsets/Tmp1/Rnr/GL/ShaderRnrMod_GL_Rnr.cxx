@@ -402,9 +402,9 @@ bool ShaderRnrMod_GL_Rnr::DrawItem(GLRnrDriver* rd, A_Rnr* item)
   }
   if (path >= ShaderRnrMod::P_ShaderStatePerRender) return draw_from_state(rd, sphere, path);
 
-  ZGlass* const *bl  = rd->StateTop(ZGlBlending::GlassInfo());
-  ZGlass* const *lm  = rd->StateTop(ZGlLightModel::GlassInfo());
-  ZGlass* const *mat = rd->StateTop(ZGlMaterial::GlassInfo());
+  ZGlass* const *bl  = rd->StateTracker().StateTop(ZGlBlending::GlassInfo());
+  ZGlass* const *lm  = rd->StateTracker().StateTop(ZGlLightModel::GlassInfo());
+  ZGlass* const *mat = rd->StateTracker().StateTop(ZGlMaterial::GlassInfo());
   if ( ! bl || ! lm || ! mat) return false;
   const ZGlBlending   &blend = *static_cast<ZGlBlending*>(bl[0]);
   const ZGlLightModel &limo  = *static_cast<ZGlLightModel*>(lm[0]);
@@ -486,9 +486,9 @@ bool ShaderRnrMod_GL_Rnr::draw_from_state(GLRnrDriver* rd, Sphere* sphere, Shade
   Snapshot &s = d.fSnap[compiled];
   if (take)
   {
-    ZGlass* const *bl  = rd->StateTop(ZGlBlending::GlassInfo());
-    ZGlass* const *lm  = rd->StateTop(ZGlLightModel::GlassInfo());
-    ZGlass* const *mat = rd->StateTop(ZGlMaterial::GlassInfo());
+    ZGlass* const *bl  = rd->StateTracker().StateTop(ZGlBlending::GlassInfo());
+    ZGlass* const *lm  = rd->StateTracker().StateTop(ZGlLightModel::GlassInfo());
+    ZGlass* const *mat = rd->StateTracker().StateTop(ZGlMaterial::GlassInfo());
     if ( ! bl || ! lm || ! mat || ! HasGL45("ShaderRnrMod_GL_Rnr")) return false;
     const ZGlBlending   &blend = *static_cast<ZGlBlending*>(bl[0]);
     const ZGlLightModel &limo  = *static_cast<ZGlLightModel*>(lm[0]);

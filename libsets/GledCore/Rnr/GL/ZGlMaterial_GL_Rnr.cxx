@@ -47,19 +47,19 @@ void ZGlMaterial_GL_Rnr::PreDraw(RnrDriver* rd)
 {
   PARENT::PreDraw(rd);
   SetupGL(rd);
-  rd->GL()->PushState(this, mZGlMaterial);
+  rd->GL()->StateTracker().PushState(this, mZGlMaterial);
 }
 
 void ZGlMaterial_GL_Rnr::Draw(RnrDriver* rd)
 {
   SetupGL(rd);
-  rd->GL()->ApplyUnscoped(this, mZGlMaterial);
+  rd->GL()->StateTracker().ApplyUnscoped(this, mZGlMaterial);
 }
 
 void ZGlMaterial_GL_Rnr::PostDraw(RnrDriver* rd)
 {
   // Sets GL from the stack's lens below this mod's.
-  rd->GL()->PopState(this, mZGlMaterial);
+  rd->GL()->StateTracker().PopState(this, mZGlMaterial);
   PARENT::PostDraw(rd);
 }
 

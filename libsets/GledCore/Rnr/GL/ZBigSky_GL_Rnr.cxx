@@ -230,6 +230,6 @@ bool ZBigSky_GL_Rnr::Fabricate(RnrDriver* rd)
   rable.fLocal = mBigSky->RefRot();
   rable.fColor = mBigSky->mColor;
   // The gradient's, or the linked image's, which its PreDraw told the driver.
-  rable.fTex[Renderable::TR_Color] = rd->GL()->Unit0Texture();
+  rable.fTex[Renderable::TR_Color] = rd->GL()->StateTracker().Unit0Texture();
   return rd->SubmitRenderable(rable);
 }

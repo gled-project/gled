@@ -383,18 +383,10 @@ public:
   // PopTexture after its glPopAttrib, which also gives the units of the roles back their bindings at the push.
   void PushTexture(const RnrTexture* tex);
   void PopTexture(const RnrTexture* tex);
-  // What GL 1 applies on unit 0 as the renderers told it; 0 for nothing or not known.
-  const RnrTexture* Unit0Texture() const { return mStateTracker.Unit0Texture(); }
-
-  // Called by the mods of backend.uses after they set GL in PreDraw and Draw, under the running op's lock;
-  // PopState, in PostDraw, sets GL from the entry below. All do nothing outside BeginRender..EndRender.
-  void PushState(A_Rnr* rnr, ZGlass* mod)     { mStateTracker.PushState(rnr, mod); }
-  void ApplyUnscoped(A_Rnr* rnr, ZGlass* mod) { mStateTracker.ApplyUnscoped(rnr, mod); }
-  void PopState(A_Rnr* rnr, ZGlass* mod)      { mStateTracker.PopState(rnr, mod); }
   // After an exception in a render: each stack back to its bottom, in GL too; no texture told, none on the units.
   void UnwindStates();
-  // The lenses on top of the state stack of the class, fNLenses of them; 0 outside a render.
-  ZGlass* const* StateTop(GledNS::ClassInfo* ci) { return mStateTracker.StateTop(ci); }
+  // The mods of backend.uses push and pop their state here; renderers read the stack tops and unit 0 from it.
+  GLStateTracker& StateTracker() { return mStateTracker; }
   // Blending that a mod in scope turned on, by the ZGlBlending on top of its stack; the pupil's own does not count.
   virtual bool BlendingOn();
   // From the ZGlLightModel on top of its stack.

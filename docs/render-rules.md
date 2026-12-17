@@ -201,14 +201,15 @@ colour material tracks has no value in a stack's `ZGlMaterial`: GL holds the
 current colour there, and once tracking stops, the colour of that moment. The
 check does not compare such a colour, and a pop leaves it as GL has it.
 
-The renderer's `PreDraw` and `Draw` call `GLRnrDriver::PushState` and
+The renderer's `PreDraw` and `Draw` call `GLStateTracker::PushState` and
 `ApplyUnscoped` after setting GL, and its `PostDraw` calls `PopState` instead
-of restoring GL itself. A mod of a subclass goes on the stack of its
-nearest parent class that has one. A class that `backend.uses` names
-without a registration is reported once and not followed. A registration
-whose class `backend.uses` does not name is reported once too, and that
-class's mods then restore nothing. With `GLED_RNR_VALIDATION=1` the driver
-compares the stacks with GL at each draw (`gled-build/test/README.md`).
+of restoring GL itself; the driver's `StateTracker()` gives the tracker. A mod
+of a subclass goes on the stack of its nearest parent class that has one. A
+class that `backend.uses` names without a registration is reported once and
+not followed. A registration whose class `backend.uses` does not name is
+reported once too, and that class's mods then restore nothing. With
+`GLED_RNR_VALIDATION=1` the driver compares the stacks with GL at each draw
+(`gled-build/test/README.md`).
 
 ## The flags of a ZNode
 
