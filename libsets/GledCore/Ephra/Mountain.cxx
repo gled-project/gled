@@ -142,104 +142,18 @@ namespace
   }
 }
 
-void* Mountain::DancerBeat(DancerInfo* di)
+namespace
 {
-  static const Exc_t _eh("Mountain::DancerBeat ");
-
-  void* err_ret = (void*) 1;
-
-  GThread::SetCancelState(GThread::CS_Enable);
-  GThread::SetCancelType(GThread::CT_Async);
-  //GThread::SetCancelType(GThread::CT_Deferred);
-
-  { // Signal handle init; only used for SignalSafe threads
-    GThread::SetSignalHandler(GThread::SigUSR1, sh_DancerSuspender);
-    GThread::SetSignalHandler(GThread::SigUSR2, sh_DancerUnsuspender);
-    GThread::UnblockSignal(GThread::SigUSR1);
-    GThread::UnblockSignal(GThread::SigUSR2);
-  }
-
-  GThread::Self()->SetTerminalPolicy(GThread::TP_ThreadExit);
-
-  Operator::Arg* op_arg = di->fOpArg;
-  op_arg->fStart.SetNow();
-  op_arg->fBeatID = -1;
+  // Acts on a stop or a suspend, from the beat before or from outside, before the next beat, and holds a suspended
+  // dancer here. Returns false when the dancer leaves.
+  bool stay_on_stage(DancerInfo* di, bool exit_p, bool& suspend_p)
   {
-    GLensWriteHolder wrlck(di->fEventor);
-    di->fEventor->OnStart(op_arg);
-  }
-
-  {
-    if (di->fEventor->GetTrapILL())
-    {
-      GThread::SetSignalHandler(GThread::SigILL, sh_TerminalSigHandler);
-    }
-
-    if (di->fEventor->GetTrapBUS())
-    {
-      GThread::SetSignalHandler(GThread::SigBUS, sh_TerminalSigHandler);
-    }
-
-    if (di->fEventor->GetTrapSEGV())
-    {
-      GThread::SetSignalHandler(GThread::SigSEGV, sh_TerminalSigHandler);
-    }
-
-    if (di->fEventor->GetTrapFPE())
-    {
-      GThread::SetSignalHandler(GThread::SigFPE, sh_TerminalSigHandler);
-
-      // This is platform dependant.
-#ifdef __APPLE__
-      fenv_t fe;
-      fegetenv(&fe);
-#if (defined(__ppc__) || defined(__ppc64__))
-      fe |= (FE_DIVBYZERO | FE_INVALID | FE_OVERFLOW);
-#elif (defined (__i386__) || defined( __x86_64__ ))
-      fe.__control |= (FE_DIVBYZERO | FE_INVALID | FE_OVERFLOW);
-      fe.__mxcsr   |= (FE_DIVBYZERO | FE_INVALID | FE_OVERFLOW);
-#else
-#error Unknown architecture
-#endif
-      fesetenv(&fe);
-#else
-      feenableexcept(FE_DIVBYZERO | FE_INVALID | FE_OVERFLOW);
-#endif
-    }
-
-    MountainThread *mt = (MountainThread*) di->fThread;
-
-    if (getcontext(&mt->fTerminalSignalRetourContext))
-    {
-      perror("getcontext failed:");
-      return err_ret;
-    }
-
-    if (mt->fTerminalSignalId != GThread::SigUNDEF)
-    {
-      printf("Strange strange -- who was dead now walks again.\n  The number of his cross was %d and its name %s.\n",
-             mt->fTerminalSignalId, GThread::SignalName(mt->fTerminalSignalId));
-      int foo = fetestexcept(FE_DIVBYZERO | FE_INVALID | FE_OVERFLOW);
-      printf(" FE: DIVBYZERO=%d, INVALID=%d, OVERFLOW=%d\n", foo & FE_DIVBYZERO, foo & FE_INVALID, foo & FE_OVERFLOW);
-
-      di->fEventor->OnTerminalSignal(op_arg, mt->fTerminalSignalId);
-
-      mt->fTerminalSignalId = GThread::SigUNDEF;
-    }
-  }
-
-  bool exc_p = false, exit_p = false, suspend_p = false, suspend_now = false;
-
-  // The first beat is due at once, and each later one the inter-beat time after the start of the beat before it.
-  GTime next_beat(GTime::I_Now);
-
-  while (true)
-  {
-    // A stop or a suspend, from the beat before or from outside, acts before the next beat.
+    Operator::Arg* op_arg = di->fOpArg;
+    bool suspend_now;
     {
       GMutexHolder lck(di->fOpArg->fSuspendidor);
       if (exit_p || di->fShouldExit)
-        return 0;
+        return false;
       suspend_now = suspend_p || di->fShouldSuspend;
       if (suspend_now)
         di->fSuspended = true;
@@ -262,12 +176,18 @@ void* Mountain::DancerBeat(DancerInfo* di)
           di->fOpArg->fSuspendidor.Wait();
       }
       if (di->fShouldExit)
-        return 0;
+        return false;
       // The eventor's own wait, from OE_Wait, is over.
       suspend_p = false;
     }
 
-    // Sleeps until the next beat is due, unless a stop or a suspend comes.
+    return true;
+  }
+
+  // Sleeps until the next beat is due. Returns false when a stop or a suspend wakes the dancer first.
+  bool wait_for_beat(DancerInfo* di, const GTime& next_beat)
+  {
+    Operator::Arg* op_arg = di->fOpArg;
     if (next_beat > GTime::Now())
     {
       if (op_arg->fSignalSafe)
@@ -291,11 +211,21 @@ void* Mountain::DancerBeat(DancerInfo* di)
           di->fSleeping = false;
         }
         if (woken)
-          continue;
+          return false;
       }
     }
 
-    exc_p = exit_p = suspend_p = false;
+    return true;
+  }
+
+  // Runs one beat, PreBeat, Operate and PostBeat, and does what the operator's exceptions ask for.
+  void dance_beat(DancerInfo* di, bool& exit_p, bool& suspend_p)
+  {
+    static const Exc_t _eh("Mountain::DancerBeat ");
+
+    Operator::Arg* op_arg = di->fOpArg;
+    bool exc_p = false;
+    exit_p = suspend_p = false;
 
     op_arg->fBeatStart.SetNow();
     ++op_arg->fBeatID;
@@ -393,11 +323,108 @@ void* Mountain::DancerBeat(DancerInfo* di)
       exit_p = true;
     }
 
-    next_beat = op_arg->fBeatStart + GTime::MiliSec(di->fEventor->GetInterBeatMS());
-  } // end forever
+  }
+}
 
-  ISerr(_eh + "Got to the end of function ... not expected to end here.");
-  return err_ret;
+void* Mountain::DancerBeat(DancerInfo* di)
+{
+  static const Exc_t _eh("Mountain::DancerBeat ");
+
+  void* err_ret = (void*) 1;
+
+  GThread::SetCancelState(GThread::CS_Enable);
+  GThread::SetCancelType(GThread::CT_Async);
+  //GThread::SetCancelType(GThread::CT_Deferred);
+
+  { // Signal handle init; only used for SignalSafe threads
+    GThread::SetSignalHandler(GThread::SigUSR1, sh_DancerSuspender);
+    GThread::SetSignalHandler(GThread::SigUSR2, sh_DancerUnsuspender);
+    GThread::UnblockSignal(GThread::SigUSR1);
+    GThread::UnblockSignal(GThread::SigUSR2);
+  }
+
+  GThread::Self()->SetTerminalPolicy(GThread::TP_ThreadExit);
+
+  Operator::Arg* op_arg = di->fOpArg;
+  op_arg->fStart.SetNow();
+  op_arg->fBeatID = -1;
+  {
+    GLensWriteHolder wrlck(di->fEventor);
+    di->fEventor->OnStart(op_arg);
+  }
+
+  {
+    if (di->fEventor->GetTrapILL())
+    {
+      GThread::SetSignalHandler(GThread::SigILL, sh_TerminalSigHandler);
+    }
+
+    if (di->fEventor->GetTrapBUS())
+    {
+      GThread::SetSignalHandler(GThread::SigBUS, sh_TerminalSigHandler);
+    }
+
+    if (di->fEventor->GetTrapSEGV())
+    {
+      GThread::SetSignalHandler(GThread::SigSEGV, sh_TerminalSigHandler);
+    }
+
+    if (di->fEventor->GetTrapFPE())
+    {
+      GThread::SetSignalHandler(GThread::SigFPE, sh_TerminalSigHandler);
+
+      // This is platform dependant.
+#ifdef __APPLE__
+      fenv_t fe;
+      fegetenv(&fe);
+#if (defined(__ppc__) || defined(__ppc64__))
+      fe |= (FE_DIVBYZERO | FE_INVALID | FE_OVERFLOW);
+#elif (defined (__i386__) || defined( __x86_64__ ))
+      fe.__control |= (FE_DIVBYZERO | FE_INVALID | FE_OVERFLOW);
+      fe.__mxcsr   |= (FE_DIVBYZERO | FE_INVALID | FE_OVERFLOW);
+#else
+#error Unknown architecture
+#endif
+      fesetenv(&fe);
+#else
+      feenableexcept(FE_DIVBYZERO | FE_INVALID | FE_OVERFLOW);
+#endif
+    }
+
+    MountainThread *mt = (MountainThread*) di->fThread;
+
+    if (getcontext(&mt->fTerminalSignalRetourContext))
+    {
+      perror("getcontext failed:");
+      return err_ret;
+    }
+
+    if (mt->fTerminalSignalId != GThread::SigUNDEF)
+    {
+      printf("Strange strange -- who was dead now walks again.\n  The number of his cross was %d and its name %s.\n",
+             mt->fTerminalSignalId, GThread::SignalName(mt->fTerminalSignalId));
+      int foo = fetestexcept(FE_DIVBYZERO | FE_INVALID | FE_OVERFLOW);
+      printf(" FE: DIVBYZERO=%d, INVALID=%d, OVERFLOW=%d\n", foo & FE_DIVBYZERO, foo & FE_INVALID, foo & FE_OVERFLOW);
+
+      di->fEventor->OnTerminalSignal(op_arg, mt->fTerminalSignalId);
+
+      mt->fTerminalSignalId = GThread::SigUNDEF;
+    }
+  }
+
+  bool exit_p = false, suspend_p = false;
+
+  // The first beat is due at once, and each later one the inter-beat time after the start of the beat before it.
+  GTime next_beat(GTime::I_Now);
+
+  while (stay_on_stage(di, exit_p, suspend_p))
+  {
+    if ( ! wait_for_beat(di, next_beat))
+      continue;
+    dance_beat(di, exit_p, suspend_p);
+    next_beat = op_arg->fBeatStart + GTime::MiliSec(di->fEventor->GetInterBeatMS());
+  }
+  return 0;
 }
 
 /**************************************************************************/
