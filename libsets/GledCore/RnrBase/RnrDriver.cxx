@@ -360,9 +360,9 @@ void RnrDriver::Render(A_Rnr* rnr)
           if (mOpPass != TP_None) op_sort_point(op.fRnr, op.fRnr == rnr ? entry : 0);
           if (mTraceFile) trace_op(op.fRnr, "draw");
           if (bValidation) check_stacks(op.fRnr, false);
-          if (bMeasureDraws)  measure_draw(op.fRnr, false);
+          RNR_INSTRUMENT(if (bMeasureDraws) measure_draw(op.fRnr, false));
           draw_op(op.fRnr);
-          if (bMeasureDraws)  measure_draw(op.fRnr, true);
+          RNR_INSTRUMENT(if (bMeasureDraws) measure_draw(op.fRnr, true));
           if (bValidation) check_stacks(op.fRnr, true);
         }
         break;

@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
 #include "GLDrawCensus.h"
+#include "GLStateStats.h"
 
 #include <cstdlib>
 #include <cxxabi.h>
@@ -173,7 +174,7 @@ void GLDrawCensus::BeginRender()
     ++mCensusPicks[1];
     return;
   }
-  if (fRD.mStateStatsEvery > 0 || ! GLEW_VERSION_3_0)
+  if ((fRD.mStateStats && fRD.mStateStats->On()) || ! GLEW_VERSION_3_0)
   {
     printf("GLRnrDriver GLED_RNR_CENSUS needs GL 3.0 for GL_PRIMITIVES_GENERATED, and GLED_RNR_STATE_STATS off, "
            "which uses the same queries; off.\n");

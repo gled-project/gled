@@ -168,10 +168,12 @@ protected:
   // Validation: the backend's state against the mods in scope, before and after a draw.
   virtual void check_stacks(A_Rnr* rnr, bool after) {}
 
-  // Set by a backend for a render whose draws it measures: measure_draw is called before and after
-  // each draw of a renderer without outside effects, in place or in the transparent pass.
+  // Set by a backend for a render whose draws it measures, never without the instruments: measure_draw is called
+  // before and after each draw of a renderer without outside effects, in place or in the transparent pass.
   bool          bMeasureDraws;
+#ifdef GLED_RNR_INSTRUMENTS
   virtual void  measure_draw(A_Rnr* rnr, bool after) {}
+#endif
 
   //----------------------------------------------------------------
   // renderable: a backend may keep its bindings from one renderable to the next, until it flushes.

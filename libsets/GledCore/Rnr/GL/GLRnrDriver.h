@@ -31,6 +31,7 @@ struct GLDrawTextures;
 struct GLDrawPart;
 struct GLDrawCommand;
 class GLDrawCensus;
+class GLStateStats;
 
 // Implemented by the renderer of a mod class that can draw an item in place of the item's own GL
 // calls; registered with GLItemDrawerRegistration. False leaves the draw to the item's renderer.
@@ -377,47 +378,21 @@ protected:
   void         post_segment(bool open);
   void         print_counts();
 
-  // GLED_RNR_STATE_STATS: the draws of a render that emit primitives, by GL_PRIMITIVES_GENERATED queries,
-  // and how often the render state changes between them. Not in picking; nothing inside a display-list compile.
-  struct MeasuredDraw
-  {
-    Int_t              fRenderState;
-    Int_t              fRenderStateByRnr; // The render state with the lamps and clip planes by renderer, not by serial.
-    GledNS::ClassInfo *fCI;
-    ULong64_t          fPrims;
-    bool               bInPlace;    // Not in the transparent pass, whose order is by depth.
-  };
-  Int_t                                  mStateStatsEvery, mStateStatsN, mStateStatsId;
-  Double_t                               mStateStatsSums[14];
-  std::vector<MeasuredDraw>              mDrawsMeasured;
-  std::vector<std::pair<Int_t, GLuint>>  mDrawQueries;    // Draw and query; a nested draw splits the outer one's.
-  std::vector<Int_t>                     mDrawsOpen;      // Begun and not ended; -1 for one in a display-list compile.
-  bool                                   bQueryOpen;
-  std::vector<GLuint>                    mQueryPool;      // Per driver: query objects belong to one context.
-  UInt_t                                 mQueryPoolUsed;
-  // Per render state of the render, the mods on top of the stacks.
-  std::vector<TString>                   mRenderStatePushers;
-  std::unordered_map<std::string, Int_t> mRenderStateByRnrIds;
-  std::vector<TString>                   mStateStatsTop;      // Of the last render measured.
-  // Of the same render: emitting draws and primitives per glass.
-  std::vector<TString>                   mStateStatsByClass;
-
 #ifdef GLED_RNR_INSTRUMENTS
   friend class GLDrawCensus;
+  friend class GLStateStats;
   GLDrawCensus *mCensus;
+  GLStateStats *mStateStats; // 0 without GLED_RNR_STATE_STATS.
   virtual void census_push(A_Rnr* rnr, CensusKind_e kind);
   virtual void census_pop();
   virtual void census_outcome(CensusOutcome_e o);
-#endif
-
-  GLuint       next_query();
   virtual void measure_draw(A_Rnr* rnr, bool after);
-  void         begin_draw_query(Int_t draw);
-  void         close_draw_queries();
-  TString      render_state_pushers();
-  void         end_state_stats_render();
-  void         print_state_stats_top();
-  static void  print_state_stats_at_exit();
+  // GL_PRIMITIVES_GENERATED queries of the census and the state-change statistics; per driver, as query objects
+  // belong to one context.
+  std::vector<GLuint> mQueryPool;
+  UInt_t              mQueryPoolUsed;
+  GLuint              next_query();
+#endif
 
   virtual void check_stacks(A_Rnr* rnr, bool after);
   virtual void print_rnrmod_reads();
