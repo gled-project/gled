@@ -1,6 +1,6 @@
-// SMorphs as ResExtensas of the GL driver (GLED_RNR_REX) and the old way, in still scenes, and rows of adjacent draws
-// under labels that are not opaque, in place and in the blended pass; compares the pictures and counts the row draws.
-// See test/README.md.
+// SMorphs as renderables of the GL driver (GLED_RNR_RENDERABLES) and the old way, in still scenes, and adjacent draws
+// instanced under render states that are not opaque, in place and in the transparent pass; compares the pictures and
+// counts the instanced draws. See test/README.md.
 #include <Gled/GledNS.h>
 #include <gl_defines.h>
 
@@ -16,20 +16,27 @@
 
 using namespace gled;
 
-// In GledCore's GL renderer library: the ResExtensa switch of every GL driver and how many they drew; the rows
-// switch and how many row draws they made; the POV-Ray file the next render writes.
-namespace gled { ULong64_t SetRnrRex(Bool_t on); ULong64_t SetRnrRows(Bool_t on); ULong64_t SetRnrPov(const char* file); }
+// In GledCore's GL renderer library: the renderables switch of every GL driver and how many they drew; the
+// instancing switch and how many instanced draws they made; the POV-Ray file the next render writes.
+namespace gled
+{
+  void      UseRenderables(Bool_t on);
+  ULong64_t RenderablesDrawn();
+  void      UseInstancing(Bool_t on);
+  ULong64_t InstancedDrawn();
+  ULong64_t SetRnrPov(const char* file);
+}
 
 namespace
 {
   struct RmShot
   {
-    TString               fName;   // Of the picture: <scene>_<rex|norows|off>.
-    bool                  bRex, bRows;
+    TString               fName;   // Of the picture: <scene>_<renderables|noinstancing|off>.
+    bool                  bRenderables, bInstancing;
     std::function<void()> fSetup;  // Run in the tick before the picture.
-    Int_t                 fExpect, fRows; // ResExtensas and row draws of a render.
+    Int_t                 fExpect, fInstanced; // Renderables and instanced draws of a render.
     Int_t                 fPovObjects;    // Objects in the POV-Ray file the render writes; -1 for no file.
-    ULong64_t             fDrawn = 0, fRowsDrawn = 0;
+    ULong64_t             fDrawn = 0, fInstancedDrawn = 0;
   };
 
   // The share of pixels with a channel more than 2 levels apart (test/README.md).
@@ -138,35 +145,35 @@ namespace
   // Shots
   //----------------------------------------------------------------------------
 
-  enum { RM_NoRows = 1 };
+  enum { RM_NoInstancing = 1 };
 
-  // A scene drawn the ResExtensa way first, with RM_NoRows also without rows, then the old way; setup runs before the
-  // first. Taken only when rm_only is empty or names it among its words. pov_objects >= 0 makes the first render
-  // write a POV-Ray file, which must hold that many objects.
-  void rm_both(const TString& name, std::function<void()> setup, Int_t expect, Int_t rows, int flags = 0,
+  // A scene drawn the renderables way first, with RM_NoInstancing also without instancing, then the old way; setup runs
+  // before the first. Taken only when rm_only is empty or names it among its words. pov_objects >= 0 makes the first
+  // render write a POV-Ray file, which must hold that many objects.
+  void rm_both(const TString& name, std::function<void()> setup, Int_t expect, Int_t instanced, int flags = 0,
                Int_t pov_objects = -1)
   {
     if ( ! rm_only.IsNull() && ! (" " + rm_only + " ").Contains(" " + name + " ")) return;
     RmShot s;
-    s.fName       = name + "_rex";
-    s.bRex        = s.bRows = true;
-    s.fSetup      = setup;
-    s.fExpect     = expect;
-    s.fRows       = rows;
-    s.fPovObjects = pov_objects;
+    s.fName        = name + "_renderables";
+    s.bRenderables = s.bInstancing = true;
+    s.fSetup       = setup;
+    s.fExpect      = expect;
+    s.fInstanced   = instanced;
+    s.fPovObjects  = pov_objects;
     rm_shots.push_back(s);
-    s.fSetup      = {};
-    s.fPovObjects = -1;
-    if (flags & RM_NoRows)
+    s.fSetup       = {};
+    s.fPovObjects  = -1;
+    if (flags & RM_NoInstancing)
     {
-      s.fName = name + "_norows";
-      s.bRows = false;
-      s.fRows = 0;
+      s.fName = name + "_noinstancing";
+      s.bInstancing = false;
+      s.fInstanced = 0;
       rm_shots.push_back(s);
     }
-    s.fName = name + "_off";
-    s.bRex  = false;
-    s.bRows = true;
+    s.fName        = name + "_off";
+    s.bRenderables = false;
+    s.bInstancing = true;
     rm_shots.push_back(s);
   }
 
@@ -231,23 +238,23 @@ namespace
     int failed = 0;
     for (const RmShot &s : rm_shots)
     {
-      if ( ! s.bRex) continue;
-      const bool    rows = s.bRows;
-      const TString base = s.fName(0, s.fName.Last('_'));
-      // A scene with rows against the old way; without rows against the scene with rows, which draws by the same
-      // program and must equal it.
-      const RmShot *ref  = rm_find(base + (rows ? "_off" : "_rex"));
-      // A render draws fExpect ResExtensas in fRows row draws; the scene can take more than one render.
+      if ( ! s.bRenderables) continue;
+      const bool    instancing = s.bInstancing;
+      const TString base       = s.fName(0, s.fName.Last('_'));
+      // A scene with instancing against the old way; without instancing against the scene with instancing, which draws
+      // by the same program and must equal it.
+      const RmShot *ref        = rm_find(base + (instancing ? "_off" : "_renderables"));
+      // A render draws fExpect renderables in fInstanced instanced draws; the scene can take more than one render.
       const ULong64_t renders = s.fExpect > 0 ? s.fDrawn / s.fExpect : 0;
       bool   pass = s.fExpect == 0 ? s.fDrawn == 0 : s.fDrawn > 0 && s.fDrawn % s.fExpect == 0;
-      pass = pass && s.fRowsDrawn == renders * s.fRows;
+      pass = pass && s.fInstancedDrawn == renders * s.fInstanced;
       size_t over = 0, npx = 1;
       int    dmax = 0;
-      if ( ! ref || ! rm_diff(ref->fName, s.fName, over, dmax, npx, rows ? rm_tol : 0)) pass = false;
-      // Only ResExtensas go to the blended pass: the old way draws the sorted puffs in place.
-      const bool   in_place = rows && base == "kinds";
+      if ( ! ref || ! rm_diff(ref->fName, s.fName, over, dmax, npx, instancing ? rm_tol : 0)) pass = false;
+      // Only renderables go to the transparent pass: the old way draws the sorted puffs in place.
+      const bool   in_place = instancing && base == "kinds";
       const double share    = (double) over / npx;
-      if (rows ? share > rm_max_share && ! in_place : over > 0) pass = false;
+      if (instancing ? share > rm_max_share && ! in_place : over > 0) pass = false;
       TString pov;
       if (s.fPovObjects >= 0)
       {
@@ -256,23 +263,25 @@ namespace
         pov.Form("; POV-Ray objects %ld, %d expected", n, s.fPovObjects);
       }
       if ( ! pass) ++failed;
-      if (rows)
-        printf("rnr_smorph: %-10s off - rex max %3d, over %d %5zu of %zu (%.4f%%, max %.2f%%); ResExtensa drawn %llu, "
-               "%d a render; row draws %llu, %d a render%s%s  %s\n", base.Data(), dmax, rm_tol, over, npx,
+      if (instancing)
+        printf("rnr_smorph: %-10s off - renderables max %3d, over %d %5zu of %zu (%.4f%%, max %.2f%%); renderables "
+               "drawn %llu, %d a render; instanced draws %llu, %d a render%s%s  %s\n",
+               base.Data(), dmax, rm_tol, over, npx,
                100 * share, 100 * rm_max_share, (unsigned long long) s.fDrawn, s.fExpect,
-               (unsigned long long) s.fRowsDrawn, s.fRows, pov.Data(),
+               (unsigned long long) s.fInstancedDrawn, s.fInstanced, pov.Data(),
                in_place ? "; the old way draws the blended in place, not compared" : "", pass ? "ok" : "FAILED");
       else
-        printf("rnr_smorph: %-10s rex - norows max %3d, %zu pixels differ (none may); ResExtensa drawn %llu, %d a "
-               "render; row draws %llu  %s\n", base.Data(), dmax, over, (unsigned long long) s.fDrawn, s.fExpect,
-               (unsigned long long) s.fRowsDrawn, pass ? "ok" : "FAILED");
+        printf("rnr_smorph: %-10s renderables - noinstancing max %3d, %zu pixels differ (none may); renderables drawn "
+               "%llu, %d a render; instanced draws %llu  %s\n",
+               base.Data(), dmax, over, (unsigned long long) s.fDrawn, s.fExpect,
+               (unsigned long long) s.fInstancedDrawn, pass ? "ok" : "FAILED");
     }
 
-    // Pictures that must differ: what the scene changed reaches the ResExtensa way.
+    // Pictures that must differ: what the scene changed reaches the renderables way.
     struct Pair { const char *fA, *fB, *fWhy; };
     const Pair pairs[] = {
-      { "nearlamp_rex",  "flatnear_rex", "flat shading under a lamp close by" },
-      { "unchanged_rex", "changed_rex",  "a twist, a level and a colour changed" },
+      { "nearlamp_renderables",  "flatnear_renderables", "flat shading under a lamp close by" },
+      { "unchanged_renderables", "changed_renderables",  "a twist, a level and a colour changed" },
     };
     for (const Pair &p : pairs)
     {
@@ -372,14 +381,14 @@ void rnr_smorph_tick()
   // As rnr_box.C: per shot, run its setup and set the switches in one tick; dump in the next.
   static int       k = 0, n_warm = 0, n_same = 0, shot = -1;
   static long      warm_size = 0;
-  static ULong64_t drawn_before = 0, rows_before = 0, pov_before = 0;
+  static ULong64_t drawn_before = 0, instanced_before = 0, pov_before = 0;
   static int       rm_failed = 0;
   if (k == 0)
   {
     g_pupil->SetCameraBase(rm_cam);
     g_pupil->EmitCameraHomeRay();
-    SetRnrRex(false);
-    SetRnrRows(true);
+    UseRenderables(false);
+    UseInstancing(true);
     k = 1;
     return;
   }
@@ -413,11 +422,13 @@ void rnr_smorph_tick()
       if (rm_shots[shot].fPovObjects >= 0 && SetRnrPov(0) == pov_before) return;
     }
     n_wait = 0;
-    const ULong64_t drawn = SetRnrRex(false), rows = SetRnrRows(true);
+    UseInstancing(true);
+    UseRenderables(false);
+    const ULong64_t drawn = RenderablesDrawn(), instanced = InstancedDrawn();
     if (shot >= 0)
     {
       rm_shots[shot].fDrawn     = drawn - drawn_before;
-      rm_shots[shot].fRowsDrawn = rows - rows_before;
+      rm_shots[shot].fInstancedDrawn = instanced - instanced_before;
     }
     if (++shot >= (int) rm_shots.size())
     {
@@ -437,8 +448,9 @@ void rnr_smorph_tick()
     }
     RmShot &s = rm_shots[shot];
     if (s.fSetup) s.fSetup();
-    drawn_before = SetRnrRex(s.bRex);
-    SetRnrRows(s.bRows);
+    UseRenderables(s.bRenderables);
+    drawn_before = RenderablesDrawn();
+    UseInstancing(s.bInstancing);
     k = 3;
     return;
   }
@@ -446,8 +458,10 @@ void rnr_smorph_tick()
   {
     // The renders of the setup are over: count from here.
     const RmShot &s = rm_shots[shot];
-    drawn_before = SetRnrRex(s.bRex);
-    rows_before  = SetRnrRows(s.bRows);
+    UseRenderables(s.bRenderables);
+    drawn_before = RenderablesDrawn();
+    UseInstancing(s.bInstancing);
+    instanced_before  = InstancedDrawn();
     if (s.fPovObjects >= 0)
     {
       gSystem->mkdir(rm_file(s.fName(0, s.fName.Last('_'))) + "_pov", true);
@@ -516,7 +530,7 @@ void rnr_smorph(const char* keep_dir = 0, const char* only = 0, const char* pov_
   ZGlBlending *sun_blend     = rm_blending("SunBlend", ZGlBlending::RA_Ordered, false);
   ZGlBlending *glow          = rm_blending("SunGlow", ZGlBlending::RA_Ordered, false, GL_ONE);
 
-  // Four crater lakes, squashed spheres of one shape: one row.
+  // Four crater lakes, squashed spheres of one shape: one instanced draw.
   ZNode *lakes = rm_group("Lakes", 0);
   std::vector<SMorph*> lake_v;
   for (int i = 0; i < 4; ++i)
@@ -609,7 +623,7 @@ void rnr_smorph(const char* keep_dir = 0, const char* only = 0, const char* pov_
     c->SetRotByDegrees(-20, 10, 0);
   }
 
-  // Two shapes in turn under a colour fader: a row of each.
+  // Two shapes in turn under a colour fader: an instanced draw of each.
   ZGlColorFader *fader = rm_lens<ZGlColorFader>("Fader");
   fader->SetColorFac(1.3, 0.7, 0.8, 1);
   ZNode *faded = rm_group("Faded", 500);
@@ -674,7 +688,7 @@ void rnr_smorph(const char* keep_dir = 0, const char* only = 0, const char* pov_
     if (i == 1) m->SetTexture(checker);
   }
 
-  // coaster.C's sun disc and halos, the halos under one additive scope: in order, a row of three.
+  // coaster.C's sun disc and halos, the halos under one additive scope: in order, an instanced draw of three.
   ZNode *sun_group = rm_group("Sun", 900);
   SMorph *disc = rm_morph(sun_group, "SunDisc", 16, 24, 1, 0.97, 0.88);
   disc->SetScale(1.8);
@@ -690,7 +704,7 @@ void rnr_smorph(const char* keep_dir = 0, const char* only = 0, const char* pov_
   }
 
   // coaster.C's clouds, seen from below, a kind a layer: cumuli lowest, then altocumuli, cirri highest. Each kind's
-  // holder lies beyond its layer, so that its own draw sorts before its puffs; each layer is a row.
+  // holder lies beyond its layer, so that its own draw sorts before its puffs; each layer is an instanced draw.
   ZNode *kinds = rm_group("Kinds", 1000);
   const char *kind_names[3]  = { "Cumuli", "Altocumuli", "Cirri" };
   const Float_t kind_z[3]    = { 24, 48, 74 };
@@ -721,8 +735,8 @@ void rnr_smorph(const char* keep_dir = 0, const char* only = 0, const char* pov_
     }
   }
 
-  // Two shapes in one sorted scope, along the view, in runs that the pattern gives from far to near: four rows of
-  // two or more, two draws alone. The scope's origin lies beyond them, so that its own draw sorts first.
+  // Two shapes in one sorted scope, along the view, in runs that the pattern gives from far to near: four instanced
+  // draws of two or more, two draws alone. The scope's origin lies beyond them, so that its own draw sorts first.
   ZNode *sorted_group = rm_group("Sorted", 1100);
   ZNode *sorted = rm_node(sorted_group, "SortedScope", sky_blend);
   sorted->SetPos(0, 20, 0);
@@ -738,7 +752,7 @@ void rnr_smorph(const char* keep_dir = 0, const char* only = 0, const char* pov_
     m->SetScales(1.6, 1.4, 1.2);
   }
 
-  // Adjacent equal morphs blended in place, a morph of another shape between them: two rows in order.
+  // Adjacent equal morphs blended in place, a morph of another shape between them: two instanced draws in order.
   ZGlBlending *in_place = rm_lens<ZGlBlending>("InPlace");
   in_place->SetBlendOp(ZRnrModBase::O_On);
   in_place->SetDepthMaskOp(ZRnrModBase::O_Off);
@@ -807,7 +821,7 @@ void rnr_smorph(const char* keep_dir = 0, const char* only = 0, const char* pov_
     d->SetTexture(sky_img);
   }
 
-  // Morphs of one shape under a clip plane, which the driver refuses: drawn the old way, cut in both pictures.
+  // Morphs of one shape under a clip plane, which fall back: drawn the old way, cut in both pictures.
   ZGlClipPlane *clip = rm_lens<ZGlClipPlane>("Clip");
   clip->SetX(0.4);
   clip->SetRnrSelf(false);
@@ -857,7 +871,7 @@ void rnr_smorph(const char* keep_dir = 0, const char* only = 0, const char* pov_
   };
 
   rm_both("lakes", [=]() { reset(); rm_show(lakes); rm_look(0, -14, 9, 90, -35); }, 4, 1);
-  // Each link's own ops let go, so each draw is a row of its own.
+  // Each link's own ops flush, so each draw is an instanced draw of its own.
   rm_both("linked", [=]() { reset(); rm_show(links); rm_look(100, -9, 4, 90, -20); }, 3, 3);
   rm_both("shells", [=]() { reset(); rm_show(shells); rm_look(200, -8, 5, 90, -32); }, 2, 1);
   rm_both("deform", [=]() { reset(); rm_show(deformed); rm_look(300, -8, 6, 90, -30); }, 8, 8);
@@ -898,14 +912,14 @@ void rnr_smorph(const char* keep_dir = 0, const char* only = 0, const char* pov_
       c->SetColor(0.9, 0.2, 0.2);
     }
   }, 6, 3);
-  // The image's ops are safe: one row of the three untextured morphs, one of the textured.
+  // The image's ops are safe: one instanced draw of the three untextured morphs, one of the textured.
   rm_both("textured", [=]() { reset(); rm_show(texts); rm_look(800, -11, 4, 90, -18); }, 4, 2, 0, 4);
-  rm_both("halos", [=]() { reset(); rm_show(sun_group); rm_look(900, -26, 0, 90, 0); }, 4, 1, RM_NoRows);
-  rm_both("kinds", [=]() { reset(); rm_show(kinds); rm_look(1000, -2, 0, 90, 88); }, n_puffs, 3, RM_NoRows);
-  rm_both("sorted", [=]() { reset(); rm_show(sorted_group); rm_look(1100, -16, 1, 90, -2); }, 12, 4, RM_NoRows);
-  rm_both("inplace", [=]() { reset(); rm_show(inplace_group); rm_look(1200, -9, 3, 90, -15); }, 5, 2, RM_NoRows);
+  rm_both("halos", [=]() { reset(); rm_show(sun_group); rm_look(900, -26, 0, 90, 0); }, 4, 1, RM_NoInstancing);
+  rm_both("kinds", [=]() { reset(); rm_show(kinds); rm_look(1000, -2, 0, 90, 88); }, n_puffs, 3, RM_NoInstancing);
+  rm_both("sorted", [=]() { reset(); rm_show(sorted_group); rm_look(1100, -16, 1, 90, -2); }, 12, 4, RM_NoInstancing);
+  rm_both("inplace", [=]() { reset(); rm_show(inplace_group); rm_look(1200, -9, 3, 90, -15); }, 5, 2, RM_NoInstancing);
   rm_both("clipped", [=]() { reset(); rm_show(clipped_group); rm_look(1400, -9, 3, 90, -15); }, 0, 0);
-  // Each textured morph in a hold of its own; the sky's in the blended pass is a draw, not a row.
+  // Each textured morph in a batch of its own; the sky's in the transparent pass is a draw, not an instanced draw.
   rm_both("texmorphs", [=]() { reset(); rm_show(texmorphs); rm_look(1500, -12, 4, 90, -15); }, 6, 5);
   // The last scene goes to POV-Ray.
   rm_both("pov", [=]() { reset(); rm_show(pov); rm_look(1300, -13, 8, 90, -30); }, n_pov + 2, n_pov + 1);

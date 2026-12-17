@@ -16,8 +16,8 @@ using namespace gled;
 
 WSPoint_GL_Rnr::WSPoint_GL_Rnr(WSPoint* idol) : ZNode_GL_Rnr(idol), mWSPoint(idol)
 {
-  // ZNode_GL_Rnr's PreDraw and PostDraw draw nothing, but the node markup, which lets go first.
-  bRexSafe = true;
+  // ZNode_GL_Rnr's PreDraw and PostDraw draw nothing, but the node markup, which flushes first.
+  bBatchSafe = true;
 }
 
 bool WSPoint_GL_Rnr::Fabricate(RnrDriver* rd)

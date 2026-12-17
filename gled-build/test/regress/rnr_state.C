@@ -1,5 +1,5 @@
 // Spheres under the mods of backend.uses, scoped, nested and unscoped, for the
-// fold check of GLED_RNR_CHECK=1; runs until killed; see test/README.md.
+// state-stack check of GLED_RNR_VALIDATION=1; runs until killed; see test/README.md.
 #include <Gled/GledNS.h>
 #include <gl_defines.h>
 
@@ -10,7 +10,7 @@ using namespace gled;
 
 namespace
 {
-  Sphere* fold_sphere(ZList* l, const char* name, Float_t x, Float_t y, Float_t a = 1)
+  Sphere* state_sphere(ZList* l, const char* name, Float_t x, Float_t y, Float_t a = 1)
   {
     Sphere *s = new Sphere(name);
     s->SetRadius(0.8);
@@ -22,7 +22,7 @@ namespace
     return s;
   }
 
-  ZNode* fold_node(ZList* l, const char* name, ZGlass* mod, Bool_t self = true, Bool_t elements = true)
+  ZNode* state_node(ZList* l, const char* name, ZGlass* mod, Bool_t self = true, Bool_t elements = true)
   {
     ZNode *n = new ZNode(name);
     l->GetQueen()->CheckIn(n);
@@ -34,12 +34,12 @@ namespace
   }
 }
 
-void rnr_fold()
+void rnr_state()
 {
   ASSERT_MACRO(sun_demos);
   Gled::theOne->AssertLibSet("Geom1");
 
-  Scene *sc = new Scene("RnrFold");
+  Scene *sc = new Scene("RnrState");
   g_queen->CheckIn(sc);
   g_queen->Add(sc);
   g_scene = sc;
@@ -60,29 +60,29 @@ void rnr_fold()
   lm_outer->SetShadeModelOp(ZRnrModBase::O_On);
   lm_outer->SetShadeModel(GL_FLAT);
   lm_outer->SetBackMode(GL_LINE);
-  ZNode *light = fold_node(sc, "LightScope", lm_outer);
-  fold_sphere(light, "S1", -6, 4);
+  ZNode *light = state_node(sc, "LightScope", lm_outer);
+  state_sphere(light, "S1", -6, 4);
 
   ZGlMaterial *mat_unscoped = new ZGlMaterial("MatUnscoped");
   g_queen->CheckIn(mat_unscoped);
   mat_unscoped->SetEmission(0.3, 0, 0, 1);
   light->Add(mat_unscoped);
-  fold_sphere(light, "S2", -4, 4);
+  state_sphere(light, "S2", -4, 4);
 
   ZGlLightModel *lm_inner = new ZGlLightModel("LmInner");
   g_queen->CheckIn(lm_inner);
   lm_inner->SetShadeModelOp(ZRnrModBase::O_On);
   lm_inner->SetFaceCullOp(ZRnrModBase::O_On);
-  ZNode *inner = fold_node(light, "InnerLight", lm_inner);
-  fold_sphere(inner, "S3", -2, 4);
+  ZNode *inner = state_node(light, "InnerLight", lm_inner);
+  state_sphere(inner, "S3", -2, 4);
   // Unscoped into the inner scope of its own class: popped with it.
   ZGlLightModel *lm_unscoped = new ZGlLightModel("LmUnscoped");
   g_queen->CheckIn(lm_unscoped);
   lm_unscoped->SetFaceCullOp(ZRnrModBase::O_Off);
   inner->Add(lm_unscoped);
-  fold_sphere(inner, "S3b", -2, 6);
+  state_sphere(inner, "S3b", -2, 6);
 
-  fold_sphere(sc, "S4", 0, 4);
+  state_sphere(sc, "S4", 0, 4);
 
   // Materials: a front-only material with colour material off, then a nested mode-only one.
   ZGlMaterial *mat_front = new ZGlMaterial("MatFront");
@@ -92,16 +92,16 @@ void rnr_fold()
   mat_front->SetSpecular(0.5, 0.5, 0.5, 1);
   mat_front->SetShininess(20);
   mat_front->SetModeOp(ZRnrModBase::O_Off);
-  ZNode *mats = fold_node(sc, "MatScope", mat_front);
-  fold_sphere(mats, "S5", -6, 0);
+  ZNode *mats = state_node(sc, "MatScope", mat_front);
+  state_sphere(mats, "S5", -6, 0);
 
   ZGlMaterial *mat_mode = new ZGlMaterial("MatModeOnly");
   g_queen->CheckIn(mat_mode);
   mat_mode->SetMatOp(ZRnrModBase::O_Off);
   mat_mode->SetModeOp(ZRnrModBase::O_On);
   mat_mode->SetModeColor(GL_DIFFUSE);
-  ZNode *mats2 = fold_node(mats, "MatNested", mat_mode, false, true);
-  fold_sphere(mats2, "S6", -4, 0);
+  ZNode *mats2 = state_node(mats, "MatNested", mat_mode, false, true);
+  state_sphere(mats2, "S6", -4, 0);
 
   // Two-sided lighting over a front-only material and a nested front-and-back one; the
   // sphere after the inner pop has the back face of the bottom again.
@@ -109,20 +109,20 @@ void rnr_fold()
   g_queen->CheckIn(two_side);
   two_side->SetLightModelOp(ZRnrModBase::O_On);
   two_side->SetLiMoTwoSide(true);
-  ZNode *faces = fold_node(sc, "TwoSideScope", two_side);
+  ZNode *faces = state_node(sc, "TwoSideScope", two_side);
   ZGlMaterial *mat_outer = new ZGlMaterial("MatFrontOuter");
   g_queen->CheckIn(mat_outer);
   mat_outer->SetFace(GL_FRONT);
   mat_outer->SetSpecular(0.2, 0.9, 0.2, 1);
   mat_outer->SetEmission(0, 0.3, 0, 1);
-  ZNode *outer = fold_node(faces, "MatFrontOuterScope", mat_outer);
+  ZNode *outer = state_node(faces, "MatFrontOuterScope", mat_outer);
   ZGlMaterial *mat_both = new ZGlMaterial("MatBothInner");
   g_queen->CheckIn(mat_both);
   mat_both->SetSpecular(0.9, 0.2, 0.2, 1);
   mat_both->SetEmission(0.4, 0, 0, 1);
-  ZNode *both = fold_node(outer, "MatBothInnerScope", mat_both);
-  fold_sphere(both, "S12", -6, -4);
-  fold_sphere(outer, "S13", -4, -4);
+  ZNode *both = state_node(outer, "MatBothInnerScope", mat_both);
+  state_sphere(both, "S12", -6, -4);
+  state_sphere(outer, "S13", -4, -4);
 
   // Blendings, the inner one nested in the outer, as RnrMods.
   ZGlBlending *aa_scoped = new ZGlBlending("AAScoped");
@@ -130,14 +130,14 @@ void rnr_fold()
   aa_scoped->SetAntiAliasOp(ZRnrModBase::O_On);
   aa_scoped->SetLineWidth(2);
   aa_scoped->SetPointHint(GL_NICEST);
-  ZNode *aas = fold_node(sc, "BlendScope", aa_scoped);
-  fold_sphere(aas, "S10", 2, 6);
+  ZNode *aas = state_node(sc, "BlendScope", aa_scoped);
+  state_sphere(aas, "S10", 2, 6);
   ZGlBlending *depth_scoped = new ZGlBlending("DepthScoped");
   g_queen->CheckIn(depth_scoped);
   depth_scoped->SetDepthOp(ZRnrModBase::O_On);
   depth_scoped->SetDepthFunc(GL_LEQUAL);
-  ZNode *depths = fold_node(aas, "DepthScope", depth_scoped);
-  fold_sphere(depths, "S11", 4, 6);
+  ZNode *depths = state_node(aas, "DepthScope", depth_scoped);
+  state_sphere(depths, "S11", 4, 6);
 
   // A list of mods of all three classes as one node's RnrMod, around its elements only.
   ZRnrModList *list = new ZRnrModList("ModList");
@@ -157,8 +157,8 @@ void rnr_fold()
   g_queen->CheckIn(mat_list);
   mat_list->SetShininess(10);
   list->Add(mat_list);
-  ZNode *lists = fold_node(sc, "ListScope", list, false, true);
-  fold_sphere(lists, "S7", -2, 0);
+  ZNode *lists = state_node(sc, "ListScope", list, false, true);
+  state_sphere(lists, "S7", -2, 0);
 
   // A list of mods as an element: its own pre and post, its elements drawn between.
   ZRnrModList *fog_list = new ZRnrModList("FogList");
@@ -171,25 +171,25 @@ void rnr_fold()
   fog->SetFogEnd(60);
   fog_list->Add(fog);
   sc->Add(fog_list);
-  fold_sphere(sc, "S8", 0, 0);
+  state_sphere(sc, "S8", 0, 0);
 
-  // Two translucent spheres, sorted in the blended pass.
+  // Two translucent spheres, sorted in the transparent pass.
   ZGlBlending *translucent = new ZGlBlending("Translucent");
   g_queen->CheckIn(translucent);
   translucent->SetBlendOp(ZRnrModBase::O_On);
   translucent->SetRnrAlgo(ZGlBlending::RA_Sorted);
   translucent->SetDepthMaskOp(ZRnrModBase::O_Off);
-  ZNode *blended = fold_node(sc, "Blended", translucent);
-  fold_sphere(blended, "T1", 2, 2, 0.5);
-  fold_sphere(blended, "T2", 3, 2.5, 0.5);
+  ZNode *blended = state_node(sc, "Blended", translucent);
+  state_sphere(blended, "T1", 2, 2, 0.5);
+  state_sphere(blended, "T2", 3, 2.5, 0.5);
 
-  // Unscoped at the top: stays to the end of the render, in the resolved lens and in GL.
+  // Unscoped at the top: stays to the end of the render, in the stack's lens and in GL.
   ZGlBlending *aa = new ZGlBlending("AAUnscoped");
   g_queen->CheckIn(aa);
   aa->SetAntiAliasOp(ZRnrModBase::O_On);
   aa->SetLineWidth(3);
   sc->Add(aa);
-  fold_sphere(sc, "S9", 2, -2);
+  state_sphere(sc, "S9", 2, -2);
 
   // Turns the light scope, so that the scene renders continuously.
   Eventor *etor = new Eventor("Turner");

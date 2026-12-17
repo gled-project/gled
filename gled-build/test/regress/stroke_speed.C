@@ -1,4 +1,4 @@
-// Times n WSSeeds of m points each, drawn as the old tube and as strokes, ResExtensas of the GL driver. Not a
+// Times n WSSeeds of m points each, drawn as the old tube and as strokes, renderables of the GL driver. Not a
 // pass or fail test: it switches the way every secs seconds and the GL driver prints its mean render time.
 // See test/README.md.
 //   gled 'stroke_speed.C(100, 50)'                 nothing changes
@@ -16,14 +16,14 @@
 
 using namespace gled;
 
-// In GledCore's and Geom1's GL renderer libraries: the ResExtensa switch of every GL driver and how many they
+// In GledCore's and Geom1's GL renderer libraries: the renderables switch of every GL driver and how many they
 // drew; the old tubes the seeds' renderers built.
-namespace gled { ULong64_t SetRnrRex(Bool_t on); ULong64_t WSSeedTubesBuilt(); }
+namespace gled { void UseRenderables(Bool_t on); ULong64_t RenderablesDrawn(); ULong64_t WSSeedTubesBuilt(); }
 
 namespace
 {
   int       st_n = 0, st_m = 0, st_tl = 0, st_pl = 0, st_tick = 0;
-  bool      st_moving = false, st_rex = false;
+  bool      st_moving = false, st_renderables = false;
   ULong64_t st_drawn = 0, st_tubes = 0;
   TTimer   *st_mark_timer = 0;
   std::vector<std::vector<WSPoint*>> st_points;
@@ -50,7 +50,8 @@ void stroke_speed_move()
 // The counts at the start of a phase, taken once the render that was running at the switch has ended.
 void stroke_speed_mark()
 {
-  st_drawn = SetRnrRex(st_rex);
+  UseRenderables(st_renderables);
+  st_drawn = RenderablesDrawn();
   st_tubes = WSSeedTubesBuilt();
 }
 
@@ -63,10 +64,11 @@ void stroke_speed_tick()
     g_pupil->EmitCameraHomeRay();
     st_mark_timer = new TTimer("stroke_speed_mark()", 500, kTRUE);
   }
-  st_rex = k % 2 == 1;
-  const ULong64_t d = SetRnrRex(st_rex), t = WSSeedTubesBuilt();
+  st_renderables = k % 2 == 1;
+  UseRenderables(st_renderables);
+  const ULong64_t d = RenderablesDrawn(), t = WSSeedTubesBuilt();
   if (k > 0)
-    printf("stroke_speed: in the phase before, from 0.5 s after its start: ResExtensas drawn %llu, old tubes "
+    printf("stroke_speed: in the phase before, from 0.5 s after its start: renderables drawn %llu, old tubes "
            "built %llu\n", (unsigned long long) (d - st_drawn), (unsigned long long) (t - st_tubes));
   st_drawn = d;
   st_tubes = t;

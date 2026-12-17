@@ -1,4 +1,4 @@
-// GTSurfs drawn as ResExtensas of the GL driver (GLED_RNR_REX) and the old way, in still scenes; compares the
+// GTSurfs drawn as renderables of the GL driver (GLED_RNR_RENDERABLES) and the old way, in still scenes; compares the
 // pictures. See test/README.md.
 #include <Gled/GledNS.h>
 #include <gl_defines.h>
@@ -14,18 +14,18 @@
 
 using namespace gled;
 
-// In GledCore's GL renderer library: the ResExtensa switch of every GL driver and how many they drew; the
+// In GledCore's GL renderer library: the renderables switch of every GL driver and how many they drew; the
 // POV-Ray file the next render writes.
-namespace gled { ULong64_t SetRnrRex(Bool_t on); ULong64_t SetRnrPov(const char* file); }
+namespace gled { void UseRenderables(Bool_t on); ULong64_t RenderablesDrawn(); ULong64_t SetRnrPov(const char* file); }
 
 namespace
 {
   struct GtShot
   {
-    TString               fName;   // Of the picture: <scene>_<off|rex>.
-    bool                  bRex;
+    TString               fName;   // Of the picture: <scene>_<off|renderables>.
+    bool                  bRenderables;
     std::function<void()> fSetup;  // Run in the tick before the picture.
-    std::function<int()>  fCount;  // After the setup: the ResExtensas a render draws.
+    std::function<int()>  fCount;  // After the setup: the renderables a render draws.
     Int_t                 fExpect = 0;
     ULong64_t             fDrawn  = 0;
     bool                  bCoverage = false; // Only pixels covered in one picture count.
@@ -60,7 +60,7 @@ namespace
 
   std::vector<GTSurf*> gt_surfs() { return { gt_sphere, gt_xwing, gt_tie, gt_station }; }
 
-  // ResExtensas a render draws: a surface's faces, and its points when it draws them.
+  // Renderables a render draws: a surface's faces, and its points when it draws them.
   int gt_count()
   {
     int c = 0;
@@ -168,23 +168,23 @@ namespace
   // Shots
   //----------------------------------------------------------------------------
 
-  // A scene drawn the ResExtensa way first, then the old way; setup runs before the first. Taken only when
+  // A scene drawn the renderables way first, then the old way; setup runs before the first. Taken only when
   // gt_only is empty or names it among its words.
   void gt_both(const TString& name, std::function<void()> setup, std::function<int()> expect = gt_count,
                bool coverage = false, Int_t tol = gt_tol)
   {
     if ( ! gt_only.IsNull() && ! (" " + gt_only + " ").Contains(" " + name + " ")) return;
     GtShot s;
-    s.fName     = name + "_rex";
-    s.bRex      = true;
-    s.fSetup    = setup;
-    s.fCount    = expect;
-    s.bCoverage = coverage;
-    s.fTol      = tol;
+    s.fName        = name + "_renderables";
+    s.bRenderables = true;
+    s.fSetup       = setup;
+    s.fCount       = expect;
+    s.bCoverage    = coverage;
+    s.fTol         = tol;
     gt_shots.push_back(s);
-    s.fName  = name + "_off";
-    s.bRex   = false;
-    s.fSetup = {};
+    s.fName        = name + "_off";
+    s.bRenderables = false;
+    s.fSetup       = {};
     gt_shots.push_back(s);
   }
 
@@ -247,11 +247,11 @@ namespace
     int failed = 0;
     for (const GtShot &s : gt_shots)
     {
-      if ( ! s.bRex) continue;
-      const TString base   = s.fName(0, s.fName.Length() - 4);
+      if ( ! s.bRenderables) continue;
+      const TString base   = s.fName(0, s.fName.Length() - 12);
       const GtShot *off    = gt_find(base + "_off");
       const int     expect = s.fExpect;
-      // A render draws expect ResExtensas; the scene can take more than one render.
+      // A render draws expect renderables; the scene can take more than one render.
       bool   pass = expect == 0 ? s.fDrawn == 0 : s.fDrawn > 0 && s.fDrawn % expect == 0;
       size_t over = 0, cover = 0, npx = 1;
       int    dmax = 0;
@@ -259,22 +259,22 @@ namespace
       const double share = (double) (s.bCoverage ? cover : over) / npx;
       if (share > gt_max_share) pass = false;
       if ( ! pass) ++failed;
-      printf("rnr_gts: %-14s off - rex max %3d, over %d %5zu, covered in one %4zu of %zu (%s %.4f%%, max %.2f%%); "
-             "ResExtensa drawn %llu, %d a render  %s\n", base.Data(), dmax, s.fTol, over, cover, npx,
+      printf("rnr_gts: %-14s off - renderables max %3d, over %d %5zu, covered in one %4zu of %zu (%s %.4f%%, max "
+             "%.2f%%); renderables drawn %llu, %d a render  %s\n", base.Data(), dmax, s.fTol, over, cover, npx,
              s.bCoverage ? "covered" : "over", 100 * share, 100 * gt_max_share, (unsigned long long) s.fDrawn, expect,
              pass ? "ok" : "FAILED");
     }
 
-    // Pictures that must differ: what the scene changed reaches the ResExtensa way.
+    // Pictures that must differ: what the scene changed reaches the renderables way.
     struct Pair { const char *fA, *fB, *fWhy; };
     const Pair pairs[] = {
-      { "smooth_rex",   "nearlamp_rex", "a lamp close by" },
-      { "nearlamp_rex", "flatnear_rex", "flat shading under a lamp close by" },
-      { "smooth_rex", "fader_rex",    "a colour fader" },
-      { "smooth_rex", "holderfader_rex", "a colour fader on the holder" },
-      { "smooth_rex", "surfpts_rex",  "the points on the surfaces" },
-      { "smooth_rex", "regen_rex",    "surfaces made again and a colour changed" },
-      { "alone_rex",  "alonegen_rex", "the sphere alone made again" },
+      { "smooth_renderables",   "nearlamp_renderables", "a lamp close by" },
+      { "nearlamp_renderables", "flatnear_renderables", "flat shading under a lamp close by" },
+      { "smooth_renderables", "fader_renderables",    "a colour fader" },
+      { "smooth_renderables", "holderfader_renderables", "a colour fader on the holder" },
+      { "smooth_renderables", "surfpts_renderables",  "the points on the surfaces" },
+      { "smooth_renderables", "regen_renderables",    "surfaces made again and a colour changed" },
+      { "alone_renderables",  "alonegen_renderables", "the sphere alone made again" },
     };
     for (const Pair &p : pairs)
     {
@@ -378,7 +378,7 @@ void rnr_gts_tick()
   {
     g_pupil->SetCameraBase((ZNode*) g_scene->FindLensByPath("Cam"));
     g_pupil->EmitCameraHomeRay();
-    SetRnrRex(false);
+    UseRenderables(false);
     k = 1;
     return;
   }
@@ -407,7 +407,8 @@ void rnr_gts_tick()
     static int n_wait = 0;
     if (shot >= 0 && gSystem->AccessPathName(gt_file(gt_shots[shot].fName) + ".tga") && n_wait++ < 30) return;
     n_wait = 0;
-    const ULong64_t drawn = SetRnrRex(false);
+    UseRenderables(false);
+    const ULong64_t drawn = RenderablesDrawn();
     if (shot >= 0) gt_shots[shot].fDrawn = drawn - drawn_before;
     if (++shot >= (int) gt_shots.size())
     {
@@ -427,15 +428,17 @@ void rnr_gts_tick()
     }
     GtShot &s = gt_shots[shot];
     if (s.fSetup) s.fSetup();
-    if (s.bRex) s.fExpect = s.fCount();
-    drawn_before = SetRnrRex(s.bRex);
+    if (s.bRenderables) s.fExpect = s.fCount();
+    UseRenderables(s.bRenderables);
+    drawn_before = RenderablesDrawn();
     k = 3;
     return;
   }
   if (k == 3)
   {
     // The renders of the setup are over: count from here.
-    drawn_before = SetRnrRex(gt_shots[shot].bRex);
+    UseRenderables(gt_shots[shot].bRenderables);
+    drawn_before = RenderablesDrawn();
     g_pupil->EmitDumpImageRay(gt_file(gt_shots[shot].fName), 1, false, false);
     k = 2;
     return;
@@ -607,7 +610,7 @@ void rnr_gts(const char* keep_dir = 0, const char* only = 0, const char* pov_dir
     GLensWriteHolder wlck(gt_top);
     gt_top->SetUseScale(true);
   });
-  // The station at alpha 0.5 in the blended pass.
+  // The station at alpha 0.5 in the transparent pass.
   gt_both("blended", []()
   {
     gt_reset();

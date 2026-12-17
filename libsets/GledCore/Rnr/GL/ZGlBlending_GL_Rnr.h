@@ -13,7 +13,7 @@
 namespace gled {
 
 class GLRnrDriver;
-class GLFoldDiffs;
+class GLStateDiffs;
 
 class ZGlBlending_GL_Rnr : public ZRnrModBase_GL_Rnr {
 private:
@@ -37,15 +37,15 @@ public:
   // The groups a mod sets, by bit, as Groups gives them: the blend op with the algorithm, and the depth writes.
   enum Group_e { G_Blend = 1, G_DepthMask = 2 };
 
-  // The resolved lenses the GL driver keeps (docs/render-rules.md). ToGL also sets the values
-  // of an Off group: a resolved lens holds them as GL had them.
-  static void Fold(ZGlBlending& into, const ZGlBlending& mod);
+  // The state stacks' lenses the GL driver keeps (docs/render-rules.md). ToGL also sets the values
+  // of an Off group: a stack's lens holds them as GL had them.
+  static void Apply(ZGlBlending& into, const ZGlBlending& mod);
   static UInt_t Groups(const ZGlBlending& mod);
   static void Copy(ZGlBlending& into, const ZGlBlending& from);
   static void FromGL(ZGlBlending& x, GLRnrDriver* rd);
-  static void CompareGL(const ZGlBlending& x, GLRnrDriver* rd, GLFoldDiffs& c);
+  static void CompareGL(const ZGlBlending& x, GLRnrDriver* rd, GLStateDiffs& c);
   static void ToGL(const ZGlBlending& x, GLRnrDriver* rd);
-  // The bytes of what Copy copies, for the driver's state label.
+  // The bytes of what Copy copies, for the driver's render state.
   static void Content(const ZGlBlending& x, std::string& bytes);
 
 }; // endclass ZGlBlending_GL_Rnr

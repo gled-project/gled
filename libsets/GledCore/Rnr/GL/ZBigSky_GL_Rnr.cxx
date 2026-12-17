@@ -99,9 +99,9 @@ bool ZBigSkyTexture::WriteImage(const char* file, bool opaque) const
 
 void ZBigSky_GL_Rnr::_init()
 {
-  // Its PreDraw and PostDraw set GL 1's unit 0, which the ResExtensas do not read, and tell the driver.
-  bRexSafe  = true;
-  bGradient = false;
+  // Its PreDraw and PostDraw set GL 1's unit 0, which the renderables do not read, and tell the driver.
+  bBatchSafe = true;
+  bGradient  = false;
 }
 
 ZBigSky_GL_Rnr::~ZBigSky_GL_Rnr()
@@ -111,8 +111,8 @@ ZBigSky_GL_Rnr::~ZBigSky_GL_Rnr()
 
 void ZBigSky_GL_Rnr::Triangulate(RnrDriver* rd)
 {
-  // An open row may name the texture made again here.
-  rd->ReleaseRex();
+  // An open instanced draw may name the texture made again here.
+  rd->FlushBatch();
   const Int_t n = s_gradient_rows;
   mTex.fRGB.resize(3 * n);
   for (Int_t r = 0; r < n; ++r)
@@ -223,13 +223,13 @@ void ZBigSky_GL_Rnr::Draw(RnrDriver* rd)
 bool ZBigSky_GL_Rnr::Fabricate(RnrDriver* rd)
 {
   if ( ! rd->GL()->GetSkyPass()) return false;
-  ResExtensa rex(SkyMesh(), ResExtensa::K_LitTriangles, this);
-  rex.bUnlit = true;
-  rex.fShade = ResExtensa::S_Smooth;
-  rex.fPlace = ResExtensa::P_Sky;
-  rex.fLocal = mBigSky->RefRot();
-  rex.fColor = mBigSky->mColor;
+  Renderable rable(SkyMesh(), Renderable::K_LitTriangles, this);
+  rable.bUnlit = true;
+  rable.fShade = Renderable::S_Smooth;
+  rable.fPlace = Renderable::P_Sky;
+  rable.fLocal = mBigSky->RefRot();
+  rable.fColor = mBigSky->mColor;
   // The gradient's, or the linked image's, which its PreDraw told the driver.
-  rex.fTex[ResExtensa::TR_Color] = rd->GL()->Unit0Texture();
-  return rd->DrawResExtensa(rex);
+  rable.fTex[Renderable::TR_Color] = rd->GL()->Unit0Texture();
+  return rd->SubmitRenderable(rable);
 }

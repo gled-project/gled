@@ -273,7 +273,7 @@ bool TringTvor_GL_Rnr::MakeArrays(Arrays& a, bool last_corner) const
     if (mCArr) for (Int_t i = 0; i < 4; ++i) col[4*v + i] = mCArr[4*o + i];
   }
 
-  if (RnrEnvFlag("GLED_RNR_CHECK", false) && ! owner.empty())
+  if (RnrEnvFlag("GLED_RNR_VALIDATION", false) && ! owner.empty())
   {
     // Same corners in the same cyclic order; the last carries the triangle's attributes.
     for (Int_t t = 0; t < NT; ++t)
@@ -586,12 +586,12 @@ Int_t TringTvor_GL_Rnr::SelectPatches(RnrDriver* rd, std::vector<Int_t>& vis, co
     const TringTvor::Patch &p = mTT.mPatches[i];
     if ( ! rd->IsVisible(p.fCtrExt))
     {
-      if (rd->CheckMode()) rd->CheckCulled(GForm("%s patch %d", what.Data(), i), p.fCtrExt);
+      if (rd->ValidationOn()) rd->CheckCulled(GForm("%s patch %d", what.Data(), i), p.fCtrExt);
       ++n_culled;
     }
     else if (cone && p.fConeSin < 1 && faces_away(p, eye))
     {
-      if (rd->CheckMode()) check_away(p, eye, GForm("%s patch %d", what.Data(), i));
+      if (rd->ValidationOn()) check_away(p, eye, GForm("%s patch %d", what.Data(), i));
       ++n_culled;
     }
     else
@@ -724,7 +724,7 @@ bool TringTvor_GL_Rnr::MakeRenderArrays(TringTvor& ttvor, Bool_t smoothp, Arrays
   return rnr.MakeArrays(a, true);
 }
 
-void TringTvor_GL_Rnr::FillRexMesh(REveRenderData& rd, const Arrays& a, bool uv)
+void TringTvor_GL_Rnr::FillMesh(REveRenderData& rd, const Arrays& a, bool uv)
 {
   typedef REveRenderData RD;
   auto entry = [&](const char* tag, RD::EType type, int item) -> RD::Entry&

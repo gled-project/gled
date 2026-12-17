@@ -2,7 +2,7 @@
 // This file is part of Gled.
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
-#include "ResExtensa.h"
+#include "Renderable.h"
 #include <Glasses/ZGlass.h>
 
 #include <TMath.h>
@@ -22,19 +22,19 @@ TimeStamp_t gled::NewMeshStamp()
 }
 
 //==============================================================================
-// RnrLabelState
+// RnrRenderState
 //==============================================================================
 
-RnrLabelState::~RnrLabelState()
+RnrRenderState::~RnrRenderState()
 {
-  for (Fold &f : fFolds)
+  for (StackTop &f : fStackTops)
     for (ZGlass *g : f.fLenses) delete g;
 }
 
-ZGlass* const* RnrLabelState::Lenses(GledNS::ClassInfo* ci) const
+ZGlass* const* RnrRenderState::Lenses(GledNS::ClassInfo* ci) const
 {
   for ( ; ci != 0; ci = ci->GetParentCI())
-    for (const Fold &f : fFolds)
+    for (const StackTop &f : fStackTops)
       if (f.fClass == ci) return f.fLenses.data();
   return 0;
 }

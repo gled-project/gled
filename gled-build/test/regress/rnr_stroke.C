@@ -1,4 +1,4 @@
-// WSSeeds drawn as strokes, ResExtensas of the GL driver (GLED_RNR_REX), and as the old tube, in static scenes;
+// WSSeeds drawn as strokes, renderables of the GL driver (GLED_RNR_RENDERABLES), and as the old tube, in static scenes;
 // compares the pictures. See test/README.md.
 #include <Gled/GledNS.h>
 #include <gl_defines.h>
@@ -14,17 +14,17 @@
 
 using namespace gled;
 
-// In GledCore's and Geom1's GL renderer libraries: the ResExtensa switch of every GL driver and how many they
+// In GledCore's and Geom1's GL renderer libraries: the renderables switch of every GL driver and how many they
 // drew; the old tubes the seeds' renderers built.
-namespace gled { ULong64_t SetRnrRex(Bool_t on); ULong64_t WSSeedTubesBuilt(); }
+namespace gled { void UseRenderables(Bool_t on); ULong64_t RenderablesDrawn(); ULong64_t WSSeedTubesBuilt(); }
 
 namespace
 {
   struct RsShot
   {
-    TString               fName;   // Of the picture: <scene>_<what>_<off|rex>.
+    TString               fName;   // Of the picture: <scene>_<what>_<off|renderables>.
     Int_t                 fScene;
-    bool                  bRex;
+    bool                  bRenderables;
     std::function<void()> fSetup;  // Run in the tick before the picture, under the locks it takes.
     double                fMaxShare = 0;
     ULong64_t             fDrawn = 0, fTubes = 0;
@@ -121,15 +121,15 @@ namespace
     return ps;
   }
 
-  void rs_shot(const TString& scene_what, Int_t scene, bool rex, std::function<void()> setup = {},
+  void rs_shot(const TString& scene_what, Int_t scene, bool renderables, std::function<void()> setup = {},
                double max_share = rs_max_share)
   {
     RsShot s;
-    s.fName     = scene_what + (rex ? "_rex" : "_off");
-    s.fScene    = scene;
-    s.bRex      = rex;
-    s.fSetup    = setup;
-    s.fMaxShare = max_share;
+    s.fName        = scene_what + (renderables ? "_renderables" : "_off");
+    s.fScene       = scene;
+    s.bRenderables = renderables;
+    s.fSetup       = setup;
+    s.fMaxShare    = max_share;
     rs_shots.push_back(s);
   }
 
@@ -435,8 +435,8 @@ namespace
     // The old tube against the stroke, and that a stroke drew and built no tube.
     for (const RsShot &s : rs_shots)
     {
-      if ( ! s.bRex) continue;
-      const TString base = s.fName(0, s.fName.Length() - 4);
+      if ( ! s.bRenderables) continue;
+      const TString base = s.fName(0, s.fName.Length() - 12);
       const RsShot *off  = rs_find(base + "_off");
       bool   pass = s.fDrawn > 0 && s.fTubes == 0;
       size_t over = 0, npx = 1;
@@ -446,22 +446,24 @@ namespace
       if (off && share > s.fMaxShare) pass = false;
       if ( ! pass) ++failed;
       if (off)
-        printf("rnr_stroke: %-12s off - rex max %3d, over %d %5zu of %zu (%.4f%%, max %.2f%%); ResExtensa drawn %llu, "
-               "tubes built %llu, then %llu by the old way  %s\n", base.Data(), dmax, tol, over, npx, 100 * share,
+        printf("rnr_stroke: %-12s off - renderables max %3d, over %d %5zu of %zu (%.4f%%, max %.2f%%); renderables "
+               "drawn %llu, tubes built %llu, then %llu by the old way  %s\n",
+               base.Data(), dmax, tol, over, npx, 100 * share,
                100 * s.fMaxShare, (unsigned long long) s.fDrawn, (unsigned long long) s.fTubes,
                (unsigned long long) off->fTubes, pass ? "ok" : "FAILED");
       else
-        printf("rnr_stroke: %-12s rex only; ResExtensa drawn %llu, tubes built %llu  %s\n", base.Data(),
+        printf("rnr_stroke: %-12s renderables only; renderables drawn %llu, tubes built %llu  %s\n", base.Data(),
                (unsigned long long) s.fDrawn, (unsigned long long) s.fTubes, pass ? "ok" : "FAILED");
     }
 
     // Pictures that must be equal, or must differ.
     struct Pair { const char *fA, *fB; bool bEqual; const char *fWhy; };
     const Pair pairs[] = {
-      { "edit_rex",          "edit_moved_rex",       false, "the edit reaches the stroke" },
-      { "zero_rex",          "zero_double_rex",      true,  "a segment of length zero draws nothing" },
-      { "hairpin_slid_rex",  "hairpin_points_rex",   true,  "the slide passes the hairpin" },
-      { "texture_rex",       "texture_moved_rex",    false, "the offset and scale of U and V reach the stroke" },
+      { "edit_renderables",          "edit_moved_renderables",       false, "the edit reaches the stroke" },
+      { "zero_renderables",          "zero_double_renderables",      true,  "a segment of length zero draws nothing" },
+      { "hairpin_slid_renderables",  "hairpin_points_renderables",   true,  "the slide passes the hairpin" },
+      { "texture_renderables",       "texture_moved_renderables",    false, "the offset and scale of U and V reach the "
+                                                                            "stroke" },
     };
     for (const Pair &p : pairs)
     {
@@ -496,7 +498,7 @@ void rnr_stroke_tick()
   {
     g_pupil->SetCameraBase((ZNode*) g_scene->FindLensByPath("Cam"));
     g_pupil->EmitCameraHomeRay();
-    SetRnrRex(false);
+    UseRenderables(false);
     k = 1;
     return;
   }
@@ -523,7 +525,8 @@ void rnr_stroke_tick()
   if (k == 2)
   {
     // The counts of the shot before, then the next shot set up.
-    const ULong64_t drawn = SetRnrRex(false), tubes = WSSeedTubesBuilt();
+    UseRenderables(false);
+    const ULong64_t drawn = RenderablesDrawn(), tubes = WSSeedTubesBuilt();
     if (shot >= 0)
     {
       rs_shots[shot].fDrawn = drawn - drawn_before;
@@ -541,7 +544,8 @@ void rnr_stroke_tick()
     RsShot &s = rs_shots[shot];
     for (size_t j = 0; j < rs_scenes.size(); ++j) rs_scenes[j]->SetRnrElements((int) j == s.fScene);
     if (s.fSetup) s.fSetup();
-    drawn_before = SetRnrRex(s.bRex);
+    UseRenderables(s.bRenderables);
+    drawn_before = RenderablesDrawn();
     tubes_before = tubes;
     k = 3;
     return;

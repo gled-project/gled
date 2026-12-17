@@ -23,8 +23,8 @@ void ZImage_GL_Rnr::_init()
 {
   mStampTexture = 0;
   mTexture = 0;
-  // Its PreDraw and PostDraw set GL 1's unit 0, which the ResExtensas do not read, and tell the driver.
-  bRexSafe = true;
+  // Its PreDraw and PostDraw set GL 1's unit 0, which the renderables do not read, and tell the driver.
+  bBatchSafe = true;
 }
 
 ZImage_GL_Rnr::~ZImage_GL_Rnr()
@@ -88,8 +88,8 @@ Int_t ZImage_GL_Rnr::nearest_pow2(Int_t d)
 
 void ZImage_GL_Rnr::Triangulate(RnrDriver* rd)
 {
-  // An open row may name the texture made again or deleted here.
-  rd->ReleaseRex();
+  // An open instanced draw may name the texture made again or deleted here.
+  rd->FlushBatch();
   if (mImage->IsBindable())
   {
     if (mTexture == 0)
@@ -134,7 +134,7 @@ void ZImage_GL_Rnr::Triangulate(RnrDriver* rd)
 bool ZImageTexture::WriteImage(const char* file, bool opaque) const
 {
   if (fName == 0 || fWidth <= 0 || fHeight <= 0) return false;
-  // A receiver can be fed with the ResExtensa draws off, so without GL 4.5 checked.
+  // A receiver can be fed with the renderable draws off, so without GL 4.5 checked.
   if ( ! GLEW_VERSION_4_5 && ! GLEW_ARB_direct_state_access) return false;
   std::vector<UChar_t> px(4 * (size_t) fWidth * fHeight);
   glPixelStorei(GL_PACK_ALIGNMENT, 4);
@@ -202,7 +202,7 @@ void ZImage_GL_Rnr::PreDraw(RnrDriver* rd)
   } else {
     glDisable(GL_TEXTURE_2D);
   }
-  // The same as a value, for the ResExtensas that name this texture, and for the driver, which compares them.
+  // The same as a value, for the renderables that name this texture, and for the driver, which compares them.
   const Int_t e = mImage->mEnvMode;
   mTex.fEnv = e == GL_DECAL ? RnrTexture::E_Decal : e == GL_BLEND ? RnrTexture::E_Blend :
               e == GL_REPLACE ? RnrTexture::E_Replace : RnrTexture::E_Modulate;

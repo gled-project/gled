@@ -5,7 +5,7 @@
 #include "ZGeoNode_GL_Rnr.h"
 #include <Rnr/GL/GLRnrDriver.h>
 #include <Glasses/ZGlColorFader.h>
-#include <RnrBase/ResExtensa.h>
+#include <RnrBase/Renderable.h>
 
 using namespace gled;
 
@@ -19,7 +19,7 @@ using namespace gled;
 namespace gled
 {
   // The arrays of one GeoMesh, each made at its first use: the faces, and the edges of its polygons as lines.
-  struct GeoRexMeshes
+  struct GeoMeshes
   {
     ULong64_t      fSerial;
     REveRenderData fFaces { "ZGeoNode faces" }, fEdges { "ZGeoNode edges" };
@@ -46,17 +46,17 @@ namespace
 {
   // By the serial of the GeoMesh, for all Eyes. The arrays go with the last renderer that holds them; their key
   // stays, and is not asked for again.
-  std::mutex                                       s_rex_meshes_mutex;
-  std::map<ULong64_t, std::weak_ptr<GeoRexMeshes>> s_rex_meshes;
+  std::mutex                                       s_shared_meshes_mutex;
+  std::map<ULong64_t, std::weak_ptr<GeoMeshes>> s_shared_meshes;
 
-  std::shared_ptr<GeoRexMeshes> rex_meshes(ULong64_t serial)
+  std::shared_ptr<GeoMeshes> shared_meshes(ULong64_t serial)
   {
-    std::lock_guard<std::mutex>   lock(s_rex_meshes_mutex);
-    std::weak_ptr<GeoRexMeshes>  &w = s_rex_meshes[serial];
-    std::shared_ptr<GeoRexMeshes> m = w.lock();
+    std::lock_guard<std::mutex>   lock(s_shared_meshes_mutex);
+    std::weak_ptr<GeoMeshes>     &w = s_shared_meshes[serial];
+    std::shared_ptr<GeoMeshes> m = w.lock();
     if ( ! m)
     {
-      m = std::make_shared<GeoRexMeshes>();
+      m = std::make_shared<GeoMeshes>();
       m->fSerial = serial;
       w = m;
     }
@@ -68,8 +68,8 @@ namespace
 
 void ZGeoNode_GL_Rnr::_init()
 {
-  // ZNode_GL_Rnr's PreDraw and PostDraw draw nothing, but the node markup, which lets go first.
-  bRexSafe = true;
+  // ZNode_GL_Rnr's PreDraw and PostDraw draw nothing, but the node markup, which flushes first.
+  bBatchSafe = true;
 }
 
 /**************************************************************************/
@@ -83,7 +83,7 @@ void ZGeoNode_GL_Rnr::Draw(RnrDriver* rd)
   const GeoMesh* mesh = ud->fMesh;
   if (mesh == 0 || mesh->fNPolys == 0) return;
 
-  // Alpha below 1 blends as the label says, as for every glass. The colour stays current after the node.
+  // Alpha below 1 blends as the render state says, as for every glass. The colour stays current after the node.
   rd->GL()->Color(N.mColor);
   glPushAttrib(GL_CURRENT_BIT);
 
@@ -115,15 +115,15 @@ bool ZGeoNode_GL_Rnr::Fabricate(RnrDriver* rd)
   const GeoMesh *mesh = ud ? ud->fMesh : 0;
   if (mesh == 0 || mesh->fNPolys == 0) return false;
 
-  if ( ! mRexMeshes || mRexMeshes->fSerial != mesh->fSerial)
+  if ( ! mMeshes || mMeshes->fSerial != mesh->fSerial)
   {
-    // The arrays go with the last node that holds them, while an open row may name them.
-    if (mRexMeshes) rd->ReleaseRex();
-    mRexMeshes = rex_meshes(mesh->fSerial);
+    // The arrays go with the last node that holds them, while an open instanced draw may name them.
+    if (mMeshes) rd->FlushBatch();
+    mMeshes = shared_meshes(mesh->fSerial);
   }
   TimeStamp_t stamp = 0;
-  ResExtensa  rex(mRexMeshes->Arrays(*mesh, rd->FacesAsLines(), stamp), ResExtensa::K_LitTriangles, this);
-  rex.fMeshStamp = stamp;
-  rex.fColor     = N.mColor;
-  return rd->DrawResExtensa(rex);
+  Renderable  rable(mMeshes->Arrays(*mesh, rd->FacesAsLines(), stamp), Renderable::K_LitTriangles, this);
+  rable.fMeshStamp = stamp;
+  rable.fColor   = N.mColor;
+  return rd->SubmitRenderable(rable);
 }

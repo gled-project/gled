@@ -124,7 +124,7 @@ void PovWriter::BeginRender(const RnrView& view)
   mDir = fs::path(mFile.Data()).parent_path().string();
   if (mDir.IsNull()) mDir = ".";
   mView = view;
-  mLabels.clear();
+  mRenderStates.clear();
   mObjects.clear();
   mSky = Sky();
   mIncludes.clear();
@@ -134,13 +134,13 @@ void PovWriter::BeginRender(const RnrView& view)
   bInRender    = ! mFile.IsNull();
 }
 
-void PovWriter::ReceiveRex(const ResExtensa& rex, const RnrLabelState& st)
+void PovWriter::ReceiveRenderable(const Renderable& rable, const RnrRenderState& st)
 {
   if ( ! bInRender) return;
-  ZGlass *lens = rex.fRnr ? rex.fRnr->fImg->fLens : 0;
+  ZGlass *lens = rable.fRnr ? rable.fRnr->fImg->fLens : 0;
   TString who  = lens ? one_line(TString::Format("%s %s", lens->VGlassInfo()->fName.Data(), lens->Identify().Data()))
                       : TString("an unknown lens");
-  if (rex.fPlace == ResExtensa::P_Sky)
+  if (rable.fPlace == Renderable::P_Sky)
   {
     if (mSky.bOn)
     {
@@ -148,10 +148,10 @@ void PovWriter::ReceiveRex(const ResExtensa& rex, const RnrLabelState& st)
       return;
     }
     mSky.bOn    = true;
-    mSky.fRot   = rex.fGlobal;
-    mSky.fColor = rex.fColor;
+    mSky.fRot   = rable.fGlobal;
+    mSky.fColor = rable.fColor;
     mSky.fWho   = who;
-    const RnrTexture *tex = rex.fTex[ResExtensa::TR_Color];
+    const RnrTexture *tex = rable.fTex[Renderable::TR_Color];
     if (tex && tex->fName)
     {
       mSky.fImage = image_file(*tex, true);
@@ -159,26 +159,26 @@ void PovWriter::ReceiveRex(const ResExtensa& rex, const RnrLabelState& st)
     }
     return;
   }
-  if (rex.fKind == ResExtensa::K_LitTriangles && rex.fMesh && ! rex.fMesh->Find("idx"))
+  if (rable.fKind == Renderable::K_LitTriangles && rable.fMesh && ! rable.fMesh->Find("idx"))
   {
-    const RD::Entry *pos = rex.fMesh->Find("pos");
+    const RD::Entry *pos = rable.fMesh->Find("pos");
     if (pos && pos->GetPrim() == RD::EPrim::kPoints)
     {
-      if (pos->GetType() != RD::EType::kF32 || pos->GetItemSize() != 3 || rex.fPointSize <= 0)
+      if (pos->GetType() != RD::EType::kF32 || pos->GetItemSize() != 3 || rable.fPointSize <= 0)
       {
         mSkipped.push_back(who + ": points without pos as 3 floats, or of no size");
         return;
       }
-      Label &L = label(rex, st);
+      RenderState &L = rs(rable, st);
       Object o;
-      o.fGlobal    = rex.fGlobal;
-      o.fColor     = rex.fColor;
+      o.fGlobal    = rable.fGlobal;
+      o.fColor     = rable.fColor;
       o.fWho       = who;
       o.bUnlit     = true;
       o.bColours   = false;
-      o.fPointSize = rex.fPointSize;
+      o.fPointSize = rable.fPointSize;
       const Float_t *x = reinterpret_cast<const Float_t*>(pos->RawData());
-      const ZTrans  &t = rex.fGlobal;
+      const ZTrans  &t = rable.fGlobal;
       o.fPoints.resize(3 * pos->Count());
       for (size_t i = 0; i < pos->Count(); ++i)
         for (int j = 0; j < 3; ++j)
@@ -189,29 +189,29 @@ void PovWriter::ReceiveRex(const ResExtensa& rex, const RnrLabelState& st)
       return;
     }
   }
-  if (rex.fKind == ResExtensa::K_LitTriangles && rex.fMesh && receive_lines(rex, st, who)) return;
-  const bool      known = rex.fKind == ResExtensa::K_LitTriangles || rex.fKind == ResExtensa::K_Stroke;
-  const MeshFile *m     = known && rex.fMesh ? &mesh_file(rex) : 0;
+  if (rable.fKind == Renderable::K_LitTriangles && rable.fMesh && receive_lines(rable, st, who)) return;
+  const bool      known = rable.fKind == Renderable::K_LitTriangles || rable.fKind == Renderable::K_Stroke;
+  const MeshFile *m     = known && rable.fMesh ? &mesh_file(rable) : 0;
   if ( ! m || m->fHash.IsNull())
   {
     mSkipped.push_back(who + (m ? ": " + m->fComment : TString(": neither lit triangles nor a stroke")));
     return;
   }
-  Label &L = label(rex, st);
-  const bool flat = rex.fShade == ResExtensa::S_Label ? L.bFlat : rex.fShade == ResExtensa::S_Flat;
+  RenderState &L = rs(rable, st);
+  const bool flat = rable.fShade == Renderable::S_RenderState ? L.bFlat : rable.fShade == Renderable::S_Flat;
   Object o;
-  o.fMesh    = include_mesh(*m, m->fStroke ? *m->fStroke : *rex.fMesh, flat);
+  o.fMesh    = include_mesh(*m, m->fStroke ? *m->fStroke : *rable.fMesh, flat);
   if (o.fMesh.IsNull())
   {
     mSkipped.push_back(who + ": its mesh file could not be written");
     return;
   }
-  o.fGlobal  = rex.fGlobal;
-  o.fColor   = rex.fColor;
+  o.fGlobal  = rable.fGlobal;
+  o.fColor   = rable.fColor;
   o.fWho     = who;
-  o.bUnlit   = rex.bUnlit;
+  o.bUnlit   = rable.bUnlit;
   o.bColours = m->bColours;
-  const RnrTexture *tex = rex.fTex[ResExtensa::TR_Color];
+  const RnrTexture *tex = rable.fTex[Renderable::TR_Color];
   if (tex && tex->fName)
   {
     if (m->bUV)
@@ -220,10 +220,10 @@ void PovWriter::ReceiveRex(const ResExtensa& rex, const RnrLabelState& st)
       o.fImage  = image_file(*tex, ! L.bBlend && tex->fEnv != RnrTexture::E_Decal);
       o.fEnv    = tex->fEnv;
       o.fTexels = tex->fTexels;
-      o.fUV[0]  = rex.fUVScale[0];
-      o.fUV[1]  = rex.fUVScale[1];
-      o.fUV[2]  = rex.fUVOffset[0];
-      o.fUV[3]  = rex.fUVOffset[1];
+      o.fUV[0]  = rable.fUVScale[0];
+      o.fUV[1]  = rable.fUVScale[1];
+      o.fUV[2]  = rable.fUVOffset[0];
+      o.fUV[3]  = rable.fUVOffset[1];
       if (o.fImage.IsNull()) L.fNotes.insert("a texture whose image could not be written, left out");
     }
     else
@@ -280,31 +280,31 @@ void PovWriter::EndRender()
   if (ok && ! bWriteFailed) ++mFramesWritten;
   else if (ok) printf("PovWriter wrote '%s' without a mesh or image it could not write; the frame is not counted.\n",
                       mFile.Data());
-  mLabels.clear();
+  mRenderStates.clear();
   mObjects.clear();
 }
 
 //==============================================================================
-// The state of a label, in POV-Ray's terms
+// The values of a render state, in POV-Ray's terms
 //==============================================================================
 
-PovWriter::Label& PovWriter::label(const ResExtensa& rex, const RnrLabelState& st)
+PovWriter::RenderState& PovWriter::rs(const Renderable& rable, const RnrRenderState& st)
 {
-  // A draw with its own state gets a label of its own: its base label with that state applied.
-  const Int_t own = rex.fCull | rex.fBlend << 2 | rex.fDepthWrite << 4 | (rex.bFilled ? 1 : 0) << 6;
-  if (own == 0) return base_label(rex.fLabel, st);
-  auto li = mLabels.find({ rex.fLabel, own });
-  if (li != mLabels.end()) return li->second;
-  Label &L = mLabels[{ rex.fLabel, own }];
-  L = base_label(rex.fLabel, st);
+  // A draw with its own state gets a render state of its own: its base render state with that state applied.
+  const Int_t own = rable.fCull | rable.fBlend << 2 | rable.fDepthWrite << 4 | (rable.bFilled ? 1 : 0) << 6;
+  if (own == 0) return base_render_state(rable.fRenderState, st);
+  auto li = mRenderStates.find({ rable.fRenderState, own });
+  if (li != mRenderStates.end()) return li->second;
+  RenderState &L = mRenderStates[{ rable.fRenderState, own }];
+  L = base_render_state(rable.fRenderState, st);
   L.fObjects.clear();
-  if (rex.fCull != ResExtensa::C_Label)
+  if (rable.fCull != Renderable::C_RenderState)
   {
-    L.bShow[0] = rex.fCull != ResExtensa::C_Front;
-    L.bShow[1] = rex.fCull != ResExtensa::C_Back;
+    L.bShow[0] = rable.fCull != Renderable::C_Front;
+    L.bShow[1] = rable.fCull != Renderable::C_Back;
   }
-  if (rex.fBlend != ResExtensa::B_Label) L.bBlend = rex.fBlend == ResExtensa::B_Alpha;
-  if (rex.bFilled)
+  if (rable.fBlend != Renderable::B_RenderState) L.bBlend = rable.fBlend == Renderable::B_Alpha;
+  if (rable.bFilled)
   {
     L.fNotes.erase("front faces drawn filled, GL draws them as lines or points");
     L.fNotes.erase("back faces drawn filled, GL draws them as lines or points");
@@ -312,11 +312,11 @@ PovWriter::Label& PovWriter::label(const ResExtensa& rex, const RnrLabelState& s
   return L;
 }
 
-PovWriter::Label& PovWriter::base_label(Int_t id, const RnrLabelState& st)
+PovWriter::RenderState& PovWriter::base_render_state(Int_t id, const RnrRenderState& st)
 {
-  auto li = mLabels.find({ id, 0 });
-  if (li != mLabels.end()) return li->second;
-  Label &L = mLabels[{ id, 0 }];
+  auto li = mRenderStates.find({ id, 0 });
+  if (li != mRenderStates.end()) return li->second;
+  RenderState &L = mRenderStates[{ id, 0 }];
 
   ZGlass* const *lm  = st.Lenses(ZGlLightModel::GlassInfo());
   ZGlass* const *mat = st.Lenses(ZGlMaterial::GlassInfo());
@@ -346,7 +346,7 @@ PovWriter::Label& PovWriter::base_label(Int_t id, const RnrLabelState& st)
   }
   else
   {
-    L.fNotes.insert("no light model in the label: drawn unlit");
+    L.fNotes.insert("no light model in the render state: drawn unlit");
   }
 
   if (mat)
@@ -363,7 +363,7 @@ PovWriter::Label& PovWriter::base_label(Int_t id, const RnrLabelState& st)
   else
   {
     L.bLit = false;
-    L.fNotes.insert("no material in the label: drawn unlit");
+    L.fNotes.insert("no material in the render state: drawn unlit");
   }
 
   if (bl)
@@ -392,16 +392,16 @@ PovWriter::Label& PovWriter::base_label(Int_t id, const RnrLabelState& st)
 // Meshes
 //==============================================================================
 
-const PovWriter::MeshFile& PovWriter::mesh_file(const ResExtensa& rex)
+const PovWriter::MeshFile& PovWriter::mesh_file(const Renderable& rable)
 {
   // A stroke's triangles depend on its steps too.
-  const bool stroke = rex.fKind == ResExtensa::K_Stroke;
-  const auto key    = std::make_tuple(rex.fMesh, stroke ? rex.fAlong : 0, stroke ? rex.fAround : 0);
+  const bool stroke = rable.fKind == Renderable::K_Stroke;
+  const auto key    = std::make_tuple(rable.fMesh, stroke ? rable.fAlong : 0, stroke ? rable.fAround : 0);
   auto mi = mMeshes.find(key);
-  if (mi != mMeshes.end() && mi->second.fStamp == rex.fMeshStamp) return mi->second;
+  if (mi != mMeshes.end() && mi->second.fStamp == rable.fMeshStamp) return mi->second;
 
   MeshFile &m = mMeshes[key];
-  m.fStamp   = rex.fMeshStamp;
+  m.fStamp   = rable.fMeshStamp;
   m.fHash    = "";
   m.bNormals = m.bColours = m.bUV = false;
   m.fStroke.reset();
@@ -409,7 +409,7 @@ const PovWriter::MeshFile& PovWriter::mesh_file(const ResExtensa& rex)
   if (stroke)
   {
     const RD::Entry *pts = 0;
-    for (const RD::Entry &e : rex.fMesh->RefEntries())
+    for (const RD::Entry &e : rable.fMesh->RefEntries())
       if (e.GetRole() == RD::ERole::kInstance) { pts = &e; break; }
     if ( ! pts || pts->GetType() != RD::EType::kF32 || pts->GetItemSize() != 16)
     {
@@ -418,9 +418,9 @@ const PovWriter::MeshFile& PovWriter::mesh_file(const ResExtensa& rex)
     }
     m.fStroke = std::make_shared<RD>("stroke");
     MakeStrokeMesh(*m.fStroke, reinterpret_cast<const StrokePoint*>(pts->RawData()), pts->Count(),
-                   2 * rex.fAlong, 2 * rex.fAround);
+                   2 * rable.fAlong, 2 * rable.fAround);
   }
-  const RD &rd = m.fStroke ? *m.fStroke : *rex.fMesh;
+  const RD &rd = m.fStroke ? *m.fStroke : *rable.fMesh;
   const RD::Entry *pos = rd.Find("pos"), *nrm = rd.Find("nrm"), *idx = rd.Find("idx");
   if ( ! pos || pos->GetType() != RD::EType::kF32 || pos->GetItemSize() != 3 ||
        ! idx || idx->GetType() != RD::EType::kU32 || idx->GetItemSize() != 3 ||
@@ -580,7 +580,7 @@ bool PovWriter::write_mesh(const TString& path, const TString& id, const MeshFil
 // The scene
 //==============================================================================
 
-TString PovWriter::face_texture(const Label& L, Int_t face, const Object& o, TString& notes)
+TString PovWriter::face_texture(const RenderState& L, Int_t face, const Object& o, TString& notes)
 {
   if ( ! L.bShow[face]) return s_invisible;
   Double_t p[4];
@@ -590,7 +590,7 @@ TString PovWriter::face_texture(const Label& L, Int_t face, const Object& o, TSt
                          finish.Data());
 }
 
-TString PovWriter::image_texture(const Label& L, Int_t face, const Object& o, TString& notes)
+TString PovWriter::image_texture(const RenderState& L, Int_t face, const Object& o, TString& notes)
 {
   if ( ! L.bShow[face] || o.fImage.IsNull()) return "";
   if (o.bColours)
@@ -648,7 +648,7 @@ TString PovWriter::image_texture(const Label& L, Int_t face, const Object& o, TS
   }
 }
 
-void PovWriter::face_parts(const Label& L, Int_t face, const Object& o, TString& notes, Double_t* rgbt,
+void PovWriter::face_parts(const RenderState& L, Int_t face, const Object& o, TString& notes, Double_t* rgbt,
                            TString& finish)
 {
   const ZColor &c = o.fColor;
@@ -702,7 +702,7 @@ void PovWriter::face_parts(const Label& L, Int_t face, const Object& o, TString&
   finish  = TString::Format("ambient rgb %s emission rgb %s diffuse 1 %s", col(A).Data(), col(E).Data(), spec.Data());
 }
 
-TString PovWriter::colour_texture(const Label& L, Int_t face, const Object& o)
+TString PovWriter::colour_texture(const RenderState& L, Int_t face, const Object& o)
 {
   // As face_texture, with C in place of the colours colour material tracks and of the frozen ones.
   if ( ! L.bLit)
@@ -739,7 +739,7 @@ TString PovWriter::colour_texture(const Label& L, Int_t face, const Object& o)
                          E[0].Data(), E[1].Data(), E[2].Data(), S.Data(), F.fShin >= 1 ? 1 / F.fShin : 1.0);
 }
 
-void PovWriter::write_lamp(FILE* f, const RnrLamp& l, const Double_t* centre, Label& L)
+void PovWriter::write_lamp(FILE* f, const RnrLamp& l, const Double_t* centre, RenderState& L)
 {
   const Float_t *a = l.fAtten;
   if (l.fPos[3] == 0)
@@ -764,7 +764,7 @@ void PovWriter::write_lamp(FILE* f, const RnrLamp& l, const Double_t* centre, La
   fprintf(f, ".\n");
 
   // POV-Ray's fade is 2 / (1 + (d/D)^n); GL's attenuation 1 / (c + l d + q d^2). One of l and q matches
-  // exactly; both are fitted at d = 0 and at the distance to the centre of the label's objects.
+  // exactly; both are fitted at d = 0 and at the distance to the centre of the render state's objects.
   Double_t k = 1;
   TString  fade;
   if (a[1] == 0 && a[2] == 0)
@@ -809,7 +809,7 @@ void PovWriter::write_lamp(FILE* f, const RnrLamp& l, const Double_t* centre, La
   fprintf(f, "  light_source { %s color rgb %s%s%s }\n", vec(p).Data(), col(lc).Data(), fade.Data(), spot.Data());
 }
 
-void PovWriter::write_points(FILE* f, const Label& L, const Object& o)
+void PovWriter::write_points(FILE* f, const RenderState& L, const Object& o)
 {
   // A pixel's size at distance 1 in front of the eye, or anywhere in an orthographic view.
   const RnrView  &v     = mView;
@@ -839,9 +839,9 @@ void PovWriter::write_points(FILE* f, const Label& L, const Object& o)
           clamp01(c.r()), clamp01(c.g()), clamp01(c.b()), t);
 }
 
-bool PovWriter::receive_lines(const ResExtensa& rex, const RnrLabelState& st, const TString& who)
+bool PovWriter::receive_lines(const Renderable& rable, const RnrRenderState& st, const TString& who)
 {
-  const RD::Entry *pos = rex.fMesh->Find("pos"), *idx = rex.fMesh->Find("idx");
+  const RD::Entry *pos = rable.fMesh->Find("pos"), *idx = rable.fMesh->Find("idx");
   const RD::EPrim  prim = idx ? idx->GetPrim() : pos ? pos->GetPrim() : RD::EPrim::kNone;
   if (prim != RD::EPrim::kLines && prim != RD::EPrim::kLineStrip && prim != RD::EPrim::kLineLoop) return false;
   if (pos->GetType() != RD::EType::kF32 || pos->GetItemSize() != 3 || (idx && idx->GetType() != RD::EType::kU32))
@@ -853,24 +853,25 @@ bool PovWriter::receive_lines(const ResExtensa& rex, const RnrLabelState& st, co
   const UInt_t  *t = idx ? reinterpret_cast<const UInt_t*>(idx->RawData()) : 0;
   const size_t   nv = pos->Count(), n = idx ? idx->Count() * idx->GetItemSize() : nv;
   Object o;
-  o.fGlobal         = rex.fGlobal;
-  o.fColor          = rex.fColor;
+  o.fGlobal         = rable.fGlobal;
+  o.fColor          = rable.fColor;
   o.fWho            = who;
   o.bUnlit          = true;
   o.bColours        = false;
   o.fPointSize      = 0;
-  o.fLineWidth      = rex.fLineWidth > 0 ? rex.fLineWidth : 1;
-  o.fStippleFactor  = rex.fStippleFactor;
-  o.fStipplePattern = rex.fStipplePattern;
+  o.fLineWidth      = rable.fLineWidth > 0 ? rable.fLineWidth : 1;
+  o.fStippleFactor  = rable.fStippleFactor;
+  o.fStipplePattern = rable.fStipplePattern;
   // Each index range is a primitive of its own, since the driver draws the ranges apart; with GL_LINES each
   // segment is a primitive.
   std::vector<std::pair<size_t, size_t>> parts;
-  if (rex.fRanges)
-    for (Int_t r = 0; r < rex.fNRanges; ++r)
-      parts.push_back({ std::min<size_t>(rex.fRanges[2*r], n), std::min<size_t>(rex.fRanges[2*r] + rex.fRanges[2*r + 1], n) });
+  if (rable.fRanges)
+    for (Int_t r = 0; r < rable.fNRanges; ++r)
+      parts.push_back({ std::min<size_t>(rable.fRanges[2*r], n),
+                        std::min<size_t>(rable.fRanges[2*r] + rable.fRanges[2*r + 1], n) });
   else
     parts.push_back({ 0, n });
-  const ZTrans &g = rex.fGlobal;
+  const ZTrans &g = rable.fGlobal;
   auto point = [&](size_t i, std::vector<Double_t>& p)
   {
     const UInt_t v = t ? t[i] : (UInt_t) i;
@@ -894,14 +895,14 @@ bool PovWriter::receive_lines(const ResExtensa& rex, const RnrLabelState& st, co
     for (size_t i = b; i < e; ++i) point(i, o.fLines.back());
     if (prim == RD::EPrim::kLineLoop && e > b) point(b, o.fLines.back());
   }
-  Label &L = label(rex, st);
+  RenderState &L = rs(rable, st);
   L.fNotes.insert("lines as cones of their width at each end, unlit; GL lights lines with a normal");
   L.fObjects.push_back(mObjects.size());
   mObjects.push_back(o);
   return true;
 }
 
-void PovWriter::write_lines(FILE* f, const Label& L, const Object& o)
+void PovWriter::write_lines(FILE* f, const RenderState& L, const Object& o)
 {
   // px is the size of a pixel at distance 1 from the eye, or at any distance in an orthographic view.
   const RnrView  &v     = mView;
@@ -985,15 +986,15 @@ void PovWriter::write_lines(FILE* f, const Label& L, const Object& o)
           clamp01(c.r()), clamp01(c.g()), clamp01(c.b()), t);
 }
 
-void PovWriter::write_label(FILE* f, std::pair<Int_t, Int_t> id, Label& L)
+void PovWriter::write_render_state(FILE* f, std::pair<Int_t, Int_t> id, RenderState& L)
 {
-  // A base label with no objects exists only to be copied for draws with their own state.
+  // A base render state with no objects exists only to be copied for draws with their own state.
   if (L.fObjects.empty()) return;
   Double_t centre[3] = { 0, 0, 0 };
   for (Int_t oi : L.fObjects)
     for (int i = 0; i < 3; ++i) centre[i] += mObjects[oi].fGlobal.CM(i, 3) / L.fObjects.size();
 
-  fprintf(f, "\n// Label %d%s: %s%s, %zu lamp%s, %zu object%s.\n", id.first,
+  fprintf(f, "\n// Render state %d%s: %s%s, %zu lamp%s, %zu object%s.\n", id.first,
           id.second ? TString::Format(", the draw's own state %d", id.second).Data() : "", L.bLit ? "lit" : "unlit",
           L.bBlend ? ", blended" : "", L.fLamps.size(), L.fLamps.size() == 1 ? "" : "s",
           L.fObjects.size(), L.fObjects.size() == 1 ? "" : "s");
@@ -1056,7 +1057,7 @@ void PovWriter::write_label(FILE* f, std::pair<Int_t, Int_t> id, Label& L)
     }
     if (o.bColours)
     {
-      Label U = L;
+      RenderState U = L;
       U.bLit = L.bLit && ! o.bUnlit;
       notes += " Inside as outside: the faces carry their textures.";
       fprintf(f, "  #macro GledTex(C) %s #end\n", colour_texture(U, out, o).Data());
@@ -1124,8 +1125,8 @@ bool PovWriter::write_scene(const TString& path)
   }
   const RnrView &v   = mView;
   const TString  out = fs::path(path.Data()).stem().string() + ".tga";
-  fprintf(f, "// A render of a Gled pupil, written by PovWriter: %zu objects in %zu labels.\n",
-          mObjects.size(), mLabels.size());
+  fprintf(f, "// A render of a Gled pupil, written by PovWriter: %zu objects in %zu render states.\n",
+          mObjects.size(), mRenderStates.size());
   // GL's pictures hold the computed values, without gamma: assumed_gamma 1 and File_Gamma=1 keep POV-Ray's so.
   fprintf(f, "// povray +I%s +O%s +FT +W%d +H%d -A File_Gamma=1.0 -D\n",
           fs::path(path.Data()).filename().c_str(), out.Data(), v.fWidth, v.fHeight);
@@ -1147,7 +1148,7 @@ bool PovWriter::write_scene(const TString& path)
   fprintf(f, "background { rgb %s }\n", col(v.fBackground).Data());
   if (mSky.bOn) write_sky(f);
 
-  for (auto &[id, L] : mLabels) write_label(f, id, L);
+  for (auto &[id, L] : mRenderStates) write_render_state(f, id, L);
   for (const TString &s : mSkipped) fprintf(f, "\n// Not written: %s.", s.Data());
   fprintf(f, "\n");
 

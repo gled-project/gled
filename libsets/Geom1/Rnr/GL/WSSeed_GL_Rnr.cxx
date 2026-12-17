@@ -102,8 +102,8 @@ WSSeed_GL_Rnr::WSSeed_GL_Rnr(WSSeed* idol) :
   mStrokeStamp(0), mStrokeSerial(0), bStrokeUp(false), bTubeStale(true)
 {
   mStroke.NewEntry("points", REveRenderData::EType::kF32, 16).Role(REveRenderData::ERole::kInstance);
-  // ZNode_GL_Rnr's PreDraw and PostDraw draw nothing, but the node markup, which lets go first.
-  bRexSafe = true;
+  // ZNode_GL_Rnr's PreDraw and PostDraw draw nothing, but the node markup, which flushes first.
+  bBatchSafe = true;
 }
 
 /**************************************************************************/
@@ -193,7 +193,7 @@ void WSSeed_GL_Rnr::Triangulate(RnrDriver* rd)
 bool WSSeed_GL_Rnr::fill_stroke()
 {
   // Copies of the points, each read under its lock. A MIR can hold a point's lock while it waits for the
-  // seed's, which the walk holds; so a point that is busy leaves the stroke as it was, for the next render.
+  // seed's, which the traversal holds; so a point that is busy leaves the stroke as it was, for the next render.
   std::vector<PointCopy> pts;
   pts.reserve(mWSSeed->m_num_points);
   for (WSPoint *p = mWSSeed->m_first_point; p != 0; p = p->mNextPoint)
@@ -295,21 +295,21 @@ bool WSSeed_GL_Rnr::Fabricate(RnrDriver* rd)
       return false;
     }
   }
-  ResExtensa rex(&mStroke, ResExtensa::K_Stroke, this);
-  rex.fMeshStamp = mStrokeSerial;
-  rex.fAlong     = s.mTLevel;
-  rex.fAround    = s.mPLevel;
-  rex.fColor     = s.mColor;
+  Renderable rable(&mStroke, Renderable::K_Stroke, this);
+  rable.fMeshStamp = mStrokeSerial;
+  rable.fAlong   = s.mTLevel;
+  rable.fAround  = s.mPLevel;
+  rable.fColor   = s.mColor;
   // The old draw sets it for its faces drawn in line mode, as the pupil draws back faces.
-  rex.fLineWidth = s.mLineW;
+  rable.fLineWidth = s.mLineW;
   // Draw puts the offset and scale of U and V in GL's texture matrix.
   if (s.mTexture.is_set())
   {
-    rex.fTex[ResExtensa::TR_Color] = ZImage_GL_Rnr::TextureOf(rd, s.mTexture.get());
-    rex.fUVScale[0]  = s.mTexUScale;
-    rex.fUVScale[1]  = s.mTexVScale;
-    rex.fUVOffset[0] = s.mTexUOffset;
-    rex.fUVOffset[1] = s.mTexVOffset;
+    rable.fTex[Renderable::TR_Color] = ZImage_GL_Rnr::TextureOf(rd, s.mTexture.get());
+    rable.fUVScale[0] = s.mTexUScale;
+    rable.fUVScale[1] = s.mTexVScale;
+    rable.fUVOffset[0] = s.mTexUOffset;
+    rable.fUVOffset[1] = s.mTexVOffset;
   }
-  return rd->DrawResExtensa(rex);
+  return rd->SubmitRenderable(rable);
 }

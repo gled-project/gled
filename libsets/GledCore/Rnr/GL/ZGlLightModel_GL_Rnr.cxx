@@ -13,7 +13,7 @@ using namespace gled;
 
 namespace
 {
-  GLFoldRegistration<ZGlLightModel, ZGlLightModel_GL_Rnr> s_fold_registration;
+  GLStateRegistration<ZGlLightModel, ZGlLightModel_GL_Rnr> s_state_registration;
 }
 
 /**************************************************************************/
@@ -27,19 +27,19 @@ void ZGlLightModel_GL_Rnr::PreDraw(RnrDriver* rd)
 {
   PARENT::PreDraw(rd);
   SetupGL(rd);
-  rd->GL()->PushFold(this, mZGlLightModel);
+  rd->GL()->PushState(this, mZGlLightModel);
 }
 
 void ZGlLightModel_GL_Rnr::Draw(RnrDriver* rd)
 {
   SetupGL(rd);
-  rd->GL()->FoldUnscoped(this, mZGlLightModel);
+  rd->GL()->ApplyUnscoped(this, mZGlLightModel);
 }
 
 void ZGlLightModel_GL_Rnr::PostDraw(RnrDriver* rd)
 {
-  // Sets GL from the resolved lens below this mod's.
-  rd->GL()->PopFold(this, mZGlLightModel);
+  // Sets GL from the stack's lens below this mod's.
+  rd->GL()->PopState(this, mZGlLightModel);
   PARENT::PostDraw(rd);
 }
 
@@ -79,7 +79,7 @@ void ZGlLightModel_GL_Rnr::write_gl(const ZGlLightModel& x, GLRnrDriver* rd, boo
     break;
   }
 
-  // Off does nothing; a resolved lens has the shade model On.
+  // Off does nothing; a stack's lens has the shade model On.
   switch(x.mShadeModelOp) {
   case ZRnrModBase::O_On:
     glShadeModel(x.mShadeModel);
@@ -109,12 +109,12 @@ void ZGlLightModel_GL_Rnr::write_gl(const ZGlLightModel& x, GLRnrDriver* rd, boo
 }
 
 /**************************************************************************/
-// The resolved lenses
+// The state stacks' lenses
 /**************************************************************************/
 
-void ZGlLightModel_GL_Rnr::Fold(ZGlLightModel& into, const ZGlLightModel& mod)
+void ZGlLightModel_GL_Rnr::Apply(ZGlLightModel& into, const ZGlLightModel& mod)
 {
-  // An Off that only disables leaves the values in GL, and so in the resolved lens.
+  // An Off that only disables leaves the values in GL, and so in the stack's lens.
   if (mod.mLightModelOp == ZRnrModBase::O_On)
   {
     into.mLightModelOp  = ZRnrModBase::O_On;
@@ -190,7 +190,7 @@ void ZGlLightModel_GL_Rnr::FromGL(ZGlLightModel& x, GLRnrDriver* rd)
   glGetIntegerv(GL_CULL_FACE_MODE, i); x.mFaceCullMode = i[0];
 }
 
-void ZGlLightModel_GL_Rnr::CompareGL(const ZGlLightModel& x, GLRnrDriver* rd, GLFoldDiffs& c)
+void ZGlLightModel_GL_Rnr::CompareGL(const ZGlLightModel& x, GLRnrDriver* rd, GLStateDiffs& c)
 {
   GLfloat f[4];
   GLint   i[2];

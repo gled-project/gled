@@ -5,7 +5,7 @@
 #ifndef GledCore_PovWriter_H
 #define GledCore_PovWriter_H
 
-#include <RnrBase/ResExtensa.h>
+#include <RnrBase/Renderable.h>
 #include <TString.h>
 
 #include <atomic>
@@ -18,10 +18,10 @@
 
 namespace gled {
 
-// Writes the ResExtensas of a render as a POV-Ray 3.7 scene, a file per render, each mesh and texture once into
+// Writes the renderables of a render as a POV-Ray 3.7 scene, a file per render, each mesh and texture once into
 // meshes/ beside it, named by an MD5. Lines are left out; points are spheres as wide as GL's points; a sky is the
 // sky_sphere.
-class PovWriter : public RnrRexReceiver
+class PovWriter : public RnrRenderableReceiver
 {
 public:
   PovWriter() : bInRender(false), bWriteFailed(false), mFramesWritten(0) {}
@@ -32,7 +32,7 @@ public:
   ULong64_t FramesWritten() const { return mFramesWritten.load(); }
 
   virtual void BeginRender(const RnrView& view);
-  virtual void ReceiveRex(const ResExtensa& rex, const RnrLabelState& state);
+  virtual void ReceiveRenderable(const Renderable& rable, const RnrRenderState& state);
   virtual void EndRender();
 
 protected:
@@ -42,7 +42,7 @@ protected:
     Float_t fShin;
     UChar_t fTracked;
   };
-  struct Label
+  struct RenderState
   {
     bool                 bLit, bTwoSide, bFlat, bBlend, bCW;
     bool                 bShow[2];  // Front and back faces, as GL names them, not culled.
@@ -95,8 +95,8 @@ protected:
   TString                mFile, mDir;
   bool                   bInRender;
   RnrView                mView;
-  // Keyed by the label and the draw's own state, 0 for none.
-  std::map<std::pair<Int_t, Int_t>, Label> mLabels;
+  // Keyed by the render state and the draw's own state, 0 for none.
+  std::map<std::pair<Int_t, Int_t>, RenderState> mRenderStates;
   std::vector<Object>    mObjects;
   Sky                    mSky;
   std::map<TString, TString> mIncludes; // Mesh file to its comment.
@@ -110,28 +110,28 @@ protected:
   std::map<std::tuple<const RnrTexture*, TimeStamp_t, bool>, TString> mImages;
   std::atomic<ULong64_t> mFramesWritten;
 
-  Label&          label(const ResExtensa& rex, const RnrLabelState& st);
-  Label&          base_label(Int_t id, const RnrLabelState& st);
-  const MeshFile& mesh_file(const ResExtensa& rex);
+  RenderState&    rs(const Renderable& rable, const RnrRenderState& st);
+  RenderState&    base_render_state(Int_t id, const RnrRenderState& st);
+  const MeshFile& mesh_file(const Renderable& rable);
   // The mesh's identifier, written into meshes/ when it is not there; empty when it cannot be written.
   TString         include_mesh(const MeshFile& m, const REveRenderData& rd, bool flat);
   bool            write_mesh(const TString& path, const TString& id, const MeshFile& m,
                              const REveRenderData& rd, bool normals, bool flat);
-  // With alpha 1 when opaque, for a label that does not blend.
+  // With alpha 1 when opaque, for a render state that does not blend.
   const TString&  image_file(const RnrTexture& t, bool opaque);
   // A face's colour and transmit, as its pigment has them, and its finish.
-  void            face_parts(const Label& L, Int_t face, const Object& o, TString& notes, Double_t* rgbt,
+  void            face_parts(const RenderState& L, Int_t face, const Object& o, TString& notes, Double_t* rgbt,
                              TString& finish);
-  TString         face_texture(const Label& L, Int_t face, const Object& o, TString& notes);
+  TString         face_texture(const RenderState& L, Int_t face, const Object& o, TString& notes);
   // The texture of a face with the object's colour texture, by its env; empty to write the face untextured.
-  TString         image_texture(const Label& L, Int_t face, const Object& o, TString& notes);
+  TString         image_texture(const RenderState& L, Int_t face, const Object& o, TString& notes);
   // The body of GledTex(C), a face's texture with the colour C, <r, g, b, a>, where face_texture has the object's.
-  TString         colour_texture(const Label& L, Int_t face, const Object& o);
-  void            write_lamp(FILE* f, const RnrLamp& l, const Double_t* centre, Label& L);
-  void            write_points(FILE* f, const Label& L, const Object& o);
-  void            write_lines(FILE* f, const Label& L, const Object& o);
-  bool            receive_lines(const ResExtensa& rex, const RnrLabelState& st, const TString& who);
-  void            write_label(FILE* f, std::pair<Int_t, Int_t> id, Label& L);
+  TString         colour_texture(const RenderState& L, Int_t face, const Object& o);
+  void            write_lamp(FILE* f, const RnrLamp& l, const Double_t* centre, RenderState& L);
+  void            write_points(FILE* f, const RenderState& L, const Object& o);
+  void            write_lines(FILE* f, const RenderState& L, const Object& o);
+  bool            receive_lines(const Renderable& rable, const RnrRenderState& st, const TString& who);
+  void            write_render_state(FILE* f, std::pair<Int_t, Int_t> id, RenderState& L);
   void            write_sky(FILE* f);
   bool            write_scene(const TString& path);
 };

@@ -7,7 +7,7 @@
 
 #include <Glasses/ZBigSky.h>
 #include <Rnr/GL/ZGlass_GL_Rnr.h>
-#include <RnrBase/ResExtensa.h>
+#include <RnrBase/Renderable.h>
 
 #include <vector>
 

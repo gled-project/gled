@@ -1,6 +1,6 @@
-// Lines as ResExtensas of the GL driver (GLED_RNR_REX) and the old way, in still scenes: Rect, SolarSystem's rings
-// and velocity lines, CosmicBall's history, Amphitheatre; compares the pictures and counts the ResExtensas and row
-// draws. See test/README.md.
+// Lines as renderables of the GL driver (GLED_RNR_RENDERABLES) and the old way, in still scenes: Rect, SolarSystem's
+// rings and velocity lines, CosmicBall's history, Amphitheatre; compares the pictures and counts the renderables and
+// instanced draws. See test/README.md.
 #include <Gled/GledNS.h>
 #include <gl_defines.h>
 
@@ -16,19 +16,26 @@
 
 using namespace gled;
 
-// In GledCore's GL renderer library: the ResExtensa switch of every GL driver and how many they drew; the rows
-// switch and how many row draws they made; the POV-Ray file the next render writes.
-namespace gled { ULong64_t SetRnrRex(Bool_t on); ULong64_t SetRnrRows(Bool_t on); ULong64_t SetRnrPov(const char* file); }
+// In GledCore's GL renderer library: the renderables switch of every GL driver and how many they drew; the
+// instancing switch and how many instanced draws they made; the POV-Ray file the next render writes.
+namespace gled
+{
+  void      UseRenderables(Bool_t on);
+  ULong64_t RenderablesDrawn();
+  void      UseInstancing(Bool_t on);
+  ULong64_t InstancedDrawn();
+  ULong64_t SetRnrPov(const char* file);
+}
 
 namespace
 {
   struct LnShot
   {
-    TString               fName;   // Of the picture: <scene>_<off|rex>.
-    bool                  bRex;
+    TString               fName;   // Of the picture: <scene>_<off|renderables>.
+    bool                  bRenderables;
     std::function<void()> fSetup;  // Run in the tick before the picture.
-    Int_t                 fExpect, fRows; // ResExtensas and row draws of a render.
-    ULong64_t             fDrawn = 0, fRowsDrawn = 0;
+    Int_t                 fExpect, fInstanced; // Renderables and instanced draws of a render.
+    ULong64_t             fDrawn = 0, fInstancedDrawn = 0;
   };
 
   // The share of pixels with a channel more than 2 levels apart (test/README.md).
@@ -135,21 +142,21 @@ namespace
   // Shots
   //----------------------------------------------------------------------------
 
-  // A scene drawn the ResExtensa way first, then the old way; setup runs before the first. Taken only when
+  // A scene drawn the renderables way first, then the old way; setup runs before the first. Taken only when
   // ln_only is empty or names it among its words.
-  void ln_both(const TString& name, std::function<void()> setup, Int_t expect, Int_t rows)
+  void ln_both(const TString& name, std::function<void()> setup, Int_t expect, Int_t instanced)
   {
     if ( ! ln_only.IsNull() && ! (" " + ln_only + " ").Contains(" " + name + " ")) return;
     LnShot s;
-    s.fName   = name + "_rex";
-    s.bRex    = true;
-    s.fSetup  = setup;
-    s.fExpect = expect;
-    s.fRows   = rows;
+    s.fName        = name + "_renderables";
+    s.bRenderables = true;
+    s.fSetup       = setup;
+    s.fExpect      = expect;
+    s.fInstanced   = instanced;
     ln_shots.push_back(s);
-    s.fName   = name + "_off";
-    s.bRex    = false;
-    s.fSetup  = {};
+    s.fName        = name + "_off";
+    s.bRenderables = false;
+    s.fSetup       = {};
     ln_shots.push_back(s);
   }
 
@@ -202,23 +209,24 @@ namespace
     int failed = 0;
     for (const LnShot &s : ln_shots)
     {
-      if ( ! s.bRex) continue;
-      const TString base = s.fName(0, s.fName.Length() - 4);
+      if ( ! s.bRenderables) continue;
+      const TString base = s.fName(0, s.fName.Length() - 12);
       const LnShot *off  = ln_find(base + "_off");
-      // A render draws fExpect ResExtensas in fRows row draws; the scene can take more than one render.
+      // A render draws fExpect renderables in fInstanced instanced draws; the scene can take more than one render.
       const ULong64_t renders = s.fExpect > 0 ? s.fDrawn / s.fExpect : 0;
       bool   pass = s.fExpect == 0 ? s.fDrawn == 0 : s.fDrawn > 0 && s.fDrawn % s.fExpect == 0;
-      pass = pass && s.fRowsDrawn == renders * s.fRows;
+      pass = pass && s.fInstancedDrawn == renders * s.fInstanced;
       size_t over = 0, npx = 1;
       int    dmax = 0;
       if ( ! off || ! ln_diff(off->fName, s.fName, over, dmax, npx, ln_tol)) pass = false;
       const double share = (double) over / npx;
       if (share > ln_max_share) pass = false;
       if ( ! pass) ++failed;
-      printf("rnr_lines: %-11s off - rex max %3d, over %d %5zu of %zu (%.4f%%, max %.2f%%); ResExtensa drawn %llu, "
-             "%d a render; row draws %llu, %d a render  %s\n", base.Data(), dmax, ln_tol, over, npx, 100 * share,
-             100 * ln_max_share, (unsigned long long) s.fDrawn, s.fExpect, (unsigned long long) s.fRowsDrawn,
-             s.fRows, pass ? "ok" : "FAILED");
+      printf("rnr_lines: %-11s off - renderables max %3d, over %d %5zu of %zu (%.4f%%, max %.2f%%); renderables drawn "
+             "%llu, %d a render; instanced draws %llu, %d a render  %s\n",
+             base.Data(), dmax, ln_tol, over, npx, 100 * share,
+             100 * ln_max_share, (unsigned long long) s.fDrawn, s.fExpect, (unsigned long long) s.fInstancedDrawn,
+             s.fInstanced, pass ? "ok" : "FAILED");
     }
 
     printf("rnr_lines: %s\n", failed ? "FAILED" : "all passed");
@@ -340,15 +348,15 @@ void rnr_lines_tick()
   // As rnr_box.C: per shot, run its setup and set the switch in one tick; dump in the next.
   static int       k = 0, n_warm = 0, n_same = 0, shot = -1;
   static long      warm_size = 0;
-  static ULong64_t drawn_before = 0, rows_before = 0;
+  static ULong64_t drawn_before = 0, instanced_before = 0;
   static int       ln_failed = 0;
   static ULong64_t ln_pov_before = 0;
   if (k == 0)
   {
     g_pupil->SetCameraBase(ln_cam);
     g_pupil->EmitCameraHomeRay();
-    SetRnrRex(false);
-    SetRnrRows(true);
+    UseRenderables(false);
+    UseInstancing(true);
     k = 1;
     return;
   }
@@ -377,11 +385,13 @@ void rnr_lines_tick()
     static int n_wait = 0;
     if (shot >= 0 && gSystem->AccessPathName(ln_file(ln_shots[shot].fName) + ".tga") && n_wait++ < 30) return;
     n_wait = 0;
-    const ULong64_t drawn = SetRnrRex(false), rows = SetRnrRows(true);
+    UseInstancing(true);
+    UseRenderables(false);
+    const ULong64_t drawn = RenderablesDrawn(), instanced = InstancedDrawn();
     if (shot >= 0)
     {
       ln_shots[shot].fDrawn     = drawn - drawn_before;
-      ln_shots[shot].fRowsDrawn = rows - rows_before;
+      ln_shots[shot].fInstancedDrawn = instanced - instanced_before;
     }
     if (++shot >= (int) ln_shots.size())
     {
@@ -401,15 +411,18 @@ void rnr_lines_tick()
     }
     LnShot &s = ln_shots[shot];
     if (s.fSetup) s.fSetup();
-    drawn_before = SetRnrRex(s.bRex);
+    UseRenderables(s.bRenderables);
+    drawn_before = RenderablesDrawn();
     k = 3;
     return;
   }
   if (k == 3)
   {
     // The renders of the setup are over: count from here.
-    drawn_before = SetRnrRex(ln_shots[shot].bRex);
-    rows_before  = SetRnrRows(true);
+    UseRenderables(ln_shots[shot].bRenderables);
+    drawn_before = RenderablesDrawn();
+    UseInstancing(true);
+    instanced_before  = InstancedDrawn();
     g_pupil->EmitDumpImageRay(ln_file(ln_shots[shot].fName), 1, false, false);
     k = 2;
     return;
@@ -462,7 +475,7 @@ void rnr_lines(const char* keep_dir = 0, const char* only = 0, const char* pov_d
   ZNode *wide = ln_group("Wide", 100);
   ln_rect(wide, "Wide rect", 0, 0, 0, 8, 5, 4, 3, 3, 0.5, 0.8, 0.9);
 
-  // Smoothed lines, in the blended pass.
+  // Smoothed lines, in the transparent pass.
   ZGlBlending *aa = ln_lens<ZGlBlending>("Smooth");
   aa->SetBlendOp(ZRnrModBase::O_On);
   aa->SetAntiAliasOp(ZRnrModBase::O_On);
@@ -470,8 +483,8 @@ void rnr_lines(const char* keep_dir = 0, const char* only = 0, const char* pov_d
   ZNode *smooth_g = ln_group("Smooth", 200);
   ln_rect(ln_node(smooth_g, "Smooth scope", aa), "Smooth rect", 0, 0, 0, 8, 5, 4, 3, 2, 0.9, 0.6, 0.6);
 
-  // A fader of the colour only. Its line width factor stays 1, because the fold expects GL's width to be scaled in
-  // a fader's scope and nothing scales it.
+  // A fader of the colour only. Its line width factor stays 1, because the state stack expects GL's width to be scaled
+  // in a fader's scope and nothing scales it.
   ZGlColorFader *fader = ln_lens<ZGlColorFader>("Fader");
   fader->SetColorFac(1.3, 0.7, 0.8, 1);
   ZNode *faded_g = ln_group("Faded", 300);
@@ -482,13 +495,13 @@ void rnr_lines(const char* keep_dir = 0, const char* only = 0, const char* pov_d
   ZNode *unlit_g = ln_group("Unlit", 400);
   ln_rect(ln_node(unlit_g, "Unlit scope", unlit), "Unlit rect", 0, 0, 0, 8, 5, 4, 3, 1, 0.6, 0.9, 0.5);
 
-  // Two rects of one shape share their mesh and make a row; the third has a mesh of its own.
+  // Two rects of one shape share their mesh and make an instanced draw; the third has a mesh of its own.
   ZNode *shared = ln_group("Shared", 500);
   ln_rect(shared, "Shared 1", -2.5, 0, 0, 6, 6, 2, 2, 1, 0.9, 0.7, 0.3);
   ln_rect(shared, "Shared 2", 0, 0, 0, 6, 6, 2, 2, 1, 0.3, 0.7, 0.9);
   ln_rect(shared, "Shared 3", 2.5, 0, 0, 6, 8, 2, 2, 1, 0.7, 0.9, 0.3);
 
-  // Solid and stippled rings, each a loop of its own, never in a row; the smaller system has no solid ring.
+  // Solid and stippled rings, each a loop of its own, never in an instanced draw; the smaller system has no solid ring.
   ZNode *orbits = ln_group("Orbits", 600);
   ln_solar(orbits, "Orbits 1", -1.2, 0, 0, 100, 0.8, 0.8, 0.8);
   ln_solar(orbits, "Orbits 2", 1.2, 0, 0, 80, 0.6, 0.8, 1);

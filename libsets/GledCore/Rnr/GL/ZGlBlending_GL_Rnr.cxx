@@ -14,7 +14,7 @@ using namespace gled;
 
 namespace
 {
-  GLFoldRegistration<ZGlBlending, ZGlBlending_GL_Rnr> s_fold_registration;
+  GLStateRegistration<ZGlBlending, ZGlBlending_GL_Rnr> s_state_registration;
 }
 
 /**************************************************************************/
@@ -28,19 +28,19 @@ void ZGlBlending_GL_Rnr::PreDraw(RnrDriver* rd)
 {
   PARENT::PreDraw(rd);
   SetupGL(rd);
-  rd->GL()->PushFold(this, mZGlBlending);
+  rd->GL()->PushState(this, mZGlBlending);
 }
 
 void ZGlBlending_GL_Rnr::Draw(RnrDriver* rd)
 {
   SetupGL(rd);
-  rd->GL()->FoldUnscoped(this, mZGlBlending);
+  rd->GL()->ApplyUnscoped(this, mZGlBlending);
 }
 
 void ZGlBlending_GL_Rnr::PostDraw(RnrDriver* rd)
 {
-  // Sets GL from the resolved lens below this mod's.
-  rd->GL()->PopFold(this, mZGlBlending);
+  // Sets GL from the stack's lens below this mod's.
+  rd->GL()->PopState(this, mZGlBlending);
   PARENT::PostDraw(rd);
 }
 
@@ -154,13 +154,13 @@ void ZGlBlending_GL_Rnr::write_gl(const ZGlBlending& x, GLRnrDriver* rd, bool re
 }
 
 /**************************************************************************/
-// The resolved lenses
+// The state stacks' lenses
 /**************************************************************************/
 
-void ZGlBlending_GL_Rnr::Fold(ZGlBlending& into, const ZGlBlending& mod)
+void ZGlBlending_GL_Rnr::Apply(ZGlBlending& into, const ZGlBlending& mod)
 {
   // mRnrAlgo is not GL state: it says how the blended draws are rendered, and goes with the blend op. An
-  // Off that only disables leaves the values in GL, and so in the resolved lens.
+  // Off that only disables leaves the values in GL, and so in the stack's lens.
   if (mod.mBlendOp == ZRnrModBase::O_On)
   {
     into.mBlendOp   = ZRnrModBase::O_On;
@@ -275,7 +275,7 @@ void ZGlBlending_GL_Rnr::FromGL(ZGlBlending& x, GLRnrDriver* rd)
   glGetFloatv(GL_BLEND_COLOR, f);
   x.mBConstCol.rgba(f[0], f[1], f[2], f[3]);
 
-  // write_gl scales the sizes by the fader; a resolved lens holds them unscaled.
+  // write_gl scales the sizes by the fader; a stack's lens holds them unscaled.
   x.mAntiAliasOp = ZRnrModBase::O_On;
   x.bPointSmooth = glIsEnabled(GL_POINT_SMOOTH);
   glGetFloatv(GL_POINT_SIZE, f);           x.mPointSize = f[0] / fader.GetPointSizeFac();
@@ -300,7 +300,7 @@ void ZGlBlending_GL_Rnr::FromGL(ZGlBlending& x, GLRnrDriver* rd)
   x.mDepthMaskOp = b ? ZRnrModBase::O_On : ZRnrModBase::O_Off;
 }
 
-void ZGlBlending_GL_Rnr::CompareGL(const ZGlBlending& x, GLRnrDriver* rd, GLFoldDiffs& c)
+void ZGlBlending_GL_Rnr::CompareGL(const ZGlBlending& x, GLRnrDriver* rd, GLStateDiffs& c)
 {
   GLfloat   f[4];
   GLint     i;

@@ -46,21 +46,21 @@ protected:
   TimeStamp_t       mTringulaStamp; // The Tringula's tring stamp, which moves when it takes another mesh.
   std::vector<Int_t> mVisPatches;
 
-  // The terrain as a ResExtensa: arrays with the view's colours, and what they were made of.
-  std::unique_ptr<REveRenderData>   mRexMesh;
-  std::unique_ptr<TringTvor_GL_Rnr> mRexTvorRnr; // Set up as for the old draw; selects the patches.
-  TringTvor                        *mRexTvor;
-  Int_t                             mRexNVerts, mRexNTrings;
-  UInt_t                            mRexPatchStamp;
+  // The terrain as a renderable: arrays with the view's colours, and what they were made of.
+  std::unique_ptr<REveRenderData>   mMesh;
+  std::unique_ptr<TringTvor_GL_Rnr> mMeshTvorRnr; // Set up as for the old draw; selects the patches.
+  TringTvor                        *mMeshTvor;
+  Int_t                             mMeshNVerts, mMeshNTrings;
+  UInt_t                            mMeshPatchStamp;
   // The tring stamps of the TringuRep, its Tringula and the mesh; the Tringula's moves when it takes another mesh.
-  TimeStamp_t                       mRexStampTring, mRexTringulaStampTring, mRexMeshStampTring;
-  TimeStamp_t                       mRexStamp;   // ResExtensa::fMeshStamp; 0 when none could be made.
-  bool                              bRexSmooth;
-  std::vector<std::array<Int_t, 4>> mRexRuns;
-  std::vector<UInt_t>               mRexRanges;
+  TimeStamp_t                       mMeshStampTring, mMeshTringulaStampTring, mMeshTriMeshStampTring;
+  TimeStamp_t                       mMeshStamp;  // Renderable::fMeshStamp; 0 when none could be made.
+  bool                              bMeshSmooth;
+  std::vector<std::array<Int_t, 4>> mMeshRuns;
+  std::vector<UInt_t>               mMeshRanges;
 
   void setup_tvor_rnr(TringTvor_GL_Rnr& r);
-  void make_rex_mesh(TringTvor* tt);
+  void make_mesh(TringTvor* tt);
   void move_sounds(RnrDriver* rd);
 
   typedef std::unordered_multimap<Extendio*, AlSource*> hExt2AlSrc_t;
@@ -84,7 +84,7 @@ public:
   virtual void Draw(RnrDriver* rd);
   //virtual void PostDraw(RnrDriver* rd);
   // The terrain, its visible patches as index ranges; then the sound sources. False with a selection or strips, and
-  // without a light field under a label that lights nothing, as Draw lights it then.
+  // without a light field under a render state that lights nothing, as Draw lights it then.
   virtual bool Fabricate(RnrDriver* rd);
 
   virtual void Triangulate(RnrDriver* rd);

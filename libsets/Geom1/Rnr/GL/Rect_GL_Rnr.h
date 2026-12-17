@@ -10,7 +10,7 @@
 
 namespace gled {
 
-struct RectRexMesh;
+struct RectMesh;
 
 class Rect_GL_Rnr : public ZNode_GL_Rnr {
 private:
@@ -19,8 +19,8 @@ private:
 protected:
   Rect*         mRect;
   // The shared mesh of the rect's shape, and its key of strips and lengths.
-  std::array<UInt_t, 4>        mRexKey;
-  std::shared_ptr<RectRexMesh> mRexMesh;
+  std::array<UInt_t, 4>        mMeshKey;
+  std::shared_ptr<RectMesh> mMesh;
 
 public:
   Rect_GL_Rnr(Rect* r) : ZNode_GL_Rnr(r), mRect(r) { _init(); }

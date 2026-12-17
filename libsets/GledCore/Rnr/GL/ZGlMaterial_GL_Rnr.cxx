@@ -16,7 +16,7 @@ using namespace gled;
 
 namespace
 {
-  GLFoldRegistration<ZGlMaterial, ZGlMaterial_GL_Rnr, 2> s_fold_registration;
+  GLStateRegistration<ZGlMaterial, ZGlMaterial_GL_Rnr, 2> s_state_registration;
 
   const GLenum s_mat_params[4] = { GL_AMBIENT, GL_DIFFUSE, GL_SPECULAR, GL_EMISSION };
   const char* const s_mat_names[2][6] =
@@ -47,19 +47,19 @@ void ZGlMaterial_GL_Rnr::PreDraw(RnrDriver* rd)
 {
   PARENT::PreDraw(rd);
   SetupGL(rd);
-  rd->GL()->PushFold(this, mZGlMaterial);
+  rd->GL()->PushState(this, mZGlMaterial);
 }
 
 void ZGlMaterial_GL_Rnr::Draw(RnrDriver* rd)
 {
   SetupGL(rd);
-  rd->GL()->FoldUnscoped(this, mZGlMaterial);
+  rd->GL()->ApplyUnscoped(this, mZGlMaterial);
 }
 
 void ZGlMaterial_GL_Rnr::PostDraw(RnrDriver* rd)
 {
-  // Sets GL from the resolved lens below this mod's.
-  rd->GL()->PopFold(this, mZGlMaterial);
+  // Sets GL from the stack's lens below this mod's.
+  rd->GL()->PopState(this, mZGlMaterial);
   PARENT::PostDraw(rd);
 }
 
@@ -92,7 +92,7 @@ void ZGlMaterial_GL_Rnr::write_gl(const ZGlMaterial& x, GLRnrDriver* rd, bool re
     break;
   }
 
-  // Off does nothing; a resolved lens has the material On.
+  // Off does nothing; a stack's lens has the material On.
   if(x.mMatOp == ZRnrModBase::O_On) {
     glMaterialf(x.mFace, GL_SHININESS, x.mShininess);
     const ZColor* const cols[4] = { &x.mAmbient, &x.mDiffuse, &x.mSpecular, &x.mEmission };
@@ -102,10 +102,10 @@ void ZGlMaterial_GL_Rnr::write_gl(const ZGlMaterial& x, GLRnrDriver* rd, bool re
 }
 
 /**************************************************************************/
-// The resolved lenses
+// The state stacks' lenses
 /**************************************************************************/
 
-// A colour that colour material tracks has no value in a resolved lens: GL holds the current
+// A colour that colour material tracks has no value in a stack's lens: GL holds the current
 // colour there, and once tracking stops the colour of that moment. NaN marks it.
 void ZGlMaterial_GL_Rnr::clear_tracked(ZGlMaterial& x)
 {
@@ -116,12 +116,12 @@ void ZGlMaterial_GL_Rnr::clear_tracked(ZGlMaterial& x)
       cols[p]->rgba(nan, nan, nan, nan);
 }
 
-void ZGlMaterial_GL_Rnr::Fold(ZGlMaterial* const* into, const ZGlMaterial& mod)
+void ZGlMaterial_GL_Rnr::Apply(ZGlMaterial* const* into, const ZGlMaterial& mod)
 {
   for (int k = 0; k < 2; ++k)
   {
     ZGlMaterial &x = *into[k];
-    // An Off that only disables leaves the values in GL, and so in the resolved lens.
+    // An Off that only disables leaves the values in GL, and so in the stack's lens.
     if (mod.mModeOp == ZRnrModBase::O_On)
     {
       x.mModeOp    = ZRnrModBase::O_On;
@@ -194,7 +194,7 @@ void ZGlMaterial_GL_Rnr::FromGL(ZGlMaterial* const* x, GLRnrDriver* rd)
   }
 }
 
-void ZGlMaterial_GL_Rnr::CompareGL(const ZGlMaterial* const* x, GLRnrDriver* rd, GLFoldDiffs& c)
+void ZGlMaterial_GL_Rnr::CompareGL(const ZGlMaterial* const* x, GLRnrDriver* rd, GLStateDiffs& c)
 {
   const bool cm_on = glIsEnabled(GL_COLOR_MATERIAL);
   GLint      cm_face, cm_param;

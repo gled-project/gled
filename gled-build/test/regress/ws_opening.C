@@ -2,7 +2,7 @@
 // tan(S/2) per unit of length at the point, whatever the distance to the next one and the tension, in the
 // old tube's cubic (WSPoint::Coff) and in the stroke's (EvalStroke); without a display. See test/README.md.
 #include <Gled/GledNS.h>
-#include <RnrBase/ResExtensa.h>
+#include <RnrBase/Renderable.h>
 
 #include "sun_demos.C"
 

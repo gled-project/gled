@@ -6,7 +6,7 @@
 #include "ZImage_GL_Rnr.h"
 #include <Rnr/GL/GLRnrDriver.h>
 #include <Rnr/GL/TubeTvor_GL_Rnr.h>
-#include <RnrBase/ResExtensa.h>
+#include <RnrBase/Renderable.h>
 #include <Glasses/ZImage.h>
 
 #include <bit>
@@ -19,7 +19,7 @@ using namespace gled;
 namespace gled
 {
   // The triangles of one shape of tube, for the morphs of that shape in all Eyes, made from the first one's tube.
-  struct SMorphRexMesh
+  struct SMorphMesh
   {
     std::array<UInt_t, 16> fKey;
     REveRenderData         fMesh { "SMorph" };
@@ -33,8 +33,8 @@ namespace
 
   // Never destroyed: renderers that outlive the statics at exit still release their meshes.
   std::mutex&                                    meshes_mutex() { static auto *m = new std::mutex; return *m; }
-  std::map<Key_t, std::weak_ptr<SMorphRexMesh>>& meshes()
-  { static auto *m = new std::map<Key_t, std::weak_ptr<SMorphRexMesh>>; return *m; }
+  std::map<Key_t, std::weak_ptr<SMorphMesh>>& meshes()
+  { static auto *m = new std::map<Key_t, std::weak_ptr<SMorphMesh>>; return *m; }
 
   // The tube's quad strips as triangles, as GL splits them, both ending on the quad's last vertex, for smooth and flat
   // shading alike; uv when the tube has them. False for rings of one vertex or of unequal sizes.
@@ -79,13 +79,13 @@ namespace
   }
 
   // The entry of the key, made from the tube when there is none. The key goes with the last morph that holds it.
-  std::shared_ptr<SMorphRexMesh> rex_mesh(const Key_t& key, const TubeTvor& t)
+  std::shared_ptr<SMorphMesh> shared_mesh(const Key_t& key, const TubeTvor& t)
   {
     std::lock_guard<std::mutex>     lock(meshes_mutex());
-    std::weak_ptr<SMorphRexMesh>   &w = meshes()[key];
-    std::shared_ptr<SMorphRexMesh>  m = w.lock();
+    std::weak_ptr<SMorphMesh>      &w = meshes()[key];
+    std::shared_ptr<SMorphMesh>     m = w.lock();
     if (m) return m;
-    m.reset(new SMorphRexMesh, [](SMorphRexMesh* x)
+    m.reset(new SMorphMesh, [](SMorphMesh* x)
     {
       {
         std::lock_guard<std::mutex> lock(meshes_mutex());
@@ -105,9 +105,9 @@ namespace
 
 void SMorph_GL_Rnr::_init()
 {
-  // ZNode_GL_Rnr's PreDraw and PostDraw draw nothing, but the node markup, which lets go first.
-  bRexSafe = true;
-  mRexKey.fill(0);
+  // ZNode_GL_Rnr's PreDraw and PostDraw draw nothing, but the node markup, which flushes first.
+  bBatchSafe = true;
+  mMeshKey.fill(0);
 }
 
 void SMorph_GL_Rnr::Render(RnrDriver* rd)
@@ -124,19 +124,19 @@ void SMorph_GL_Rnr::Triangulate(RnrDriver* rd)
   SMorph &M = *mSMorph;
   M.Triangulate();
 
-  // From the members the tube was just made from: one changed before the blended pass must not file this tube.
+  // From the members the tube was just made from: one changed before the transparent pass must not file this tube.
   auto bits = [](Float_t f) { return std::bit_cast<UInt_t>(f); };
   const bool  tex = M.bTextured;
   const Key_t key { (UInt_t) M.mTLevel, (UInt_t) M.mPLevel, bits(M.mTx), bits(M.mCx), bits(M.mRz), bits(M.mThetaMin),
                     bits(M.mThetaMax), bits(M.mPhiMean), bits(M.mPhiRange), (UInt_t) M.bEquiSurf, (UInt_t) tex,
                     tex ? bits(M.mTexX0) : 0, tex ? bits(M.mTexY0) : 0, tex ? bits(M.mTexXC) : 0,
                     tex ? bits(M.mTexYC) : 0, tex ? bits(M.mTexYOff) : 0 };
-  if (key != mRexKey)
+  if (key != mMeshKey)
   {
-    // An open row may name the mesh, which can go with this morph.
-    rd->ReleaseRex();
-    mRexMesh.reset();
-    mRexKey = key;
+    // An open instanced draw may name the mesh, which can go with this morph.
+    rd->FlushBatch();
+    mMesh.reset();
+    mMeshKey = key;
   }
 }
 
@@ -144,14 +144,14 @@ bool SMorph_GL_Rnr::Fabricate(RnrDriver* rd)
 {
   SMorph &M = *mSMorph;
   if (M.pTuber == 0 || mStampTring == 0) return false;
-  if ( ! mRexMesh) mRexMesh = rex_mesh(mRexKey, *M.pTuber);
-  if (mRexMesh->fStamp == 0) return false;
-  ResExtensa rex(&mRexMesh->fMesh, ResExtensa::K_LitTriangles, this);
-  rex.fMeshStamp = mRexMesh->fStamp;
-  rex.fColor     = M.mColor;
-  // A tube made before the link was set has no uv, and the driver refuses its texture.
-  if (M.mTexture.is_set()) rex.fTex[ResExtensa::TR_Color] = ZImage_GL_Rnr::TextureOf(rd, M.mTexture.get());
-  return rd->DrawResExtensa(rex);
+  if ( ! mMesh) mMesh = shared_mesh(mMeshKey, *M.pTuber);
+  if (mMesh->fStamp == 0) return false;
+  Renderable rable(&mMesh->fMesh, Renderable::K_LitTriangles, this);
+  rable.fMeshStamp = mMesh->fStamp;
+  rable.fColor   = M.mColor;
+  // A tube made before the link was set has no uv, and its textured draw falls back.
+  if (M.mTexture.is_set()) rable.fTex[Renderable::TR_Color] = ZImage_GL_Rnr::TextureOf(rd, M.mTexture.get());
+  return rd->SubmitRenderable(rable);
 }
 
 /**************************************************************************/

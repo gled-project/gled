@@ -37,7 +37,7 @@ public:
   virtual void Draw(RnrDriver* rd);
   // The sphere, wall and ring, each with the GL state that Draw sets for it.
   virtual bool Fabricate(RnrDriver* rd);
-  // The region is seen through, so the whole draw waits for the blended pass.
+  // The region is seen through, so the whole draw waits for the transparent pass.
   virtual bool IsBlended(RnrDriver* rd);
 
 }; // endclass WGlMarker_GL_Rnr

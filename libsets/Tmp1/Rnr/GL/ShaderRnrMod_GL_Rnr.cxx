@@ -231,7 +231,7 @@ namespace
     if ( ! d.fKept)
     {
       glBindBufferBase(GL_UNIFORM_BUFFER, B_Render, d.fUBO[B_Render]);
-      glBindBufferBase(GL_UNIFORM_BUFFER, B_Draw,   d.fUBO[B_Draw]);
+      glBindBufferBase(GL_UNIFORM_BUFFER, B_PerDraw, d.fUBO[B_PerDraw]);
       glBindVertexArray(d.fVAO);
       d.fKept        = true;
       d.fKeptProgram = 0;
@@ -268,14 +268,14 @@ namespace
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
     glBindVertexArray(0);
     glBindBufferBase(GL_UNIFORM_BUFFER, B_Render, 0);
-    glBindBufferBase(GL_UNIFORM_BUFFER, B_Draw,   0);
+    glBindBufferBase(GL_UNIFORM_BUFFER, B_PerDraw, 0);
     glBindBuffer(GL_UNIFORM_BUFFER, 0);
     glUseProgram(0);
     di->second.fKept = false;
   }
 
   //============================================================================
-  // Check mode
+  // Validation
   //============================================================================
 
   bool same_matrix(const ZTrans& a, const ZTrans& b)
@@ -290,7 +290,7 @@ namespace
   }
 
   //============================================================================
-  // Counts, printed at exit in check mode
+  // Counts, printed at exit in validation
   //============================================================================
 
   struct Counts
@@ -323,7 +323,7 @@ namespace
     }
   }
 
-  // Check mode: the model-view and projection a shader draw takes against GL's.
+  // Validation: the model-view and projection a shader draw takes against GL's.
   void check_matrices(GLRnrDriver* rd, const ZTrans& mv, Sphere* sphere)
   {
     ZTrans gl_mv, gl_proj;
@@ -392,7 +392,7 @@ bool ShaderRnrMod_GL_Rnr::DrawItem(GLRnrDriver* rd, A_Rnr* item)
   mPrevPath = path;
   if (path == ShaderRnrMod::P_Off) return false;
 
-  const bool check = rd->CheckMode();
+  const bool check = rd->ValidationOn();
   if (check && ! s_print_at_exit)
   {
     s_print_at_exit = true;
@@ -402,9 +402,9 @@ bool ShaderRnrMod_GL_Rnr::DrawItem(GLRnrDriver* rd, A_Rnr* item)
   }
   if (path >= ShaderRnrMod::P_ShaderStatePerRender) return draw_from_state(rd, sphere, path);
 
-  ZGlass* const *bl  = rd->FoldTop(ZGlBlending::GlassInfo());
-  ZGlass* const *lm  = rd->FoldTop(ZGlLightModel::GlassInfo());
-  ZGlass* const *mat = rd->FoldTop(ZGlMaterial::GlassInfo());
+  ZGlass* const *bl  = rd->StateTop(ZGlBlending::GlassInfo());
+  ZGlass* const *lm  = rd->StateTop(ZGlLightModel::GlassInfo());
+  ZGlass* const *mat = rd->StateTop(ZGlMaterial::GlassInfo());
   if ( ! bl || ! lm || ! mat) return false;
   const ZGlBlending   &blend = *static_cast<ZGlBlending*>(bl[0]);
   const ZGlLightModel &limo  = *static_cast<ZGlLightModel*>(lm[0]);
@@ -444,22 +444,22 @@ bool ShaderRnrMod_GL_Rnr::DrawItem(GLRnrDriver* rd, A_Rnr* item)
 
   // The state the draw is made under, by how often it changes.
   DriverGL   &d = driver_gl(rd);
-  BlockRender br {};
-  BlockDraw   bd {};
-  BlockScope  bs {};
-  BlockLights bli {};
-  BlockGlass  bg {};
+  BlockRender  br {};
+  BlockPerDraw bd {};
+  BlockScope   bs {};
+  BlockLights  bli {};
+  BlockGlass   bg {};
   RenderBlock(rd->mProjAtBegin, br);
   // A sphere of radius 0, or under a scale of 0, has no normal matrix.
-  if ( ! DrawBlock(mv, sphere->RefColor(), rd->ColorFader().RefColorFac(), bd)) return false;
+  if ( ! PerDrawBlock(mv, sphere->RefColor(), rd->ColorFader().RefColorFac(), bd)) return false;
   ScopeBlock(limo, mat, bs, s_counts.fFrozen);
   lights_block(bli);
   bg.fFlags[0] = mShaderRnrMod->GetDebug();
   bind_block(d, B_Render, &br,  sizeof(br));
-  bind_block(d, B_Draw,   &bd,  sizeof(bd));
-  bind_block(d, B_Scope,  &bs,  sizeof(bs));
+  bind_block(d, B_PerDraw, &bd, sizeof(bd));
+  bind_block(d, B_Scope,   &bs,  sizeof(bs));
   bind_block(d, B_Lights, &bli, sizeof(bli));
-  bind_block(d, B_Glass,  &bg,  sizeof(bg));
+  bind_block(d, B_Glass,   &bg,  sizeof(bg));
 
   // Blend, depth, cull, front face and polygon mode (ps) stay in GL as the mods set them.
   draw_shader(d, prog, mesh);
@@ -486,9 +486,9 @@ bool ShaderRnrMod_GL_Rnr::draw_from_state(GLRnrDriver* rd, Sphere* sphere, Shade
   Snapshot &s = d.fSnap[compiled];
   if (take)
   {
-    ZGlass* const *bl  = rd->FoldTop(ZGlBlending::GlassInfo());
-    ZGlass* const *lm  = rd->FoldTop(ZGlLightModel::GlassInfo());
-    ZGlass* const *mat = rd->FoldTop(ZGlMaterial::GlassInfo());
+    ZGlass* const *bl  = rd->StateTop(ZGlBlending::GlassInfo());
+    ZGlass* const *lm  = rd->StateTop(ZGlLightModel::GlassInfo());
+    ZGlass* const *mat = rd->StateTop(ZGlMaterial::GlassInfo());
     if ( ! bl || ! lm || ! mat || ! HasGL45("ShaderRnrMod_GL_Rnr")) return false;
     const ZGlBlending   &blend = *static_cast<ZGlBlending*>(bl[0]);
     const ZGlLightModel &limo  = *static_cast<ZGlLightModel*>(lm[0]);
@@ -526,12 +526,12 @@ bool ShaderRnrMod_GL_Rnr::draw_from_state(GLRnrDriver* rd, Sphere* sphere, Shade
   if ( ! s.fProgram) return false;
 
   const ZTrans mv = rd->mViewAtBegin * rd->ToGCS();
-  if (rd->CheckMode()) check_matrices(rd, mv, sphere);
-  BlockDraw bd {};
-  if ( ! DrawBlock(mv, sphere->RefColor(), rd->ColorFader().RefColorFac(), bd)) return false;
+  if (rd->ValidationOn()) check_matrices(rd, mv, sphere);
+  BlockPerDraw bd {};
+  if ( ! PerDrawBlock(mv, sphere->RefColor(), rd->ColorFader().RefColorFac(), bd)) return false;
   if (keep)
   {
-    upload_block(d, B_Draw, &bd, sizeof(bd));
+    upload_block(d, B_PerDraw, &bd, sizeof(bd));
     if (new_render)
     {
       BlockRender br {};
@@ -543,7 +543,7 @@ bool ShaderRnrMod_GL_Rnr::draw_from_state(GLRnrDriver* rd, Sphere* sphere, Shade
     ++s_counts.fStateBound;
     return true;
   }
-  bind_block(d, B_Draw, &bd, sizeof(bd));
+  bind_block(d, B_PerDraw, &bd, sizeof(bd));
   if (new_render)
   {
     BlockRender br {};

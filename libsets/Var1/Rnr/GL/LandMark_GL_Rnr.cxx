@@ -19,7 +19,7 @@ using namespace gled;
 void LandMark_GL_Rnr::_init()
 {
   // PostDraw draws the line.
-  bRexSafe = false;
+  bBatchSafe = false;
 }
 
 /**************************************************************************/

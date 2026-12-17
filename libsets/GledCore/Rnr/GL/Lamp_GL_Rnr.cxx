@@ -4,7 +4,7 @@
 
 #include "Lamp_GL_Rnr.h"
 #include <Rnr/GL/GLRnrDriver.h>
-#include <RnrBase/ResExtensa.h>
+#include <RnrBase/Renderable.h>
 
 #include <GL/glew.h>
 
@@ -109,14 +109,14 @@ bool Lamp_GL_Rnr::Fabricate(RnrDriver* rd)
   // Draw draws nothing then.
   if (mLampID == -1 || ! mLamp->bDrawLamp) return true;
   const ZColor &c = mLamp->mDiffuse;
-  ResExtensa bulb(bulb_mesh(), ResExtensa::K_LitTriangles, this), tube(tube_mesh(), ResExtensa::K_LitTriangles, this);
+  Renderable bulb(bulb_mesh(), Renderable::K_LitTriangles, this), tube(tube_mesh(), Renderable::K_LitTriangles, this);
   bulb.bUnlit = tube.bUnlit = true;
   bulb.fColor = c;
   tube.fColor.rgba(s_tube_shade * c.r(), s_tube_shade * c.g(), s_tube_shade * c.b(), c.a());
   tube.fLocal.RotateLF(3, 1, TMath::PiOver2());
   tube.fLocal.MoveLF(3, s_tube_x0);
-  ResExtensa *parts[2] = { &bulb, &tube };
-  return rd->DrawResExtensas(parts, is_spot() ? 2 : 1);
+  Renderable *parts[2] = { &bulb, &tube };
+  return rd->SubmitRenderables(parts, is_spot() ? 2 : 1);
 }
 
 void Lamp_GL_Rnr::CleanUp(RnrDriver* rd)

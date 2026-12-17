@@ -1,6 +1,6 @@
-// Draws copies of simple_geo.root's ZGeoNodes the old way and as ResExtensas (GLED_RNR_REX) in turn, four phases of
-// secs seconds, while the GL driver prints its mean render time and the ResExtensa binds per render. Not a pass or
-// fail test; GLED_RNR_STATS has to be set when gled starts. See test/README.md.
+// Draws copies of simple_geo.root's ZGeoNodes the old way and as renderables (GLED_RNR_RENDERABLES) in turn, four
+// phases of secs seconds, while the GL driver prints its mean render time and the renderable binds per render. Not a
+// pass or fail test; GLED_RNR_STATS has to be set when gled starts. See test/README.md.
 //   GLED_RNR_STATS=50 gled --noprompt --auto-exit 'geo_speed.C(10, false, 4)'
 #include <Gled/GledNS.h>
 #include <gl_defines.h>
@@ -12,31 +12,33 @@
 
 using namespace gled;
 
-// In GledCore's GL renderer library: the ResExtensa switch of every GL driver and how many they drew.
-namespace gled { ULong64_t SetRnrRex(Bool_t on); }
+// In GledCore's GL renderer library: the renderables switch of every GL driver and how many they drew.
+namespace gled { void UseRenderables(Bool_t on); ULong64_t RenderablesDrawn(); }
 
 namespace
 {
   int         gs_k = 0, gs_secs = 10;
-  bool        gs_rex = false;
+  bool        gs_renderables = false;
   ULong64_t   gs_drawn = 0;
   TTimer     *gs_mark_timer = 0;
   const int   gs_n_phases = 4;
-  const char *gs_way_names[2] = { "the old way", "ResExtensas" };
+  const char *gs_way_names[2] = { "the old way", "renderables" };
 }
 
 // The count at the start of a phase, taken once the render that was running at the switch has ended.
 void geo_speed_mark()
 {
-  gs_drawn = SetRnrRex(gs_rex);
+  UseRenderables(gs_renderables);
+  gs_drawn = RenderablesDrawn();
 }
 
 void geo_speed_tick()
 {
-  gs_rex = gs_k % 2 == 1;
-  const ULong64_t d = SetRnrRex(gs_rex);
+  gs_renderables = gs_k % 2 == 1;
+  UseRenderables(gs_renderables);
+  const ULong64_t d = RenderablesDrawn();
   if (gs_k > 0)
-    printf("geo_speed: in the phase before, from 0.5 s after its start: ResExtensas drawn %llu\n",
+    printf("geo_speed: in the phase before, from 0.5 s after its start: renderables drawn %llu\n",
            (unsigned long long) (d - gs_drawn));
   gs_drawn = d;
   gs_mark_timer->Start(500, kTRUE);

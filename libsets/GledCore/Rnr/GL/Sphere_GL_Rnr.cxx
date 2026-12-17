@@ -1,7 +1,7 @@
 // $#Header$
 #include "Sphere_GL_Rnr.h"
 #include <Rnr/GL/GLRnrDriver.h>
-#include <RnrBase/ResExtensa.h>
+#include <RnrBase/Renderable.h>
 
 using namespace gled;
 
@@ -10,8 +10,8 @@ void Sphere_GL_Rnr::_init()
   mQuadric = gluNewQuadric();
   gluQuadricDrawStyle(mQuadric, GLU_FILL);
   gluQuadricNormals(mQuadric, GLU_SMOOTH);
-  // ZNode_GL_Rnr's PreDraw and PostDraw draw nothing, but the node markup, which lets go first.
-  bRexSafe = true;
+  // ZNode_GL_Rnr's PreDraw and PostDraw draw nothing, but the node markup, which flushes first.
+  bBatchSafe = true;
 }
 
 Sphere_GL_Rnr::~Sphere_GL_Rnr()
@@ -31,8 +31,8 @@ void Sphere_GL_Rnr::Draw(RnrDriver* rd)
 
 bool Sphere_GL_Rnr::Fabricate(RnrDriver* rd)
 {
-  ResExtensa rex(UnitSphereMesh(mSphere->mLOD), ResExtensa::K_LitTriangles, this);
-  rex.fLocal.Scale(mSphere->mRadius, mSphere->mRadius, mSphere->mRadius);
-  rex.fColor = mSphere->mColor;
-  return rd->DrawResExtensa(rex);
+  Renderable rable(UnitSphereMesh(mSphere->mLOD), Renderable::K_LitTriangles, this);
+  rable.fLocal.Scale(mSphere->mRadius, mSphere->mRadius, mSphere->mRadius);
+  rable.fColor = mSphere->mColor;
+  return rd->SubmitRenderable(rable);
 }

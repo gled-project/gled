@@ -11,7 +11,7 @@
 
 namespace gled {
 
-struct ResExtensa;
+struct Renderable;
 
 class Extendio_GL_Rnr : public ZGlass_GL_Rnr
 {
@@ -24,7 +24,7 @@ protected:
   PMSEntry      mPMSE;      // The last transform, a frame of the driver's stack while the Extendio draws.
 
   // The mesh, colour and shading from the TriMesh's renderer; false for none, and while the Tringula draws debug boxes.
-  bool          body_rex(RnrDriver* rd, ResExtensa& rex);
+  bool          fill_body(RnrDriver* rd, Renderable& rable);
 
 public:
   Extendio_GL_Rnr(Extendio* idol);

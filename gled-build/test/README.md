@@ -119,7 +119,7 @@ timeout 22 saturn --noprompt $GLEDSYS/test/regress/noassert.C < /dev/null
 
 **`rnr_deps.C`** links one Text from two ZNodeLinks, then, through delayed
 MIRs, gives the Text a font, adds a child to it, removes the child and unlinks
-one ZNodeLink. With `GLED_RNR_CHECK=1` the render driver reassembles every
+one ZNodeLink. With `GLED_RNR_VALIDATION=1` the render driver reassembles every
 program each frame and compares it with the cached one, printing `stale
 program` for each invalidation still missing two frames later; a lens can
 change under a render before its ray arrives. `GLED_RNR_TRACE=<prefix>`
@@ -129,7 +129,7 @@ when set to `0` or to nothing, and on when set to anything else:
 
 ```sh
 cd $GLEDSYS/demos/GledCore
-GLED_RNR_CHECK=1 GLED_RNR_TRACE=/tmp/deps timeout 22 gled --noprompt $GLEDSYS/test/regress/rnr_deps.C
+GLED_RNR_VALIDATION=1 GLED_RNR_TRACE=/tmp/deps timeout 22 gled --noprompt $GLEDSYS/test/regress/rnr_deps.C
 ```
 
 There must be no `stale program` line, and the trace must hold a frame with
@@ -139,7 +139,7 @@ The programs are built from the render rules of the libsets,
 built.
 
 Each pre op of a program is paired with the next post op of the same renderer.
-Check mode prints `unpaired pre` or `unpaired post` when one has no partner;
+Validation prints `unpaired pre` or `unpaired post` when one has no partner;
 such a program is never culled. A renderer reached again inside its own
 subtree is not entered again, and `RnrDriver::Render cycle at` is printed once
 for it. **`rnr_cycle.C`** links a sphere's child back to the sphere. It must
@@ -147,71 +147,71 @@ print the cycle line once and run until the timeout:
 
 ```sh
 cd $GLEDSYS/demos/GledCore
-GLED_RNR_CHECK=1 timeout 22 gled --noprompt $GLEDSYS/test/regress/rnr_cycle.C
+GLED_RNR_VALIDATION=1 timeout 22 gled --noprompt $GLEDSYS/test/regress/rnr_cycle.C
 ```
 
-Blended ResExtensas (below), those under a `ZGlBlending` with blending on
-and an `RnrAlgo` of `RA_Sorted` or `RA_Ordered`, are listed at the walk
+Blended renderables (below), those under a `ZGlBlending` with blending on
+and an `RnrAlgo` of `RA_Sorted` or `RA_Ordered`, are listed at the traversal
 and drawn after the rest of the scene, back to front or in tree order;
-`RA_InPlace`, the default, `GLED_RNR_BLENDED=0` and draws the old way are
-drawn in place (`docs/glasses.md`). The walk lists a blended part with
-its op's sort point, and the key of its pipeline state has depth writes
-off unless a blending in scope sets them; the let-go leaves it, and
-`FlushBlended` draws the parts from their labels and keys, adjacent equal
-ones in a row. **`rnr_blended.C`** draws as ResExtensas: two overlapping
-spheres of alpha 0.5, the near one first in the tree, under each
-`RnrAlgo` and the old way, and checks the colour of the overlap; the far
-one sorted and the near one in order, which is drawn first; four spheres
-along the view in two branches at interleaved depths, against the same
-spheres put in order by hand; two spheres around one centre, whose tie the
-tree order decides; a marker above a puff, whose sphere, wall and ring sort
-by the marker's one point although the wall and the ring lie below the
-puff; a board on a flat and a smooth path in one render, against two
-boards; and an `Amphitheatre`'s lines of no width of their own under a
-blending of line width 4, sorted and in place. It counts the parts listed
-for the blended pass per render through the census. One run cannot turn
-the pass off, so the macro reads `GLED_RNR_BLENDED` and expects every draw
-in place when it is 0. Check mode reports a mesh that changed between its
-hand-over and its draw, also in the blended pass.
+`RA_InPlace`, the default, `GLED_RNR_TRANSPARENT=0` and draws the old way
+are drawn in place (`docs/glasses.md`). The traversal lists a blended part
+with its op's sort point, and the key of its pipeline state has depth writes
+off unless a blending in scope sets them; the flush leaves it, and
+`FlushTransparent` draws the parts from their render states and pipeline
+states, adjacent equal ones as one instanced draw. **`rnr_transparent.C`**
+draws as renderables: two overlapping spheres of alpha 0.5, the near one
+first in the tree, under each `RnrAlgo` and the old way, and checks the
+colour of the overlap; the far one sorted and the near one in order, which
+is drawn first; four spheres along the view in two branches at interleaved
+depths, against the same spheres put in order by hand; two spheres around
+one centre, whose tie the tree order decides; a marker above a puff, whose
+sphere, wall and ring sort by the marker's one point although the wall and
+the ring lie below the puff; a board on a flat and a smooth path in one
+render, against two boards; and an `Amphitheatre`'s lines of no width of
+their own under a blending of line width 4, sorted and in place. It counts
+the parts listed for the transparent pass per render through the census. One
+run cannot turn the pass off, so the macro reads `GLED_RNR_TRANSPARENT` and
+expects every draw in place when it is 0. Validation reports a mesh that
+changed between its submit and its draw, also in the transparent pass.
 
 ```sh
 cd $GLEDSYS/demos/Geom1
-GLED_RNR_CHECK=1 gled --noprompt --auto-exit $GLEDSYS/test/regress/rnr_blended.C
-GLED_RNR_BLENDED=0 gled --noprompt --auto-exit $GLEDSYS/test/regress/rnr_blended.C
+GLED_RNR_VALIDATION=1 gled --noprompt --auto-exit $GLEDSYS/test/regress/rnr_transparent.C
+GLED_RNR_TRANSPARENT=0 gled --noprompt --auto-exit $GLEDSYS/test/regress/rnr_transparent.C
 ```
 
 The proofs below that compare the two ways leave out the scenes with a
 sorted or an ordered blending, where the old way draws in place:
-`rnr_rex.C`'s blended scene, `rnr_box.C`'s blended, `rnr_geo.C`'s alpha,
+`rnr_renderables.C`'s blended scene, `rnr_box.C`'s blended, `rnr_geo.C`'s alpha,
 seethrough and seethrough_pair, `rnr_marker.C`'s sorted and
 `rnr_smorph.C`'s kinds.
 
 Lenses whose renderer gives a box (so far Extendio, in `tringula.C`) are culled
-against the view frustum; `GLED_RNR_CULL=0` turns that off. Check mode also
+against the view frustum; `GLED_RNR_CULL=0` turns that off. Validation also
 reports a GL modelview that differs from the driver's position stack at a cull
 test, and a culled box whose corners are not all outside one clip plane.
 
 The terrain of `tringula.C(mode, faces_per_patch)` is split into patches of
 about that many triangles (default 512, 0 for none). Patches are culled by
-their box and, while GL culls back faces, by their normal cone; check mode
+their box and, while GL culls back faces, by their normal cone; validation
 confirms each cone cull triangle by triangle. Smooth and flat shading draw from
-vertex buffers; `GLED_RNR_VBO=0` turns them off. Check mode confirms the flat
+vertex buffers; `GLED_RNR_VBO=0` turns them off. Validation confirms the flat
 buffers when they are built and reports GL errors after each render.
 `GLED_RNR_STATS=<n>` prints the
 mean and maximum render time and the culled lenses and parts every n renders,
-the ResExtensas listed for the blended pass and its CPU time, and
-when ResExtensas were drawn, their draws, binds and uploads per render.
+the renderables listed for the transparent pass and its CPU time, and
+when renderables were drawn, their draws, binds and uploads per render.
 It calls `glFinish`, so measure with vsync off (`__GL_SYNC_TO_VBLANK=0` on
 NVIDIA). The terrain draws flat by default; `regress/tringula_shading.C`, run
 after it, switches to smooth shading, and with `strips=1` to triangle strips:
 
 ```sh
 cd $GLEDSYS/demos/Var1
-GLED_RNR_CHECK=1 timeout 22 gled --noprompt 'tringula.C(2,300)' \
+GLED_RNR_VALIDATION=1 timeout 22 gled --noprompt 'tringula.C(2,300)' \
   "$GLEDSYS/test/regress/tringula_shading.C(1,1)"
 ```
 
-Check mode also compares each read of a mod during a call of a program with
+Validation also compares each read of a mod during a call of a program with
 the `uses` rules of the glass whose renderer runs the op
 (`docs/render-rules.md`) and prints
 `RnrDriver undeclared mod read: <Mod> by <Glass> '<lens>'[<id>]` once per
@@ -231,99 +231,98 @@ stands for a read outside the calls of a program, or for a default set
 outside them, as the pupil does before the overlay. In the last column `-`
 also stands for `scoped` and `autogen`, which have no setter.
 
-Check mode also checks the mods of the classes that `backend.uses` names
+Validation also checks the mods of the classes that `backend.uses` names
 (`docs/render-rules.md`): `ZGlBlending`, `ZGlLightModel` and `ZGlMaterial`
-for GL. The driver keeps one stack of resolved lenses per class, in every
-mode: a mod's `PreDraw` pushes a copy of the top with the mod's non-`Nop`
-groups folded over it, its `PostDraw` pops it and sets GL from the new top,
-and its `Draw`, unscoped, folds into the top. The bottom is read from GL at
+for GL. The driver keeps one state stack of lenses per class, in every mode:
+a mod's `PreDraw` pushes a copy of the top with the mod's non-`Nop` groups
+applied to it, its `PostDraw` pops it and sets GL from the new top, and its
+`Draw`, unscoped, applies the mod to the top. The bottom is read from GL at
 the start of each render. Before and after each draw, and after each call of
-those mods, check mode compares the tops with GL, and prints a difference
+those mods, validation compares the tops with GL, and prints a difference
 once per mod class, group, place (`at`, `pre`, `draw`, `post`), glass and
 member:
 
 ```
-RnrDriver resolved ZGlLightModel.ShadeModel differs from GL at Box 'Brick Box'[312]: ShadeModel resolved 0x1d01 GL 0x1d00
-RnrDriver resolved ZGlLightModel.ShadeModel differs from GL after RectTerrain 'Terrain'[298] draw: ShadeModel resolved 0x1d01 GL 0x1d00
+RnrDriver stack ZGlLightModel.ShadeModel differs from GL at Box 'Brick Box'[312]: ShadeModel stack 0x1d01 GL 0x1d00
+RnrDriver stack ZGlLightModel.ShadeModel differs from GL after RectTerrain 'Terrain'[298] draw: ShadeModel stack 0x1d01 GL 0x1d00
 ```
 
 `at` gives the state a draw is made under. `after <Glass> '<lens>'[<id>] <call>`
 gives a difference the call made: a draw, or a mod's `pre`, `draw` or `post`.
-`RnrDriver resolved bottom differs from the first render's` gives what earlier
+`RnrDriver stack bottom differs from the first render's` gives what earlier
 renders left in GL. At exit each driver prints the counts, one line per
-difference, as `RnrDriver fold-diff <Mod>.<group> <at|pre|draw|post|bottom>
+difference, as `RnrDriver state-diff <Mod>.<group> <at|pre|draw|post|bottom>
 <Glass> <member> <count>`, and the calls of the mods, by where they came from,
 the depth of their stack and the number of other classes in a scope, as
-`RnrDriver fold-call <Mod> <push|draw|pop> via <op|Glass> ...`.
-In every mode the driver also warns once about a fold stack left unbalanced
-(`fold stack of <Mod> ...`), and about a class that `backend.uses` names
-without a `GLFoldRegistration`, or the reverse. `run_demos.sh` fails on
-`differs from GL`, on `fold stack of` and on `GLFoldRegistration`; the bottom
+`RnrDriver state-call <Mod> <push|draw|pop> via <op|Glass> ...`.
+In every mode the driver also warns once about a state stack left unbalanced
+(`state stack of <Mod> ...`), and about a class that `backend.uses` names
+without a `GLStateRegistration`, or the reverse. `run_demos.sh` fails on
+`differs from GL`, on `state stack of` and on `GLStateRegistration`; the bottom
 lines are a measurement of what unscoped mods leave across renders and do
-not fail it. Picking is not checked. **`rnr_fold.C`** draws spheres under
+not fail it. Picking is not checked. **`rnr_state.C`** draws spheres under
 nested, listed and unscoped mods of the three classes, a front-and-back
 material inside a front-only one under two-sided lighting, and two blended
 ones, and turns one of its scopes so that it renders until killed:
 
 ```sh
 cd $GLEDSYS/demos/GledCore
-GLED_RNR_CHECK=1 timeout 22 gled --noprompt $GLEDSYS/test/regress/rnr_fold.C
+GLED_RNR_VALIDATION=1 timeout 22 gled --noprompt $GLEDSYS/test/regress/rnr_state.C
 ```
 
-`run_demos.sh` counts the check-mode reports as failures, so
-`GLED_RNR_CHECK=1 demos/run_demos.sh <outdir>` checks the render programs,
-the mod reads, the fold of the GL-state mods and the culling of every demo it
-runs.
+`run_demos.sh` counts validation's reports as failures, so
+`GLED_RNR_VALIDATION=1 demos/run_demos.sh <outdir>` checks the render
+programs, the mod reads, the state stacks of the GL-state mods and the
+culling of every demo it runs.
 
-`GLED_RNR_LABEL_STATS=<n>` measures how often the GL state of the draws
+`GLED_RNR_STATE_STATS=<n>` measures how often the GL state of the draws
 changes, for a render vector that would sort the draws by state. The GL
-driver gives each draw a state label, equal for two draws of a render
-exactly when the resolved lenses on top of the fold stacks have equal
-content and the lamps and clip planes that are on are equal as GL holds
-them, read back when one is turned on or off; a lamp turned on again in
-another scope is the same lamp. A `GL_PRIMITIVES_GENERATED` query around
-each draw of a renderer that is not a mod, and around the parts of each
-draw in the blended pass, tells whether the draw emitted anything.
-Every n renders the driver prints, per render, the draw ops, the draws
-that emitted primitives, the primitives, the label changes between
-consecutive emitting draws and the distinct labels among them, the
-same two for the pair of label and glass class, the runs of emitting draws
-with an equal pair and the longest run; then the label changes and labels
-with the lamps and clip planes taken by renderer; and the emitting draws,
-label changes and labels of the draws in place only, since the blended pass
-keeps its depth order. At exit
-it prints the ten labels with the most emitting draws in the last render it
-measured, with the mod that pushed the top of each fold stack (`bottom`
-for none), the number of lamps and clip
-planes on, and in brackets the number of each part of the label, which
-differs also where an unscoped mod changed an entry. The queries slow the
-render, hence a variable of its own; picking renders and display-list
+driver gives each draw a render state, equal for two draws of a render
+exactly when the lenses on top of the state stacks have equal content and
+the lamps and clip planes that are on are equal as GL holds them, read back
+when one is turned on or off; a lamp turned on again in another scope is the
+same lamp. A `GL_PRIMITIVES_GENERATED` query around each draw of a renderer
+that is not a mod, and around the parts of each draw in the transparent
+pass, tells whether the draw emitted anything. Every n renders the driver
+prints, per render, the draw ops, the draws that emitted primitives, the
+primitives, the render state changes between consecutive emitting draws and
+the distinct render states among them, the same two for the pair of render
+state and glass class, the runs of emitting draws with an equal pair and the
+longest run; then the render state changes and render states with the lamps
+and clip planes taken by renderer; and the emitting draws, render state
+changes and render states of the draws in place only, since the transparent
+pass keeps its depth order. At exit it prints the ten render states with the
+most emitting draws in the last render it measured, with the mod that pushed
+the top of each state stack (`bottom` for none), the number of lamps and
+clip planes on, and in brackets the number of each part of the render state,
+which differs also where an unscoped mod changed an entry. The queries slow
+the render, hence a variable of its own; picking renders and display-list
 compiles are not measured:
 
 ```sh
 cd $GLEDSYS/demos/Var1
-GLED_RNR_LABEL_STATS=20 gled --noprompt --auto-exit-ttl-max 40 tringula.C
+GLED_RNR_STATE_STATS=20 gled --noprompt --auto-exit-ttl-max 40 tringula.C
 ```
 
 **`shader_rnr_mod.C`** tests `ShaderRnrMod`, a provisional mod glass of Tmp1
 that draws GledCore's `Sphere` from buffers in place of `gluSphere`, with
 fixed function or through a GL 4.5 shader. The shader computes GL 1.x
-lighting from the resolved lenses, the lights read back from GL and the
-position stack. The macro builds two static scenes under three lamps, one of
-them positional with attenuation and one a spotlight: the spheres of
-`rnr_fold.C` without its antialiasing, and a set with a fixed-function plane
-through a sphere, a scaled node, a colour fader, flat shading, filled back
-faces under two-sided lighting and fog. It dumps each scene drawn by `gluSphere`, from
-buffers with fixed function, and through the shader, and prints for each pair
-the largest difference in a channel and the share of pixels with a channel
-more than 2 levels apart. A pair passes with at most 0.05%. It must print
-`shader_rnr_mod: all passed`; under `--auto-exit` it then ends by itself, with
-status 1 when a comparison failed. Given an existing directory, it keeps the
-images there:
+lighting from the lenses on top of the state stacks, the lights read back
+from GL and the position stack. The macro builds two static scenes under
+three lamps, one of them positional with attenuation and one a spotlight:
+the spheres of `rnr_state.C` without its antialiasing, and a set with a
+fixed-function plane through a sphere, a scaled node, a colour fader, flat
+shading, filled back faces under two-sided lighting and fog. It dumps each
+scene drawn by `gluSphere`, from buffers with fixed function, and through
+the shader, and prints for each pair the largest difference in a channel and
+the share of pixels with a channel more than 2 levels apart. A pair passes
+with at most 0.05%. It must print `shader_rnr_mod: all passed`; under
+`--auto-exit` it then ends by itself, with status 1 when a comparison
+failed. Given an existing directory, it keeps the images there:
 
 ```sh
 cd $GLEDSYS/demos/GledCore
-GLED_RNR_CHECK=1 gled --noprompt --auto-exit $GLEDSYS/test/regress/shader_rnr_mod.C
+GLED_RNR_VALIDATION=1 gled --noprompt --auto-exit $GLEDSYS/test/regress/shader_rnr_mod.C
 gled --noprompt --auto-exit "$GLEDSYS/test/regress/shader_rnr_mod.C(\"/tmp/shots\")"
 ```
 
@@ -332,7 +331,7 @@ outside a `ShaderRnrMod` down that path of the glass, so that the demos test
 the paths unchanged. A sphere is drawn by `gluSphere` when a face drawn
 in line or point mode can show, as the triangles show their diagonals there;
 the shader also leaves to `gluSphere` a draw with a clip plane, a texture, a
-program or fog on. Check mode prints `GL_VERSION`, compares the model-view and
+program or fog on. Validation prints `GL_VERSION`, compares the model-view and
 projection the shader takes with GL's (`ShaderRnrMod_GL_Rnr ... differs from
 GL at ...`), and prints at exit the draws, the fallbacks by reason and the
 uploads of each uniform block per driver.
@@ -352,20 +351,21 @@ default glass has no scope, and there path 5 draws as path 4.
 LOD, drawn in the six ways of the glass in turn for `secs` seconds each:
 `gluSphere`, fixed function from buffers, the shader, the shader with the
 state taken once per render, the shader with the state compiled in, and the
-same kept bound; then as ResExtensa of the GL driver, below. It is not a pass or fail test. The spheres form a cube when
-`n` is the cube of 10 or more, otherwise a square, and the demo queen is made
-large enough for them. With `away` true the camera looks away from them:
-`Sphere` gives the driver no cull box, so every sphere is still walked, drawn
-and clipped, but none is rasterised, and the difference from the run in view
-is the rasterising. The macro prints how long building the scene took, a line
-at each switch, and the resident memory of the process at both, and it sets
+same kept bound; then as renderables of the GL driver, below. It is not a
+pass or fail test. The spheres form a cube when `n` is the cube of 10 or
+more, otherwise a square, and the demo queen is made large enough for them.
+With `away` true the camera looks away from them: `Sphere` gives the driver
+no cull box, so every sphere is still traversed, drawn and clipped, but none
+is rasterised, and the difference from the run in view is the rasterising.
+The macro prints how long building the scene took, a line at each switch,
+and the resident memory of the process at both, and it sets
 `GLED_RNR_STATS`, unless it is set, so that the GL driver prints its mean
 render time every 100 renders, or every 10 from 5000 spheres. Compare the
 means between the switch lines and leave out the first after each switch,
-which mixes two paths. `secs` defaults to 8 and one more per thousand spheres,
-and must allow a few stats lines per path. Under `--auto-exit` the macro ends
-after the last path. On llvmpipe a render of 32768
-spheres takes 5 to 17 s: there set `GLED_RNR_STATS=1` and pass 100 as `secs`:
+which mixes two paths. `secs` defaults to 8 and one more per thousand
+spheres, and must allow a few stats lines per path. Under `--auto-exit` the
+macro ends after the last path. On llvmpipe a render of 32768 spheres takes
+5 to 17 s: there set `GLED_RNR_STATS=1` and pass 100 as `secs`:
 
 ```sh
 cd $GLEDSYS/demos/GledCore
@@ -373,358 +373,358 @@ gled --noprompt --auto-exit "$GLEDSYS/test/regress/shader_rnr_speed.C(500, 20)"
 GLED_RNR_STATS=1 gled --noprompt --auto-exit "$GLEDSYS/test/regress/shader_rnr_speed.C(32768, 20, 100)"
 ```
 
-`GLED_RNR_REX=1` turns on the ResExtensa draws of the GL driver, read once
-per driver. At the draw of a lens the walk then asks its renderer to
-`Fabricate`, which hands the driver the `ResExtensa` of the lens
-(`RnrBase/ResExtensa.h`: a shared mesh, the kind of drawing, a transform
-and a colour); `Sphere`'s renderer does. The driver draws it with the
-shaders of the shader path above, binding only what differs from the draw
-before: the program, the mesh and the uniform blocks of the state label. A
-label's blocks are built from the state taken at its first ResExtensa and
-uploaded once per render. When the renderer hands none, or the driver
-refuses it, the walk lets go of the bindings and calls the renderer's
-`Draw`, which for `Sphere` is `gluSphere`. The driver also lets go before
-the other ops of renderers not marked `RexSafe`, at the end of the walk and
-before the blended pass. It refuses a ResExtensa in
-picking, in a display-list compile, without GL 4.5, and in a state the
-shader does not draw: a face in line or point mode that can show, a clip
-plane, a texture other than the draw's own (below), a program, fog, a
-colour that colour material froze, a transform without an inverse (a
-radius or a scale of 0), and a GL model-view that the position stack does
-not give, as under a `ZGlPerspective`, which loads its own. A draw of
-several parts, as a Crawler's body and barrel or a surface's faces and
-points (`RnrDriver::DrawResExtensas`), is drawn whole or refused whole.
-Check mode prints `... vertex array bound at the draw of <Glass>` when a
-`Draw` finds the ResExtensa program or vertex array bound, which
-`run_demos.sh` counts as a failure, and at exit, per driver, the
-ResExtensa drawn, the binds of program, mesh and label and the uploads of
-each block per render, and the refusals by reason.
+`GLED_RNR_RENDERABLES=1` turns on the renderable draws of the GL driver,
+read once per driver. At the draw of a lens the traversal then asks its
+renderer to `Fabricate`, which hands the driver the `Renderable` of the lens
+(`RnrBase/Renderable.h`: a shared mesh, the kind of drawing, a transform and
+a colour); `Sphere`'s renderer does. The driver draws it with the shaders of
+the shader path above, binding only what differs from the draw before: the
+program, the mesh and the uniform blocks of the render state. A render
+state's blocks are built from the state taken at its first renderable and
+uploaded once per render. When the renderer hands none, or the renderable
+falls back, the traversal flushes and calls the renderer's `Draw`, which for
+`Sphere` is `gluSphere`. The driver also flushes before the other ops of
+renderers not marked `BatchSafe`, at the end of the traversal and before the
+transparent pass. A renderable falls back in picking, in a display-list
+compile, without GL 4.5, and in a state the shader does not draw: a face in
+line or point mode that can show, a clip plane, a texture other than the
+draw's own (below), a program, fog, a colour that colour material froze, a
+transform without an inverse (a radius or a scale of 0), and a GL model-view
+that the position stack does not give, as under a `ZGlPerspective`, which
+loads its own. A draw of several parts, as a Crawler's body and barrel or a
+surface's faces and points (`RnrDriver::SubmitRenderables`), is drawn whole
+or falls back whole. Validation prints
+`... vertex array bound at the draw of <Glass>` when a `Draw` finds the
+renderable program or vertex array bound, which `run_demos.sh` counts as a
+failure, and at exit, per driver, the renderables drawn, the binds of
+program, mesh and render state and the uploads of each block per render, and
+the fallbacks by reason.
 
-**`rnr_rex.C`** draws six static scenes with the ResExtensa draws off and
-on and compares the pictures with the tolerance of `shader_rnr_mod.C`:
-materials, blending and the light model in sibling scopes; lamps turned on
-in scopes (`GlobalLamps` as a node's mod); lamps (`LampLink`) and mods that
-change between consecutive spheres of one list; blended spheres among
-opaque ones, drawn in the blended pass; spheres between `Box`,
-`Cylinder` and `Text` lenses under mods, the text drawn the old way, which
-fails when the driver does not let go; and spheres of radius 0 and under nodes of scale 0, which the
-driver refuses, in one list with spheres and a box that must all be drawn.
-It switches the ResExtensa draws through `SetRnrRex`, declared
-in the macro, as a macro cannot see the driver, and a scene also fails
-when no ResExtensa was drawn in it. It must print `rnr_rex: all passed`;
+**`rnr_renderables.C`** draws six static scenes with the renderable draws
+off and on and compares the pictures with the tolerance of
+`shader_rnr_mod.C`: materials, blending and the light model in sibling
+scopes; lamps turned on in scopes (`GlobalLamps` as a node's mod); lamps
+(`LampLink`) and mods that change between consecutive spheres of one list;
+blended spheres among opaque ones, drawn in the transparent pass; spheres
+between `Box`, `Cylinder` and `Text` lenses under mods, the text drawn the
+old way, which fails when the driver does not flush; and spheres of radius 0
+and under nodes of scale 0, which fall back, in one list with spheres and a
+box that must all be drawn. It switches the renderables through
+`UseRenderables` and counts them through `RenderablesDrawn`, declared in the
+macro, as a macro cannot see the driver, and a scene also fails when no
+renderable was drawn in it. It must print `rnr_renderables: all passed`;
 with a directory it keeps the pictures:
 
 ```sh
 cd $GLEDSYS/demos/GledCore
-GLED_RNR_CHECK=1 gled --noprompt --auto-exit $GLEDSYS/test/regress/rnr_rex.C
+GLED_RNR_VALIDATION=1 gled --noprompt --auto-exit $GLEDSYS/test/regress/rnr_renderables.C
 ```
 
-`shader_rnr_speed.C` times the ResExtensa draws as its seventh way, after
-the six of the glass; leave `GLED_RNR_REX` unset for it.
+`shader_rnr_speed.C` times the renderable draws as its seventh way, after
+the six of the glass; leave `GLED_RNR_RENDERABLES` unset for it.
 
 A second backend can be fed beside the GL driver: a receiver
-(`RnrRexReceiver`, `RnrBase/ResExtensa.h`) set for a render gets every
-ResExtensa that a `Fabricate` hands over, with the state of its label, and
-the render's camera and background, also those the GL driver refuses; not
-in picking and not in a display-list compile. `PovWriter` (`RnrBase`)
-writes them as a POV-Ray 3.7 scene; each mesh goes once to `meshes/`
-beside it, in a file named by the MD5 of its entries and the writer's
-format version. An object whose transform POV-Ray could not invert is left
-out with a comment, and a frame whose mesh or image file could not be
-written is not counted. `SetRnrPov(file)`,
-declared in a macro as `SetRnrRex` is, makes the next render of a GL
-driver that is not a pick write the file, and returns the number written.
-**`rnr_pov.C`** draws spheres under several materials, an unlit and a flat
-light model, blending, a scaled and a rotated parent, a colour fader and
-three lamps, two of them in a scope. In one tick it asks for the file and
-dumps the GL picture, then runs `povray` on the file and compares: the
-pixels that are not background must agree in all but 0.02% of the
-picture, and each sphere's mean colour may differ by 24 levels. The
-pupil's back faces are filled for it, as POV-Ray draws no lines. A second
-frame, with one sphere moved, must write no mesh file. Three spheres
-whose transforms have no inverse, one of radius 0, one under a node of
-scale 0 and one out of view flattened under a turned node, must be left
-out of both files, which POV-Ray must render. A second argument
-of 1 or 2 breaks the written files (the camera mirrored, an object
-scaled), and the test must fail. It must print `rnr_pov: all passed`;
-under `--auto-exit` it ends with status 1 on a failure and 77 when
-`povray` is not in `PATH`. With a directory it keeps its files:
+(`RnrRenderableReceiver`, `RnrBase/Renderable.h`) set for a render gets
+every renderable that a `Fabricate` submits, with the values of its render
+state, and the render's camera and background, also those that fall back in
+the GL driver; not in picking and not in a display-list compile. `PovWriter`
+(`RnrBase`) writes them as a POV-Ray 3.7 scene; each mesh goes once to
+`meshes/` beside it, in a file named by the MD5 of its entries and the
+writer's format version. An object whose transform POV-Ray could not invert
+is left out with a comment, and a frame whose mesh or image file could not
+be written is not counted. `SetRnrPov(file)`, declared in a macro as
+`UseRenderables` is, makes the next render of a GL driver that is not a pick
+write the file, and returns the number written. **`rnr_pov.C`** draws
+spheres under several materials, an unlit and a flat light model, blending,
+a scaled and a rotated parent, a colour fader and three lamps, two of them
+in a scope. In one tick it asks for the file and dumps the GL picture, then
+runs `povray` on the file and compares: the pixels that are not background
+must agree in all but 0.02% of the picture, and each sphere's mean colour
+may differ by 24 levels. The pupil's back faces are filled for it, as
+POV-Ray draws no lines. A second frame, with one sphere moved, must write no
+mesh file. Three spheres whose transforms have no inverse, one of radius 0,
+one under a node of scale 0 and one out of view flattened under a turned
+node, must be left out of both files, which POV-Ray must render. A second
+argument of 1 or 2 breaks the written files (the camera mirrored, an object
+scaled), and the test must fail. It must print `rnr_pov: all passed`; under
+`--auto-exit` it ends with status 1 on a failure and 77 when `povray` is not
+in `PATH`. With a directory it keeps its files:
 
 ```sh
 cd $GLEDSYS/demos/GledCore
 gled --noprompt --auto-exit "$GLEDSYS/test/regress/rnr_pov.C(\"/tmp/pov\")"
 ```
 
-A fat `WSSeed` is drawn as a stroke, a second kind of ResExtensa: one
-`StrokePoint` of sixteen floats per point (`RnrBase/ResExtensa.h`), each
+A fat `WSSeed` is drawn as a stroke, a second kind of renderable: one
+`StrokePoint` of sixteen floats per point (`RnrBase/Renderable.h`), each
 segment between two points an instance of a unit patch, placed by the vertex
-shader with the cubics of `WSPoint::Coff` and the ring of `WSSeed::ring`, its
-frame mixed from the two points' up vectors as `WSSeed::TransAtTime` does.
-A point's y and z scales, which the old tube ignores, make the sheath an
-ellipse. `EvalStroke` evaluates the same on the CPU. A textured seed's U and
-V are interpolated from those its points reached, V a turn further around,
-times the seed's scale plus its offset, as the old draw's texture matrix
-has them. Thin seeds are drawn the old way, and only then is
-the old tube built. **`rnr_stroke.C`** compares strokes with the old tube
-scene by scene (widths and opening angles, also at points with unequal
-distances to their neighbours, curves, tensions, `UpFromPoints`, a scaled
-parent, lamps and materials, blending, a row of seeds, a seed under a
-scope of line width 3 and a flat box after it, whose back face shows as
-lines of the width the seed's draw gave back, an edit, textured seeds, one
-with stretch and twist at its points and one with its length renormalised,
-their offset and scale of U and V changed between renders): at
-most 0.05% of the pixels may differ by more than 2 levels, 0.2% where a seed
-leaves its plane and the mixed frame turns the sheath against the slid one.
-Most of the rest is an open end seen from outside: the pupil draws back
-faces as lines, and a stroke's show the diagonals of its triangles.
-It also checks that no tube is built while strokes are drawn, and the two
-degenerate cases: a segment of length zero draws nothing, and a hairpin
-draws. Its second argument names the scenes; `row` alone in check mode shows
-the program and the unit patch bound once per render. **`rnr_pov_stroke.C`**
-compares the coverage of GL's strokes with POV-Ray's, which `PovWriter`
-evaluates on the CPU with twice GL's steps, and checks that a moved point
-writes one new mesh file; its third argument gives the points scales. **`stroke_speed.C(n, m, tl, pl, secs, moving)`**
-times `n` seeds of `m` points as the old tube and as strokes, in four phases,
-with `moving` a point of every seed moved every 10 ms:
+shader with the cubics of `WSPoint::Coff` and the ring of `WSSeed::ring`,
+its frame mixed from the two points' up vectors as `WSSeed::TransAtTime`
+does. A point's y and z scales, which the old tube ignores, make the sheath
+an ellipse. `EvalStroke` evaluates the same on the CPU. A textured seed's U
+and V are interpolated from those its points reached, V a turn further
+around, times the seed's scale plus its offset, as the old draw's texture
+matrix has them. Thin seeds are drawn the old way, and only then is the old
+tube built. **`rnr_stroke.C`** compares strokes with the old tube scene by
+scene (widths and opening angles, also at points with unequal distances to
+their neighbours, curves, tensions, `UpFromPoints`, a scaled parent, lamps
+and materials, blending, a row of seeds, a seed under a scope of line width
+3 and a flat box after it, whose back face shows as lines of the width the
+seed's draw gave back, an edit, textured seeds, one with stretch and twist
+at its points and one with its length renormalised, their offset and scale
+of U and V changed between renders): at most 0.05% of the pixels may differ
+by more than 2 levels, 0.2% where a seed leaves its plane and the mixed
+frame turns the sheath against the slid one. Most of the rest is an open end
+seen from outside: the pupil draws back faces as lines, and a stroke's show
+the diagonals of its triangles. It also checks that no tube is built while
+strokes are drawn, and the two degenerate cases: a segment of length zero
+draws nothing, and a hairpin draws. Its second argument names the scenes;
+`row` alone in validation shows the program and the unit patch bound once
+per render. **`rnr_pov_stroke.C`** compares the coverage of GL's strokes
+with POV-Ray's, which `PovWriter` evaluates on the CPU with twice GL's
+steps, and checks that a moved point writes one new mesh file; its third
+argument gives the points scales.
+**`stroke_speed.C(n, m, tl, pl, secs, moving)`** times `n` seeds of `m`
+points as the old tube and as strokes, in four phases, with `moving` a point
+of every seed moved every 10 ms:
 
 ```sh
 cd $GLEDSYS/demos/GledCore
-GLED_RNR_CHECK=1 gled --noprompt --auto-exit $GLEDSYS/test/regress/rnr_stroke.C
+GLED_RNR_VALIDATION=1 gled --noprompt --auto-exit $GLEDSYS/test/regress/rnr_stroke.C
 gled --noprompt --auto-exit "$GLEDSYS/test/regress/rnr_pov_stroke.C(\"/tmp/povs\")"
 gled --noprompt --auto-exit --pupil-only "$GLEDSYS/test/regress/stroke_speed.C(100, 50, 8, 12, 0, true)"
 ```
 
-Tringula's terrain (`TringuRep`) and its Extendios hand ResExtensas too. The
+Tringula's terrain (`TringuRep`) and its Extendios hand renderables too. The
 terrain's arrays are its view's, with a colour per vertex, flat or smooth as
 the view says, unlit while a light field is on, the visible patches as index
 ranges; with a selection or triangle strips it is drawn the old way, and so
-without a light field under a label that lights nothing, as the old `Draw`
-lights it then. An
-Extendio's mesh comes from the renderer of its `TriMesh`, which keeps one set
-of arrays for all lenses of the mesh and makes it again when the mesh's
-triangulation stamp moves; with the Tringula's debug boxes on, Extendios are
-drawn the old way, and LandMarks always are. A Crawler's laser cannon is a
-lit box, one mesh for all Crawlers, aimed by the turret's two angles and in
-the Crawler's colour. It is drawn by its body's program: the driver draws a
-mesh without colours by a held program that reads a colour per vertex, with
-the draw's colour as the attribute's value. The driver takes the body and
-the barrel together or neither, as when the laser's length is 0.
-**`rnr_tringula.C`** builds two planets with hills from a fixed
-function, so that every run draws the same, one with patches of 300
-triangles, and compares the two ways scene by scene: flat, smooth, a light
-field, both, meshes changed in place; the patched planet whole and close to
-the camera, where patches are culled by the frustum and by their normal
-cones, with Staticos, Crawlers, Airplanes, Choppers and a smooth Statico with
-a colour per vertex; there smooth, with a light field, with debug boxes and
-with a selection, which fall back, a Crawler with a laser of length 0,
-which falls back whole, and under a positional lamp close by; the planet
-seen whole under a light model with lighting off, where the terrain falls
-back. At
-most 0.05% of the pixels may differ by more than 2 levels. It also checks
-that smooth shading, the light field and the changed meshes change the
-pictures of the ResExtensa way. Its second argument names the scenes; `flat`
-alone in check mode shows the binds of a row of Staticos sharing a mesh. Its
-third, a directory, gets the last scene written by `PovWriter`, with the
-terrain's and the meshes' colours per vertex, rendered there by `povray` and
-compared with GL's picture.
-**`tringula_speed.C(secs)`**, run after `tringula.C`, switches its scene
-between the old way and ResExtensas in four phases; `GLED_RNR_STATS` must be
-set when gled starts:
+without a light field under a render state that lights nothing, as the old
+`Draw` lights it then. An Extendio's mesh comes from the renderer of its
+`TriMesh`, which keeps one set of arrays for all lenses of the mesh and
+makes it again when the mesh's triangulation stamp moves; with the
+Tringula's debug boxes on, Extendios are drawn the old way, and LandMarks
+always are. A Crawler's laser cannon is a lit box, one mesh for all
+Crawlers, aimed by the turret's two angles and in the Crawler's colour. It
+is drawn by its body's program: the driver draws a mesh without colours by a
+bound program that reads a colour per vertex, with the draw's colour as the
+attribute's value. The driver takes the body and the barrel together or
+neither, as when the laser's length is 0. **`rnr_tringula.C`** builds two
+planets with hills from a fixed function, so that every run draws the same,
+one with patches of 300 triangles, and compares the two ways scene by scene:
+flat, smooth, a light field, both, meshes changed in place; the patched
+planet whole and close to the camera, where patches are culled by the
+frustum and by their normal cones, with Staticos, Crawlers, Airplanes,
+Choppers and a smooth Statico with a colour per vertex; there smooth, with a
+light field, with debug boxes and with a selection, which fall back, a
+Crawler with a laser of length 0, which falls back whole, and under a
+positional lamp close by; the planet seen whole under a light model with
+lighting off, where the terrain falls back. At most 0.05% of the pixels may
+differ by more than 2 levels. It also checks that smooth shading, the light
+field and the changed meshes change the pictures of the renderables way. Its
+second argument names the scenes; `flat` alone in validation shows the binds
+of an instanced draw of Staticos sharing a mesh. Its third, a directory,
+gets the last scene written by `PovWriter`, with the terrain's and the
+meshes' colours per vertex, rendered there by `povray` and compared with
+GL's picture. **`tringula_speed.C(secs)`**, run after `tringula.C`, switches
+its scene between the old way and renderables in four phases;
+`GLED_RNR_STATS` must be set when gled starts:
 
 ```sh
 cd $GLEDSYS/demos/Var1
-GLED_RNR_CHECK=1 gled --noprompt --auto-exit $GLEDSYS/test/regress/rnr_tringula.C
+GLED_RNR_VALIDATION=1 gled --noprompt --auto-exit $GLEDSYS/test/regress/rnr_tringula.C
 gled --noprompt --auto-exit "$GLEDSYS/test/regress/rnr_tringula.C(\"/tmp/rt\", \"nearlamp\", \"/tmp/rt\")"
 GLED_RNR_STATS=50 gled --noprompt --auto-exit --pupil-only tringula.C "$GLEDSYS/test/regress/tringula_speed.C(10)"
 ```
 
 A `ZGeoNode` (RootGeo) hands the triangles of its volume's mesh, three
 vertices each with the triangle's normal, kept once for all nodes of the
-volume. When the label draws both faces as lines, none culled, unlit or lit
-one-sided and smooth (`RnrDriver::FacesAsLines`), it hands instead the edges
-of its polygons as lines, those the mesh's edge flags mark. The driver
-refuses a face in line or point mode only for draws of faces, so lines are
+volume. When the render state draws both faces as lines, none culled, unlit
+or lit one-sided and smooth (`RnrDriver::FacesAsLines`), it hands instead
+the edges of its polygons as lines, those the mesh's edge flags mark. A face
+in line or point mode makes only draws of faces fall back, so lines are
 drawn under any polygon mode. Filled front faces are taken to hide the back
 faces, as they do on a closed mesh; a draw of an open surface
-(`ResExtensa::bOpen`), such as a `Board`, is refused whenever its label
-draws back faces unfilled and does not cull them. A node below alpha 1 blends as its label
-says, as every glass does: under a sorted `ZGlBlending` it is drawn in the
-blended pass as a ResExtensa and in place the old way, and without blending
-in its label it is drawn opaque. Lines lit two-sided or flat, faces in
-line mode partly culled or
-partly filled, and `ZGeoOvl` are drawn the old way. **`rnr_geo.C`**
-compares the two ways on `simple_geo.root` with the lamps and camera of
+(`Renderable::bOpen`), such as a `Board`, falls back whenever its render
+state draws back faces unfilled and does not cull them. A node below alpha 1
+blends as its render state says, as every glass does: under a sorted
+`ZGlBlending` it is drawn in the transparent pass as a renderable and in
+place the old way, and without blending in its render state it is drawn
+opaque. Lines lit two-sided or flat, faces in line mode partly culled or
+partly filled, and `ZGeoOvl` are drawn the old way. **`rnr_geo.C`** compares
+the two ways on `simple_geo.root` with the lamps and camera of
 `alice_simple.C`: unlit and lit lines, smooth lines, the four cases that
 fall back, filled volumes smooth and flat, a subtree as lines among filled
 volumes, a colour fader, volumes below alpha 1 under a sorted blending and
 without one, which must draw as the opaque scene, see-through volumes in
 front of the opaque space frame, which comes after them in tree order, and
-over each other, a scale that is not uniform, a lamp close by, a copy of
-the geometry among its elements, beside it and on it, so that each mesh is
-a row of two (below), and a colour, a node's visibility and a node's
-volume changed between renders. Lines of volumes
-that touch lie on each other, and which of them shows turns on the last bit
-of depth: a far plane moved by 0.1% changes about 1000 pixels of the old
-way's own picture. Under the depth test only the pixels covered count, and
-the colours are compared with the depth test always passing. Smooth lines
-may differ by 5 levels, as llvmpipe smooths the edges of faces in line mode
-and lines apart. Each scene must also draw its ResExtensas, a whole number
-of times the nodes it draws. The arguments are those of `rnr_tringula.C`;
-the last scene goes to POV-Ray, which draws faces and leaves the lines out.
+over each other, a scale that is not uniform, a lamp close by, a copy of the
+geometry among its elements, beside it and on it, so that each mesh is an
+instanced draw of two (below), and a colour, a node's visibility and a
+node's volume changed between renders. Lines of volumes that touch lie on
+each other, and which of them shows turns on the last bit of depth: a far
+plane moved by 0.1% changes about 1000 pixels of the old way's own picture.
+Under the depth test only the pixels covered count, and the colours are
+compared with the depth test always passing. Smooth lines may differ by 5
+levels, as llvmpipe smooths the edges of faces in line mode and lines apart.
+Each scene must also draw its renderables, a whole number of times the nodes
+it draws. The arguments are those of `rnr_tringula.C`; the last scene goes
+to POV-Ray, which draws faces and leaves the lines out.
 **`geo_speed.C(secs, filled, copies)`** times `copies` imports of the
 geometry, as unlit lines or filled, in four phases as `tringula_speed.C`
 does:
 
 ```sh
 cd $GLEDSYS/demos/GledCore
-GLED_RNR_CHECK=1 gled --noprompt --auto-exit $GLEDSYS/test/regress/rnr_geo.C
+GLED_RNR_VALIDATION=1 gled --noprompt --auto-exit $GLEDSYS/test/regress/rnr_geo.C
 gled --noprompt --auto-exit "$GLEDSYS/test/regress/rnr_geo.C(\"/tmp/rg\", \"\", \"/tmp/rg\")"
 GLED_RNR_STATS=50 gled --noprompt --auto-exit --pupil-only "$GLEDSYS/test/regress/geo_speed.C(10, false, 4)"
 ```
 
 A `GTSurf` (GledGTS) hands its faces as triangles, three corners each with
 the face's normal, as `Render` draws them, and its points as a second
-ResExtensa, unlit, in the surface's point colour. Both are made again when
+renderable, unlit, in the surface's point colour. Both are made again when
 the surface stamps its triangulation, which a change of the mesh, of a
 colour or of `RnrPoints` does. The driver takes both or neither: a surface
-whose faces it refuses, such as faces as lines, is drawn the old way with
-its points.
-**`rnr_gts.C`** compares the two ways on a sphere and the x-wing, tie and
-space station models of `demos/GledGTS`: lit faces one-sided and two-sided,
-points alone and on the surfaces, lit and unlit, smooth, blended and bigger,
-a lamp close by with smooth and flat shading, a colour fader on two of the
-surfaces, a scale that is not uniform, the station blended at alpha 0.5,
-faces as lines, and surfaces made again and a colour changed between
-renders. The scenes `alone` and `alonegen` show the sphere alone and then
-made again, so that its faces are the only mesh bound and the driver must
-take the new arrays by their stamp. The scene `holderfader` adds the fader to the mods of the
-surfaces' holder and changes nothing else, so the surfaces keep the display
-lists of the scene before, and those must follow the fader. The arguments are
-those of `rnr_tringula.C`; the last scene goes to POV-Ray, which draws the
-points as spheres, and is compared with GL's picture on the pixels covered
-in one picture only. **`gts_speed.C(secs, order, copies, points)`** times
-`copies` spheres of subdivision `order`, with or without their points, in
-four phases as `tringula_speed.C` does:
+whose faces fall back, such as faces as lines, is drawn the old way with its
+points. **`rnr_gts.C`** compares the two ways on a sphere and the x-wing,
+tie and space station models of `demos/GledGTS`: lit faces one-sided and
+two-sided, points alone and on the surfaces, lit and unlit, smooth, blended
+and bigger, a lamp close by with smooth and flat shading, a colour fader on
+two of the surfaces, a scale that is not uniform, the station blended at
+alpha 0.5, faces as lines, and surfaces made again and a colour changed
+between renders. The scenes `alone` and `alonegen` show the sphere alone and
+then made again, so that its faces are the only mesh bound and the driver
+must take the new arrays by their stamp. The scene `holderfader` adds the
+fader to the mods of the surfaces' holder and changes nothing else, so the
+surfaces keep the display lists of the scene before, and those must follow
+the fader. The arguments are those of `rnr_tringula.C`; the last scene goes
+to POV-Ray, which draws the points as spheres, and is compared with GL's
+picture on the pixels covered in one picture only.
+**`gts_speed.C(secs, order, copies, points)`** times `copies` spheres of
+subdivision `order`, with or without their points, in four phases as
+`tringula_speed.C` does:
 
 ```sh
 cd $GLEDSYS/demos/GledGTS
-GLED_RNR_CHECK=1 gled --noprompt --auto-exit $GLEDSYS/test/regress/rnr_gts.C
+GLED_RNR_VALIDATION=1 gled --noprompt --auto-exit $GLEDSYS/test/regress/rnr_gts.C
 gled --noprompt --auto-exit "$GLEDSYS/test/regress/rnr_gts.C(\"/tmp/rs\", \"last\", \"/tmp/rs\")"
 GLED_RNR_STATS=50 gled --noprompt --auto-exit --pupil-only "$GLEDSYS/test/regress/gts_speed.C(10, 5, 9)"
 ```
 
 A `Box` (GledCore) hands a unit box of 24 vertices, four a face with the
-face's normal, with its sides in the ResExtensa's transform; a box with a
+face's normal, with its sides in the renderable's transform; a box with a
 side of 0 or less is drawn the old way. Mesa splits a quad along the
 diagonal from its first vertex and shades a flat quad by its last vertex,
 so a smooth box splits along that diagonal and a flat one along the other,
 both its triangles ending on the quad's last vertex; the renderer asks the
 driver which (`RnrDriver::ShadesFlat`). The old `Draw` leaves the box's
-colour and its last face's normal current; the ResExtensa way gives back
+colour and its last face's normal current; the renderables way gives back
 only the colour that colour material tracks, as for spheres.
 
-The GL driver draws ResExtensas in rows. Under an opaque label, with
-blending off, the depth test `GL_LESS` or `GL_LEQUAL` and depth writes on,
-a ResExtensa of lit triangles, lines or points without index ranges joins
-the open row of equal label, mesh, program and widths. The rows are drawn
-at the let-go, in the order of their first ResExtensas, each as one
-instanced call, a row of one too. The Draw block of every lit draw, in a
-row or alone, goes to a ring, a buffer mapped once, persistent and
-coherent, which the instanced program reads by base instance; so rows
-need `GL_ARB_shader_draw_parameters`. A render writes to one of three
-parts of the ring, and a fence at its end guards the part until the GPU
-has read it. One instanced program serves meshes with a colour per vertex
-and without. The stats line of `GLED_RNR_STATS` gives the row draws, the
-draw calls, the uploads of Draw blocks, which strokes and draws with
-index ranges still make, and the blocks written to the ring and the
-waits for it, per render. Under any other label, the blended pass among
-them, a ResExtensa joins only the row of the ResExtensas just before it,
-when they are equal; the row is drawn before the next ResExtensa that
-does not join it, and a row of one is a draw, not a row. An instanced
-call draws its instances in order, so these rows keep the order of the
-draws. Strokes and ResExtensas with index ranges draw the open rows and
-then themselves. So opaque draws may change
-their order within a run of safe ops, which decides a pixel only where
-faces lie on each other.
-`GLED_RNR_ROWS=0` turns the rows off; `SetRnrRows`, declared in a macro as
-`SetRnrRex` is, turns them on or off from the next render and returns the
-row draws made by then. In check mode the driver reports a row drawn under
-another label than the state's, or in picking or a display-list compile.
-The GL driver keeps the ResExtensas of a render in a frame list
-(`RnrFrameItem`, `RnrBase/ResExtensa.h`), in the order the walk hands them
-over, each placed: its label, its transform in the global frame, its
-colour and widths through the fader. A run is the items between two
-let-gos. The let-go draws its run, the rows from its opaque items and the
-other items in their order, so old draws still come between the
-ResExtensas as the walk has them. The list is kept until the next render
-begins. A receiver gets each item from the list as it is handed over, and
-also the parts of a draw that GL refuses, which the list holds as refused.
-Each item has a pipeline-state key, numbered per render: its label with
-the state the draw sets itself (culling, blending, depth writes, filled
-faces, a line stipple) or a sky's fixed state. The Draw blocks hold an
-item's transform less the frame's origin, the head that the pupil sets or
-else the render's eye, and the render block holds the projection and the
-view with that origin added back, so that the Draw blocks hold small
-numbers far from the global origin. In check mode the driver reports an
-item whose label at its hand-over differs from GL's state at its draw, a
-key that differs from GL's state at the first draw of the key in a run, an
-item whose Draw block and view differ from its model-view as one product,
-and a post op that draws while ResExtensas wait for the let-go;
-`run_demos.sh` counts all of them as failures. With `GLED_RNR_CENSUS` the
-census adds the items of the frame list and the runs drawn per render;
-`RnrCensus` names them `frame-items` and `runs`.
+The GL driver instances renderables. Under an opaque render state, with
+blending off, the depth test `GL_LESS` or `GL_LEQUAL` and depth writes on, a
+renderable of lit triangles, lines or points without index ranges joins the
+open instanced draw of equal render state, mesh, program and widths. The
+instanced draws are drawn at the flush, in the order of their first
+renderables, each as one instanced call, one of a single renderable too. The
+per-draw block of every lit draw, instanced or alone, goes to the uniform
+ring, a buffer mapped once, persistent and coherent, which the instanced
+program reads by base instance; so instancing needs
+`GL_ARB_shader_draw_parameters`. A render writes to one of three parts of
+the uniform ring, and a fence at its end guards the part until the GPU has
+read it. One instanced program serves meshes with a colour per vertex and
+without. The stats line of `GLED_RNR_STATS` gives the instanced draws, the
+draw calls, the uploads of per-draw blocks, which strokes and draws with
+index ranges still make, and the blocks written to the uniform ring and the
+waits for it, per render. Under any other render state, the transparent pass
+among them, a renderable joins only the instanced draw of the renderables
+just before it, when they are equal; that instanced draw is drawn before the
+next renderable that does not join it, and one of a single renderable counts
+as a draw. An instanced call draws its instances in order, so these
+instanced draws keep the order of the draws. Strokes and renderables with
+index ranges draw the open instanced draws and then themselves. So opaque
+draws may change their order within a batch of safe ops, which decides a
+pixel only where faces lie on each other. `GLED_RNR_INSTANCING=0` turns
+instancing off; `UseInstancing`, declared in a macro as `UseRenderables` is,
+turns it on or off from the next render, and `InstancedDrawn` returns the
+instanced draws made by then. In validation the driver reports an instanced
+draw made under another render state than the state's, or in picking or a
+display-list compile. The GL driver keeps the renderables of a render in a
+render queue (`RnrRenderItem`, `RnrBase/Renderable.h`), in the order the
+traversal submits them, each placed: its render state, its transform in the
+global frame, its colour and widths through the fader. A batch is the items
+between two flushes. The flush draws its batch, the instanced draws from its
+opaque items and the other items in their order, so old draws still come
+between the renderables as the traversal has them. The queue is kept until
+the next render begins. A receiver gets each item from the queue as it is
+submitted, and also the parts of a draw that fall back, which the queue
+holds as fallbacks. Each item has a pipeline state, numbered per render: its
+render state with the state the draw sets itself (culling, blending, depth
+writes, filled faces, a line stipple) or a sky's fixed state. The per-draw
+blocks hold an item's transform less the camera origin, the head that the
+pupil sets or else the render's eye, and the render block holds the
+projection and the view with that origin added back, so that the per-draw
+blocks hold small numbers far from the global origin. In validation the
+driver reports an item whose render state when it was submitted differs from
+GL's state at its draw, a pipeline state that differs from GL's state at its
+first draw in a batch, an item whose per-draw block and view differ from its
+model-view as one product, and a post op that draws while renderables wait
+for the flush; `run_demos.sh` counts all of them as failures. With
+`GLED_RNR_CENSUS` the census adds the items of the render queue and the
+batches drawn per render; `RnrCensus` names them `items` and `batches`.
 **`rnr_frame.C`** compares the two ways with the census on: spheres and
 boxes between texts drawn the old way, each over the one before on the
-screen under depth `GL_ALWAYS`, where the let-go must draw a run before
-the text that ends it; a small scene near the origin and the same scene
-2^14 m away along x and y, which must also agree with each other in each
-way; lit spheres and boxes seen by a camera turned, pitched and rolled,
-under a lamp close by; and spheres under thirty plain nodes, a run each.
-Each scene must make its numbers of ResExtensas, items listed, row draws
-and runs per render. The last scene goes to POV-Ray, whose file must hold
+screen under depth `GL_ALWAYS`, where the flush must draw a batch before the
+text that ends it; a small scene near the origin and the same scene 2^14 m
+away along x and y, which must also agree with each other in each way; lit
+spheres and boxes seen by a camera turned, pitched and rolled, under a lamp
+close by; and spheres under thirty plain nodes, a batch each. Each scene
+must make its numbers of renderables, items listed, instanced draws and
+batches per render. The last scene goes to POV-Ray, whose file must hold
 each object once. The arguments are those of `rnr_box.C`:
 
 ```sh
 cd $GLEDSYS/demos/GledCore
-GLED_RNR_CHECK=1 gled --noprompt --auto-exit $GLEDSYS/test/regress/rnr_frame.C
+GLED_RNR_VALIDATION=1 gled --noprompt --auto-exit $GLEDSYS/test/regress/rnr_frame.C
 gled --noprompt --auto-exit "$GLEDSYS/test/regress/rnr_frame.C(\"/tmp/rf\", \"\", \"/tmp/rf\")"
 ```
 
 **`rnr_box.C`** compares the two ways in scenes of boxes and spheres: ties
 and pillars as `coaster.C` has them, large boxes under a lamp close by,
 smooth and flat, pairs of boxes on each other in two colours, where the
-first drawn must win in both ways, boxes of many colours between spheres
-and under a fader, a box with a child linked three times, boxes and spheres
-under depth `GL_ALWAYS`, boxes at alpha 0.5 in the blended pass, a row
-there, a box on each side of a scope with depth `GL_ALWAYS`, a scale that is not uniform,
-changes between renders, a box with a side of 0 among the ties, and a box
-under a `ZGlPerspective` between two boxes, refused for its model-view. Back
-faces are culled, as the pupil draws them as lines. Each scene must also
-make its number of ResExtensas and of row draws per render. The arguments
-are those of `rnr_geo.C`; the last scene goes to POV-Ray.
-**`rows_speed.C(secs, scene, n)`** draws a scene the old way, as
-ResExtensas without rows and with rows, in six phases of `secs` seconds;
-its scenes are `boxes`, `cylinders`, `n` cylinders of three shapes, drawn
-the old way from display lists, `spheres` at LOD 8, `geo`, `n` copies of
-`simple_geo.root` filled, `clouds`, `n` puffs of the three kinds of
-`coaster.C` under its mods, all in the blended pass, and `boards`, `n`
-boards of one shape textured by two images in turn, and with none it
-switches the scene of a macro run before it:
+first drawn must win in both ways, boxes of many colours between spheres and
+under a fader, a box with a child linked three times, boxes and spheres
+under depth `GL_ALWAYS`, boxes at alpha 0.5 in the transparent pass, an
+instanced draw there, a box on each side of a scope with depth `GL_ALWAYS`,
+a scale that is not uniform, changes between renders, a box with a side of 0
+among the ties, and a box under a `ZGlPerspective` between two boxes,
+falling back for its model-view. Back faces are culled, as the pupil draws
+them as lines. Each scene must also make its number of renderables and of
+instanced draws per render. The arguments are those of `rnr_geo.C`; the last
+scene goes to POV-Ray. **`instancing_speed.C(secs, scene, n)`** draws a
+scene the old way, as renderables without instancing and with instancing, in
+six phases of `secs` seconds; its scenes are `boxes`, `cylinders`, `n`
+cylinders of three shapes, drawn the old way from display lists, `spheres`
+at LOD 8, `geo`, `n` copies of `simple_geo.root` filled, `clouds`, `n` puffs
+of the three kinds of `coaster.C` under its mods, all in the transparent
+pass, and `boards`, `n` boards of one shape textured by two images in turn,
+and with none it switches the scene of a macro run before it:
 
 ```sh
 cd $GLEDSYS/demos/GledCore
-GLED_RNR_CHECK=1 gled --noprompt --auto-exit $GLEDSYS/test/regress/rnr_box.C
+GLED_RNR_VALIDATION=1 gled --noprompt --auto-exit $GLEDSYS/test/regress/rnr_box.C
 gled --noprompt --auto-exit "$GLEDSYS/test/regress/rnr_box.C(\"/tmp/rb\", \"\", \"/tmp/rb\")"
-GLED_RNR_STATS=50 gled --noprompt --auto-exit --pupil-only "$GLEDSYS/test/regress/rows_speed.C(10, \"boxes\", 10000)"
-GLED_RNR_STATS=20 gled --noprompt --auto-exit --pupil-only "$GLEDSYS/test/regress/rows_speed.C(10, \"cylinders\", 5000)"
-GLED_RNR_STATS=10 gled --noprompt --auto-exit --pupil-only "$GLEDSYS/test/regress/rows_speed.C(10, \"spheres\", 5000)"
-GLED_RNR_STATS=50 gled --noprompt --auto-exit --pupil-only "$GLEDSYS/test/regress/rows_speed.C(10, \"geo\", 4)"
+GLED_RNR_STATS=50 gled --noprompt --auto-exit --pupil-only "$GLEDSYS/test/regress/instancing_speed.C(10, \"boxes\", 10000)"
+GLED_RNR_STATS=20 gled --noprompt --auto-exit --pupil-only "$GLEDSYS/test/regress/instancing_speed.C(10, \"cylinders\", 5000)"
+GLED_RNR_STATS=10 gled --noprompt --auto-exit --pupil-only "$GLEDSYS/test/regress/instancing_speed.C(10, \"spheres\", 5000)"
+GLED_RNR_STATS=50 gled --noprompt --auto-exit --pupil-only "$GLEDSYS/test/regress/instancing_speed.C(10, \"geo\", 4)"
 cd $GLEDSYS/demos/Var1
-GLED_RNR_STATS=10 gled --noprompt --auto-exit --pupil-only tringula.C "$GLEDSYS/test/regress/rows_speed.C(20)"
+GLED_RNR_STATS=10 gled --noprompt --auto-exit --pupil-only tringula.C "$GLEDSYS/test/regress/instancing_speed.C(20)"
 cd $GLEDSYS/demos/Geom1
-GLED_RNR_STATS=50 gled --noprompt --auto-exit --pupil-only coaster.C "$GLEDSYS/test/regress/rows_speed.C(20)"
-GLED_RNR_STATS=5 gled --noprompt --auto-exit --pupil-only "$GLEDSYS/test/regress/rows_speed.C(20, \"clouds\", 3000)"
-GLED_RNR_STATS=5 gled --noprompt --auto-exit --pupil-only "$GLEDSYS/test/regress/rows_speed.C(20, \"boards\", 3000)"
+GLED_RNR_STATS=50 gled --noprompt --auto-exit --pupil-only coaster.C "$GLEDSYS/test/regress/instancing_speed.C(20)"
+GLED_RNR_STATS=5 gled --noprompt --auto-exit --pupil-only "$GLEDSYS/test/regress/instancing_speed.C(20, \"clouds\", 3000)"
+GLED_RNR_STATS=5 gled --noprompt --auto-exit --pupil-only "$GLEDSYS/test/regress/instancing_speed.C(20, \"boards\", 3000)"
 ```
 
 An `SMorph` (Geom1) hands its tube as lit triangles: the tube's vertices,
@@ -733,32 +733,32 @@ triangles, split as GL splits a quad strip, both ending on the quad's last
 vertex, so that one mesh serves smooth and flat shading. The morphs of one
 shape share their mesh, in all Eyes, through a table keyed by the members
 the tube is made from. The renderer takes the key with the tube when it
-triangulates, so that a member changed between the walk and the blended
+triangulates, so that a member changed between the traversal and the blended
 pass does not file a tube under another shape. A mesh goes with the last
-morph of its shape; a morph whose shape changes lets go first, so that no
-open row names the mesh. A change of colour makes nothing again. A
-textured morph's mesh holds the tube's texture coordinates as `uv`.
-**`rnr_smorph.C`** compares the two ways in scenes of morphs:
-squashed lakes, one morph linked three times, the half shell of
-`coaster.C` lit on both sides, twisted, converging, rotated, open and
-equal-area morphs under scales that are not uniform, large morphs under a
-lamp close by, smooth and flat, two shapes in turn under a fader, ten
-pairs each differing in one member of the shape, a twist, a level and a
-colour changed between renders, a textured morph among its equals, whose
-render writes a POV-Ray file that must hold it and the others, the sun disc
-and additive halos of `coaster.C`, its three kinds of cloud seen from
-below, two shapes in a pattern of runs in one sorted scope, and adjacent
-equal morphs blended in place, and textured morphs: `images.C`'s Earth and
-checker morphs and `coaster.C`'s cart shell and sky. The scenes with rows in order are also
-drawn without rows, by the same program, and the two pictures must be
-equal. Morphs under a clip plane, which the driver refuses, are drawn the
-old way and cut in both pictures. Each scene must make its number of
-ResExtensas and of row draws per render. The arguments are those of
-`rnr_box.C`; the last scene goes to POV-Ray:
+morph of its shape; a morph whose shape changes flushes first, so that no
+open instanced draw names the mesh. A change of colour makes nothing again.
+A textured morph's mesh holds the tube's texture coordinates as `uv`.
+**`rnr_smorph.C`** compares the two ways in scenes of morphs: squashed
+lakes, one morph linked three times, the half shell of `coaster.C` lit on
+both sides, twisted, converging, rotated, open and equal-area morphs under
+scales that are not uniform, large morphs under a lamp close by, smooth and
+flat, two shapes in turn under a fader, ten pairs each differing in one
+member of the shape, a twist, a level and a colour changed between renders,
+a textured morph among its equals, whose render writes a POV-Ray file that
+must hold it and the others, the sun disc and additive halos of `coaster.C`,
+its three kinds of cloud seen from below, two shapes in a pattern of runs in
+one sorted scope, and adjacent equal morphs blended in place, and textured
+morphs: `images.C`'s Earth and checker morphs and `coaster.C`'s cart shell
+and sky. The scenes with instanced draws in order are also drawn without
+instancing, by the same program, and the two pictures must be equal. Morphs
+under a clip plane, which fall back, are drawn the old way and cut in both
+pictures. Each scene must make its number of renderables and of instanced
+draws per render. The arguments are those of `rnr_box.C`; the last scene
+goes to POV-Ray:
 
 ```sh
 cd $GLEDSYS/demos/Geom1
-GLED_RNR_CHECK=1 gled --noprompt --auto-exit $GLEDSYS/test/regress/rnr_smorph.C
+GLED_RNR_VALIDATION=1 gled --noprompt --auto-exit $GLEDSYS/test/regress/rnr_smorph.C
 gled --noprompt --auto-exit "$GLEDSYS/test/regress/rnr_smorph.C(\"/tmp/rm\", \"\", \"/tmp/rm\")"
 ```
 
@@ -766,219 +766,217 @@ A `RectTerrain` (Geom1) in `RM_SmoothTring` or `RM_FlatTring` hands its
 triangles: the renderer spawns a TringTvor of its own when the terrain's
 request stamp moves and makes the arrays as the old `Render` draws them,
 with colours per vertex from the terrain's colours or its ribbon. The
-shift of the border and centre origin modes is in the ResExtensa's
+shift of the border and centre origin modes is in the renderable's
 transform; the old `Draw` pushes the shift, so that it does not reach the
 terrain's children. The quad modes, triangle strips and the size study
 are drawn the old way. The renderer makes its mesh anew when colours or
-texture coordinates appear or go, and lets go before it refills the mesh.
-In check mode each ResExtensa waiting in the frame list keeps a hash of
+texture coordinates appear or go, and flushes before it refills the mesh.
+In validation each renderable waiting in the render queue keeps a hash of
 its mesh and index ranges, and the driver prints `... changed before they
-were drawn` when they were refilled before its let-go, which
+were drawn` when they were refilled before its flush, which
 `run_demos.sh` counts as a failure.
 
-A `Board`, `RectTerrain`, `SMorph` or `WSSeed` names its image's texture
-in its ResExtensa: a value (`RnrTexture`, `RnrBase/ResExtensa.h`) that the
+A `Board`, `RectTerrain`, `SMorph` or `WSSeed` names its image's texture in
+its renderable: a value (`RnrTexture`, `RnrBase/Renderable.h`) that the
 image's renderer fills, with the GL texture's name, what its texels hold,
 the env mode and colour, a stamp and the size, and a vertex entry `uv` in
 the mesh. The image's `PreDraw` and `PostDraw` tell the GL driver what GL 1
-applies on unit 0 (`PushTexture`, `PopTexture`), and the driver takes a
-draw only when that is its own texture or none; a `ZImage` over a subtree,
-as a node's mod, stays the old way's for the lenses below it. The shader
-samples the texture on unit 1, bound by `glBindTextureUnit`, and combines
-it by GL 1's four env modes for each kind of texels, the secondary colour
-added after it; a let-go binds 0 on the units it used. A texture without
-`uv`, and DECAL on texels without colour, which GL leaves undefined, are
-refused. The images' ops are `RexSafe`, so textured draws share holds and
-rows, the texture's name and its block in the row's key. Check mode
-compares GL's unit 0 with what the driver took it to hold, the units of
-the textures with what it bound, and the kind of texels of each texture
-made with GL's, and prints `... differs from GL`; it
-prints `... pushed and not popped` and `PopTexture pops ...` when the
-images' pushes and pops do not pair. `PovWriter` writes `uv` and each
-texture once, read back from GL, into `meshes/` as a TGA named by its MD5:
-REPLACE and DECAL of RGB texels as the image emitting, MODULATE as the
-image filtered by the face's colour, DECAL of RGBA texels as the image over
-the face. Under a label that does not blend, the image of REPLACE and
-MODULATE is written opaque, as GL shows it, and texels of alpha alone leave
-the face untextured. A texture of BLEND, DECAL of other texels, and a
-texture on a mesh with a colour per vertex, are left out with a note.
+applies on unit 0 (`PushTexture`, `PopTexture`), and the driver takes a draw
+only when that is its own texture or none; a `ZImage` over a subtree, as a
+node's mod, stays the old way's for the lenses below it. The shader samples
+the texture on unit 1, bound by `glBindTextureUnit`, and combines it by GL
+1's four env modes for each kind of texels, the secondary colour added after
+it; a flush binds 0 on the units it used. A texture without `uv`, and DECAL
+on texels without colour, which GL leaves undefined, fall back. The images'
+ops are `BatchSafe`, so textured draws share batches and instanced draws,
+the texture's name and its block in the instanced draw's key. Validation
+compares GL's unit 0 with what the driver took it to hold, the units of the
+textures with what it bound, and the kind of texels of each texture made
+with GL's, and prints `... differs from GL`; it prints
+`... pushed and not popped` and `PopTexture pops ...` when the images'
+pushes and pops do not pair. `PovWriter` writes `uv` and each texture once,
+read back from GL, into `meshes/` as a TGA named by its MD5: REPLACE and
+DECAL of RGB texels as the image emitting, MODULATE as the image filtered by
+the face's colour, DECAL of RGBA texels as the image over the face. Under a
+render state that does not blend, the image of REPLACE and MODULATE is
+written opaque, as GL shows it, and texels of alpha alone leave the face
+untextured. A texture of BLEND, DECAL of other texels, and a texture on a
+mesh with a colour per vertex, are left out with a note.
 
 **`rnr_tex.C`** compares the two ways in scenes of terrains and textures:
-flat and smooth terrains with colours and without, under a lamp close by
-and under a fader, the three origin modes with a box as each terrain's
-child, the modes left to the old way, heights and colours changed between
-renders, one terrain in the lists of three spheres; four env modes by six
-kinds of texels blended in place, a separate specular colour, flat
-shading over a checker of single texels, an image changed between renders
-in its texels, env mode, link and loading, an image over a subtree as a
-node's mod, magnification and mipmaps, `coaster.C`'s light map, images in
-the order A, B, B, A, textured terrains in the blended pass, `images.C`'s
-boards, three wraps, boards under a lamp close by, smooth and flat, Text
-between textured boards, boards of one shape in two images in rows, and a
-textured board then an untextured one of its shape. Each scene must make
-its number of ResExtensas and of row draws per render. It starts with a
-stress for check mode: a terrain in the lists of three spheres with 800
-spheres between them, its colour changed by a timer while the pupil
-renders. The arguments are those of `rnr_box.C`; the last scene goes to
-POV-Ray, compared by coverage and by the mean colour in cells, and a
-second frame with a board moved must write no image file:
+flat and smooth terrains with colours and without, under a lamp close by and
+under a fader, the three origin modes with a box as each terrain's child,
+the modes left to the old way, heights and colours changed between renders,
+one terrain in the lists of three spheres; four env modes by six kinds of
+texels blended in place, a separate specular colour, flat shading over a
+checker of single texels, an image changed between renders in its texels,
+env mode, link and loading, an image over a subtree as a node's mod,
+magnification and mipmaps, `coaster.C`'s light map, images in the order A,
+B, B, A, textured terrains in the transparent pass, `images.C`'s boards,
+three wraps, boards under a lamp close by, smooth and flat, Text between
+textured boards, boards of one shape in two images in instanced draws, and a
+textured board then an untextured one of its shape. Each scene must make its
+number of renderables and of instanced draws per render. It starts with a
+stress for validation: a terrain in the lists of three spheres with 800
+spheres between them, its colour changed by a timer while the pupil renders.
+The arguments are those of `rnr_box.C`; the last scene goes to POV-Ray,
+compared by coverage and by the mean colour in cells, and a second frame
+with a board moved must write no image file:
 
 ```sh
 cd $GLEDSYS/demos/Geom1
-GLED_RNR_CHECK=1 gled --noprompt --auto-exit $GLEDSYS/test/regress/rnr_tex.C
+GLED_RNR_VALIDATION=1 gled --noprompt --auto-exit $GLEDSYS/test/regress/rnr_tex.C
 gled --noprompt --auto-exit "$GLEDSYS/test/regress/rnr_tex.C(\"/tmp/rt\", \"\", \"/tmp/rt\")"
-GLED_RNR_STATS=5 gled --noprompt --auto-exit --pupil-only coaster.C "$GLEDSYS/test/regress/rows_speed.C(20)"
+GLED_RNR_STATS=5 gled --noprompt --auto-exit --pupil-only coaster.C "$GLEDSYS/test/regress/instancing_speed.C(20)"
 ```
 
 `GLED_RNR_CENSUS=<n>` counts what became of every draw op of a render, by
-the class of the lens, and prints the counts per render every n renders
-and, at exit, over all renders. A draw op is taken when `Fabricate`
-returned true, with the ResExtensas the driver drew, as is the empty draw
-of a plain node, with none; refused when the
-driver refused a ResExtensa it was handed, counted by reason; declined
-when `Fabricate` returned false without handing one, as a box with a side
-of 0 does; without when the renderer has no `Fabricate`; off when the
-ResExtensa draws are off; and in a list compile when it ran while a
-display list was compiled, which draws nothing then: the list's owner
-draws it, and is counted. The ResExtensas listed for the blended pass are
-counted as blended too. Refused, declined, without and off draws are old
-draws. A `GL_PRIMITIVES_GENERATED` query around each old draw, each other
-op (a pre or post op, a mod's draw) and
-the code between the ops, paused while ResExtensas are drawn, tells which
-emitted primitives. A render in which
-nothing of the old way emitted a primitive is pure. Mixed counts a draw
-taken with a part refused, which is lost, and a draw refused with a part
-drawn, which is drawn twice. The line of a class names its renderer when
-that is not `<Glass>_GL_Rnr`. Picking renders are not counted, only how
-many there were. The pupil's fake overlay, drawn after the render, is not
-seen, nor are bitmaps and pixel rectangles, which are not primitives. The
-queries slow the render. `GLED_RNR_LABEL_STATS` uses the same queries, so
-the census stays off with it. `SetRnrCensus`, declared in a macro as
-`SetRnrRex` is, switches the census from the next render, and
+the class of the lens, and prints the counts per render every n renders and,
+at exit, over all renders. A draw op is taken when `Fabricate` returned
+true, with the renderables the driver drew, as is the empty draw of a plain
+node, with none; fallback when a renderable it was handed fell back, counted
+by reason; declined when `Fabricate` returned false without handing one, as
+a box with a side of 0 does; without when the renderer has no `Fabricate`;
+off when the renderable draws are off; and in a list compile when it ran
+while a display list was compiled, which draws nothing then: the list's
+owner draws it, and is counted. The renderables listed for the transparent
+pass are counted as transparent too. Fallback, declined, without and off
+draws are old draws. A `GL_PRIMITIVES_GENERATED` query around each old draw,
+each other op (a pre or post op, a mod's draw) and the code between the ops,
+paused while renderables are drawn, tells which emitted primitives. A render
+in which nothing of the old way emitted a primitive is pure. Mixed counts a
+draw taken with a part that fell back, which is lost, and a draw that fell
+back with a part drawn, which is drawn twice. The line of a class names its
+renderer when that is not `<Glass>_GL_Rnr`. Picking renders are not counted,
+only how many there were. The pupil's fake overlay, drawn after the render,
+is not seen, nor are bitmaps and pixel rectangles, which are not primitives.
+The queries slow the render. `GLED_RNR_STATE_STATS` uses the same queries,
+so the census stays off with it. `SetRnrCensus`, declared in a macro as
+`UseRenderables` is, switches the census from the next render, and
 `RnrCensus(glass, what)` returns a count over the renders counted, of a
 glass or of all with `""`:
 
 ```sh
 cd $GLEDSYS/demos/Geom1
-GLED_RNR_REX=1 GLED_RNR_CENSUS=5 timeout 22 gled --noprompt coaster.C
+GLED_RNR_RENDERABLES=1 GLED_RNR_CENSUS=5 timeout 22 gled --noprompt coaster.C
 ```
 
-**`rnr_census.C`** checks the census in still scenes, each count exactly
-per render: a sphere and a box, taken, among the empty draws of nodes,
-taken too, in pure renders; a sphere under an image in scope, refused, a box with a side
-of 0, declined, and a button, without `Fabricate`, each emitting; a
-blended sphere, taken, and a blended button, whose draw is old in the
-blended pass; and the first scene again
-while pointer moves over the pupil, which has a sphere in its overlay,
-make pick renders, none of which may be counted. Each scene also counts
-the items of the frame list and the runs drawn. The pointer moves come
-from `python3` with Xlib's XTEST; `rnr_census.C(false)` leaves that scene
-out:
+**`rnr_census.C`** checks the census in still scenes, each count exactly per
+render: a sphere and a box, taken, among the empty draws of nodes, taken
+too, in pure renders; a sphere under an image in scope, falling back, a box
+with a side of 0, declined, and a button, without `Fabricate`, each
+emitting; a blended sphere, taken, and a blended button, whose draw is old
+in the transparent pass; and the first scene again while pointer moves over
+the pupil, which has a sphere in its overlay, make pick renders, none of
+which may be counted. Each scene also counts the items of the render queue
+and the batches drawn. The pointer moves come from `python3` with Xlib's
+XTEST; `rnr_census.C(false)` leaves that scene out:
 
 ```sh
 cd $GLEDSYS/demos/Geom1
-GLED_RNR_CHECK=1 gled --noprompt --auto-exit $GLEDSYS/test/regress/rnr_census.C
+GLED_RNR_VALIDATION=1 gled --noprompt --auto-exit $GLEDSYS/test/regress/rnr_census.C
 ```
 
 A pupil's `ZBigSky` (`docs/glasses.md`) is drawn by `Pupil::Render` after
 the driver's `BeginRender` and before the scene, in a sky pass of the
 driver; outside that pass its renderer draws nothing. The old way loads the
-model-view without its translation and with its columns made unit, and
-draws unlit, without depth test or writes, filled, with depth clamping. As
-a ResExtensa the sky is placed `P_Sky`: the driver takes the view's
-rotation the same way, draws it alone, never in a row, under the same GL
+model-view without its translation and with its columns made unit, and draws
+unlit, without depth test or writes, filled, with depth clamping. As a
+renderable the sky is placed `P_Sky`: the driver takes the view's rotation
+the same way, draws it alone, never in an instanced draw, under the same GL
 state, and `PovWriter` writes it as a `sky_sphere`. **`rnr_sky.C`** draws a
 gradient sky, an image sky and lenses, each scene the old way and as
-ResExtensas, at most 0.05% of the pixels more than 2 levels apart, with the
-ResExtensas of a render counted. Both ways must also pass these checks: the
-sky behind three lenses equals the lenses on a magenta background where
-they are and the sky alone elsewhere, within 1 level; the camera moved
-leaves the sky's picture unchanged; a near plane beyond the sphere still
-draws it; the camera turned by 90 degrees equals the sky turned back;
-sampled pixels show the gradient's colours within 3 levels, also looking
-up, looking down, under a fader linked to the sky and with a colour that is
-not white, under which lighting left on would show, and the test image's
-sectors, which pins its orientation; an orthographic pupil draws no sky;
-a pupil without one shows the clear colour; a sky in the scene's list
-draws nothing. The test image is written by the macro. Its arguments are
-those of `rnr_box.C`; with a third, the gradient behind the lenses and the
-image turned and tilted go to POV-Ray, whose sky pixels may differ from
-GL's by more than 12 levels in 1% and by 6 levels in the mean of a 16 by
-16 cell:
+renderables, at most 0.05% of the pixels more than 2 levels apart, with the
+renderables of a render counted. Both ways must also pass these checks: the
+sky behind three lenses equals the lenses on a magenta background where they
+are and the sky alone elsewhere, within 1 level; the camera moved leaves the
+sky's picture unchanged; a near plane beyond the sphere still draws it; the
+camera turned by 90 degrees equals the sky turned back; sampled pixels show
+the gradient's colours within 3 levels, also looking up, looking down, under
+a fader linked to the sky and with a colour that is not white, under which
+lighting left on would show, and the test image's sectors, which pins its
+orientation; an orthographic pupil draws no sky; a pupil without one shows
+the clear colour; a sky in the scene's list draws nothing. The test image is
+written by the macro. Its arguments are those of `rnr_box.C`; with a third,
+the gradient behind the lenses and the image turned and tilted go to
+POV-Ray, whose sky pixels may differ from GL's by more than 12 levels in 1%
+and by 6 levels in the mean of a 16 by 16 cell:
 
 ```sh
 cd $GLEDSYS/demos/Geom1
-GLED_RNR_CHECK=1 gled --noprompt --auto-exit $GLEDSYS/test/regress/rnr_sky.C
+GLED_RNR_VALIDATION=1 gled --noprompt --auto-exit $GLEDSYS/test/regress/rnr_sky.C
 gled --noprompt --auto-exit "$GLEDSYS/test/regress/rnr_sky.C(\"/tmp/rs\", \"\", \"/tmp/rs\")"
 ```
 
 A `Cylinder` (GledCore) hands its walls and disks as one mesh, made on the
 CPU as GLU makes them (`MakeCylinderMesh` and `MakeDiskMesh`,
-`RnrBase/ResExtensa.h`) and shared by every cylinder of its proportions:
+`RnrBase/Renderable.h`) and shared by every cylinder of its proportions:
 the largest radius and the height scale it. A cylinder of height 0 is its
 top disk, in both ways. A `Lamp`'s marker, an unlit bulb in the lamp's
-colour and for a spot a flared tube along its direction, is a ResExtensa
+colour and for a spot a flared tube along its direction, is a renderable
 too, unless the draw turns the lamp on. A `CosmicBall` (Var1) is drawn by
-`Sphere`'s renderer and lets go before it draws its history the old way.
+`Sphere`'s renderer and flushes before it draws its history the old way.
 **`rnr_solids.C`** compares the two ways: the cylinders of `arc.C` and
 `al_test.C` with GLU's corners, seen from above and from below; large
 ones under a lamp close by, smooth and flat; under a scale that is not
 uniform; pairs differing in one member of the mesh's key; one linked three
 times; under a fader; those GLU draws in part or not at all; open
-surfaces and a board with back faces as lines, refused, and culled; disks
+surfaces and a board with back faces as lines, falling back, and culled; disks
 of height 0 the same two ways and from below; markers of a positional
 lamp, a spot, a lamp at infinity and one in a flat scope, with and without
 a fill lamp; a lamp that turns itself on; CosmicBalls with histories among
-spheres; and node markup. Each scene must make its number of ResExtensas
-and of row draws per render. The arguments are those of `rnr_box.C`; the
+spheres; and node markup. Each scene must make its number of renderables
+and of instanced draws per render. The arguments are those of `rnr_box.C`; the
 last scene goes to POV-Ray:
 
 ```sh
 cd $GLEDSYS/demos/GledCore
-GLED_RNR_CHECK=1 gled --noprompt --auto-exit $GLEDSYS/test/regress/rnr_solids.C
+GLED_RNR_VALIDATION=1 gled --noprompt --auto-exit $GLEDSYS/test/regress/rnr_solids.C
 gled --noprompt --auto-exit "$GLEDSYS/test/regress/rnr_solids.C(\"/tmp/rd\", \"\", \"/tmp/rd\")"
 ```
 
-A ResExtensa can set its own cull, blending by alpha, depth writes and
-filled faces in place of its label's (`fCull`, `fBlend`, `fDepthWrite`,
-`bFilled`). The driver sets them around the draw, refuses the draw by the
-state in effect, and puts it in no row; `PovWriter` writes it under a label
-of its own. The pupil hands the driver the head and one time for each
-frame, the same for both eyes, and releases them after the frame
-(`SetFrameHead`, `SetFrameTime`, `ReleaseFrame`); a renderer reads the head
-in its lens's frame with `GetLocalHeadPos` and the time with `FrameTime`. Without a head from the pupil the head is the render's eye: in
-a headset the head is each eye's until `PupilXr` sets it. A `WGlMarker`
-(GledCore) hands its sphere and, when its region shows, the region's wall
-and ring as ResExtensas. In both ways the sphere culls back faces and writes
-depth, also in the blended pass; the wall and the ring are unlit, blended by
-alpha and write no depth; the wall culls back faces, and the ring culls none
-and is filled. Both ways test inside at the head and pulse by the frame
-time. **`rnr_marker.C`** compares the two ways: markers seen from outside
-and from inside a region; the head put inside a region, the camera outside;
-a later frame time; regions not shown; no pulse; under a fader; in a frame
-of unequal scales, the camera inside the region by the scale only, then the
-head put outside; the ring from below; a large sphere over its ring with a
-marker behind it; markers among sorted blended puffs; the camera inside a
-sphere; a marker without a region in the opaque pass, under a scope that
-culls nothing and writes no depth, before an open tube and two spheres,
-which show any of the sphere's own state not given back. It holds the frame
-time with `SetRnrFrameTime` and puts the head with `SetRnrHead`, declared
-in a macro as `SetRnrRex` is. Each scene must make its number of
-ResExtensas and of row draws per render. The scenes of the head, of the
-later time and of the head outside the scaled region must differ from the
-scenes they change. The arguments are those of `rnr_box.C`; the last scene
-goes to POV-Ray, whose mean colour must be within 3 levels of GL's:
+A renderable can set its own cull, blending by alpha, depth writes and
+filled faces in place of its render state's (`fCull`, `fBlend`,
+`fDepthWrite`, `bFilled`). The driver sets them around the draw, makes the
+draw fall back by the state in effect, and puts it in no instanced draw;
+`PovWriter` writes it under a render state of its own. The pupil hands the
+driver the head and one time for each frame, the same for both eyes, and
+releases them after the frame (`SetFrameHead`, `SetFrameTime`,
+`ReleaseFrame`); a renderer reads the head in its lens's frame with
+`GetLocalHeadPos` and the time with `FrameTime`. Without a head from the
+pupil the head is the render's eye: in a headset the head is each eye's
+until `PupilXr` sets it. A `WGlMarker` (GledCore) hands its sphere and, when
+its region shows, the region's wall and ring as renderables. In both ways
+the sphere culls back faces and writes depth, also in the transparent pass;
+the wall and the ring are unlit, blended by alpha and write no depth; the
+wall culls back faces, and the ring culls none and is filled. Both ways test
+inside at the head and pulse by the frame time. **`rnr_marker.C`** compares
+the two ways: markers seen from outside and from inside a region; the head
+put inside a region, the camera outside; a later frame time; regions not
+shown; no pulse; under a fader; in a frame of unequal scales, the camera
+inside the region by the scale only, then the head put outside; the ring
+from below; a large sphere over its ring with a marker behind it; markers
+among sorted blended puffs; the camera inside a sphere; a marker without a
+region in the opaque pass, under a scope that culls nothing and writes no
+depth, before an open tube and two spheres, which show any of the sphere's
+own state not given back. It holds the frame time with `SetRnrFrameTime` and
+puts the head with `SetRnrHead`, declared in a macro as `UseRenderables` is.
+Each scene must make its number of renderables and of instanced draws per
+render. The scenes of the head, of the later time and of the head outside
+the scaled region must differ from the scenes they change. The arguments are
+those of `rnr_box.C`; the last scene goes to POV-Ray, whose mean colour must
+be within 3 levels of GL's:
 
 ```sh
 cd $GLEDSYS/demos/GledCore
-GLED_RNR_CHECK=1 gled --noprompt --auto-exit $GLEDSYS/test/regress/rnr_marker.C
+GLED_RNR_VALIDATION=1 gled --noprompt --auto-exit $GLEDSYS/test/regress/rnr_marker.C
 gled --noprompt --auto-exit "$GLEDSYS/test/regress/rnr_marker.C(\"/tmp/rm\", \"\", \"/tmp/rm\")"
 ```
 
-A ResExtensa of lines carries GL's line width and, as a draw's own state, a
+A renderable of lines carries GL's line width and, as a draw's own state, a
 line stipple (`fStippleFactor`, `fStipplePattern`); the driver draws it with
 GL's own line raster, which gives the pixels of fixed function also under a
-program. A renderer may hand ResExtensas from its `PostDraw` when the walk
+program. A renderer may hand renderables from its `PostDraw` when the traversal
 fabricates (`IsFabricating()`). `PovWriter` writes lines as cones of their width
 in pixels at each end, unlit, a stipple as dashes. A `Rect` (Geom1) hands its
 grid as lines lit with the plane's normal, shared by rects of one shape; a
@@ -988,10 +986,10 @@ and its balls' velocity lines; a `CosmicBall` its history from its
 stage and chairs that its quadric draws as silhouettes, lit with GLU's
 normal. Lines without a normal of their own are unlit in both ways.
 **`rnr_lines.C`** compares the two ways: a lit grid, a wide one, smoothed,
-under a fader of colour, unlit; rects sharing a shape, a row; two
+under a fader of colour, unlit; rects sharing a shape, an instanced draw; two
 systems of rings; balls with velocity lines, then one ball moved; balls
 with histories, one gone round its ring; an amphitheatre. Each scene must
-make its number of ResExtensas and of row draws per render. The arguments
+make its number of renderables and of instanced draws per render. The arguments
 are those of `rnr_box.C`; the last scene, unlit, goes to POV-Ray. A pixel
 in one picture only counts when the other has none within a pixel; the
 dashed rings, whose dashes llvmpipe places a little apart from GL's count
@@ -999,7 +997,7 @@ of fragments, must have their number of pixels within 25% of GL's:
 
 ```sh
 cd $GLEDSYS/demos/GledCore
-GLED_RNR_CHECK=1 gled --noprompt --auto-exit $GLEDSYS/test/regress/rnr_lines.C
+GLED_RNR_VALIDATION=1 gled --noprompt --auto-exit $GLEDSYS/test/regress/rnr_lines.C
 gled --noprompt --auto-exit "$GLEDSYS/test/regress/rnr_lines.C(\"/tmp/rl\", \"\", \"/tmp/rl\")"
 ```
 

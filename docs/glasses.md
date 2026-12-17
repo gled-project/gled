@@ -33,7 +33,7 @@ the image as a spherical image map. `Geom1/demos/coaster.C` uses a gradient.
 Says where the draws under a blending go:
 
 - `RA_InPlace`, the default: where they are in the tree, as without the
-  blended pass.
+  transparent pass.
 - `RA_Sorted`: held back, and drawn after everything else in the scene, far
   to near by each lens's origin, or by its cull-box centre when it has one.
   Use it for translucent things that overlap, such as clouds or tubes. They
@@ -44,17 +44,17 @@ Says where the draws under a blending go:
   a sky dome, a distant sun, flat panels in the scene.
 
 The innermost `ZGlBlending` whose `BlendOp` is not Nop decides. Only the
-draws that the GL driver takes as ResExtensas (`GLED_RNR_REX=1`) are held
-back, as their state is known as data: the walk lists them with the state
-of their place in the scene, lamps included, and the point they are sorted
-by. Held-back draws are made with depth writes off, unless a blending among
-their mods sets `DepthMaskOp`, as the coaster's cumuli do; `ZGlBlending` is
-the only mod that sets the depth mask.
+draws that the GL driver takes as renderables (`GLED_RNR_RENDERABLES=1`) are
+held back, as their state is known as data: the traversal lists them with
+the state of their place in the scene, lamps included, and the point they
+are sorted by. Held-back draws are made with depth writes off, unless a
+blending among their mods sets `DepthMaskOp`, as the coaster's cumuli do;
+`ZGlBlending` is the only mod that sets the depth mask.
 
 Draws are always made in place when they are drawn the old way: with the
-ResExtensa draws off, for a renderer without a `Fabricate`, where the driver
-refuses the ResExtensa (as under a `ZGlPerspective`, or in picking and in
-display lists), in the pupil's overlay, and for lamps. `GLED_RNR_BLENDED=0`
+renderables off, for a renderer without a `Fabricate`, where the renderable
+falls back (as under a `ZGlPerspective`, or in picking and in display
+lists), in the pupil's overlay, and for lamps. `GLED_RNR_TRANSPARENT=0`
 turns the pass off. `Geom1/demos/coaster.C` uses both kinds for its sun and
 clouds.
 

@@ -150,7 +150,7 @@ class add up, in one file and across the files of all libsets; they never
 conflict. Each name must be a glass of the catalog, as for the other rules,
 and a `uses` with nothing right of `=` fails the load.
 
-With `GLED_RNR_CHECK=1` the driver compares each mod read during a call of a
+With `GLED_RNR_VALIDATION=1` the driver compares each mod read during a call of a
 program with the `uses` of the glass whose renderer runs the op, and prints an
 undeclared one once per pair of classes:
 
@@ -169,45 +169,45 @@ glass do, and any renderer may read a class it names.
 
 The members of such a mod come in **groups**, each under an `Op` member that
 is On, Off or Nop; Nop leaves the group as the mods around it set it. For
-each class the GL driver keeps a stack of **resolved** lenses of that class:
+each class the GL driver keeps a **state stack** of lenses of that class:
 lenses it makes for itself, in no queen, with no group at Nop. The
 **bottom** one is read from GL when a render starts. A mod's `PreDraw` sets
-GL and pushes a copy of the top with the mod folded over it, so the innermost
+GL and pushes a copy of the top with the mod applied to it, so the innermost
 mod that sets a group wins. Its `PostDraw` pops and sets GL from the lens now
 on top; that restores the state of its class, hints included. A `Draw`
-outside a scope sets GL and folds the mod into the top. A mod therefore
+outside a scope sets GL and applies the mod to the top. A mod therefore
 restores only the state of its own class: what a renderer changes of another
 class's state inside the mod's scope stays changed, and a renderer that
 changes GL state must restore it itself.
 
 A libset adds a class by naming it in `backend.uses` and by registering
 static functions of the class from its GL renderer, with a static
-`GLFoldRegistration<Class, Class_GL_Rnr>` object (`GLRnrDriver.h`):
+`GLStateRegistration<Class, Class_GL_Rnr>` object (`GLRnrDriver.h`):
 
-- `Fold(into, mod)` sets the groups of `into` that `mod` sets in GL. A group
+- `Apply(into, mod)` sets the groups of `into` that `mod` sets in GL. A group
   whose Off only disables it keeps its values, as GL does.
 - `Copy(into, from)` copies all groups.
 - `FromGL(x, rd)` reads all groups from GL.
-- `CompareGL(x, rd, cmp)` reports where GL differs from `x`, for check mode.
+- `CompareGL(x, rd, cmp)` reports where GL differs from `x`, for validation.
 - `ToGL(x, rd)` sets every group of GL from `x`, also the values of a group
-  that is Off, which a resolved lens holds from GL. The mod's own
+  that is Off, which a stack's lens holds from GL. The mod's own
   `SetupGL` sets only the groups the mod sets; the two share their GL calls.
 
 A third template argument gives the number of lenses in a stack entry, 1 by
 default. `ZGlMaterial` has 2, as GL keeps a material for the front face and
-one for the back: its `Fold`, `FromGL` and `CompareGL` take the array of the
+one for the back: its `Apply`, `FromGL` and `CompareGL` take the array of the
 entry's lenses, and `Copy` and `ToGL` are called for each lens. A colour that
-colour material tracks has no value in a resolved `ZGlMaterial`: GL holds the
+colour material tracks has no value in a stack's `ZGlMaterial`: GL holds the
 current colour there, and once tracking stops, the colour of that moment. The
 check does not compare such a colour, and a pop leaves it as GL has it.
 
-The renderer's `PreDraw` and `Draw` call `GLRnrDriver::PushFold` and
-`FoldUnscoped` after setting GL, and its `PostDraw` calls `PopFold` instead
+The renderer's `PreDraw` and `Draw` call `GLRnrDriver::PushState` and
+`ApplyUnscoped` after setting GL, and its `PostDraw` calls `PopState` instead
 of restoring GL itself. A mod of a subclass goes on the stack of its
 nearest parent class that has one. A class that `backend.uses` names
 without a registration is reported once and not followed. A registration
 whose class `backend.uses` does not name is reported once too, and that
-class's mods then restore nothing. With `GLED_RNR_CHECK=1` the driver
+class's mods then restore nothing. With `GLED_RNR_VALIDATION=1` the driver
 compares the stacks with GL at each draw (`gled-build/test/README.md`).
 
 ## The flags of a ZNode
@@ -251,4 +251,4 @@ example: it adds the lists of its `Tringula` as calls on level 4, after the
 terrain's draw, and depends on the `Tringula`.
 
 `GLED_RNR_TRACE` writes the order that was drawn, frame by frame, and
-`GLED_RNR_CHECK=1` checks the programs; see `gled-build/test/README.md`.
+`GLED_RNR_VALIDATION=1` checks the programs; see `gled-build/test/README.md`.

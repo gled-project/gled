@@ -2,7 +2,7 @@
 #include "Board_GL_Rnr.h"
 #include "ZImage_GL_Rnr.h"
 #include <Rnr/GL/GLRnrDriver.h>
-#include <RnrBase/ResExtensa.h>
+#include <RnrBase/Renderable.h>
 
 #include <bit>
 #include <map>
@@ -13,7 +13,7 @@ using namespace gled;
 namespace gled
 {
   // The triangles of one shape of board, for the boards of that shape in all Eyes.
-  struct BoardRexMesh
+  struct BoardMesh
   {
     std::array<UInt_t, 9> fKey;
     REveRenderData        fMesh { "Board" };
@@ -27,8 +27,8 @@ namespace
 
   // Never destroyed: renderers that outlive the statics at exit still release their meshes.
   std::mutex&                                   meshes_mutex() { static auto *m = new std::mutex; return *m; }
-  std::map<Key_t, std::weak_ptr<BoardRexMesh>>& meshes()
-  { static auto *m = new std::map<Key_t, std::weak_ptr<BoardRexMesh>>; return *m; }
+  std::map<Key_t, std::weak_ptr<BoardMesh>>& meshes()
+  { static auto *m = new std::map<Key_t, std::weak_ptr<BoardMesh>>; return *m; }
 
   // The members of a board that its mesh is made from.
   struct Shape { Int_t mUDivs, mVDivs; Float_t mULen, mVLen, mTexX0, mTexY0, mTexX1, mTexY1; };
@@ -93,13 +93,13 @@ namespace
   }
 
   // The entry of the key, made from the board when there is none. The key goes with the last board that holds it.
-  std::shared_ptr<BoardRexMesh> rex_mesh(const Key_t& key, const Shape& B, bool flat)
+  std::shared_ptr<BoardMesh> shared_mesh(const Key_t& key, const Shape& B, bool flat)
   {
     std::lock_guard<std::mutex>    lock(meshes_mutex());
-    std::weak_ptr<BoardRexMesh>   &w = meshes()[key];
-    std::shared_ptr<BoardRexMesh>  m = w.lock();
+    std::weak_ptr<BoardMesh>      &w = meshes()[key];
+    std::shared_ptr<BoardMesh>     m = w.lock();
     if (m) return m;
-    m.reset(new BoardRexMesh, [](BoardRexMesh* x)
+    m.reset(new BoardMesh, [](BoardMesh* x)
     {
       {
         std::lock_guard<std::mutex> lock(meshes_mutex());
@@ -120,10 +120,10 @@ namespace
 
 void Board_GL_Rnr::_init()
 {
-  // ZNode_GL_Rnr's PreDraw and PostDraw draw nothing, but the node markup, which lets go first.
-  bRexSafe = true;
-  mRexKey[0].fill(0);
-  mRexKey[1].fill(0);
+  // ZNode_GL_Rnr's PreDraw and PostDraw draw nothing, but the node markup, which flushes first.
+  bBatchSafe = true;
+  mMeshKey[0].fill(0);
+  mMeshKey[1].fill(0);
 }
 
 bool Board_GL_Rnr::Fabricate(RnrDriver* rd)
@@ -133,26 +133,26 @@ bool Board_GL_Rnr::Fabricate(RnrDriver* rd)
   // A single quad splits by the shading, as Mesa splits it; the strips' split serves both.
   const bool flat = B.mUDivs == 0 && B.mVDivs == 0 && rd->ShadesFlat();
   auto bits = [](Float_t f) { return std::bit_cast<UInt_t>(f); };
-  std::shared_ptr<BoardRexMesh> &mesh = mRexMesh[flat];
-  if (mRexMark[flat].First(rd))
+  std::shared_ptr<BoardMesh> &mesh = mMesh[flat];
+  if (mMeshMark[flat].First(rd))
   {
     const Key_t key { (UInt_t) B.mUDivs, (UInt_t) B.mVDivs, bits(B.mULen), bits(B.mVLen), bits(B.mTexX0),
                       bits(B.mTexY0), bits(B.mTexX1), bits(B.mTexY1), (UInt_t) flat };
-    if ( ! mesh || key != mRexKey[flat])
+    if ( ! mesh || key != mMeshKey[flat])
     {
-      // An open row may name the mesh, which can go with this board.
-      rd->ReleaseRex();
+      // An open instanced draw may name the mesh, which can go with this board.
+      rd->FlushBatch();
       const Shape shape { B.mUDivs, B.mVDivs, B.mULen, B.mVLen, B.mTexX0, B.mTexY0, B.mTexX1, B.mTexY1 };
-      mesh          = rex_mesh(key, shape, flat);
-      mRexKey[flat] = key;
+      mesh          = shared_mesh(key, shape, flat);
+      mMeshKey[flat] = key;
     }
   }
-  ResExtensa rex(&mesh->fMesh, ResExtensa::K_LitTriangles, this);
-  rex.fMeshStamp = mesh->fStamp;
-  rex.fColor     = B.mColor;
-  rex.bOpen      = true;
-  if (B.mTexture.is_set()) rex.fTex[ResExtensa::TR_Color] = ZImage_GL_Rnr::TextureOf(rd, B.mTexture.get());
-  return rd->DrawResExtensa(rex);
+  Renderable rable(&mesh->fMesh, Renderable::K_LitTriangles, this);
+  rable.fMeshStamp = mesh->fStamp;
+  rable.fColor   = B.mColor;
+  rable.bOpen    = true;
+  if (B.mTexture.is_set()) rable.fTex[Renderable::TR_Color] = ZImage_GL_Rnr::TextureOf(rd, B.mTexture.get());
+  return rd->SubmitRenderable(rable);
 }
 
 

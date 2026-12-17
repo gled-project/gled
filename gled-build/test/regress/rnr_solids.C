@@ -1,5 +1,5 @@
-// Cylinders, Lamp's marker and CosmicBalls as ResExtensas of the GL driver (GLED_RNR_REX) and the old way, in still
-// scenes; compares the pictures and counts the ResExtensas and row draws. See test/README.md.
+// Cylinders, Lamp's marker and CosmicBalls as renderables of the GL driver (GLED_RNR_RENDERABLES) and the old way, in
+// still scenes; compares the pictures and counts the renderables and instanced draws. See test/README.md.
 #include <Gled/GledNS.h>
 #include <gl_defines.h>
 
@@ -15,19 +15,26 @@
 
 using namespace gled;
 
-// In GledCore's GL renderer library: the ResExtensa switch of every GL driver and how many they drew; the rows
-// switch and how many row draws they made; the POV-Ray file the next render writes.
-namespace gled { ULong64_t SetRnrRex(Bool_t on); ULong64_t SetRnrRows(Bool_t on); ULong64_t SetRnrPov(const char* file); }
+// In GledCore's GL renderer library: the renderables switch of every GL driver and how many they drew; the
+// instancing switch and how many instanced draws they made; the POV-Ray file the next render writes.
+namespace gled
+{
+  void      UseRenderables(Bool_t on);
+  ULong64_t RenderablesDrawn();
+  void      UseInstancing(Bool_t on);
+  ULong64_t InstancedDrawn();
+  ULong64_t SetRnrPov(const char* file);
+}
 
 namespace
 {
   struct SdShot
   {
-    TString               fName;   // Of the picture: <scene>_<off|rex>.
-    bool                  bRex;
+    TString               fName;   // Of the picture: <scene>_<off|renderables>.
+    bool                  bRenderables;
     std::function<void()> fSetup;  // Run in the tick before the picture.
-    Int_t                 fExpect, fRows; // ResExtensas and row draws of a render.
-    ULong64_t             fDrawn = 0, fRowsDrawn = 0;
+    Int_t                 fExpect, fInstanced; // Renderables and instanced draws of a render.
+    ULong64_t             fDrawn = 0, fInstancedDrawn = 0;
   };
 
   // The share of pixels with a channel more than 2 levels apart (test/README.md).
@@ -159,21 +166,21 @@ namespace
   // Shots
   //----------------------------------------------------------------------------
 
-  // A scene drawn the ResExtensa way first, then the old way; setup runs before the first. Taken only when
+  // A scene drawn the renderables way first, then the old way; setup runs before the first. Taken only when
   // sd_only is empty or names it among its words.
-  void sd_both(const TString& name, std::function<void()> setup, Int_t expect, Int_t rows)
+  void sd_both(const TString& name, std::function<void()> setup, Int_t expect, Int_t instanced)
   {
     if ( ! sd_only.IsNull() && ! (" " + sd_only + " ").Contains(" " + name + " ")) return;
     SdShot s;
-    s.fName   = name + "_rex";
-    s.bRex    = true;
-    s.fSetup  = setup;
-    s.fExpect = expect;
-    s.fRows   = rows;
+    s.fName        = name + "_renderables";
+    s.bRenderables = true;
+    s.fSetup       = setup;
+    s.fExpect      = expect;
+    s.fInstanced   = instanced;
     sd_shots.push_back(s);
-    s.fName   = name + "_off";
-    s.bRex    = false;
-    s.fSetup  = {};
+    s.fName        = name + "_off";
+    s.bRenderables = false;
+    s.fSetup       = {};
     sd_shots.push_back(s);
   }
 
@@ -226,32 +233,33 @@ namespace
     int failed = 0;
     for (const SdShot &s : sd_shots)
     {
-      if ( ! s.bRex) continue;
-      const TString base = s.fName(0, s.fName.Length() - 4);
+      if ( ! s.bRenderables) continue;
+      const TString base = s.fName(0, s.fName.Length() - 12);
       const SdShot *off  = sd_find(base + "_off");
-      // A render draws fExpect ResExtensas in fRows row draws; the scene can take more than one render.
+      // A render draws fExpect renderables in fInstanced instanced draws; the scene can take more than one render.
       const ULong64_t renders = s.fExpect > 0 ? s.fDrawn / s.fExpect : 0;
       bool   pass = s.fExpect == 0 ? s.fDrawn == 0 : s.fDrawn > 0 && s.fDrawn % s.fExpect == 0;
-      pass = pass && s.fRowsDrawn == renders * s.fRows;
+      pass = pass && s.fInstancedDrawn == renders * s.fInstanced;
       size_t over = 0, npx = 1;
       int    dmax = 0;
       if ( ! off || ! sd_diff(off->fName, s.fName, over, dmax, npx, sd_tol)) pass = false;
       const double share = (double) over / npx;
       if (share > sd_max_share) pass = false;
       if ( ! pass) ++failed;
-      printf("rnr_solids: %-11s off - rex max %3d, over %d %5zu of %zu (%.4f%%, max %.2f%%); ResExtensa drawn %llu, "
-             "%d a render; row draws %llu, %d a render  %s\n", base.Data(), dmax, sd_tol, over, npx, 100 * share,
-             100 * sd_max_share, (unsigned long long) s.fDrawn, s.fExpect, (unsigned long long) s.fRowsDrawn,
-             s.fRows, pass ? "ok" : "FAILED");
+      printf("rnr_solids: %-11s off - renderables max %3d, over %d %5zu of %zu (%.4f%%, max %.2f%%); renderables drawn "
+             "%llu, %d a render; instanced draws %llu, %d a render  %s\n",
+             base.Data(), dmax, sd_tol, over, npx, 100 * share,
+             100 * sd_max_share, (unsigned long long) s.fDrawn, s.fExpect, (unsigned long long) s.fInstancedDrawn,
+             s.fInstanced, pass ? "ok" : "FAILED");
     }
 
-    // Pictures that must differ: what the scene changed reaches the ResExtensa way.
+    // Pictures that must differ: what the scene changed reaches the renderables way.
     struct Pair { const char *fA, *fB, *fWhy; };
     const Pair pairs[] = {
-      { "nearlamp_rex", "flatnear_rex", "flat shading under a lamp close by" },
-      { "shapes_rex",   "changed_rex",  "radii, slices, caps and a colour changed" },
-      { "open_rex",     "opencull_rex", "back faces as lines, then culled" },
-      { "markers_rex",  "fillmark_rex", "a fill lamp at the camera" },
+      { "nearlamp_renderables", "flatnear_renderables", "flat shading under a lamp close by" },
+      { "shapes_renderables",   "changed_renderables",  "radii, slices, caps and a colour changed" },
+      { "open_renderables",     "opencull_renderables", "back faces as lines, then culled" },
+      { "markers_renderables",  "fillmark_renderables", "a fill lamp at the camera" },
     };
     for (const Pair &p : pairs)
     {
@@ -346,15 +354,15 @@ void rnr_solids_tick()
   // As rnr_box.C: per shot, run its setup and set the switch in one tick; dump in the next.
   static int       k = 0, n_warm = 0, n_same = 0, shot = -1;
   static long      warm_size = 0;
-  static ULong64_t drawn_before = 0, rows_before = 0;
+  static ULong64_t drawn_before = 0, instanced_before = 0;
   static int       sd_failed = 0;
   static ULong64_t sd_pov_before = 0;
   if (k == 0)
   {
     g_pupil->SetCameraBase(sd_cam);
     g_pupil->EmitCameraHomeRay();
-    SetRnrRex(false);
-    SetRnrRows(true);
+    UseRenderables(false);
+    UseInstancing(true);
     k = 1;
     return;
   }
@@ -383,11 +391,13 @@ void rnr_solids_tick()
     static int n_wait = 0;
     if (shot >= 0 && gSystem->AccessPathName(sd_file(sd_shots[shot].fName) + ".tga") && n_wait++ < 30) return;
     n_wait = 0;
-    const ULong64_t drawn = SetRnrRex(false), rows = SetRnrRows(true);
+    UseInstancing(true);
+    UseRenderables(false);
+    const ULong64_t drawn = RenderablesDrawn(), instanced = InstancedDrawn();
     if (shot >= 0)
     {
       sd_shots[shot].fDrawn     = drawn - drawn_before;
-      sd_shots[shot].fRowsDrawn = rows - rows_before;
+      sd_shots[shot].fInstancedDrawn = instanced - instanced_before;
     }
     if (++shot >= (int) sd_shots.size())
     {
@@ -407,15 +417,18 @@ void rnr_solids_tick()
     }
     SdShot &s = sd_shots[shot];
     if (s.fSetup) s.fSetup();
-    drawn_before = SetRnrRex(s.bRex);
+    UseRenderables(s.bRenderables);
+    drawn_before = RenderablesDrawn();
     k = 3;
     return;
   }
   if (k == 3)
   {
     // The renders of the setup are over: count from here.
-    drawn_before = SetRnrRex(sd_shots[shot].bRex);
-    rows_before  = SetRnrRows(true);
+    UseRenderables(sd_shots[shot].bRenderables);
+    drawn_before = RenderablesDrawn();
+    UseInstancing(true);
+    instanced_before  = InstancedDrawn();
     g_pupil->EmitDumpImageRay(sd_file(sd_shots[shot].fName), 1, false, false);
     k = 2;
     return;
@@ -446,7 +459,7 @@ void rnr_solids(const char* keep_dir = 0, const char* only = 0, const char* pov_
   g_queen->CheckIn(sd_scene);
   g_queen->Add(sd_scene);
   g_scene = sd_scene;
-  // Back faces culled: the pupil draws them as lines, which POV-Ray does not, and the driver refuses faces of an open
+  // Back faces culled: the pupil draws them as lines, which POV-Ray does not, and faces of an open
   // surface whose back faces would show so. The group Open draws them as lines.
   ZGlLightModel *cull = sd_lens<ZGlLightModel>("Cull");
   cull->SetFaceCullOp(ZRnrModBase::O_On);
@@ -691,7 +704,7 @@ void rnr_solids(const char* keep_dir = 0, const char* only = 0, const char* pov_
   star->SetRnrMod(emission);
   cosmic->Add(star);
 
-  // Node markup: its axes are drawn by ZNode's PostDraw, which lets go first.
+  // Node markup: its axes are drawn by ZNode's PostDraw, which flushes first.
   ZRlNodeMarkup *markup = sd_lens<ZRlNodeMarkup>("Markup");
   markup->SetRnrNames(false);
   markup->SetRnrAxes(true);
@@ -780,7 +793,7 @@ void rnr_solids(const char* keep_dir = 0, const char* only = 0, const char* pov_
   }, 4, 4);
   sd_both("pairs", [=]() { reset(); sd_show(pairs); sd_look(300, -10, 11, 90, -45); }, 2 * n_variants,
           n_variants + 1);
-  // Each link lets go, as in rnr_box.C.
+  // Each link flushes, as in rnr_box.C.
   sd_both("linked", [=]() { reset(); sd_show(links); sd_look(400, -9, 5, 90, -25); }, 3, 3);
   sd_both("faded", [=]() { reset(); sd_show(faded_g); sd_look(500, -10, 5, 90, -22); }, 3, 2);
   sd_both("dropped", [=]() { reset(); sd_show(dropped); sd_look(600, -8, 5, 90, -30); }, 3, 3);
@@ -812,8 +825,8 @@ void rnr_solids(const char* keep_dir = 0, const char* only = 0, const char* pov_
     sd_look(800, -10, 3, 90, -12);
   }, n_markers + 1, n_markers + 1);
   sd_both("onifoff", [=]() { reset(); sd_show(onoff); sd_look(900, -9, 4, 90, -20); }, 3, 1);
-  // Each ball makes three ResExtensas: the ball, the sphere beside it and its history; the star makes one. A history
-  // lets go before it is rebuilt, which ends the open row.
+  // Each ball makes three renderables: the ball, the sphere beside it and its history; the star makes one. A history
+  // flushes before it is rebuilt, which ends the open instanced draw.
   sd_both("cosmic", [=]() { reset(); sd_show(cosmic); sd_look(1000, -11, 8, 90, -35); }, 3 * n_balls + 1,
           2 * n_balls + 2);
   sd_both("markup", [=]() { reset(); sd_show(mark_g); sd_look(1100, -8, 4, 90, -22); }, 3, 3);

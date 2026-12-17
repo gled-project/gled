@@ -13,7 +13,7 @@
 
 namespace gled {
 
-struct SMorphRexMesh;
+struct SMorphMesh;
 
 class SMorph_GL_Rnr : public ZNode_GL_Rnr {
 private:
@@ -22,8 +22,8 @@ private:
 protected:
   SMorph*       mSMorph;
   // The bytes of the members the tube was last made from, taken with it; the key of the shared meshes.
-  std::array<UInt_t, 16>         mRexKey;
-  std::shared_ptr<SMorphRexMesh> mRexMesh; // Shared by the morphs of the key's shape; 0 until the next Fabricate.
+  std::array<UInt_t, 16>         mMeshKey;
+  std::shared_ptr<SMorphMesh> mMesh; // Shared by the morphs of the key's shape; 0 until the next Fabricate.
 
 public:
   SMorph_GL_Rnr(SMorph* m) : ZNode_GL_Rnr(m), mSMorph(m) { _init(); }

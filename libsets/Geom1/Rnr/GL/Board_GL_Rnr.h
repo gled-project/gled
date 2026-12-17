@@ -12,7 +12,7 @@
 
 namespace gled {
 
-struct BoardRexMesh;
+struct BoardMesh;
 
 class Board_GL_Rnr : public ZNode_GL_Rnr
 {
@@ -23,9 +23,9 @@ protected:
   Board*        mBoard;
   // The shared meshes of the board's shape split as for smooth and for flat shading, which differ for a single quad,
   // and their keys: divisions, sizes, texture coordinates, a flat split.
-  std::array<UInt_t, 9>         mRexKey[2];
-  std::shared_ptr<BoardRexMesh> mRexMesh[2];
-  RnrRenderMark                 mRexMark[2];
+  std::array<UInt_t, 9>         mMeshKey[2];
+  std::shared_ptr<BoardMesh> mMesh[2];
+  RnrRenderMark                 mMeshMark[2];
 
 public:
   Board_GL_Rnr(Board* b) : ZNode_GL_Rnr(b), mBoard(b) { _init(); }

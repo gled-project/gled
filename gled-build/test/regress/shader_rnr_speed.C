@@ -1,4 +1,4 @@
-// Times n spheres drawn in the six ways of Tmp1's provisional ShaderRnrMod and as ResExtensa of the GL driver.
+// Times n spheres drawn in the six ways of Tmp1's provisional ShaderRnrMod and as renderables of the GL driver.
 // Not a pass or fail test: it switches the way every secs seconds and the GL driver prints its mean render
 // time. See test/README.md.
 //   gled 'shader_rnr_speed.C(500, 20)'     many small draws: the cost per draw
@@ -18,8 +18,8 @@
 
 using namespace gled;
 
-// In GledCore's GL renderer library: the ResExtensa switch of every GL driver, and how many they drew.
-namespace gled { ULong64_t SetRnrRex(Bool_t on); }
+// In GledCore's GL renderer library: the renderables switch of every GL driver, and how many they drew.
+namespace gled { void UseRenderables(Bool_t on); }
 
 namespace
 {
@@ -30,7 +30,7 @@ namespace
   const char   *ss_path_names[ss_n_paths] = { "gluSphere", "fixed function from buffers", "shader",
                                               "shader, state taken once per render", "shader, state compiled in",
                                               "shader, state compiled in, kept bound",
-                                              "ResExtensa of the GL driver" };
+                                              "renderables of the GL driver" };
 
   // The resident memory of the process in MB, from /proc; 0 where there is none.
   double ss_rss_mb()
@@ -56,10 +56,10 @@ void shader_rnr_speed_tick()
   }
   if (k < ss_n_paths)
   {
-    // The last way is the glass's gluSphere with the driver's ResExtensa on, which come first.
-    const bool rex = k == ss_n_paths - 1;
-    ss_mod->SetPath(rex ? ShaderRnrMod::P_Off : (ShaderRnrMod::Path_e) k);
-    SetRnrRex(rex);
+    // The last way is the glass's gluSphere with the driver's renderables on, which come first.
+    const bool renderables = k == ss_n_paths - 1;
+    ss_mod->SetPath(renderables ? ShaderRnrMod::P_Off : (ShaderRnrMod::Path_e) k);
+    UseRenderables(renderables);
     printf("shader_rnr_speed: %d spheres at LOD %d, camera %s, resident %.0f MB, from here drawn by: %s\n",
            ss_n, ss_lod, ss_away ? "away" : "in view", ss_rss_mb(), ss_path_names[k]);
   }

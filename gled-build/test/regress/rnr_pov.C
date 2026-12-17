@@ -16,9 +16,9 @@
 
 using namespace gled;
 
-// In GledCore's GL renderer library: the ResExtensa switch of every GL driver, and the POV-Ray file the next
+// In GledCore's GL renderer library: the renderables switch of every GL driver, and the POV-Ray file the next
 // render of a GL driver writes, which returns the files written.
-namespace gled { ULong64_t SetRnrRex(Bool_t on); ULong64_t SetRnrPov(const char* file); }
+namespace gled { void UseRenderables(Bool_t on); ULong64_t SetRnrPov(const char* file); }
 
 namespace
 {
@@ -151,7 +151,7 @@ namespace
     Sphere *big = rp_sphere(sc, "Big", 5, -4, 1.2, 30, 0.6, 0.7, 0.8);
     big->SetRnrMod(fader);
 
-    // Last, as they threw out of the walk before the driver refused them: a sphere of radius 0, one under a node of
+    // Last, as they threw out of the traversal before they fell back: a sphere of radius 0, one under a node of
     // scale 0, and out of view one flattened under a turned node, a matrix of a zero row that POV-Ray calls singular.
     auto hidden = [](ZList* l, const char* name, Float_t r)
     {
@@ -389,7 +389,7 @@ void rnr_pov_tick()
   {
     g_pupil->SetCameraBase(rp_cam);
     g_pupil->EmitCameraHomeRay();
-    SetRnrRex(true);
+    UseRenderables(true);
     k = 1;
     return;
   }

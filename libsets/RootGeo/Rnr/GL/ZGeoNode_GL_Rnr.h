@@ -13,7 +13,7 @@
 
 namespace gled {
 
-struct GeoRexMeshes;
+struct GeoMeshes;
 
 class ZGeoNode_GL_Rnr : public ZNode_GL_Rnr {
 private:
@@ -21,13 +21,13 @@ private:
 
 protected:
   ZGeoNode*                     mZGeoNode;
-  std::shared_ptr<GeoRexMeshes> mRexMeshes; // The arrays of the node's GeoMesh, shared by the nodes of its volume.
+  std::shared_ptr<GeoMeshes> mMeshes; // The arrays of the node's GeoMesh, shared by the nodes of its volume.
 
 public:
   ZGeoNode_GL_Rnr(ZGeoNode* idol) : ZNode_GL_Rnr(idol), mZGeoNode(idol) { _init(); }
 
   virtual void Draw(RnrDriver* rd);
-  // The faces, or their edges when the label draws faces as lines.
+  // The faces, or their edges when the render state draws faces as lines.
   virtual bool Fabricate(RnrDriver* rd);
 
 }; // endclass ZGeoNode_GL_Rnr

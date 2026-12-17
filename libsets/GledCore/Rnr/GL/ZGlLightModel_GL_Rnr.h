@@ -13,7 +13,7 @@
 namespace gled {
 
 class GLRnrDriver;
-class GLFoldDiffs;
+class GLStateDiffs;
 
 class ZGlLightModel_GL_Rnr : public ZRnrModBase_GL_Rnr {
 private:
@@ -34,14 +34,14 @@ public:
 
   void SetupGL(RnrDriver* rd);
 
-  // The resolved lenses the GL driver keeps (docs/render-rules.md). ToGL also sets the values
-  // of an Off group: a resolved lens holds them as GL had them.
-  static void Fold(ZGlLightModel& into, const ZGlLightModel& mod);
+  // The state stacks' lenses the GL driver keeps (docs/render-rules.md). ToGL also sets the values
+  // of an Off group: a stack's lens holds them as GL had them.
+  static void Apply(ZGlLightModel& into, const ZGlLightModel& mod);
   static void Copy(ZGlLightModel& into, const ZGlLightModel& from);
   static void FromGL(ZGlLightModel& x, GLRnrDriver* rd);
-  static void CompareGL(const ZGlLightModel& x, GLRnrDriver* rd, GLFoldDiffs& c);
+  static void CompareGL(const ZGlLightModel& x, GLRnrDriver* rd, GLStateDiffs& c);
   static void ToGL(const ZGlLightModel& x, GLRnrDriver* rd);
-  // The bytes of what Copy copies, for the driver's state label.
+  // The bytes of what Copy copies, for the driver's render state.
   static void Content(const ZGlLightModel& x, std::string& bytes);
 
 }; // endclass ZGlLightModel_GL_Rnr

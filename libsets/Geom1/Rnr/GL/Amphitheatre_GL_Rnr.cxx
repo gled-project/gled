@@ -4,7 +4,7 @@
 
 #include "Amphitheatre_GL_Rnr.h"
 #include <Rnr/GL/GLRnrDriver.h>
-#include <RnrBase/ResExtensa.h>
+#include <RnrBase/Renderable.h>
 
 #include <TMath.h>
 #include <cmath>
@@ -63,11 +63,11 @@ namespace
 
 void Amphitheatre_GL_Rnr::_init()
 {
-  // ZNode_GL_Rnr's PreDraw and PostDraw draw nothing, but the node markup, which lets go first.
-  bRexSafe = true;
-  mRexSides = -1;
-  mRexStageSize = mRexChairSize = -1;
-  mRexStageStamp = mRexChairStamp = 0;
+  // ZNode_GL_Rnr's PreDraw and PostDraw draw nothing, but the node markup, which flushes first.
+  bBatchSafe = true;
+  mMeshSides = -1;
+  mStageMeshSize = mChairMeshSize = -1;
+  mStageMeshStamp = mChairMeshStamp = 0;
   mQuadric = gluNewQuadric();
   gluQuadricDrawStyle(mQuadric, GLU_SILHOUETTE);
   gluQuadricNormals(mQuadric, GLU_FLAT);
@@ -115,50 +115,50 @@ void Amphitheatre_GL_Rnr::PostDraw(RnrDriver* rd)
 bool Amphitheatre_GL_Rnr::Fabricate(RnrDriver* rd)
 {
   Amphitheatre &A = *mAmphitheatre;
-  if ((A.bRnrStage && (A.mStageSides != mRexSides || A.mStageSize != mRexStageSize)) ||
-      (A.bRnrChairs && A.mChairSize != mRexChairSize))
+  if ((A.bRnrStage && (A.mStageSides != mMeshSides || A.mStageSize != mStageMeshSize)) ||
+      (A.bRnrChairs && A.mChairSize != mChairMeshSize))
   {
-    // Let go before the arrays are rebuilt at the same address, as an open row may still point at them.
-    rd->ReleaseRex();
-    if (A.bRnrStage && (A.mStageSides != mRexSides || A.mStageSize != mRexStageSize))
+    // Flush before the arrays are rebuilt at the same address, as an open instanced draw may still point at them.
+    rd->FlushBatch();
+    if (A.bRnrStage && (A.mStageSides != mMeshSides || A.mStageSize != mStageMeshSize))
     {
-      mRexStage.emplace("Amphitheatre stage");
-      silhouette_disk(*mRexStage, 0, A.mStageSize, A.mStageSides, 0, 360);
-      mRexSides      = A.mStageSides;
-      mRexStageSize  = A.mStageSize;
-      mRexStageStamp = NewMeshStamp();
+      mStageMesh.emplace("Amphitheatre stage");
+      silhouette_disk(*mStageMesh, 0, A.mStageSize, A.mStageSides, 0, 360);
+      mMeshSides      = A.mStageSides;
+      mStageMeshSize  = A.mStageSize;
+      mStageMeshStamp = NewMeshStamp();
     }
-    if (A.bRnrChairs && A.mChairSize != mRexChairSize)
+    if (A.bRnrChairs && A.mChairSize != mChairMeshSize)
     {
-      mRexChair.emplace("Amphitheatre chair");
-      silhouette_disk(*mRexChair, 0, A.mChairSize, 7, -45, 270);
-      mRexChairSize  = A.mChairSize;
-      mRexChairStamp = NewMeshStamp();
+      mChairMesh.emplace("Amphitheatre chair");
+      silhouette_disk(*mChairMesh, 0, A.mChairSize, 7, -45, 270);
+      mChairMeshSize  = A.mChairSize;
+      mChairMeshStamp = NewMeshStamp();
     }
   }
 
-  std::vector<ResExtensa> parts;
-  if (A.bRnrStage && mRexStage->Find("pos")->Count() > 0)
+  std::vector<Renderable> parts;
+  if (A.bRnrStage && mStageMesh->Find("pos")->Count() > 0)
   {
-    parts.emplace_back(&*mRexStage, ResExtensa::K_LitTriangles, this);
-    parts.back().fMeshStamp = mRexStageStamp;
+    parts.emplace_back(&*mStageMesh, Renderable::K_LitTriangles, this);
+    parts.back().fMeshStamp = mStageMeshStamp;
     parts.back().fColor     = A.mStageCol;
     parts.back().fLocal.RotateLF(1, 2, ((0.5 + A.mStageRot) * 360 / A.mStageSides - 90) * TMath::DegToRad());
   }
-  if (A.bRnrChairs && mRexChair->Find("pos")->Count() > 0)
+  if (A.bRnrChairs && mChairMesh->Find("pos")->Count() > 0)
   {
     for (Amphitheatre::lChair_i i = A.mChairs.begin(); i != A.mChairs.end(); ++i)
     {
       const ZPoint &p = i->fPos;
-      parts.emplace_back(&*mRexChair, ResExtensa::K_LitTriangles, this);
-      parts.back().fMeshStamp = mRexChairStamp;
+      parts.emplace_back(&*mChairMesh, Renderable::K_LitTriangles, this);
+      parts.back().fMeshStamp = mChairMeshStamp;
       parts.back().fColor     = A.mChairCol;
       parts.back().fLocal.SetPos(p.x, p.y, p.z);
       parts.back().fLocal.RotateLF(1, 2, TMath::ATan2(p.y, p.x));
     }
   }
   if (parts.empty()) return true;
-  std::vector<ResExtensa*> ptrs;
-  for (ResExtensa &r : parts) ptrs.push_back(&r);
-  return rd->DrawResExtensas(ptrs.data(), ptrs.size());
+  std::vector<Renderable*> ptrs;
+  for (Renderable &r : parts) ptrs.push_back(&r);
+  return rd->SubmitRenderables(ptrs.data(), ptrs.size());
 }

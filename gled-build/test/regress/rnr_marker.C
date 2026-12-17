@@ -1,5 +1,5 @@
-// WGlMarkers as ResExtensas of the GL driver (GLED_RNR_REX) and the old way, in still scenes at a held frame time;
-// compares the pictures and counts the ResExtensas and row draws. See test/README.md.
+// WGlMarkers as renderables of the GL driver (GLED_RNR_RENDERABLES) and the old way, in still scenes at a held frame
+// time; compares the pictures and counts the renderables and instanced draws. See test/README.md.
 #include <Gled/GledNS.h>
 #include <gl_defines.h>
 
@@ -15,9 +15,16 @@
 
 using namespace gled;
 
-// In GledCore's GL renderer library: the ResExtensa switch of every GL driver and how many they drew; the rows
-// switch and how many row draws they made; the POV-Ray file the next render writes.
-namespace gled { ULong64_t SetRnrRex(Bool_t on); ULong64_t SetRnrRows(Bool_t on); ULong64_t SetRnrPov(const char* file); }
+// In GledCore's GL renderer library: the renderables switch of every GL driver and how many they drew; the
+// instancing switch and how many instanced draws they made; the POV-Ray file the next render writes.
+namespace gled
+{
+  void      UseRenderables(Bool_t on);
+  ULong64_t RenderablesDrawn();
+  void      UseInstancing(Bool_t on);
+  ULong64_t InstancedDrawn();
+  ULong64_t SetRnrPov(const char* file);
+}
 // In GledCore: every driver's frame time held, and the head put where a test wants it.
 namespace gled { void SetRnrFrameTime(Double_t t); void SetRnrHead(Bool_t on, Double_t x, Double_t y, Double_t z); }
 
@@ -25,11 +32,11 @@ namespace
 {
   struct MkShot
   {
-    TString               fName;   // Of the picture: <scene>_<off|rex>.
-    bool                  bRex;
+    TString               fName;   // Of the picture: <scene>_<off|renderables>.
+    bool                  bRenderables;
     std::function<void()> fSetup;  // Run in the tick before the picture.
-    Int_t                 fExpect, fRows; // ResExtensas and row draws of a render.
-    ULong64_t             fDrawn = 0, fRowsDrawn = 0;
+    Int_t                 fExpect, fInstanced; // Renderables and instanced draws of a render.
+    ULong64_t             fDrawn = 0, fInstancedDrawn = 0;
   };
 
   // The share of pixels with a channel more than 2 levels apart (test/README.md).
@@ -105,21 +112,21 @@ namespace
   // Shots
   //----------------------------------------------------------------------------
 
-  // A scene drawn the ResExtensa way first, then the old way; setup runs before the first. Taken only when
+  // A scene drawn the renderables way first, then the old way; setup runs before the first. Taken only when
   // mk_only is empty or names it among its words.
-  void mk_both(const TString& name, std::function<void()> setup, Int_t expect, Int_t rows)
+  void mk_both(const TString& name, std::function<void()> setup, Int_t expect, Int_t instanced)
   {
     if ( ! mk_only.IsNull() && ! (" " + mk_only + " ").Contains(" " + name + " ")) return;
     MkShot s;
-    s.fName   = name + "_rex";
-    s.bRex    = true;
-    s.fSetup  = setup;
-    s.fExpect = expect;
-    s.fRows   = rows;
+    s.fName        = name + "_renderables";
+    s.bRenderables = true;
+    s.fSetup       = setup;
+    s.fExpect      = expect;
+    s.fInstanced   = instanced;
     mk_shots.push_back(s);
-    s.fName   = name + "_off";
-    s.bRex    = false;
-    s.fSetup  = {};
+    s.fName        = name + "_off";
+    s.bRenderables = false;
+    s.fSetup       = {};
     mk_shots.push_back(s);
   }
 
@@ -172,33 +179,36 @@ namespace
     int failed = 0;
     for (const MkShot &s : mk_shots)
     {
-      if ( ! s.bRex) continue;
-      const TString base = s.fName(0, s.fName.Length() - 4);
+      if ( ! s.bRenderables) continue;
+      const TString base = s.fName(0, s.fName.Length() - 12);
       const MkShot *off  = mk_find(base + "_off");
-      // A render draws fExpect ResExtensas in fRows row draws; the scene can take more than one render.
+      // A render draws fExpect renderables in fInstanced instanced draws; the scene can take more than one render.
       const ULong64_t renders = s.fExpect > 0 ? s.fDrawn / s.fExpect : 0;
       bool   pass = s.fExpect == 0 ? s.fDrawn == 0 : s.fDrawn > 0 && s.fDrawn % s.fExpect == 0;
-      pass = pass && s.fRowsDrawn == renders * s.fRows;
+      pass = pass && s.fInstancedDrawn == renders * s.fInstanced;
       size_t over = 0, npx = 1;
       int    dmax = 0;
       if ( ! off || ! mk_diff(off->fName, s.fName, over, dmax, npx, mk_tol)) pass = false;
-      // Only ResExtensas go to the blended pass: the old way draws the sorted puffs and markers in place.
+      // Only renderables go to the transparent pass: the old way draws the sorted puffs and markers in place.
       const bool   in_place = base == "sorted";
       const double share    = (double) over / npx;
       if (share > mk_max_share && ! in_place) pass = false;
       if ( ! pass) ++failed;
-      printf("rnr_marker: %-11s off - rex max %3d, over %d %5zu of %zu (%.4f%%, max %.2f%%); ResExtensa drawn %llu, "
-             "%d a render; row draws %llu, %d a render%s  %s\n", base.Data(), dmax, mk_tol, over, npx, 100 * share,
-             100 * mk_max_share, (unsigned long long) s.fDrawn, s.fExpect, (unsigned long long) s.fRowsDrawn,
-             s.fRows, in_place ? "; the old way draws the blended in place, not compared" : "", pass ? "ok" : "FAILED");
+      printf("rnr_marker: %-11s off - renderables max %3d, over %d %5zu of %zu (%.4f%%, max %.2f%%); renderables drawn "
+             "%llu, %d a render; instanced draws %llu, %d a render%s  %s\n",
+             base.Data(), dmax, mk_tol, over, npx, 100 * share,
+             100 * mk_max_share, (unsigned long long) s.fDrawn, s.fExpect, (unsigned long long) s.fInstancedDrawn,
+             s.fInstanced, in_place ? "; the old way draws the blended in place, not compared" : "",
+             pass ? "ok" : "FAILED");
     }
 
-    // Pictures that must differ: what the scene changed reaches the ResExtensa way.
+    // Pictures that must differ: what the scene changed reaches the renderables way.
     struct Pair { const char *fA, *fB, *fWhy; };
     const Pair pairs[] = {
-      { "outside_rex", "head_rex",   "the head put in a region, the camera not" },
-      { "outside_rex", "later_rex",  "a later frame time" },
-      { "scaled_rex",  "scaledout_rex", "the head out of the region by the frame's scale, the camera in" },
+      { "outside_renderables", "head_renderables",   "the head put in a region, the camera not" },
+      { "outside_renderables", "later_renderables",  "a later frame time" },
+      { "scaled_renderables",  "scaledout_renderables", "the head out of the region by the frame's scale, the camera "
+                                                        "in" },
     };
     for (const Pair &p : pairs)
     {
@@ -297,15 +307,15 @@ void rnr_marker_tick()
   // As rnr_box.C: per shot, run its setup and set the switch in one tick; dump in the next.
   static int       k = 0, n_warm = 0, n_same = 0, shot = -1;
   static long      warm_size = 0;
-  static ULong64_t drawn_before = 0, rows_before = 0;
+  static ULong64_t drawn_before = 0, instanced_before = 0;
   static int       mk_failed = 0;
   static ULong64_t mk_pov_before = 0;
   if (k == 0)
   {
     g_pupil->SetCameraBase(mk_cam);
     g_pupil->EmitCameraHomeRay();
-    SetRnrRex(false);
-    SetRnrRows(true);
+    UseRenderables(false);
+    UseInstancing(true);
     k = 1;
     return;
   }
@@ -334,11 +344,13 @@ void rnr_marker_tick()
     static int n_wait = 0;
     if (shot >= 0 && gSystem->AccessPathName(mk_file(mk_shots[shot].fName) + ".tga") && n_wait++ < 30) return;
     n_wait = 0;
-    const ULong64_t drawn = SetRnrRex(false), rows = SetRnrRows(true);
+    UseInstancing(true);
+    UseRenderables(false);
+    const ULong64_t drawn = RenderablesDrawn(), instanced = InstancedDrawn();
     if (shot >= 0)
     {
       mk_shots[shot].fDrawn     = drawn - drawn_before;
-      mk_shots[shot].fRowsDrawn = rows - rows_before;
+      mk_shots[shot].fInstancedDrawn = instanced - instanced_before;
     }
     if (++shot >= (int) mk_shots.size())
     {
@@ -360,15 +372,18 @@ void rnr_marker_tick()
     }
     MkShot &s = mk_shots[shot];
     if (s.fSetup) s.fSetup();
-    drawn_before = SetRnrRex(s.bRex);
+    UseRenderables(s.bRenderables);
+    drawn_before = RenderablesDrawn();
     k = 3;
     return;
   }
   if (k == 3)
   {
     // The renders of the setup are over: count from here.
-    drawn_before = SetRnrRex(mk_shots[shot].bRex);
-    rows_before  = SetRnrRows(true);
+    UseRenderables(mk_shots[shot].bRenderables);
+    drawn_before = RenderablesDrawn();
+    UseInstancing(true);
+    instanced_before  = InstancedDrawn();
     g_pupil->EmitDumpImageRay(mk_file(mk_shots[shot].fName), 1, false, false);
     k = 2;
     return;
@@ -462,7 +477,7 @@ void rnr_marker(const char* keep_dir = 0, const char* only = 0, const char* pov_
   big->SetRegionBelow(1.3);
   mk_mark(depth, "Behind", 0.8, 3, 1.5, 0.4, 0.8, 0.6);
 
-  // Among puffs of the blended pass, sorted by depth together.
+  // Among puffs of the transparent pass, sorted by depth together.
   ZGlBlending *sorted = mk_lens<ZGlBlending>("Sorted");
   sorted->SetBlendOp(ZRnrModBase::O_On);
   sorted->SetRnrAlgo(ZGlBlending::RA_Sorted);
@@ -552,7 +567,7 @@ void rnr_marker(const char* keep_dir = 0, const char* only = 0, const char* pov_
                                SetRnrHead(true, 401.4, 1.1, 1.9); }, 3, 0);
   mk_both("below", [=]() { reset(); mk_show(below); mk_look(500, -3.5, -1.2, 90, 35); }, 3, 0);
   mk_both("depth", [=]() { reset(); mk_show(depth); mk_look(600, -2.2, 6.5, 90, -68); }, 6, 0);
-  // Puffs 0 and 2, at one depth, come together in the order: one row. Mixed 1 lies between them and Puff 1.
+  // Puffs 0 and 2, at one depth, come together in the order: one instanced draw. Mixed 1 lies between them and Puff 1.
   mk_both("sorted", [=]() { reset(); mk_show(mixed_g); mk_look(700, -7, 2.5, 90, -8); }, 9, 1);
   mk_both("insphere", [=]() { reset(); mk_show(insph); mk_look(800, -0.5, 1.6, 90, -40); }, 3, 0);
   mk_both("leak", [=]() { reset(); mk_show(leak_g); mk_look(1000.3, -4.2, 3.4, 90, -25); }, 4, 1);

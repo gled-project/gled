@@ -1,7 +1,7 @@
-// The blended pass of the GL driver (GLED_RNR_REX): ResExtensas under a sorted or an ordered ZGlBlending, listed at the
-// walk with their op's sort point and drawn after the rest of the scene. Checks the colours of overlaps and compares
-// the pass with the same draws in an order set by hand, and counts the parts listed per render through the census.
-// With GLED_RNR_BLENDED=0 it expects every draw in place. See test/README.md.
+// The transparent pass of the GL driver (GLED_RNR_RENDERABLES): renderables under a sorted or an ordered ZGlBlending,
+// listed at the traversal with their op's sort point and drawn after the rest of the scene. Checks the colours of
+// overlaps and compares the pass with the same draws in an order set by hand, and counts the parts listed per render
+// through the census. With GLED_RNR_TRANSPARENT=0 it expects every draw in place. See test/README.md.
 #include <Gled/GledNS.h>
 #include <gl_defines.h>
 
@@ -16,11 +16,11 @@
 
 using namespace gled;
 
-// In GledCore's GL renderer library: the ResExtensa and rows switches, the census and its counts.
+// In GledCore's GL renderer library: the renderables and instancing switches, the census and its counts.
 namespace gled
 {
-  ULong64_t SetRnrRex(Bool_t on);
-  ULong64_t SetRnrRows(Bool_t on);
+  void      UseRenderables(Bool_t on);
+  void      UseInstancing(Bool_t on);
   void      SetRnrCensus(Bool_t on);
   ULong64_t RnrCensus(const char* glass, const char* what);
 }
@@ -30,9 +30,9 @@ namespace
   struct BlShot
   {
     TString               fName;
-    bool                  bRex;
+    bool                  bRenderables;
     std::function<void()> fSetup;   // Run in the tick before the picture.
-    Int_t                 fBlended; // Parts listed for the blended pass per render, with the pass on.
+    Int_t                 fTransparent; // Parts listed for the transparent pass per render, with the pass on.
     ULong64_t             fListed = 0, fRenders = 0;
   };
 
@@ -107,13 +107,13 @@ namespace
     bl_cam->SetRotByDegrees(yaw, pitch, 0);
   }
 
-  void bl_shot(const char* name, bool rex, std::function<void()> setup, Int_t blended)
+  void bl_shot(const char* name, bool renderables, std::function<void()> setup, Int_t blended)
   {
     BlShot s;
-    s.fName    = name;
-    s.bRex     = rex;
-    s.fSetup   = setup;
-    s.fBlended = blended;
+    s.fName        = name;
+    s.bRenderables = renderables;
+    s.fSetup       = setup;
+    s.fTransparent = blended;
     bl_shots.push_back(s);
   }
 
@@ -135,7 +135,7 @@ namespace
 
   void bl_check(const TString& what, bool ok, const TString& detail)
   {
-    printf("rnr_blended: %-34s %s  %s\n", what.Data(), detail.Data(), ok ? "ok" : "FAILED");
+    printf("rnr_transparent: %-34s %s  %s\n", what.Data(), detail.Data(), ok ? "ok" : "FAILED");
     if ( ! ok) ++bl_failed;
   }
 
@@ -144,7 +144,7 @@ namespace
   {
     for (const BlShot &s : bl_shots)
     {
-      const Int_t expect = bl_pass && s.bRex ? s.fBlended : 0;
+      const Int_t expect = bl_pass && s.bRenderables ? s.fTransparent : 0;
       const bool  ok     = s.fRenders > 0 && s.fListed == s.fRenders * expect;
       bl_check(s.fName + " listed", ok, GForm("%llu in %llu renders, expected %d a render",
                                               (unsigned long long) s.fListed, (unsigned long long) s.fRenders, expect));
@@ -234,7 +234,7 @@ namespace
       bl_compare("board_shared", "board_two", true, "a board on a flat and a smooth path");
       bl_compare("widths_sorted", "widths_inplace", true, "lines of no width of their own");
     }
-    printf("rnr_blended: %s\n", bl_failed ? "FAILED" : "all passed");
+    printf("rnr_transparent: %s\n", bl_failed ? "FAILED" : "all passed");
   }
 
   void bl_clean()
@@ -244,7 +244,7 @@ namespace
   }
 }
 
-void rnr_blended_tick()
+void rnr_transparent_tick()
 {
   // As rnr_frame.C: per shot, run its setup and set the switch in one tick; count and dump in the next.
   static int       k = 0, n_warm = 0, n_same = 0, shot = -1;
@@ -254,8 +254,8 @@ void rnr_blended_tick()
   {
     g_pupil->SetCameraBase(bl_cam);
     g_pupil->EmitCameraHomeRay();
-    SetRnrRex(false);
-    SetRnrRows(true);
+    UseRenderables(false);
+    UseInstancing(true);
     SetRnrCensus(true);
     k = 1;
     return;
@@ -276,7 +276,7 @@ void rnr_blended_tick()
       g_pupil->EmitDumpImageRay(bl_stem + "_warm", 1, false, false);
       return;
     }
-    printf("rnr_blended: the pupil's size has settled; taking %zu pictures.\n", bl_shots.size());
+    printf("rnr_transparent: the pupil's size has settled; taking %zu pictures.\n", bl_shots.size());
     k = 2;
   }
   if (k == 2)
@@ -288,27 +288,27 @@ void rnr_blended_tick()
     if (shot >= 0)
     {
       BlShot &s = bl_shots[shot];
-      s.fListed  = RnrCensus("", "blended") - listed_before;
+      s.fListed  = RnrCensus("", "transparent") - listed_before;
       s.fRenders = RnrCensus("", "renders") - renders_before;
     }
     if (++shot >= (int) bl_shots.size())
     {
       bl_analyse();
       bl_clean();
-      Gled::CoreTaskFinished("rnr_blended.C", bl_failed > 0 ? 1 : 0);
+      Gled::CoreTaskFinished("rnr_transparent.C", bl_failed > 0 ? 1 : 0);
       k = 4;
       return;
     }
     BlShot &s = bl_shots[shot];
     if (s.fSetup) s.fSetup();
-    SetRnrRex(s.bRex);
+    UseRenderables(s.bRenderables);
     k = 3;
     return;
   }
   if (k == 3)
   {
     // The renders of the setup are over: count from here.
-    listed_before  = RnrCensus("", "blended");
+    listed_before  = RnrCensus("", "transparent");
     renders_before = RnrCensus("", "renders");
     g_pupil->EmitDumpImageRay(bl_file(bl_shots[shot].fName), 1, false, false);
     k = 2;
@@ -316,14 +316,14 @@ void rnr_blended_tick()
 }
 
 // keep_dir keeps the pictures there.
-void rnr_blended(const char* keep_dir = 0)
+void rnr_transparent(const char* keep_dir = 0)
 {
   ASSERT_MACRO(sun_demos);
-  Gled::AddCoreTask("rnr_blended.C");
-  const char *pass = gSystem->Getenv("GLED_RNR_BLENDED");
+  Gled::AddCoreTask("rnr_transparent.C");
+  const char *pass = gSystem->Getenv("GLED_RNR_TRANSPARENT");
   bl_pass = ! (pass && (pass[0] == 0 || TString(pass) == "0"));
 
-  bl_scene = new Scene("RnrBlended");
+  bl_scene = new Scene("RnrTransparent");
   g_queen->CheckIn(bl_scene);
   g_queen->Add(bl_scene);
   g_scene = bl_scene;
@@ -332,7 +332,7 @@ void rnr_blended(const char* keep_dir = 0)
   unlit->SetLightModelOp(ZRnrModBase::O_Off);
   unlit->SetFaceCullOp(ZRnrModBase::O_On);
   unlit->SetFaceCullMode(GL_BACK);
-  // Blendings that leave the depth writes as they are: the blended pass draws without them.
+  // Blendings that leave the depth writes as they are: the transparent pass draws without them.
   ZGlBlending *pair_blend = bl_blending("Pair blending", ZGlBlending::RA_Sorted);
   ZGlBlending *sorted     = bl_blending("Sorted", ZGlBlending::RA_Sorted);
   ZGlBlending *ordered    = bl_blending("Ordered", ZGlBlending::RA_Ordered);
@@ -493,11 +493,11 @@ void rnr_blended(const char* keep_dir = 0)
   bl_shot("widths_inplace", true, [=]() { bl_show({ widths_inplace }); }, 0);
 
   bl_keep = keep_dir != 0;
-  bl_stem = GForm("%s/rnr_blended_%d", keep_dir ? keep_dir : gSystem->TempDirectory(), gSystem->GetPid());
+  bl_stem = GForm("%s/rnr_transparent_%d", keep_dir ? keep_dir : gSystem->TempDirectory(), gSystem->GetPid());
 
   eye();
   g_pupil->SetClearColor(0, 0, 0);
   g_pupil->SetZFov(60);
-  TTimer *t = new TTimer("rnr_blended_tick()", 1000, kTRUE);
+  TTimer *t = new TTimer("rnr_transparent_tick()", 1000, kTRUE);
   t->TurnOn();
 }

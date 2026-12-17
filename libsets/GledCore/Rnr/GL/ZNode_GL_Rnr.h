@@ -31,7 +31,7 @@ public:
 
   virtual void PreDraw(RnrDriver* rd);
   virtual void PostDraw(RnrDriver* rd);
-  // A plain node draws nothing, so its draw is taken and does not let go. A derived renderer without a Fabricate of
+  // A plain node draws nothing, so its draw is taken and does not flush. A derived renderer without a Fabricate of
   // its own draws by its Draw.
   virtual bool Fabricate(RnrDriver* rd);
 

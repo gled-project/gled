@@ -196,7 +196,7 @@ void emit(vec3 pos, vec3 nrm)
 }
 
 #if STROKE
-// As EvalStroke in RnrBase/ResExtensa.cxx, which the backends without a shader use.
+// As EvalStroke in RnrBase/Renderable.cxx, which the backends without a shader use.
 float width_slope(vec4 tan_s, float d)
 {
   return tan(clamp(0.5 * tan_s.w, -MAX_HALF_OPENING, MAX_HALF_OPENING)) * length(tan_s.xyz) * d;
@@ -372,7 +372,7 @@ void main()
     return 0;
   }
 
-  // Colour p (ambient, diffuse, specular, emission) of face k (front, back) has no value in the resolved
+  // Colour p (ambient, diffuse, specular, emission) of face k (front, back) has no value in the stack's
   // lens and colour material does not track it: GL holds the colour of the moment tracking stopped.
   bool frozen(const ZGlMaterial& front, const ZColor& c, int k, int p)
   {
@@ -387,9 +387,9 @@ void main()
 //==============================================================================
 
 const char* const GLShaderNS::BlockNames[B_N] = { "render", "draw", "scope", "lights", "glass" };
-const size_t      GLShaderNS::BlockSizes[B_N] = { sizeof(BlockRender), sizeof(BlockDraw), sizeof(BlockScope),
+const size_t      GLShaderNS::BlockSizes[B_N] = { sizeof(BlockRender), sizeof(BlockPerDraw), sizeof(BlockScope),
                                                   sizeof(BlockLights), sizeof(BlockGlass) };
-static_assert(sizeof(GLShaderNS::BlockRender) == 192 && sizeof(GLShaderNS::BlockDraw) == 144 &&
+static_assert(sizeof(GLShaderNS::BlockRender) == 192 && sizeof(GLShaderNS::BlockPerDraw) == 144 &&
               sizeof(GLShaderNS::BlockScope) == 208 && sizeof(GLShaderNS::BlockLights) == 912 &&
               sizeof(GLShaderNS::BlockGlass) == 16 && sizeof(GLShaderNS::BlockTexture) == 48, "std140 block sizes");
 
@@ -448,7 +448,7 @@ void GLShaderNS::TextureBlock(const RnrTexture& t, const Float_t* uv_scale, cons
   b.fUV[3] = uv_offset[1];
 }
 
-bool GLShaderNS::DrawBlock(const ZTrans& model, const ZColor& col, const ZColor& fac, BlockDraw& b)
+bool GLShaderNS::PerDrawBlock(const ZTrans& model, const ZColor& col, const ZColor& fac, BlockPerDraw& b)
 {
   if ( ! normal_matrix(model, b.fNormal)) return false;
   for (int i = 0; i < 16; ++i) b.fModel[i] = model[i];
@@ -649,15 +649,15 @@ bool GLShaderNS::HasGL45(const char* who)
 // Programs
 //==============================================================================
 
-GLuint GLShaderNS::BuildProgram(bool flat, bool per_fragment, const std::string& state, ResExtensa::Kind_e kind,
+GLuint GLShaderNS::BuildProgram(bool flat, bool per_fragment, const std::string& state, Renderable::Kind_e kind,
                                 bool vertex_colour, bool unlit, bool instanced, bool textured)
 {
-  const bool        inst   = instanced && kind != ResExtensa::K_Stroke;
+  const bool        inst   = instanced && kind != Renderable::K_Stroke;
   const std::string common = std::string("#version 450 core\n") +
                              (inst ? "#extension GL_ARB_shader_draw_parameters : require\n" : "") +
                              "#define FLAT " + (flat ? "1" : "0") +
                              "\n#define PER_FRAGMENT " + (per_fragment ? "1" : "0") +
-                             "\n#define STROKE " + (kind == ResExtensa::K_Stroke ? "1" : "0") +
+                             "\n#define STROKE " + (kind == Renderable::K_Stroke ? "1" : "0") +
                              "\n#define VERTEX_COLOUR " + (vertex_colour && ! per_fragment ? "1" : "0") +
                              "\n#define UNLIT " + (unlit ? "1" : "0") +
                              "\n#define INSTANCED " + (inst ? "1" : "0") +

@@ -22,10 +22,10 @@ protected:
   GLUquadricObj* mQuadric;
   // The outlines of the stage and of one chair, as Draw's quadric draws them, and the sides and sizes they were
   // built for.
-  std::optional<REveRenderData> mRexStage, mRexChair;
-  Int_t                         mRexSides;
-  Float_t                       mRexStageSize, mRexChairSize;
-  TimeStamp_t                   mRexStageStamp, mRexChairStamp;
+  std::optional<REveRenderData> mStageMesh, mChairMesh;
+  Int_t                         mMeshSides;
+  Float_t                       mStageMeshSize, mChairMeshSize;
+  TimeStamp_t                   mStageMeshStamp, mChairMeshStamp;
 
 public:
   Amphitheatre_GL_Rnr(Amphitheatre* idol) :

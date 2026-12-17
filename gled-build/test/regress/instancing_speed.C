@@ -1,12 +1,12 @@
-// Draws a scene the old way, as ResExtensas without rows and as ResExtensas with rows (GLED_RNR_REX,
-// GLED_RNR_ROWS) in turn, six phases of secs seconds, while the GL driver prints its mean render time and the
-// binds and row draws per render. Not a pass or fail test; GLED_RNR_STATS has to be set when gled starts. See
-// test/README.md.
-//   GLED_RNR_STATS=50 gled --noprompt --auto-exit --pupil-only 'rows_speed.C(10, "boxes", 10000)'
-//   GLED_RNR_STATS=20 gled --noprompt --auto-exit --pupil-only 'rows_speed.C(10, "cylinders", 5000)'
-//   GLED_RNR_STATS=10 gled --noprompt --auto-exit --pupil-only tringula.C 'rows_speed.C(20)'
-//   GLED_RNR_STATS=5 gled --noprompt --auto-exit --pupil-only 'rows_speed.C(20, "clouds", 3000)'
-//   GLED_RNR_STATS=5 gled --noprompt --auto-exit --pupil-only 'rows_speed.C(20, "boards", 3000)'
+// Draws a scene the old way, as renderables without instancing and as renderables with instancing
+// (GLED_RNR_RENDERABLES, GLED_RNR_INSTANCING) in turn, six phases of secs seconds, while the GL driver prints its mean
+// render time and the binds and instanced draws per render. Not a pass or fail test; GLED_RNR_STATS has to be set when
+// gled starts. See test/README.md.
+//   GLED_RNR_STATS=50 gled --noprompt --auto-exit --pupil-only 'instancing_speed.C(10, "boxes", 10000)'
+//   GLED_RNR_STATS=20 gled --noprompt --auto-exit --pupil-only 'instancing_speed.C(10, "cylinders", 5000)'
+//   GLED_RNR_STATS=10 gled --noprompt --auto-exit --pupil-only tringula.C 'instancing_speed.C(20)'
+//   GLED_RNR_STATS=5 gled --noprompt --auto-exit --pupil-only 'instancing_speed.C(20, "clouds", 3000)'
+//   GLED_RNR_STATS=5 gled --noprompt --auto-exit --pupil-only 'instancing_speed.C(20, "boards", 3000)'
 #include <Gled/GledNS.h>
 #include <gl_defines.h>
 
@@ -17,20 +17,26 @@
 
 using namespace gled;
 
-// In GledCore's GL renderer library: the ResExtensa and rows switches of every GL driver and how many ResExtensas
-// and row draws they made.
-namespace gled { ULong64_t SetRnrRex(Bool_t on); ULong64_t SetRnrRows(Bool_t on); }
+// In GledCore's GL renderer library: the renderables and instancing switches of every GL driver and how many
+// renderables and instanced draws they made.
+namespace gled
+{
+  void      UseRenderables(Bool_t on);
+  ULong64_t RenderablesDrawn();
+  void      UseInstancing(Bool_t on);
+  ULong64_t InstancedDrawn();
+}
 
 namespace
 {
   int         rs_k = 0, rs_secs = 10;
-  ULong64_t   rs_drawn = 0, rs_rows = 0;
+  ULong64_t   rs_drawn = 0, rs_instanced = 0;
   TTimer     *rs_mark_timer = 0;
   const int   rs_n_phases = 6;
-  const char *rs_way_names[3] = { "the old way", "ResExtensas without rows", "ResExtensas with rows" };
+  const char *rs_way_names[3] = { "the old way", "renderables without instancing", "renderables with instancing" };
 
-  bool rs_rex_on(int k)  { return k % 3 > 0; }
-  bool rs_rows_on(int k) { return k % 3 == 2; }
+  bool rs_renderables_on(int k) { return k % 3 > 0; }
+  bool rs_instancing_on(int k) { return k % 3 == 2; }
 
   // A holder turned slowly, which keeps the pupil rendering, and a camera looking down on it from side units away.
   ZNode* rs_holder(Scene* sc, float side, ZGlass* mod = 0)
@@ -70,7 +76,7 @@ namespace
 
   Scene* rs_scene()
   {
-    Scene *sc = new Scene("RowsSpeed");
+    Scene *sc = new Scene("InstancingSpeed");
     g_queen->CheckIn(sc);
     g_queen->Add(sc);
     g_scene = sc;
@@ -121,7 +127,7 @@ namespace
         ties->Add(b);
       }
     }
-    printf("rows_speed: %d boxes, ties and pillars\n", n);
+    printf("instancing_speed: %d boxes, ties and pillars\n", n);
   }
 
   // n cylinders of three shapes in turn, a plain one, a cone and a hollow one, at 12 slices, in a square, under one
@@ -146,7 +152,7 @@ namespace
       g_queen->CheckIn(c);
       top->Add(c);
     }
-    printf("rows_speed: %d cylinders of three shapes\n", n);
+    printf("instancing_speed: %d cylinders of three shapes\n", n);
   }
 
   // n spheres at LOD 8 in a square, under one node.
@@ -167,7 +173,7 @@ namespace
       g_queen->CheckIn(s);
       top->Add(s);
     }
-    printf("rows_speed: %d spheres at LOD 8\n", n);
+    printf("instancing_speed: %d spheres at LOD 8\n", n);
   }
 
   // n copies of simple_geo.root, filled, in a square, as geo_speed.C draws them.
@@ -197,11 +203,11 @@ namespace
       g->SetRnrSelf(false);
       g->ImportNodesRec(3);
     }
-    printf("rows_speed: %d copies of simple_geo.root, filled\n", n);
+    printf("instancing_speed: %d copies of simple_geo.root, filled\n", n);
   }
 
   // n puffs of coaster.C's three kinds under its mods, a kind a layer: a quarter cumuli, a quarter altocumuli, half
-  // cirri. All are drawn in the blended pass, and the turning holder changes their sorted order.
+  // cirri. All are drawn in the transparent pass, and the turning holder changes their sorted order.
   void rs_clouds(int n)
   {
     Gled::theOne->AssertLibSet("Geom1");
@@ -263,7 +269,7 @@ namespace
       g_queen->CheckIn(p);
       dirs[k]->Add(p);
     }
-    printf("rows_speed: %d puffs, coaster's three kinds\n", n);
+    printf("instancing_speed: %d puffs, coaster's three kinds\n", n);
   }
 }
 
@@ -304,46 +310,51 @@ namespace
       g_queen->CheckIn(b);
       top->Add(b);
     }
-    printf("rows_speed: %d boards of one shape, two images in turn\n", n);
+    printf("instancing_speed: %d boards of one shape, two images in turn\n", n);
   }
 }
 
 // The counts at the start of a phase, taken once the render that was running at the switch has ended.
-void rows_speed_mark()
+void instancing_speed_mark()
 {
-  rs_drawn = SetRnrRex(rs_rex_on(rs_k - 1));
-  rs_rows  = SetRnrRows(rs_rows_on(rs_k - 1));
+  UseRenderables(rs_renderables_on(rs_k - 1));
+  rs_drawn = RenderablesDrawn();
+  UseInstancing(rs_instancing_on(rs_k - 1));
+  rs_instanced  = InstancedDrawn();
 }
 
-void rows_speed_tick()
+void instancing_speed_tick()
 {
-  const ULong64_t d = SetRnrRex(rs_rex_on(rs_k)), r = SetRnrRows(rs_rows_on(rs_k));
+  UseInstancing(rs_instancing_on(rs_k));
+  UseRenderables(rs_renderables_on(rs_k));
+  const ULong64_t d = RenderablesDrawn(), r = InstancedDrawn();
   if (rs_k > 0)
-    printf("rows_speed: in the phase before, from 0.5 s after its start: ResExtensas drawn %llu, row draws %llu\n",
-           (unsigned long long) (d - rs_drawn), (unsigned long long) (r - rs_rows));
-  rs_drawn = d;
-  rs_rows  = r;
+    printf("instancing_speed: in the phase before, from 0.5 s after its start: renderables drawn %llu, instanced draws "
+           "%llu\n",
+           (unsigned long long) (d - rs_drawn), (unsigned long long) (r - rs_instanced));
+  rs_drawn     = d;
+  rs_instanced = r;
   if (rs_k < rs_n_phases)
   {
     rs_mark_timer->Start(500, kTRUE);
-    printf("rows_speed: from here drawn as %s for %d s\n", rs_way_names[rs_k % 3], rs_secs);
+    printf("instancing_speed: from here drawn as %s for %d s\n", rs_way_names[rs_k % 3], rs_secs);
   }
   else
   {
-    printf("rows_speed: done; compare the 'GLRnrDriver stats' means of the phases.\n");
-    Gled::CoreTaskFinished("rows_speed.C");
+    printf("instancing_speed: done; compare the 'GLRnrDriver stats' means of the phases.\n");
+    Gled::CoreTaskFinished("instancing_speed.C");
   }
   ++rs_k;
 }
 
 // scene: "boxes", "cylinders", "spheres", "geo", "clouds" or "boards", n of them; empty for the scene of a macro run
 // before this one.
-void rows_speed(int secs = 10, const char* scene = "", int n = 0)
+void instancing_speed(int secs = 10, const char* scene = "", int n = 0)
 {
   ASSERT_MACRO(sun_demos);
   if ( ! gSystem->Getenv("GLED_RNR_STATS"))
-    printf("rows_speed: GLED_RNR_STATS is not set, so the driver prints no render times.\n");
-  Gled::AddCoreTask("rows_speed.C");
+    printf("instancing_speed: GLED_RNR_STATS is not set, so the driver prints no render times.\n");
+  Gled::AddCoreTask("instancing_speed.C");
   rs_secs = secs > 0 ? secs : 10;
   const TString s(scene ? scene : "");
   if (s == "boxes")
@@ -359,10 +370,10 @@ void rows_speed(int secs = 10, const char* scene = "", int n = 0)
   else if (s == "boards")
     rs_boards(n > 0 ? n : 3000);
   else if ( ! s.IsNull())
-    printf("rows_speed: no scene '%s'; switching the scene already made.\n", s.Data());
+    printf("instancing_speed: no scene '%s'; switching the scene already made.\n", s.Data());
 
-  rs_mark_timer = new TTimer("rows_speed_mark()", 500, kTRUE);
-  TTimer *t = new TTimer("rows_speed_tick()", 1000 * rs_secs, kTRUE);
+  rs_mark_timer = new TTimer("instancing_speed_mark()", 500, kTRUE);
+  TTimer *t = new TTimer("instancing_speed_tick()", 1000 * rs_secs, kTRUE);
   t->TurnOn();
-  rows_speed_tick();
+  instancing_speed_tick();
 }

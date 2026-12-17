@@ -15,7 +15,7 @@
 
 namespace gled {
 
-struct CylinderRexMesh;
+struct CylinderMesh;
 
 class Cylinder_GL_Rnr : public ZNode_GL_Rnr {
  private:
@@ -25,8 +25,8 @@ class Cylinder_GL_Rnr : public ZNode_GL_Rnr {
   Cylinder*      mCylinder;
   GLUquadricObj* mQuadric;
   // The shared mesh of the cylinder's shape, and its key: the radii over the largest, slices, stacks, disks, height 0.
-  std::array<UInt_t, 8>            mRexKey;
-  std::shared_ptr<CylinderRexMesh> mRexMesh;
+  std::array<UInt_t, 8>            mMeshKey;
+  std::shared_ptr<CylinderMesh> mMesh;
 
  public:
   Cylinder_GL_Rnr(Cylinder* idol) :

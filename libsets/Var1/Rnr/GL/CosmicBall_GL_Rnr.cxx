@@ -4,7 +4,7 @@
 
 #include "CosmicBall_GL_Rnr.h"
 #include <Rnr/GL/GLRnrDriver.h>
-#include <RnrBase/ResExtensa.h>
+#include <RnrBase/Renderable.h>
 
 using namespace gled;
 
@@ -23,10 +23,10 @@ void CosmicBall_GL_Rnr::PostDraw(RnrDriver* rd)
 
   if (CB.mHistoryStored > 0)
   {
-    // The renderer is RexSafe, as Sphere's: the strip lets go of the ball's ResExtensa itself. The let-go also
-    // frees the history's arrays from an open row before they are rebuilt at the same address.
-    rd->ReleaseRex();
-    if (rd->IsFabricating() && history_rex(rd)) return;
+    // The renderer is BatchSafe, as Sphere's: the strip flushes the ball's renderable itself. The flush also
+    // frees the history's arrays from an open instanced draw before they are rebuilt at the same address.
+    rd->FlushBatch();
+    if (rd->IsFabricating() && fabricate_history(rd)) return;
     // Draw the strip unlit, since it has no normal of its own.
     GL_Capability_Switch light_off(GL_LIGHTING, false);
     rd->GL()->Color(0, 1, 0);
@@ -56,19 +56,20 @@ void CosmicBall_GL_Rnr::PostDraw(RnrDriver* rd)
   }
 }
 
-bool CosmicBall_GL_Rnr::history_rex(RnrDriver* rd)
+bool CosmicBall_GL_Rnr::fabricate_history(RnrDriver* rd)
 {
   typedef REveRenderData RD;
   CosmicBall &CB = *mCosmicBall;
-  mRexHistory.emplace("CosmicBall history");
-  RD::Entry &pos = mRexHistory->NewEntry("pos", RD::EType::kF32, 3).Role(RD::ERole::kVertex).Prim(RD::EPrim::kLineStrip);
+  mHistoryMesh.emplace("CosmicBall history");
+  RD::Entry &pos = mHistoryMesh->NewEntry("pos", RD::EType::kF32, 3).Role(RD::ERole::kVertex)
+                                .Prim(RD::EPrim::kLineStrip);
   // Copy the points from the newest one on, in the order the old strip draws them.
   const Int_t lim_up = TMath::Min(CB.mHistoryFirst + CB.mHistoryStored, CB.mHistorySize);
   for (Int_t i = CB.mHistoryFirst; i < lim_up; ++i) pos.Push((const Float_t*) CB.mHistory[i], 3);
   for (Int_t i = 0; i < CB.mHistoryStored - (lim_up - CB.mHistoryFirst); ++i) pos.Push((const Float_t*) CB.mHistory[i], 3);
-  ResExtensa rex(&*mRexHistory, ResExtensa::K_LitTriangles, this);
-  rex.fMeshStamp = NewMeshStamp();
-  rex.bUnlit     = true;
-  rex.fColor.rgba(0, 1, 0, 1);
-  return rd->DrawResExtensa(rex);
+  Renderable rable(&*mHistoryMesh, Renderable::K_LitTriangles, this);
+  rable.fMeshStamp = NewMeshStamp();
+  rable.bUnlit   = true;
+  rable.fColor.rgba(0, 1, 0, 1);
+  return rd->SubmitRenderable(rable);
 }

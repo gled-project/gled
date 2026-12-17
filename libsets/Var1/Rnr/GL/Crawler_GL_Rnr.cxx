@@ -5,7 +5,7 @@
 #include "Crawler_GL_Rnr.h"
 #include <Rnr/GL/TringTvor_GL_Rnr.h>
 #include <Rnr/GL/GLRnrDriver.h>
-#include <RnrBase/ResExtensa.h>
+#include <RnrBase/Renderable.h>
 #include <RnrBase/RnrDriver.h>
 #include <GL/glew.h>
 
@@ -57,7 +57,7 @@ namespace
     return s_made ? &s_box : 0;
   }
 
-  // As TringTvor_GL_Rnr::Render and TriMesh_GL_Rnr::RexMesh shade a mesh, by its own modes.
+  // As TringTvor_GL_Rnr::Render and TriMesh_GL_Rnr::Mesh shade a mesh, by its own modes.
   bool shaded_flat(TringTvor* tt)
   {
     if ( ! tt) return false;
@@ -140,15 +140,15 @@ void Crawler_GL_Rnr::Draw(RnrDriver* rd)
 
 bool Crawler_GL_Rnr::Fabricate(RnrDriver* rd)
 {
-  ResExtensa body(0, ResExtensa::K_LitTriangles, this);
-  if ( ! body_rex(rd, body)) return false;
+  Renderable body(0, Renderable::K_LitTriangles, this);
+  if ( ! fill_body(rd, body)) return false;
   // The driver draws the body and the barrel, or neither, and Draw draws both.
-  ResExtensa barrel(barrel_mesh(), ResExtensa::K_LitTriangles, this);
+  Renderable barrel(barrel_mesh(), Renderable::K_LitTriangles, this);
   barrel_frame(barrel.fLocal);
   barrel.fShade = body.fShade;
   barrel.fColor = mCrawler->RefColor();
-  ResExtensa *parts[2] = { &body, &barrel };
-  if ( ! rd->DrawResExtensas(parts, 2)) return false;
+  Renderable *parts[2] = { &body, &barrel };
+  if ( ! rd->SubmitRenderables(parts, 2)) return false;
   bRnrBBoxes = false;
   return true;
 }

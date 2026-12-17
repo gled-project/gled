@@ -1,5 +1,5 @@
-// Boxes, and rows of ResExtensas of one mesh drawn as one instanced call, as ResExtensas of the GL driver
-// (GLED_RNR_REX) and the old way, in still scenes; compares the pictures and counts the row draws. See
+// Boxes, and renderables of one mesh drawn as one instanced call, as renderables of the GL driver
+// (GLED_RNR_RENDERABLES) and the old way, in still scenes; compares the pictures and counts the instanced draws. See
 // test/README.md.
 #include <Gled/GledNS.h>
 #include <gl_defines.h>
@@ -16,19 +16,26 @@
 
 using namespace gled;
 
-// In GledCore's GL renderer library: the ResExtensa switch of every GL driver and how many they drew; the rows
-// switch and how many row draws they made; the POV-Ray file the next render writes.
-namespace gled { ULong64_t SetRnrRex(Bool_t on); ULong64_t SetRnrRows(Bool_t on); ULong64_t SetRnrPov(const char* file); }
+// In GledCore's GL renderer library: the renderables switch of every GL driver and how many they drew; the
+// instancing switch and how many instanced draws they made; the POV-Ray file the next render writes.
+namespace gled
+{
+  void      UseRenderables(Bool_t on);
+  ULong64_t RenderablesDrawn();
+  void      UseInstancing(Bool_t on);
+  ULong64_t InstancedDrawn();
+  ULong64_t SetRnrPov(const char* file);
+}
 
 namespace
 {
   struct RbShot
   {
-    TString               fName;   // Of the picture: <scene>_<off|rex>.
-    bool                  bRex;
+    TString               fName;   // Of the picture: <scene>_<off|renderables>.
+    bool                  bRenderables;
     std::function<void()> fSetup;  // Run in the tick before the picture.
-    Int_t                 fExpect, fRows; // ResExtensas and row draws of a render.
-    ULong64_t             fDrawn = 0, fRowsDrawn = 0;
+    Int_t                 fExpect, fInstanced; // Renderables and instanced draws of a render.
+    ULong64_t             fDrawn = 0, fInstancedDrawn = 0;
   };
 
   // The share of pixels with a channel more than 2 levels apart (test/README.md).
@@ -162,21 +169,21 @@ namespace
   // Shots
   //----------------------------------------------------------------------------
 
-  // A scene drawn the ResExtensa way first, then the old way; setup runs before the first. Taken only when
+  // A scene drawn the renderables way first, then the old way; setup runs before the first. Taken only when
   // rb_only is empty or names it among its words.
-  void rb_both(const TString& name, std::function<void()> setup, Int_t expect, Int_t rows)
+  void rb_both(const TString& name, std::function<void()> setup, Int_t expect, Int_t instanced)
   {
     if ( ! rb_only.IsNull() && ! (" " + rb_only + " ").Contains(" " + name + " ")) return;
     RbShot s;
-    s.fName   = name + "_rex";
-    s.bRex    = true;
-    s.fSetup  = setup;
-    s.fExpect = expect;
-    s.fRows   = rows;
+    s.fName        = name + "_renderables";
+    s.bRenderables = true;
+    s.fSetup       = setup;
+    s.fExpect      = expect;
+    s.fInstanced   = instanced;
     rb_shots.push_back(s);
-    s.fName   = name + "_off";
-    s.bRex    = false;
-    s.fSetup  = {};
+    s.fName        = name + "_off";
+    s.bRenderables = false;
+    s.fSetup       = {};
     rb_shots.push_back(s);
   }
 
@@ -229,32 +236,35 @@ namespace
     int failed = 0;
     for (const RbShot &s : rb_shots)
     {
-      if ( ! s.bRex) continue;
-      const TString base = s.fName(0, s.fName.Length() - 4);
+      if ( ! s.bRenderables) continue;
+      const TString base = s.fName(0, s.fName.Length() - 12);
       const RbShot *off  = rb_find(base + "_off");
-      // A render draws fExpect ResExtensas in fRows row draws; the scene can take more than one render.
+      // A render draws fExpect renderables in fInstanced instanced draws; the scene can take more than one render.
       const ULong64_t renders = s.fExpect > 0 ? s.fDrawn / s.fExpect : 0;
       bool   pass = s.fExpect == 0 ? s.fDrawn == 0 : s.fDrawn > 0 && s.fDrawn % s.fExpect == 0;
-      pass = pass && s.fRowsDrawn == renders * s.fRows;
+      pass = pass && s.fInstancedDrawn == renders * s.fInstanced;
       size_t over = 0, npx = 1;
       int    dmax = 0;
       if ( ! off || ! rb_diff(off->fName, s.fName, over, dmax, npx, rb_tol)) pass = false;
-      // Only ResExtensas go to the blended pass: the old way draws the blended boxes in place.
+      // Only renderables go to the transparent pass: the old way draws the blended boxes in place.
       const bool   in_place = base == "blended";
       const double share    = (double) over / npx;
       if (share > rb_max_share && ! in_place) pass = false;
       if ( ! pass) ++failed;
-      printf("rnr_box: %-12s off - rex max %3d, over %d %5zu of %zu (%.4f%%, max %.2f%%); ResExtensa drawn %llu, "
-             "%d a render; row draws %llu, %d a render%s  %s\n", base.Data(), dmax, rb_tol, over, npx, 100 * share,
-             100 * rb_max_share, (unsigned long long) s.fDrawn, s.fExpect, (unsigned long long) s.fRowsDrawn,
-             s.fRows, in_place ? "; the old way draws the blended in place, not compared" : "", pass ? "ok" : "FAILED");
+      printf("rnr_box: %-12s off - renderables max %3d, over %d %5zu of %zu (%.4f%%, max %.2f%%); renderables drawn "
+             "%llu, %d a render; instanced draws %llu, %d a render%s  %s\n",
+             base.Data(), dmax, rb_tol, over, npx, 100 * share,
+             100 * rb_max_share, (unsigned long long) s.fDrawn, s.fExpect, (unsigned long long) s.fInstancedDrawn,
+             s.fInstanced, in_place ? "; the old way draws the blended in place, not compared" : "",
+             pass ? "ok" : "FAILED");
     }
 
-    // Pictures that must differ: what the scene changed reaches the ResExtensa way.
+    // Pictures that must differ: what the scene changed reaches the renderables way.
     struct Pair { const char *fA, *fB, *fWhy; };
     const Pair pairs[] = {
-      { "nearlamp_rex", "flatnear_rex", "flat shading under a lamp close by" },
-      { "ties_rex",     "changed_rex",  "a tie moved, a pillar taller, a colour changed, a tie hidden" },
+      { "nearlamp_renderables", "flatnear_renderables", "flat shading under a lamp close by" },
+      { "ties_renderables",     "changed_renderables",
+        "a tie moved, a pillar taller, a colour changed, a tie hidden" },
     };
     for (const Pair &p : pairs)
     {
@@ -348,15 +358,15 @@ void rnr_box_tick()
   // As rnr_geo.C: per shot, run its setup and set the switch in one tick; dump in the next.
   static int       k = 0, n_warm = 0, n_same = 0, shot = -1;
   static long      warm_size = 0;
-  static ULong64_t drawn_before = 0, rows_before = 0;
+  static ULong64_t drawn_before = 0, instanced_before = 0;
   static int       rb_failed = 0;
   static ULong64_t rb_pov_before = 0;
   if (k == 0)
   {
     g_pupil->SetCameraBase(rb_cam);
     g_pupil->EmitCameraHomeRay();
-    SetRnrRex(false);
-    SetRnrRows(true);
+    UseRenderables(false);
+    UseInstancing(true);
     k = 1;
     return;
   }
@@ -385,11 +395,13 @@ void rnr_box_tick()
     static int n_wait = 0;
     if (shot >= 0 && gSystem->AccessPathName(rb_file(rb_shots[shot].fName) + ".tga") && n_wait++ < 30) return;
     n_wait = 0;
-    const ULong64_t drawn = SetRnrRex(false), rows = SetRnrRows(true);
+    UseInstancing(true);
+    UseRenderables(false);
+    const ULong64_t drawn = RenderablesDrawn(), instanced = InstancedDrawn();
     if (shot >= 0)
     {
       rb_shots[shot].fDrawn     = drawn - drawn_before;
-      rb_shots[shot].fRowsDrawn = rows - rows_before;
+      rb_shots[shot].fInstancedDrawn = instanced - instanced_before;
     }
     if (++shot >= (int) rb_shots.size())
     {
@@ -409,15 +421,18 @@ void rnr_box_tick()
     }
     RbShot &s = rb_shots[shot];
     if (s.fSetup) s.fSetup();
-    drawn_before = SetRnrRex(s.bRex);
+    UseRenderables(s.bRenderables);
+    drawn_before = RenderablesDrawn();
     k = 3;
     return;
   }
   if (k == 3)
   {
     // The renders of the setup are over: count from here.
-    drawn_before = SetRnrRex(rb_shots[shot].bRex);
-    rows_before  = SetRnrRows(true);
+    UseRenderables(rb_shots[shot].bRenderables);
+    drawn_before = RenderablesDrawn();
+    UseInstancing(true);
+    instanced_before  = InstancedDrawn();
     g_pupil->EmitDumpImageRay(rb_file(rb_shots[shot].fName), 1, false, false);
     k = 2;
     return;
@@ -447,7 +462,7 @@ void rnr_box(const char* keep_dir = 0, const char* only = 0, const char* pov_dir
   g_queen->Add(rb_scene);
   g_scene = rb_scene;
   // Back faces culled: the pupil draws them as lines, which POV-Ray does not, and under depth GL_ALWAYS or without
-  // depth writes the driver refuses faces whose back faces would show.
+  // depth writes faces whose back faces would show fall back.
   ZGlLightModel *cull = rb_lens<ZGlLightModel>("Cull");
   cull->SetFaceCullOp(ZRnrModBase::O_On);
   cull->SetFaceCullMode(GL_BACK);
@@ -594,7 +609,7 @@ void rnr_box(const char* keep_dir = 0, const char* only = 0, const char* pov_dir
     s->SetPos(-2.5 + 1.1 * i, -0.4, 1 - 0.3 * i);
   }
 
-  // Boxes at alpha 0.5 over each other, sorted in the blended pass.
+  // Boxes at alpha 0.5 over each other, sorted in the transparent pass.
   ZGlBlending *sorted = rb_lens<ZGlBlending>("Sorted");
   sorted->SetBlendOp(ZRnrModBase::O_On);
   sorted->SetRnrAlgo(ZGlBlending::RA_Sorted);
@@ -611,8 +626,8 @@ void rnr_box(const char* keep_dir = 0, const char* only = 0, const char* pov_dir
   // An opaque box behind them.
   rb_box(glass, "Glass back", 9, 1, 4, 0.8, 0.8, 0.8)->SetPos(0, 6, 0);
 
-  // A box, a scope with depth GL_ALWAYS holding a cylinder and a box, both behind the first, and a box: a row must not
-  // span the scope, nor wait for the next ResExtensa drawn at once.
+  // A box, a scope with depth GL_ALWAYS holding a cylinder and a box, both behind the first, and a box: an instanced
+  // draw must not span the scope, nor wait for the next renderable drawn at once.
   ZNode *fence = rb_group("Fence");
   fence->SetPos(700, 0, 0);
   rb_box(fence, "Fence front", 3, 1, 3, 0.9, 0.6, 0.2)->SetPos(-1, -2, 0);
@@ -641,8 +656,8 @@ void rnr_box(const char* keep_dir = 0, const char* only = 0, const char* pov_dir
     b->SetRotByDegrees(30 * i, 20, 10);
   }
 
-  // A box under a ZGlPerspective, which loads the model-view without a position entry: the driver refuses it, and
-  // the old way draws it on the screen. The boxes before and after the scope are ResExtensas, each its own row.
+  // A box under a ZGlPerspective, which loads the model-view without a position entry: it falls back, and the old way
+  // draws it on the screen. The boxes before and after the scope are renderables, each its own instanced draw.
   ZNode *persp = rb_group("Perspective");
   persp->SetPos(900, 0, 0);
   rb_box(persp, "Persp before", 1.5, 1.5, 1.5, 0.9, 0.5, 0.2)->SetPos(-2.5, 0, 0);
@@ -705,12 +720,12 @@ void rnr_box(const char* keep_dir = 0, const char* only = 0, const char* pov_dir
     rb_look(100, -16, 6, 90, -18);
   }, 3, 1);
   rb_both("coincident", [=]() { reset(); rb_show({ pairs }); rb_look(200, -9, 5, 90, -28); }, 12, 1);
-  // Mixed: boxes and spheres before the faded scope, in it, and after it; each run a row of each.
+  // Mixed: boxes and spheres before the faded scope, in it, and after it; each batch an instanced draw of each.
   rb_both("colours", [=]() { reset(); rb_show({ mixed }); rb_look(300, -13, 8, 90, -30); },
           n_mixed_boxes + n_mixed_spheres + 4, 6);
   rb_both("linked", [=]() { reset(); rb_show({ links }); rb_look(400, -8, 4, 90, -20); }, 6, 3);
   rb_both("nodepth", [=]() { reset(); rb_show({ nodepth }); rb_look(500, -9, 3, 90, -15); }, 12, 0);
-  // Adjacent in the blended pass, the glass boxes make a row. The box behind them is a row of its own.
+  // Adjacent in the transparent pass, the glass boxes make an instanced draw. The box behind them is one of its own.
   rb_both("blended", [=]() { reset(); rb_show({ glass }); rb_look(600, -12, 6, 90, -25); }, 7, 2);
   rb_both("fence", [=]() { reset(); rb_show({ fence }); rb_look(700, -10, 4, 90, -20); }, 4, 2);
   rb_both("scaled", [=]()
@@ -744,7 +759,7 @@ void rnr_box(const char* keep_dir = 0, const char* only = 0, const char* pov_dir
       p2->SetABC(0.4, 0.4, 1.5 * rb_heights[2]);
     }
   }, n_ties + n_pillars - 1, 2);
-  // A box with a side of 0 in the middle of the ties: drawn the old way, so the ties make two rows.
+  // A box with a side of 0 in the middle of the ties: drawn the old way, so the ties make two instanced draws.
   rb_both("fallback", [=]()
   {
     reset();

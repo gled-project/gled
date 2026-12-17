@@ -1,6 +1,7 @@
-// ZBigSky, the pupil's sky, drawn the old way and as a ResExtensa of the GL driver (GLED_RNR_REX), in still scenes:
-// the two ways compared, the sky composed behind the lenses, fixed under the camera's translation and turned by its
-// rotation, its colours against the gradient's and the image's, the fader, POV-Ray's sky_sphere. See test/README.md.
+// ZBigSky, the pupil's sky, drawn the old way and as a renderable of the GL driver (GLED_RNR_RENDERABLES), in still
+// scenes: the two ways compared, the sky composed behind the lenses, fixed under the camera's translation and turned by
+// its rotation, its colours against the gradient's and the image's, the fader, POV-Ray's sky_sphere. See
+// test/README.md.
 #include <Gled/GledNS.h>
 #include <gl_defines.h>
 
@@ -16,18 +17,18 @@
 
 using namespace gled;
 
-// In GledCore's GL renderer library: the ResExtensa switch of every GL driver and how many they drew; the POV-Ray
+// In GledCore's GL renderer library: the renderables switch of every GL driver and how many they drew; the POV-Ray
 // file the next render writes.
-namespace gled { ULong64_t SetRnrRex(Bool_t on); ULong64_t SetRnrPov(const char* file); }
+namespace gled { void UseRenderables(Bool_t on); ULong64_t RenderablesDrawn(); ULong64_t SetRnrPov(const char* file); }
 
 namespace
 {
   struct RsShot
   {
-    TString               fName;   // Of the picture: <scene>_<off|rex>.
-    bool                  bRex;
+    TString               fName;   // Of the picture: <scene>_<off|renderables>.
+    bool                  bRenderables;
     std::function<void()> fSetup;  // Run in the tick before the picture.
-    Int_t                 fExpect; // ResExtensas of a render.
+    Int_t                 fExpect; // Renderables of a render.
     ULong64_t             fDrawn = 0;
   };
 
@@ -116,20 +117,20 @@ namespace
     g_pupil->SetClearColor(c.r(), c.g(), c.b());
   }
 
-  // A scene drawn the ResExtensa way first, then the old way; setup runs before the first. Taken only when
+  // A scene drawn the renderables way first, then the old way; setup runs before the first. Taken only when
   // rs_only is empty or names it among its words.
   void rs_both(const TString& name, std::function<void()> setup, Int_t expect)
   {
     if ( ! rs_only.IsNull() && ! (" " + rs_only + " ").Contains(" " + name + " ")) return;
     RsShot s;
-    s.fName   = name + "_rex";
-    s.bRex    = true;
-    s.fSetup  = setup;
-    s.fExpect = expect;
+    s.fName        = name + "_renderables";
+    s.bRenderables = true;
+    s.fSetup       = setup;
+    s.fExpect      = expect;
     rs_shots.push_back(s);
-    s.fName   = name + "_off";
-    s.bRex    = false;
-    s.fSetup  = {};
+    s.fName        = name + "_off";
+    s.bRenderables = false;
+    s.fSetup       = {};
     rs_shots.push_back(s);
   }
 
@@ -314,11 +315,11 @@ namespace
   int rs_analyse()
   {
     int failed = 0;
-    // The two ways, and the ResExtensas a render.
+    // The two ways, and the renderables a render.
     for (const RsShot &s : rs_shots)
     {
-      if ( ! s.bRex) continue;
-      const TString base = s.fName(0, s.fName.Length() - 4);
+      if ( ! s.bRenderables) continue;
+      const TString base = s.fName(0, s.fName.Length() - 12);
       const RsShot *off  = rs_find(base + "_off");
       bool   pass = s.fExpect == 0 ? s.fDrawn == 0 : s.fDrawn > 0 && s.fDrawn % s.fExpect == 0;
       size_t over = 0, npx = 1;
@@ -327,12 +328,12 @@ namespace
       const double share = (double) over / npx;
       if (share > rs_max_share) pass = false;
       if ( ! pass) ++failed;
-      printf("rnr_sky: %-11s off - rex max %3d, over %d %5zu of %zu (%.4f%%, max %.2f%%); ResExtensa drawn %llu, "
-             "%d a render  %s\n", base.Data(), dmax, rs_tol, over, npx, 100 * share, 100 * rs_max_share,
+      printf("rnr_sky: %-11s off - renderables max %3d, over %d %5zu of %zu (%.4f%%, max %.2f%%); renderables drawn "
+             "%llu, %d a render  %s\n", base.Data(), dmax, rs_tol, over, npx, 100 * share, 100 * rs_max_share,
              (unsigned long long) s.fDrawn, s.fExpect, pass ? "ok" : "FAILED");
     }
 
-    for (const char *way : { "off", "rex" })
+    for (const char *way : { "off", "renderables" })
     {
       auto shot = [&](const char* n) { return TString::Format("%s_%s", n, way); };
       // Pictures that must agree, within a tolerance in levels.
@@ -500,7 +501,7 @@ void rnr_sky_tick()
   {
     g_pupil->SetCameraBase(rs_cam);
     g_pupil->EmitCameraHomeRay();
-    SetRnrRex(false);
+    UseRenderables(false);
     k = 1;
     return;
   }
@@ -529,7 +530,8 @@ void rnr_sky_tick()
     static int n_wait = 0;
     if (shot >= 0 && gSystem->AccessPathName(rs_file(rs_shots[shot].fName) + ".tga") && n_wait++ < 30) return;
     n_wait = 0;
-    const ULong64_t drawn = SetRnrRex(false);
+    UseRenderables(false);
+    const ULong64_t drawn = RenderablesDrawn();
     if (shot >= 0) rs_shots[shot].fDrawn = drawn - drawn_before;
     if (++shot >= (int) rs_shots.size())
     {
@@ -546,14 +548,16 @@ void rnr_sky_tick()
     }
     RsShot &s = rs_shots[shot];
     if (s.fSetup) s.fSetup();
-    drawn_before = SetRnrRex(s.bRex);
+    UseRenderables(s.bRenderables);
+    drawn_before = RenderablesDrawn();
     k = 3;
     return;
   }
   if (k == 3)
   {
     // The renders of the setup are over: count from here.
-    drawn_before = SetRnrRex(rs_shots[shot].bRex);
+    UseRenderables(rs_shots[shot].bRenderables);
+    drawn_before = RenderablesDrawn();
     g_pupil->EmitDumpImageRay(rs_file(rs_shots[shot].fName), 1, false, false);
     k = 2;
     return;
@@ -698,7 +702,7 @@ void rnr_sky(const char* keep_dir = 0, const char* only = 0, const char* pov_dir
   rs_img = rs_lens<ZBigSky>("Image");
   rs_img->SetImage(img);
   held->Add(rs_img);
-  // A sky among the scene's elements draws nothing: no ResExtensa, no pixel.
+  // A sky among the scene's elements draws nothing: no renderable, no pixel.
   ZBigSky *stray = rs_lens<ZBigSky>("Stray");
   stray->SetZenith(1, 0, 0);
   stray->SetHorizon(1, 0, 0);
@@ -726,8 +730,8 @@ void rnr_sky(const char* keep_dir = 0, const char* only = 0, const char* pov_dir
                                 g_pupil->SetProjMode(PupilInfo::P_Orthographic); }, 3);
   rs_both("nosky",      [=]() { rs_reset(); rs_sky(0); }, 0);
   // POV-Ray: the gradient behind the lenses, as "gradient"; the image turned and tilted, alone.
-  rs_povs.push_back({ "gradient", [=]() { rs_reset(); rs_show(rs_lenses, true); SetRnrRex(false); } });
-  rs_povs.push_back({ "image", [=]() { rs_reset(); image_sky(); SetRnrRex(false);
+  rs_povs.push_back({ "gradient", [=]() { rs_reset(); rs_show(rs_lenses, true); UseRenderables(false); } });
+  rs_povs.push_back({ "image", [=]() { rs_reset(); image_sky(); UseRenderables(false);
                                        GLensWriteHolder wlck(rs_img); rs_img->SetRotByDegrees(30, 15, 0); } });
 
   eye();

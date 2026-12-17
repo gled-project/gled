@@ -7,7 +7,7 @@
 //
 // Generic RnrDriver implementation.
 // GL was its only backend from 1999 to 2026. PovWriter now writes a render
-// as a POV-Ray scene, from the ResExtensas that a GL driver hands it.
+// as a POV-Ray scene, from the renderables that a GL driver hands it.
 
 #include "RnrDriver.h"
 #include "RnrRules.h"
@@ -30,7 +30,7 @@ namespace GVNS = GledViewNS;
 
 namespace
 {
-  // Check mode: the pupils are not deleted at exit, so their drivers print the mod reads then.
+  // Validation: the pupils are not deleted at exit, so their drivers print the mod reads then.
   std::set<RnrDriver*>& check_drivers() { static std::set<RnrDriver*> s; return s; }
 }
 
@@ -47,15 +47,15 @@ RnrDriver::RnrDriver(Eye* e, const TString& r) : mEye(e), mRnrName(r)
 
   mBotPMSE.bTo = true; mBotPMSE.bFrom = true; // Bottom PMSE holds the identity.
 
-  bCheckPrograms = RnrEnvFlag("GLED_RNR_CHECK", false);
+  bValidation    = RnrEnvFlag("GLED_RNR_VALIDATION", false);
   bMeasureDraws  = false;
   mOpRnr         = 0;
-  bRexOn         = bFabricate = bRexHeld = false;
-  mFrameSubmitted = 0;
-  mRexReceiver   = 0;
+  bRenderablesOn = bFabricate = bBatchOpen = false;
+  mQueueFlushed  = 0;
+  mReceiver      = 0;
   mUnsafeOps     = 0;
   bCensus        = bNoFabricate = false;
-  if (bCheckPrograms)
+  if (bValidation)
   {
     static bool s_at_exit = false;
     if ( ! s_at_exit)
@@ -75,12 +75,12 @@ RnrDriver::RnrDriver(Eye* e, const TString& r) : mEye(e), mRnrName(r)
   mFrameTime = mRenderTime = 0;
   bHeadSet = bFrameTimeSet = false;
 
-  bBlendedPass  = RnrEnvFlag("GLED_RNR_BLENDED", true);
-  bDeferBlended = false;
-  mBlendedCount = 0;
-  mOpPass       = BP_None;
-  mOpPoint[0] = mOpPoint[1] = mOpPoint[2] = 0;
-  mCallDepth    = 0;
+  bTransparentPass  = RnrEnvFlag("GLED_RNR_TRANSPARENT", true);
+  bDeferTransparent = false;
+  mTransparentCount = 0;
+  mOpPass           = TP_None;
+  mOpPoint[0]       = mOpPoint[1] = mOpPoint[2] = 0;
+  mCallDepth        = 0;
 
   mTraceFile = 0;
   mRnrDepth  = 0;
@@ -96,7 +96,7 @@ RnrDriver::RnrDriver(Eye* e, const TString& r) : mEye(e), mRnrName(r)
 
 RnrDriver::~RnrDriver()
 {
-  if (bCheckPrograms)
+  if (bValidation)
   {
     print_rnrmod_reads();
     check_drivers().erase(this);
@@ -191,7 +191,7 @@ void RnrDriver::assert_program(A_Rnr* rnr)
     rnr->mProgram = new RnrProgram;
   RnrProgram &prog = *rnr->mProgram;
 
-  if (prog.bDirty || bCheckPrograms)
+  if (prog.bDirty || bValidation)
   {
     RnrScheme sch;
     {
@@ -204,7 +204,7 @@ void RnrDriver::assert_program(A_Rnr* rnr)
     }
     else if ( ! prog.Matches(sch))
     {
-      // The walk reads lenses as they are, so a change can show before its ray marks the program dirty.
+      // The traversal reads lenses as they are, so a change can show before its ray marks the program dirty.
       if (prog.fStaleFrame == 0) prog.fStaleFrame = sFrameCount;
       prog.Set(this, sch);
     }
@@ -286,10 +286,10 @@ void RnrDriver::Render(A_Rnr* rnr)
     }
     if (has_box)
     {
-      if (bCheckPrograms) check_entry_frame(rnr);
+      if (bValidation) check_entry_frame(rnr);
       if ( ! IsVisible(box) && subtree_clean(rnr))
       {
-        if (bCheckPrograms) CheckCulled(rnr->fImg->fLens->Identify(), box);
+        if (bValidation) CheckCulled(rnr->fImg->fLens->Identify(), box);
         if (mTraceFile) trace_op(rnr, "culled");
         ++mCullCount;
         return;
@@ -305,13 +305,13 @@ void RnrDriver::Render(A_Rnr* rnr)
   const Int_t     n     = ops.size();
   // The frame of the lens's cull box.
   PMSEntry       *entry = mPMStack.back();
-  // The backend lets go at the end of the walk and of a Render called inside an op it let go for.
-  struct RexGuard
+  // The backend flushes at the end of the traversal and of a Render called inside an op it flushed for.
+  struct BatchGuard
   {
     RnrDriver *fRD;
     bool       bOuter;
-    ~RexGuard() { if (fRD->bRexHeld && (bOuter || fRD->mUnsafeOps > 0)) fRD->release_rex(); }
-  } _rex_guard { this, mCallDepth == 0 };
+    ~BatchGuard() { if (fRD->bBatchOpen && (bOuter || fRD->mUnsafeOps > 0)) fRD->flush_batch(); }
+  } _batch_guard { this, mCallDepth == 0 };
   RestoreGuard<Int_t>  _depth_guard(mCallDepth);
   ++mCallDepth;
   // A Draw may call Render; mOpRnr is its op's renderer again when that returns.
@@ -333,7 +333,7 @@ void RnrDriver::Render(A_Rnr* rnr)
     {
       case RnrOp::K_PreDraw:
       {
-        OpGuard  _op_rex(this, ! op.fRnr->RexSafe());
+        OpGuard  _op_flush(this, ! op.fRnr->BatchSafe());
         CensusOp _census(this, op.fRnr, CK_Pre);
         if (mTraceFile) trace_op(op.fRnr, "pre");
         op.fRnr->PreDraw(this);
@@ -343,33 +343,33 @@ void RnrDriver::Render(A_Rnr* rnr)
       {
         if (op.fRnr->HasOutsideEffects())
         {
-          OpGuard  _op_rex(this, true);
+          OpGuard  _op_flush(this, true);
           CensusOp _census(this, op.fRnr, CK_Mod);
           if (mTraceFile) trace_op(op.fRnr, "draw");
-          if (bCheckPrograms) check_fold(op.fRnr, false);
-          if (bCheckPrograms) check_let_go(op.fRnr);
+          if (bValidation) check_stacks(op.fRnr, false);
+          if (bValidation) check_flushed(op.fRnr);
           op.fRnr->Draw(this);
-          if (bCheckPrograms) check_fold(op.fRnr, true);
+          if (bValidation) check_stacks(op.fRnr, true);
         }
         else
         {
           // A draw nested in this one, as a Render called from it, has a pass of its own.
           RestoreGuard<UChar_t> _pass(mOpPass);
-          mOpPass = bDeferBlended && bRexOn ? blended_pass() : (UChar_t) BP_None;
-          if (mOpPass != BP_None && ! op.fRnr->IsBlended(this)) mOpPass = BP_None;
-          if (mOpPass != BP_None) op_sort_point(op.fRnr, op.fRnr == rnr ? entry : 0);
+          mOpPass = bDeferTransparent && bRenderablesOn ? transparent_pass() : (UChar_t) TP_None;
+          if (mOpPass != TP_None && ! op.fRnr->IsBlended(this)) mOpPass = TP_None;
+          if (mOpPass != TP_None) op_sort_point(op.fRnr, op.fRnr == rnr ? entry : 0);
           if (mTraceFile) trace_op(op.fRnr, "draw");
-          if (bCheckPrograms) check_fold(op.fRnr, false);
+          if (bValidation) check_stacks(op.fRnr, false);
           if (bMeasureDraws)  measure_draw(op.fRnr, false);
           draw_op(op.fRnr);
           if (bMeasureDraws)  measure_draw(op.fRnr, true);
-          if (bCheckPrograms) check_fold(op.fRnr, true);
+          if (bValidation) check_stacks(op.fRnr, true);
         }
         break;
       }
       case RnrOp::K_PostDraw:
       {
-        OpGuard  _op_rex(this, ! op.fRnr->RexSafe());
+        OpGuard  _op_flush(this, ! op.fRnr->BatchSafe());
         CensusOp _census(this, op.fRnr, CK_Post);
         if (mTraceFile) trace_op(op.fRnr, "post");
         struct PostCheck
@@ -380,7 +380,7 @@ void RnrDriver::Render(A_Rnr* rnr)
           PostCheck(RnrDriver* rd, A_Rnr* r, bool on) : fRD(rd), fRnr(r), bOn(on)
           { if (bOn) fRD->check_post_op(fRnr, false); }
           ~PostCheck() { if (bOn) fRD->check_post_op(fRnr, true); }
-        } _post_check(this, op.fRnr, bCheckPrograms && op.fRnr->RexSafe());
+        } _post_check(this, op.fRnr, bValidation && op.fRnr->BatchSafe());
         op.fRnr->PostDraw(this);
         break;
       }
@@ -394,10 +394,10 @@ void RnrDriver::Render(A_Rnr* rnr)
 void RnrDriver::draw_op(A_Rnr* rnr)
 {
   if (bCensus) { census_draw_op(rnr); return; }
-  // A renderer that fabricates its ResExtensa draws nothing itself; Draw is how it drew before.
+  // A renderer that fabricates its renderable draws nothing itself; Draw is how it drew before.
   if (bFabricate && rnr->Fabricate(this)) return;
-  OpGuard _op_rex(this, true);
-  if (bCheckPrograms) check_let_go(rnr);
+  OpGuard _op_flush(this, true);
+  if (bValidation) check_flushed(rnr);
   rnr->Draw(this);
 }
 
@@ -408,15 +408,15 @@ void RnrDriver::census_draw_op(A_Rnr* rnr)
   RestoreGuard<bool> _no_fab(bNoFabricate);
   bNoFabricate = false;
   if (bFabricate && rnr->Fabricate(this)) { census_outcome(CO_Taken); return; }
-  const CensusOutcome_e o = ! bRexOn ? CO_Off : bNoFabricate ? CO_Without : CO_Fabricated;
-  OpGuard _op_rex(this, true);
+  const CensusOutcome_e o = ! bRenderablesOn ? CO_Off : bNoFabricate ? CO_Without : CO_Fabricated;
+  OpGuard _op_flush(this, true);
   census_outcome(o);
-  if (bCheckPrograms) check_let_go(rnr);
+  if (bValidation) check_flushed(rnr);
   rnr->Draw(this);
 }
 
 /**************************************************************************/
-// Blended pass
+// Transparent pass
 /**************************************************************************/
 
 void RnrDriver::op_sort_point(A_Rnr* rnr, PMSEntry* entry)
@@ -549,13 +549,13 @@ void RnrDriver::BeginRender()
   if ( ! mRetiredViews.empty() && mEye->GetCurrentRay() == 0)
     flush_retired_views();
   if (mTraceFile) { mTrace.clear(); mRnrDepth = 0; }
-  mFrame.clear();
-  mFrameSubmitted = 0;
-  mFrameRanges.clear();
-  bDeferBlended = bBlendedPass;
-  mBlendedCount = 0;
+  mRenderQueue.clear();
+  mQueueFlushed = 0;
+  mQueueRanges.clear();
+  bDeferTransparent = bTransparentPass;
+  mTransparentCount = 0;
   mUnsafeOps    = 0;
-  mOpPass       = BP_None;
+  mOpPass       = TP_None;
   mCallDepth    = 0;
 }
 
@@ -578,7 +578,7 @@ void RnrDriver::SetDefRnrMod(FID_t fid, RnrMod* ud)
 {
   RMStack &s = find_rnrmod(fid) ? mRMI->second : mRMStacks[fid];
   s.m_def = ud;
-  if (bCheckPrograms)
+  if (bValidation)
   {
     s.m_def_render = mRnrCount;
     s.m_def_setter = mOpRnr ? mOpRnr->fImg->GetCI() : 0;
@@ -629,7 +629,7 @@ RnrMod* RnrDriver::GetRnrMod(FID_t fid)
     mRMI = mRMStacks.insert(std::make_pair(fid, RMStack())).first;
     mRMFid = fid;
   }
-  if (bCheckPrograms) check_rnrmod_read(fid, mRMI->second);
+  if (bValidation) check_rnrmod_read(fid, mRMI->second);
 
   if (mRMI->second.m_stack.empty()) {
     if (mRMI->second.m_def) return mRMI->second.m_def;

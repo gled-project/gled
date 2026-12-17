@@ -1,4 +1,4 @@
-// Spheres drawn as ResExtensa of the GL driver (GLED_RNR_REX) and by gluSphere, in six static scenes;
+// Spheres drawn as renderables of the GL driver (GLED_RNR_RENDERABLES) and by gluSphere, in six static scenes;
 // compares the pictures. See test/README.md.
 #include <Gled/GledNS.h>
 #include <gl_defines.h>
@@ -13,14 +13,14 @@
 
 using namespace gled;
 
-// In GledCore's GL renderer library: the ResExtensa switch of every GL driver, and how many they drew.
-namespace gled { ULong64_t SetRnrRex(Bool_t on); }
+// In GledCore's GL renderer library: the renderables switch of every GL driver, and how many they drew.
+namespace gled { void UseRenderables(Bool_t on); ULong64_t RenderablesDrawn(); }
 
 namespace
 {
   const int    rx_n_scenes = 6;
   const char  *rx_scene_names[rx_n_scenes] = { "mods", "lamps", "between", "blended", "old", "zero" };
-  const char  *rx_way_names[2]             = { "off", "rex" };
+  const char  *rx_way_names[2]             = { "off", "renderables" };
   ZNode       *rx_scenes[rx_n_scenes];
   ULong64_t    rx_drawn[rx_n_scenes];
   TString      rx_stem;
@@ -96,7 +96,7 @@ namespace
     return list;
   }
 
-  // Materials, blending and the light model varied over sibling scopes, as in rnr_fold.C, with a colour
+  // Materials, blending and the light model varied over sibling scopes, as in rnr_state.C, with a colour
   // that colour material froze.
   void rx_mods_scene(ZNode* sc)
   {
@@ -166,7 +166,7 @@ namespace
     rx_sphere(modes, "M1", 1, 0);
 
     // Colour material off with the ambient and diffuse that it tracked left frozen: GL holds the last
-    // sphere's colour, which the ResExtensa draws leave as gluSphere does.
+    // sphere's colour, which the renderable draws leave as gluSphere does.
     rx_sphere(sc, "Before", 3, 0);
     ZGlMaterial *freeze = rx_lens<ZGlMaterial>("Freeze");
     freeze->SetMatOp(ZRnrModBase::O_Off);
@@ -224,7 +224,7 @@ namespace
     with_near->Add(near);
     rx_sphere(nears, "L7", 0, 0, 1, 1.2, 30);
     rx_sphere(nears, "L8", 3, 0);
-    // A lamp equal to the first red one in a sibling scope: equal content, so the same label.
+    // A lamp equal to the first red one in a sibling scope: equal content, so the same render state.
     GlobalLamps *with_red2 = rx_lens<GlobalLamps>("WithRedAgain");
     ZNode *reds2 = rx_node(sc, "RedLitAgain", with_red2, false, true);
     with_red2->Add(rx_lamp(reds2, "RedLampAgain", -6, -2, 4, 1, 0.2, 0.2));
@@ -282,7 +282,7 @@ namespace
     rx_sphere(row, "B12", 0, -4, 1, 1.2, 24);
   }
 
-  // Blended spheres among opaque ones: the sorted ones go to the blended pass.
+  // Blended spheres among opaque ones: the sorted ones go to the transparent pass.
   void rx_blended_scene(ZNode* sc)
   {
     rx_sphere(sc, "O1", -4, 2, 1, 1.2, 24);
@@ -298,7 +298,7 @@ namespace
     rx_sphere(blended, "T1", -3, 1.5, 0.5, 1.2, 24);
     rx_sphere(blended, "T2", -1.5, 1, 0.4, 1, 24);
     rx_sphere(sc, "O2", 0, 2, 1, 1.2, 24);
-    // Without the cull: refused with depth writes off, drawn by gluSphere in place.
+    // Without the cull: falling back with depth writes off, drawn by gluSphere in place.
     ZNode *plain = rx_node(sc, "SortedPlainScope", sorted);
     rx_sphere(plain, "T3", 1.5, 1.5, 0.5, 1, 24);
     rx_sphere(sc, "O3", 3, 2, 1, 1, 24);
@@ -373,7 +373,7 @@ namespace
     rx_sphere(sc, "S10", 2, -4);
   }
 
-  // Transforms without an inverse, which the driver refuses: a sphere of radius 0, spheres under a node flattened to a
+  // Transforms without an inverse, which fall back: a sphere of radius 0, spheres under a node flattened to a
   // plane and under one of scale 0, in one list with spheres before and after them, which must all be drawn.
   void rx_zero_scene(ZNode* sc)
   {
@@ -443,7 +443,7 @@ namespace
       std::vector<UChar_t> a, b;
       if ( ! rx_read(s, 0, a) || ! rx_read(s, 1, b) || a.size() != b.size())
       {
-        printf("rnr_rex: %-8s images missing or of another size  FAILED\n", rx_scene_names[s]);
+        printf("rnr_renderables: %-8s images missing or of another size  FAILED\n", rx_scene_names[s]);
         ++failed;
         continue;
       }
@@ -458,24 +458,24 @@ namespace
         if (d > 0)   ++ndiff;
         if (d > tol) ++nover;
       }
-      // Only ResExtensas go to the blended pass: the old way draws the blended spheres in place.
+      // Only renderables go to the transparent pass: the old way draws the blended spheres in place.
       const bool   in_place = TString(rx_scene_names[s]) == "blended";
       const double share    = (double) nover / npx;
       const bool   pass     = (share <= max_share || in_place) && rx_drawn[s] > 0;
       if ( ! pass) ++failed;
-      printf("rnr_rex: %-8s off - rex max %3d, differing %6zu, over %d %6zu of %zu (%.4f%%); ResExtensa drawn %llu"
-             "%s  %s\n",
+      printf("rnr_renderables: %-8s off - renderables max %3d, differing %6zu, over %d %6zu of %zu (%.4f%%); "
+             "renderables drawn %llu%s  %s\n",
              rx_scene_names[s], dmax, ndiff, tol, nover, npx, 100 * share, (unsigned long long) rx_drawn[s],
              in_place ? "; the old way draws the blended in place, not compared" : "", pass ? "ok" : "FAILED");
     }
-    printf("rnr_rex: %s\n", failed ? "FAILED" : "all passed");
+    printf("rnr_renderables: %s\n", failed ? "FAILED" : "all passed");
     return failed;
   }
 }
 
-void rnr_rex_tick()
+void rnr_renderables_tick()
 {
-  // Per scene: show it with the ResExtensa off, dump, turn them on, dump, turn them off; one tick each, as the
+  // Per scene: show it with renderables off, dump, turn them on, dump, turn them off; one tick each, as the
   // switch takes effect at the next render.
   static int       k = 0, n_warm = 0, n_same = 0;
   static long      warm_size = 0;
@@ -484,7 +484,7 @@ void rnr_rex_tick()
   {
     g_pupil->SetCameraBase((ZNode*) g_scene->FindLensByPath("Cam"));
     g_pupil->EmitCameraHomeRay();
-    SetRnrRex(false);
+    UseRenderables(false);
     k = 1;
     return;
   }
@@ -499,7 +499,7 @@ void rnr_rex_tick()
       g_pupil->EmitDumpImageRay(rx_stem + "_warm", 1, false, false);
       return;
     }
-    printf("rnr_rex: the pupil's size has settled; taking %d pictures.\n", 2 * rx_n_scenes);
+    printf("rnr_renderables: the pupil's size has settled; taking %d pictures.\n", 2 * rx_n_scenes);
     k = 2;
   }
   const int i = k++ - 2, s = i / 5, step = i % 5;
@@ -514,29 +514,31 @@ void rnr_rex_tick()
         g_pupil->EmitDumpImageRay(rx_file(s, 0), 1, false, false);
         break;
       case 2:
-        drawn_before = SetRnrRex(true);
+        UseRenderables(true);
+        drawn_before = RenderablesDrawn();
         break;
       case 3:
         g_pupil->EmitDumpImageRay(rx_file(s, 1), 1, false, false);
         break;
       case 4:
-        rx_drawn[s] = SetRnrRex(false) - drawn_before;
+        UseRenderables(false);
+        rx_drawn[s] = RenderablesDrawn() - drawn_before;
         break;
     }
   }
   else if (s == rx_n_scenes && step == 0)
   {
     // The test's core task ends here, with status 1 when a comparison failed; --auto-exit then exits.
-    Gled::CoreTaskFinished("rnr_rex.C", rx_analyse() > 0 ? 1 : 0);
+    Gled::CoreTaskFinished("rnr_renderables.C", rx_analyse() > 0 ? 1 : 0);
   }
 }
 
-void rnr_rex(const char* keep_dir = 0)
+void rnr_renderables(const char* keep_dir = 0)
 {
   ASSERT_MACRO(sun_demos);
-  Gled::AddCoreTask("rnr_rex.C");
+  Gled::AddCoreTask("rnr_renderables.C");
 
-  Scene *sc = new Scene("RnrRex");
+  Scene *sc = new Scene("RnrRenderables");
   g_queen->CheckIn(sc);
   g_queen->Add(sc);
   g_scene = sc;
@@ -562,9 +564,9 @@ void rnr_rex(const char* keep_dir = 0)
   cam->SetRotByDegrees(90, -45, 0);
 
   rx_keep = keep_dir != 0;
-  rx_stem = GForm("%s/rnr_rex_%d", keep_dir ? keep_dir : gSystem->TempDirectory(), gSystem->GetPid());
+  rx_stem = GForm("%s/rnr_renderables_%d", keep_dir ? keep_dir : gSystem->TempDirectory(), gSystem->GetPid());
 
   eye();
-  TTimer *t = new TTimer("rnr_rex_tick()", 1000, kTRUE);
+  TTimer *t = new TTimer("rnr_renderables_tick()", 1000, kTRUE);
   t->TurnOn();
 }

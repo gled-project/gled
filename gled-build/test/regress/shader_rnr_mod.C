@@ -19,7 +19,7 @@ namespace
   ZNode        *sm_scenes[2] = { 0, 0 };
   TString       sm_stem;
   bool          sm_keep = false;
-  const char   *sm_scene_names[2] = { "fold", "lamps" };
+  const char   *sm_scene_names[2] = { "state", "lamps" };
   const char   *sm_path_names[3]  = { "off", "buffers", "shader" };
 
   Sphere* sm_sphere(ZList* l, const char* name, Float_t x, Float_t y, Float_t a = 1, Float_t r = 0.8, Int_t lod = 20)
@@ -55,7 +55,7 @@ namespace
     return x;
   }
 
-  // The lamps of both scenes: rnr_fold.C's, a positional lamp with attenuation and a spotlight.
+  // The lamps of both scenes: rnr_state.C's, a positional lamp with attenuation and a spotlight.
   void sm_lamps(Scene* sc)
   {
     Lamp *lamp = sm_lens<Lamp>("Lamp");
@@ -83,9 +83,9 @@ namespace
     }
   }
 
-  // The scene of rnr_fold.C, static and without its antialiasing: under smooth lines llvmpipe's
+  // The scene of rnr_state.C, static and without its antialiasing: under smooth lines llvmpipe's
   // fixed function draws wedges to a corner from back faces in line mode.
-  void sm_fold_scene(ZNode* sc)
+  void sm_state_scene(ZNode* sc)
   {
     ZGlLightModel *lm_outer = sm_lens<ZGlLightModel>("LmOuter");
     lm_outer->SetLightModelOp(ZRnrModBase::O_On);
@@ -381,9 +381,9 @@ void shader_rnr_mod(const char* keep_dir = 0)
   sm_lamps(sc);
   sm_mod = sm_lens<ShaderRnrMod>("ShaderRnrMod");
   ZNode *top = sm_node(sc, "Top", sm_mod, false, true);
-  sm_scenes[0] = sm_node(top, "Fold", 0);
+  sm_scenes[0] = sm_node(top, "State", 0);
   sm_scenes[1] = sm_node(top, "Lamps", 0);
-  sm_fold_scene(sm_scenes[0]);
+  sm_state_scene(sm_scenes[0]);
   sm_lamps_scene(sm_scenes[1]);
   sm_scenes[1]->SetRnrElements(false);
 

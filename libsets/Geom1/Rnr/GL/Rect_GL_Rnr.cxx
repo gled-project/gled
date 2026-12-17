@@ -1,7 +1,7 @@
 // $#Header$
 #include "Rect_GL_Rnr.h"
 #include <Rnr/GL/GLRnrDriver.h>
-#include <RnrBase/ResExtensa.h>
+#include <RnrBase/Renderable.h>
 #include "GL/glew.h"
 
 #include <bit>
@@ -13,7 +13,7 @@ using namespace gled;
 namespace gled
 {
   // The lines of one rect shape, shared by all rects of that shape in all Eyes.
-  struct RectRexMesh
+  struct RectMesh
   {
     std::array<UInt_t, 4> fKey;
     REveRenderData        fMesh { "Rect" };
@@ -27,8 +27,8 @@ namespace
 
   // Never destroyed: renderers that outlive the statics at exit still release their meshes.
   std::mutex&                                  meshes_mutex() { static auto *m = new std::mutex; return *m; }
-  std::map<Key_t, std::weak_ptr<RectRexMesh>>& meshes()
-  { static auto *m = new std::map<Key_t, std::weak_ptr<RectRexMesh>>; return *m; }
+  std::map<Key_t, std::weak_ptr<RectMesh>>& meshes()
+  { static auto *m = new std::map<Key_t, std::weak_ptr<RectMesh>>; return *m; }
 
   // Builds the vertices Draw emits, computed in the same floats, as GL_LINES with the normal (0, 0, 1).
   void rect_mesh(REveRenderData& rd, Short_t us, Short_t vs, Float_t ulen, Float_t vlen)
@@ -50,13 +50,13 @@ namespace
 
   // Returns the shared mesh of the key and builds it when no rect holds one. The map entry is erased when the last
   // rect that holds the mesh lets it go.
-  std::shared_ptr<RectRexMesh> rex_mesh(const Key_t& key, Short_t us, Short_t vs, Float_t ulen, Float_t vlen)
+  std::shared_ptr<RectMesh> shared_mesh(const Key_t& key, Short_t us, Short_t vs, Float_t ulen, Float_t vlen)
   {
     std::lock_guard<std::mutex>   lock(meshes_mutex());
-    std::weak_ptr<RectRexMesh>   &w = meshes()[key];
-    std::shared_ptr<RectRexMesh>  m = w.lock();
+    std::weak_ptr<RectMesh>      &w = meshes()[key];
+    std::shared_ptr<RectMesh>     m = w.lock();
     if (m) return m;
-    m.reset(new RectRexMesh, [](RectRexMesh* x)
+    m.reset(new RectMesh, [](RectMesh* x)
     {
       {
         std::lock_guard<std::mutex> lock(meshes_mutex());
@@ -75,9 +75,9 @@ namespace
 
 void Rect_GL_Rnr::_init()
 {
-  // ZNode_GL_Rnr's PreDraw and PostDraw draw nothing, but the node markup, which lets go first.
-  bRexSafe = true;
-  mRexKey.fill(0);
+  // ZNode_GL_Rnr's PreDraw and PostDraw draw nothing, but the node markup, which flushes first.
+  bBatchSafe = true;
+  mMeshKey.fill(0);
 }
 
 
@@ -122,17 +122,17 @@ bool Rect_GL_Rnr::Fabricate(RnrDriver* rd)
   if (R.mWidth <= 0) return true;
   auto bits = [](Float_t f) { return std::bit_cast<UInt_t>(f); };
   const Key_t key { (UInt_t) R.mUStrips, (UInt_t) R.mVStrips, bits(R.mULen), bits(R.mVLen) };
-  if ( ! mRexMesh || key != mRexKey)
+  if ( ! mMesh || key != mMeshKey)
   {
-    // Let go first: an open row may still point at the old mesh, which is freed when this rect held it last.
-    rd->ReleaseRex();
-    mRexMesh = rex_mesh(key, R.mUStrips, R.mVStrips, R.mULen, R.mVLen);
-    mRexKey  = key;
+    // Flush first: an open instanced draw may still point at the old mesh, which is freed when this rect held it last.
+    rd->FlushBatch();
+    mMesh    = shared_mesh(key, R.mUStrips, R.mVStrips, R.mULen, R.mVLen);
+    mMeshKey = key;
   }
-  if (mRexMesh->fMesh.Find("pos")->Count() == 0) return true;
-  ResExtensa rex(&mRexMesh->fMesh, ResExtensa::K_LitTriangles, this);
-  rex.fMeshStamp = mRexMesh->fStamp;
-  rex.fColor     = R.mColor;
-  rex.fLineWidth = R.mWidth;
-  return rd->DrawResExtensa(rex);
+  if (mMesh->fMesh.Find("pos")->Count() == 0) return true;
+  Renderable rable(&mMesh->fMesh, Renderable::K_LitTriangles, this);
+  rable.fMeshStamp = mMesh->fStamp;
+  rable.fColor   = R.mColor;
+  rable.fLineWidth = R.mWidth;
+  return rd->SubmitRenderable(rable);
 }

@@ -1,5 +1,5 @@
-// RectTerrains and textured lenses as ResExtensas of the GL driver (GLED_RNR_REX) and the old way, in still scenes;
-// compares the pictures and counts the ResExtensas and row draws. See test/README.md.
+// RectTerrains and textured lenses as renderables of the GL driver (GLED_RNR_RENDERABLES) and the old way, in still
+// scenes; compares the pictures and counts the renderables and instanced draws. See test/README.md.
 #include <Gled/GledNS.h>
 #include <gl_defines.h>
 
@@ -15,20 +15,27 @@
 
 using namespace gled;
 
-// In GledCore's GL renderer library: the ResExtensa switch of every GL driver and how many they drew; the rows
-// switch and how many row draws they made; the POV-Ray file the next render writes.
-namespace gled { ULong64_t SetRnrRex(Bool_t on); ULong64_t SetRnrRows(Bool_t on); ULong64_t SetRnrPov(const char* file); }
+// In GledCore's GL renderer library: the renderables switch of every GL driver and how many they drew; the
+// instancing switch and how many instanced draws they made; the POV-Ray file the next render writes.
+namespace gled
+{
+  void      UseRenderables(Bool_t on);
+  ULong64_t RenderablesDrawn();
+  void      UseInstancing(Bool_t on);
+  ULong64_t InstancedDrawn();
+  ULong64_t SetRnrPov(const char* file);
+}
 
 namespace
 {
   struct TxShot
   {
-    TString               fName;   // Of the picture: <scene>_<rex|norows|off>.
-    bool                  bRex, bRows;
+    TString               fName;   // Of the picture: <scene>_<renderables|noinstancing|off>.
+    bool                  bRenderables, bInstancing;
     std::function<void()> fSetup;  // Run in the tick before the picture.
-    Int_t                 fExpect, fRows; // ResExtensas and row draws of a render.
+    Int_t                 fExpect, fInstanced; // Renderables and instanced draws of a render.
     Int_t                 fPovObjects;    // Objects in the POV-Ray file the render writes; -1 for no file.
-    ULong64_t             fDrawn = 0, fRowsDrawn = 0;
+    ULong64_t             fDrawn = 0, fInstancedDrawn = 0;
   };
 
   // The share of pixels with a channel more than 2 levels apart (test/README.md).
@@ -172,7 +179,7 @@ namespace
   TString tx_img_dir;
 
   // The refill stress: a terrain in the lists of three spheres with many spheres between, its colour changed every
-  // millisecond while the pupil renders. A refill while a row names the mesh shows in check mode.
+  // millisecond while the pupil renders. A refill while an instanced draw names the mesh shows in validation.
   ZNode       *tx_refill  = 0;
   RectTerrain *tx_refill_t = 0;
   TTimer      *tx_refill_timer = 0;
@@ -210,35 +217,35 @@ namespace
   // Shots
   //----------------------------------------------------------------------------
 
-  enum { TX_NoRows = 1 };
+  enum { TX_NoInstancing = 1 };
 
-  // A scene drawn the ResExtensa way first, with TX_NoRows also without rows, then the old way; setup runs before the
-  // first. Taken only when tx_only is empty or names it among its words. pov_objects >= 0 makes the first render
-  // write a POV-Ray file, which must hold that many objects.
-  void tx_both(const TString& name, std::function<void()> setup, Int_t expect, Int_t rows, int flags = 0,
+  // A scene drawn the renderables way first, with TX_NoInstancing also without instancing, then the old way; setup runs
+  // before the first. Taken only when tx_only is empty or names it among its words. pov_objects >= 0 makes the first
+  // render write a POV-Ray file, which must hold that many objects.
+  void tx_both(const TString& name, std::function<void()> setup, Int_t expect, Int_t instanced, int flags = 0,
                Int_t pov_objects = -1)
   {
     if ( ! tx_only.IsNull() && ! (" " + tx_only + " ").Contains(" " + name + " ")) return;
     TxShot s;
-    s.fName       = name + "_rex";
-    s.bRex        = s.bRows = true;
-    s.fSetup      = setup;
-    s.fExpect     = expect;
-    s.fRows       = rows;
-    s.fPovObjects = pov_objects;
+    s.fName        = name + "_renderables";
+    s.bRenderables = s.bInstancing = true;
+    s.fSetup       = setup;
+    s.fExpect      = expect;
+    s.fInstanced   = instanced;
+    s.fPovObjects  = pov_objects;
     tx_shots.push_back(s);
-    s.fSetup      = {};
-    s.fPovObjects = -1;
-    if (flags & TX_NoRows)
+    s.fSetup       = {};
+    s.fPovObjects  = -1;
+    if (flags & TX_NoInstancing)
     {
-      s.fName = name + "_norows";
-      s.bRows = false;
-      s.fRows = 0;
+      s.fName = name + "_noinstancing";
+      s.bInstancing = false;
+      s.fInstanced = 0;
       tx_shots.push_back(s);
     }
-    s.fName = name + "_off";
-    s.bRex  = false;
-    s.bRows = true;
+    s.fName        = name + "_off";
+    s.bRenderables = false;
+    s.bInstancing = true;
     tx_shots.push_back(s);
   }
 
@@ -303,21 +310,21 @@ namespace
     int failed = 0;
     for (const TxShot &s : tx_shots)
     {
-      if ( ! s.bRex) continue;
-      const bool    rows = s.bRows;
-      const TString base = s.fName(0, s.fName.Last('_'));
-      // A scene with rows against the old way; without rows against the scene with rows, which draws by the same
-      // program and must equal it.
-      const TxShot *ref  = tx_find(base + (rows ? "_off" : "_rex"));
-      // A render draws fExpect ResExtensas in fRows row draws; the scene can take more than one render.
+      if ( ! s.bRenderables) continue;
+      const bool    instancing = s.bInstancing;
+      const TString base       = s.fName(0, s.fName.Last('_'));
+      // A scene with instancing against the old way; without instancing against the scene with instancing, which draws
+      // by the same program and must equal it.
+      const TxShot *ref        = tx_find(base + (instancing ? "_off" : "_renderables"));
+      // A render draws fExpect renderables in fInstanced instanced draws; the scene can take more than one render.
       const ULong64_t renders = s.fExpect > 0 ? s.fDrawn / s.fExpect : 0;
       bool   pass = s.fExpect == 0 ? s.fDrawn == 0 : s.fDrawn > 0 && s.fDrawn % s.fExpect == 0;
-      pass = pass && s.fRowsDrawn == renders * s.fRows;
+      pass = pass && s.fInstancedDrawn == renders * s.fInstanced;
       size_t over = 0, npx = 1;
       int    dmax = 0;
-      if ( ! ref || ! tx_diff(ref->fName, s.fName, over, dmax, npx, rows ? tx_tol : 0)) pass = false;
+      if ( ! ref || ! tx_diff(ref->fName, s.fName, over, dmax, npx, instancing ? tx_tol : 0)) pass = false;
       const double share = (double) over / npx;
-      if (rows ? share > tx_max_share : over > 0) pass = false;
+      if (instancing ? share > tx_max_share : over > 0) pass = false;
       TString pov;
       if (s.fPovObjects >= 0)
       {
@@ -326,28 +333,30 @@ namespace
         pov.Form("; POV-Ray objects %ld, %d expected", n, s.fPovObjects);
       }
       if ( ! pass) ++failed;
-      if (rows)
-        printf("rnr_tex: %-10s off - rex max %3d, over %d %5zu of %zu (%.4f%%, max %.2f%%); ResExtensa drawn %llu, "
-               "%d a render; row draws %llu, %d a render%s  %s\n", base.Data(), dmax, tx_tol, over, npx, 100 * share,
-               100 * tx_max_share, (unsigned long long) s.fDrawn, s.fExpect, (unsigned long long) s.fRowsDrawn,
-               s.fRows, pov.Data(), pass ? "ok" : "FAILED");
+      if (instancing)
+        printf("rnr_tex: %-10s off - renderables max %3d, over %d %5zu of %zu (%.4f%%, max %.2f%%); renderables drawn "
+               "%llu, %d a render; instanced draws %llu, %d a render%s  %s\n",
+               base.Data(), dmax, tx_tol, over, npx, 100 * share,
+               100 * tx_max_share, (unsigned long long) s.fDrawn, s.fExpect, (unsigned long long) s.fInstancedDrawn,
+               s.fInstanced, pov.Data(), pass ? "ok" : "FAILED");
       else
-        printf("rnr_tex: %-10s rex - norows max %3d, %zu pixels differ (none may); ResExtensa drawn %llu, %d a "
-               "render; row draws %llu  %s\n", base.Data(), dmax, over, (unsigned long long) s.fDrawn, s.fExpect,
-               (unsigned long long) s.fRowsDrawn, pass ? "ok" : "FAILED");
+        printf("rnr_tex: %-10s renderables - noinstancing max %3d, %zu pixels differ (none may); renderables drawn "
+               "%llu, %d a render; instanced draws %llu  %s\n",
+               base.Data(), dmax, over, (unsigned long long) s.fDrawn, s.fExpect,
+               (unsigned long long) s.fInstancedDrawn, pass ? "ok" : "FAILED");
     }
 
-    // Pictures that must differ: what the scene changed reaches the ResExtensa way.
+    // Pictures that must differ: what the scene changed reaches the renderables way.
     struct Pair { const char *fA, *fB, *fWhy; };
     const Pair pairs[] = {
-      { "heights_rex", "reheights_rex", "the heights changed" },
-      { "heights_rex", "colsep_rex",    "the colours turned off" },
-      { "stale_rex",   "mirrored_rex",  "the texels mirrored" },
-      { "stale_rex",   "envchanged_rex", "the env mode changed" },
-      { "stale_rex",   "relinked_rex",  "the link moved to another image" },
-      { "stale_rex",   "unloaded_rex",  "the image made unbindable" },
-      { "stale_rex",   "untextured_rex", "the texture taken away" },
-      { "unloaded_rex", "reloaded_rex", "the image loaded again" },
+      { "heights_renderables", "reheights_renderables", "the heights changed" },
+      { "heights_renderables", "colsep_renderables",    "the colours turned off" },
+      { "stale_renderables",   "mirrored_renderables",  "the texels mirrored" },
+      { "stale_renderables",   "envchanged_renderables", "the env mode changed" },
+      { "stale_renderables",   "relinked_renderables",  "the link moved to another image" },
+      { "stale_renderables",   "unloaded_renderables",  "the image made unbindable" },
+      { "stale_renderables",   "untextured_renderables", "the texture taken away" },
+      { "unloaded_renderables", "reloaded_renderables", "the image loaded again" },
     };
     for (const Pair &p : pairs)
     {
@@ -481,14 +490,14 @@ void rnr_tex_tick()
   // As rnr_box.C: per shot, run its setup and set the switches in one tick; dump in the next.
   static int       k = 0, n_warm = 0, n_same = 0, shot = -1;
   static long      warm_size = 0;
-  static ULong64_t drawn_before = 0, rows_before = 0, pov_before = 0;
+  static ULong64_t drawn_before = 0, instanced_before = 0, pov_before = 0;
   static int       tx_failed = 0;
   if (k == 0)
   {
     g_pupil->SetCameraBase(tx_cam);
     g_pupil->EmitCameraHomeRay();
-    SetRnrRex(false);
-    SetRnrRows(true);
+    UseRenderables(false);
+    UseInstancing(true);
     k = 1;
     return;
   }
@@ -514,8 +523,8 @@ void rnr_tex_tick()
     {
       tx_show(tx_refill);
       tx_look(2700, -9, 6, 90, -30);
-      SetRnrRex(true);
-      SetRnrRows(true);
+      UseRenderables(true);
+      UseInstancing(true);
       tx_refill_timer = new TTimer("rnr_tex_refill()", 1, kTRUE);
       tx_refill_timer->TurnOn();
       k = 7;
@@ -527,8 +536,10 @@ void rnr_tex_tick()
     static int n = 0;
     if (++n < 5) return;
     tx_refill_timer->TurnOff();
-    const ULong64_t drawn = SetRnrRex(false);
-    printf("rnr_tex: refill stress: %d writes, %llu ResExtensas drawn; check mode reports a mesh changed under a row\n",
+    UseRenderables(false);
+    const ULong64_t drawn = RenderablesDrawn();
+    printf("rnr_tex: refill stress: %d writes, %llu renderables drawn; validation reports a mesh changed under an "
+           "instanced draw\n",
            tx_refill_writes, (unsigned long long) drawn);
     k = 2;
     return;
@@ -544,11 +555,13 @@ void rnr_tex_tick()
       if (tx_shots[shot].fPovObjects >= 0 && SetRnrPov(0) == pov_before) return;
     }
     n_wait = 0;
-    const ULong64_t drawn = SetRnrRex(false), rows = SetRnrRows(true);
+    UseInstancing(true);
+    UseRenderables(false);
+    const ULong64_t drawn = RenderablesDrawn(), instanced = InstancedDrawn();
     if (shot >= 0)
     {
       tx_shots[shot].fDrawn     = drawn - drawn_before;
-      tx_shots[shot].fRowsDrawn = rows - rows_before;
+      tx_shots[shot].fInstancedDrawn = instanced - instanced_before;
     }
     if (++shot >= (int) tx_shots.size())
     {
@@ -576,8 +589,9 @@ void rnr_tex_tick()
     {
       printf("rnr_tex: the setup of %s threw: %s\n", s.fName.Data(), e.Data());
     }
-    drawn_before = SetRnrRex(s.bRex);
-    SetRnrRows(s.bRows);
+    UseRenderables(s.bRenderables);
+    drawn_before = RenderablesDrawn();
+    UseInstancing(s.bInstancing);
     k = 3;
     return;
   }
@@ -585,8 +599,10 @@ void rnr_tex_tick()
   {
     // The renders of the setup are over: count from here.
     const TxShot &s = tx_shots[shot];
-    drawn_before = SetRnrRex(s.bRex);
-    rows_before  = SetRnrRows(s.bRows);
+    UseRenderables(s.bRenderables);
+    drawn_before = RenderablesDrawn();
+    UseInstancing(s.bInstancing);
+    instanced_before  = InstancedDrawn();
     if (s.fPovObjects >= 0)
     {
       gSystem->mkdir(tx_file(s.fName(0, s.fName.Last('_'))) + "_pov", true);
@@ -743,7 +759,7 @@ void rnr_tex(const char* keep_dir = 0, const char* only = 0, const char* pov_dir
   heights_t->SetRibbon(ribbon);
   heights_t->SetColSep(1);
 
-  // One terrain in the lists of three spheres: three draws of one mesh in one hold.
+  // One terrain in the lists of three spheres: three draws of one mesh in one batch.
   ZNode *linked = tx_group("Linked", 700);
   RectTerrain *linked_t = tx_terrain(0, "Linked terrain", 14, 12, 0.2, RectTerrain::RM_SmoothTring, 0.4);
   linked_t->SetPos(-1.3, 0.4, -0.5);
@@ -772,7 +788,7 @@ void rnr_tex(const char* keep_dir = 0, const char* only = 0, const char* pov_dir
   tx_near->SetSpecular(0.9, 0.9, 0.9);
 
   // Four env modes by six kinds of texels from one RGBA picture, base colours at alpha 0.5, blended in place over
-  // the black background, so that colour and alpha both show. DECAL is undefined but for RGB and RGBA: refused.
+  // the black background, so that colour and alpha both show. DECAL is undefined but for RGB and RGBA: it falls back.
   ZGlBlending *in_place = tx_lens<ZGlBlending>("InPlace");
   in_place->SetBlendOp(ZRnrModBase::O_On);
   in_place->SetDepthMaskOp(ZRnrModBase::O_Off);
@@ -888,7 +904,7 @@ void rnr_tex(const char* keep_dir = 0, const char* only = 0, const char* pov_dir
   lightmap_t->SetColSep(1.5);
   lightmap_t->SetTexture(light_map);
 
-  // Images A, B, B, A on four terrains, each in a hold of its own: a texture bound in one hold is not in the next.
+  // Images A, B, B, A on four terrains, each in a batch of its own: a texture bound in one batch is not in the next.
   ZImage *img_a = tx_image("Image A", 0, GL_RGBA8, GL_MODULATE);
   ZImage *img_b = tx_image("Image B", 1, GL_RGB8, GL_REPLACE);
   ZNode *twice = tx_group("Twice", 1700);
@@ -902,7 +918,7 @@ void rnr_tex(const char* keep_dir = 0, const char* only = 0, const char* pov_dir
     t->SetTexture(order[i] == 'A' ? img_a : img_b);
   }
 
-  // Images A, B, A on three terrains in the blended pass, sorted from far to near, each in a replay of its own.
+  // Images A, B, A on three terrains in the transparent pass, sorted from far to near, each a draw of its own.
   ZGlBlending *sorted = tx_lens<ZGlBlending>("Sorted");
   sorted->SetBlendOp(ZRnrModBase::O_On);
   sorted->SetRnrAlgo(ZGlBlending::RA_Sorted);
@@ -1006,8 +1022,8 @@ void rnr_tex(const char* keep_dir = 0, const char* only = 0, const char* pov_dir
     textcache->Add(t);
   }
 
-  // Six boards of one shape in the images A, B, A, B, A, A, in one hold as the images' ops are safe: a row of each
-  // image. Without rows the last two draws are of one image, after B's pop restored the unit.
+  // Six boards of one shape in the images A, B, A, B, A, A, in one batch as the images' ops are safe: an instanced draw
+  // of each image. Without instancing the last two draws are of one image, after B's pop restored the unit.
   ZNode *rowstex = tx_group("Rowstex", 2400);
   const char *row_order = "ABABAA";
   for (int i = 0; i < 6; ++i)
@@ -1017,7 +1033,7 @@ void rnr_tex(const char* keep_dir = 0, const char* only = 0, const char* pov_dir
     b->SetPos(-3.6 + 3.6 * (i % 3), i / 3 ? -1.2 : 1.2, 0);
   }
 
-  // A textured board, then an untextured one of its shape, in one hold: two rows, the second untextured.
+  // A textured board, then an untextured one of its shape, in one batch: two instanced draws, the second untextured.
   ZNode *leak = tx_group("Leak", 2500);
   {
     Board *b1 = board(leak, "Leak textured", 3, 2.4, img_a, 1, 1);
@@ -1029,7 +1045,7 @@ void rnr_tex(const char* keep_dir = 0, const char* only = 0, const char* pov_dir
 
   // For POV-Ray: boards by REPLACE, MODULATE lit, DECAL of RGB and of RGBA, an untextured board, and a terrain by
   // MODULATE; lit on one side, nothing culled, as PovWriter makes culled faces an invisible interior. Both faces are
-  // filled: the driver refuses a board whose back faces are drawn as lines.
+  // filled: a board falls back whose back faces are drawn as lines.
   ZGlLightModel *uncull = tx_lens<ZGlLightModel>("Uncull");
   uncull->SetFaceCullOp(ZRnrModBase::O_Off);
   uncull->SetShadeModelOp(ZRnrModBase::O_On);
@@ -1084,7 +1100,7 @@ void rnr_tex(const char* keep_dir = 0, const char* only = 0, const char* pov_dir
   tx_scene->Add(tx_cam);
 
   // Back to the base: the near lamp off, the heights terrain as built. Only what a scene changed is written, as a
-  // write during a render can show a stale program in check mode.
+  // write during a render can show a stale program in validation.
   static bool s_near = false, s_heights = false, s_mirrored = false, s_stale = false;
   auto reset = [=]()
   {
@@ -1130,7 +1146,7 @@ void rnr_tex(const char* keep_dir = 0, const char* only = 0, const char* pov_dir
     tx_look(200, -10, 6, 90, -30);
   }, 3, 3);
   tx_both("faded", [=]() { reset(); tx_show(faded); tx_look(300, -10, 7, 90, -35); }, 2, 2);
-  // Three terrains and a row of their three boxes.
+  // Three terrains and an instanced draw of their three boxes.
   tx_both("origin", [=]() { reset(); tx_show(origin); tx_look(400, -11, 6, 90, -25); }, 6, 4);
   tx_both("fallback", [=]() { reset(); tx_show(fallback); tx_look(500, -10, 7, 90, -35); }, 0, 0);
   tx_both("heights", [=]() { reset(); tx_show(heights); tx_look(600, -13, 10, 90, -40); }, 1, 1);
@@ -1154,11 +1170,11 @@ void rnr_tex(const char* keep_dir = 0, const char* only = 0, const char* pov_dir
     GLensWriteHolder wlck(heights_t);
     heights_t->SetColSep(0);
   }, 1, 1);
-  // A row of the three spheres and a row of the terrain's three draws.
-  tx_both("linked", [=]() { reset(); tx_show(linked); tx_look(700, -7, 4, 90, -25); }, 6, 2, TX_NoRows);
+  // An instanced draw of the three spheres and one of the terrain's three draws.
+  tx_both("linked", [=]() { reset(); tx_show(linked); tx_look(700, -7, 4, 90, -25); }, 6, 2, TX_NoInstancing);
 
-  // Blended in place, each terrain alone in its hold: rows of one, in order, are draws, not rows.
-  tx_both("envmodes", [=]() { reset(); tx_show(envmodes); tx_look(1000, -8.5, 9, 90, -48); }, 20, 0, TX_NoRows);
+  // Blended in place, each terrain alone in its batch: instanced draws of one, in order, are draws.
+  tx_both("envmodes", [=]() { reset(); tx_show(envmodes); tx_look(1000, -8.5, 9, 90, -48); }, 20, 0, TX_NoInstancing);
   // A lamp close by, for highlights on both terrains.
   tx_both("specular", [=]()
   {
@@ -1218,11 +1234,11 @@ void rnr_tex(const char* keep_dir = 0, const char* only = 0, const char* pov_dir
   tx_both("scope", [=]() { reset(); tx_show(scope_group); tx_look(1400, -8, 5, 90, -28); }, 1, 1);
   tx_both("filters", [=]() { reset(); tx_show(filters); tx_look(1500, -4.5, 1.6, 90, -15); }, 3, 3);
   tx_both("lightmap", [=]() { reset(); tx_show(lightmap); tx_look(1600, -11, 8, 90, -38); }, 1, 1);
-  tx_both("twice", [=]() { reset(); tx_show(twice); tx_look(1700, -8, 5, 90, -30); }, 4, 4, TX_NoRows);
-  tx_both("blendtex", [=]() { reset(); tx_show(blendtex); tx_look(1800, -10, 5, 90, -25); }, 3, 0, TX_NoRows);
+  tx_both("twice", [=]() { reset(); tx_show(twice); tx_look(1700, -8, 5, 90, -30); }, 4, 4, TX_NoInstancing);
+  tx_both("blendtex", [=]() { reset(); tx_show(blendtex); tx_look(1800, -10, 5, 90, -25); }, 3, 0, TX_NoInstancing);
   tx_both("boards", [=]() { reset(); tx_show(boards); tx_look(2000, -0.2, 8, 90, -88); }, 3, 3);
   tx_both("wraps", [=]() { reset(); tx_show(wraps); tx_look(2100, -0.2, 8, 90, -88); }, 6, 6);
-  // Each board in a hold of its own, as the textured ones let go around their draws.
+  // Each board in a batch of its own, as the textured ones flush around their draws.
   tx_both("nearboards", [=]()
   {
     reset();
@@ -1232,8 +1248,8 @@ void rnr_tex(const char* keep_dir = 0, const char* only = 0, const char* pov_dir
     tx_look(2200, -0.2, 9, 90, -88);
   }, 8, 8);
   tx_both("textcache", [=]() { reset(); tx_show(textcache); tx_look(2300, -0.2, 8, 90, -88); }, 3, 3);
-  tx_both("rowstex", [=]() { reset(); tx_show(rowstex); tx_look(2400, -0.2, 8, 90, -88); }, 6, 2, TX_NoRows);
-  tx_both("leak", [=]() { reset(); tx_show(leak); tx_look(2500, -0.2, 7, 90, -88); }, 2, 2, TX_NoRows);
+  tx_both("rowstex", [=]() { reset(); tx_show(rowstex); tx_look(2400, -0.2, 8, 90, -88); }, 6, 2, TX_NoInstancing);
+  tx_both("leak", [=]() { reset(); tx_show(leak); tx_look(2500, -0.2, 7, 90, -88); }, 2, 2, TX_NoInstancing);
 
   // The last scene goes to POV-Ray.
   tx_both("pov", [=]() { reset(); tx_show(pov); tx_look(2600, -0.2, 9, 90, -88); }, 6, 6, 0, 6);

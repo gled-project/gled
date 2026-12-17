@@ -18,9 +18,9 @@
 
 using namespace gled;
 
-// In GledCore's GL renderer library: the ResExtensa switch of every GL driver, and the POV-Ray file the next
+// In GledCore's GL renderer library: the renderables switch of every GL driver, and the POV-Ray file the next
 // render of a GL driver writes, which returns the files written.
-namespace gled { ULong64_t SetRnrRex(Bool_t on); ULong64_t SetRnrPov(const char* file); }
+namespace gled { void UseRenderables(Bool_t on); ULong64_t SetRnrPov(const char* file); }
 
 namespace
 {
@@ -281,7 +281,7 @@ void rnr_pov_stroke_tick()
   {
     g_pupil->SetCameraBase(ps_cam);
     g_pupil->EmitCameraHomeRay();
-    SetRnrRex(true);
+    UseRenderables(true);
     k = 1;
     return;
   }

@@ -30,11 +30,11 @@ protected:
   Float_t mTexFx, mTexFy;
   Float_t mTexDx, mTexDy;
 
-  // The ResExtensa's mesh, made anew when the entries it has change, so that none is left from an earlier fill.
-  std::unique_ptr<REveRenderData> mRexMesh;
-  TimeStamp_t mRexReq;       // The lens's mStampReqTring when the mesh was filled.
-  TimeStamp_t mRexStamp;     // The mesh stamp.
-  bool        bRexSmooth, bRexCol, bRexUV;
+  // The renderable's mesh, made anew when the entries it has change, so that none is left from an earlier fill.
+  std::unique_ptr<REveRenderData> mMesh;
+  TimeStamp_t mMeshReq;      // The lens's mStampReqTring when the mesh was filled.
+  TimeStamp_t mMeshStamp;    // The mesh stamp.
+  bool        bMeshSmooth, bMeshCol, bMeshUV;
 
 public:
   RectTerrain_GL_Rnr(RectTerrain* rt);

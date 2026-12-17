@@ -1,4 +1,4 @@
-// ZGeoNodes of simple_geo.root drawn as ResExtensas of the GL driver (GLED_RNR_REX) and the old way, in still
+// ZGeoNodes of simple_geo.root drawn as renderables of the GL driver (GLED_RNR_RENDERABLES) and the old way, in still
 // scenes; compares the pictures. See test/README.md.
 #include <Gled/GledNS.h>
 #include <gl_defines.h>
@@ -14,18 +14,18 @@
 
 using namespace gled;
 
-// In GledCore's GL renderer library: the ResExtensa switch of every GL driver and how many they drew; the
+// In GledCore's GL renderer library: the renderables switch of every GL driver and how many they drew; the
 // POV-Ray file the next render writes.
-namespace gled { ULong64_t SetRnrRex(Bool_t on); ULong64_t SetRnrPov(const char* file); }
+namespace gled { void UseRenderables(Bool_t on); ULong64_t RenderablesDrawn(); ULong64_t SetRnrPov(const char* file); }
 
 namespace
 {
   struct RgShot
   {
-    TString               fName;   // Of the picture: <scene>_<off|rex>.
-    bool                  bRex;
+    TString               fName;   // Of the picture: <scene>_<off|renderables>.
+    bool                  bRenderables;
     std::function<void()> fSetup;  // Run in the tick before the picture.
-    std::function<int()>  fCount;  // After the setup: the ZGeoNodes a render draws as ResExtensas.
+    std::function<int()>  fCount;  // After the setup: the ZGeoNodes a render draws as renderables.
     Int_t                 fExpect = 0;
     ULong64_t             fDrawn  = 0;
     bool                  bCoverage = false; // Only pixels covered in one picture count.
@@ -49,7 +49,7 @@ namespace
   ZGlLightModel *rg_lines = 0; // Of a subtree drawn as lines among filled ones.
   ZGlBlending   *rg_aa    = 0;
   ZGlColorFader *rg_fader = 0;
-  ZGlBlending   *rg_sorted = 0;     // Blending on, sorted in the blended pass, no depth writes.
+  ZGlBlending   *rg_sorted = 0;     // Blending on, sorted in the transparent pass, no depth writes.
   ZRnrModList   *rg_fade_sorted = 0; // The fader and the sorted blending.
   Lamp          *rg_near  = 0;
   ZList         *rg_hold  = 0; // Keeps the mods that are linked and unlinked by the scenes.
@@ -142,7 +142,7 @@ namespace
     n->SetColor(c.r(), c.g(), c.b(), alpha);
   }
 
-  // The space frame faded to alpha, blended in the blended pass or not blended.
+  // The space frame faded to alpha, blended in the transparent pass or not blended.
   void rg_fade_frame(Float_t alpha, bool sorted)
   {
     {
@@ -203,23 +203,23 @@ namespace
 
   int rg_all() { return rg_count(rg_geo); }
 
-  // A scene drawn the ResExtensa way first, then the old way; setup runs before the first. Taken only when
+  // A scene drawn the renderables way first, then the old way; setup runs before the first. Taken only when
   // rg_only is empty or names it among its words.
   void rg_both(const TString& name, std::function<void()> setup, std::function<int()> expect = rg_all,
                bool coverage = false, Int_t tol = rg_tol)
   {
     if ( ! rg_only.IsNull() && ! (" " + rg_only + " ").Contains(" " + name + " ")) return;
     RgShot s;
-    s.fName     = name + "_rex";
-    s.bRex      = true;
-    s.fSetup    = setup;
-    s.fCount    = expect;
-    s.bCoverage = coverage;
-    s.fTol      = tol;
+    s.fName        = name + "_renderables";
+    s.bRenderables = true;
+    s.fSetup       = setup;
+    s.fCount       = expect;
+    s.bCoverage    = coverage;
+    s.fTol         = tol;
     rg_shots.push_back(s);
-    s.fName   = name + "_off";
-    s.bRex    = false;
-    s.fSetup  = {};
+    s.fName        = name + "_off";
+    s.bRenderables = false;
+    s.fSetup       = {};
     rg_shots.push_back(s);
   }
 
@@ -282,35 +282,35 @@ namespace
     int failed = 0;
     for (const RgShot &s : rg_shots)
     {
-      if ( ! s.bRex) continue;
-      const TString base   = s.fName(0, s.fName.Length() - 4);
+      if ( ! s.bRenderables) continue;
+      const TString base   = s.fName(0, s.fName.Length() - 12);
       const RgShot *off    = rg_find(base + "_off");
       const int     expect = s.fExpect;
-      // A render draws expect ResExtensas; the scene can take more than one render.
+      // A render draws expect renderables; the scene can take more than one render.
       bool   pass = expect == 0 ? s.fDrawn == 0 : s.fDrawn > 0 && s.fDrawn % expect == 0;
       size_t over = 0, cover = 0, npx = 1;
       int    dmax = 0;
       if ( ! off || ! rg_diff(off->fName, s.fName, over, dmax, npx, s.fTol, &cover)) pass = false;
-      // Only ResExtensas go to the blended pass: the old way draws the sorted volumes in place.
+      // Only renderables go to the transparent pass: the old way draws the sorted volumes in place.
       const bool   in_place = base == "alpha" || base == "seethrough" || base == "seethrough_pair";
       const double share    = (double) (s.bCoverage ? cover : over) / npx;
       if (share > rg_max_share && ! in_place) pass = false;
       if ( ! pass) ++failed;
-      printf("rnr_geo: %-16s off - rex max %3d, over %d %5zu, covered in one %4zu of %zu (%s %.4f%%, max %.2f%%); "
-             "ResExtensa drawn %llu, %d a render%s  %s\n", base.Data(), dmax, s.fTol, over, cover, npx,
+      printf("rnr_geo: %-16s off - renderables max %3d, over %d %5zu, covered in one %4zu of %zu (%s %.4f%%, max "
+             "%.2f%%); renderables drawn %llu, %d a render%s  %s\n", base.Data(), dmax, s.fTol, over, cover, npx,
              s.bCoverage ? "covered" : "over", 100 * share, 100 * rg_max_share, (unsigned long long) s.fDrawn, expect,
              in_place ? "; the old way draws the blended in place, not compared" : "", pass ? "ok" : "FAILED");
     }
 
-    // Pictures that must differ: what the scene changed reaches the ResExtensa way.
+    // Pictures that must differ: what the scene changed reaches the renderables way.
     struct Pair { const char *fA, *fB, *fWhy; };
     const Pair pairs[] = {
-      { "lines_rex",  "litlines_rex", "lighting on the lines" },
-      { "nearlamp_rex", "flatnear_rex", "flat shading under a lamp close by" },
-      { "filled_rex", "both_rex",     "a subtree as lines" },
-      { "filled_rex", "changed_rex",  "a colour, a node hidden and a node's volume changed" },
-      { "alpha_rex",  "alpha_nomod_rex", "blending of the volumes below alpha 1" },
-      { "filled_rex", "seethrough_rex", "see-through volumes in front of opaque ones" },
+      { "lines_renderables",  "litlines_renderables", "lighting on the lines" },
+      { "nearlamp_renderables", "flatnear_renderables", "flat shading under a lamp close by" },
+      { "filled_renderables", "both_renderables",     "a subtree as lines" },
+      { "filled_renderables", "changed_renderables",  "a colour, a node hidden and a node's volume changed" },
+      { "alpha_renderables",  "alpha_nomod_renderables", "blending of the volumes below alpha 1" },
+      { "filled_renderables", "seethrough_renderables", "see-through volumes in front of opaque ones" },
     };
     for (const Pair &p : pairs)
     {
@@ -322,10 +322,10 @@ namespace
       printf("rnr_geo: %-12s != %-12s max %3d, over %d %6zu: %s  %s\n", p.fA, p.fB, dmax, tol, over, p.fWhy,
              pass ? "ok" : "FAILED");
     }
-    // Pictures that must agree: alpha without a blending in the label draws opaque, as any glass does.
+    // Pictures that must agree: alpha without a blending in the render state draws opaque, as any glass does.
     const Pair same[] = {
       { "filled_off", "alpha_nomod_off", "alpha below 1 without blending, the old way" },
-      { "filled_rex", "alpha_nomod_rex", "alpha below 1 without blending, as ResExtensas" },
+      { "filled_renderables", "alpha_nomod_renderables", "alpha below 1 without blending, as renderables" },
     };
     for (const Pair &p : same)
     {
@@ -426,7 +426,7 @@ void rnr_geo_tick()
   {
     g_pupil->SetCameraBase((ZNode*) g_scene->FindLensByPath("Cam"));
     g_pupil->EmitCameraHomeRay();
-    SetRnrRex(false);
+    UseRenderables(false);
     k = 1;
     return;
   }
@@ -456,7 +456,8 @@ void rnr_geo_tick()
     static int n_wait = 0;
     if (shot >= 0 && gSystem->AccessPathName(rg_file(rg_shots[shot].fName) + ".tga") && n_wait++ < 30) return;
     n_wait = 0;
-    const ULong64_t drawn = SetRnrRex(false);
+    UseRenderables(false);
+    const ULong64_t drawn = RenderablesDrawn();
     if (shot >= 0) rg_shots[shot].fDrawn = drawn - drawn_before;
     if (++shot >= (int) rg_shots.size())
     {
@@ -476,15 +477,17 @@ void rnr_geo_tick()
     }
     RgShot &s = rg_shots[shot];
     if (s.fSetup) s.fSetup();
-    if (s.bRex) s.fExpect = s.fCount();
-    drawn_before = SetRnrRex(s.bRex);
+    if (s.bRenderables) s.fExpect = s.fCount();
+    UseRenderables(s.bRenderables);
+    drawn_before = RenderablesDrawn();
     k = 3;
     return;
   }
   if (k == 3)
   {
     // The renders of the setup are over: count from here.
-    drawn_before = SetRnrRex(rg_shots[shot].bRex);
+    UseRenderables(rg_shots[shot].bRenderables);
+    drawn_before = RenderablesDrawn();
     g_pupil->EmitDumpImageRay(rg_file(rg_shots[shot].fName), 1, false, false);
     k = 2;
     return;
@@ -553,8 +556,8 @@ void rnr_geo(const char* keep_dir = 0, const char* only = 0, const char* pov_dir
   rg_geo->SetRnrSelf(false);
   rg_geo->ImportNodesRec(3);
 
-  // The copy is an element of the geometry, so its nodes are drawn in the same run as the first's: each mesh is a
-  // row of two. It is in another colour, so that the one drawn first shows where they lie on each other.
+  // The copy is an element of the geometry, so its nodes are drawn in the same batch as the first's: each mesh is an
+  // instanced draw of two. It is in another colour, so that the one drawn first shows where they lie on each other.
   rg_copy = rg_lens<ZGeoNode>("Copy");
   rg_copy->SetTNode(gGeoManager->GetTopNode());
   rg_copy->SetOM(-2);
@@ -631,7 +634,7 @@ void rnr_geo(const char* keep_dir = 0, const char* only = 0, const char* pov_dir
     }
     rg_set_mod(rg_node("B077_1"), rg_fader);
   });
-  // A volume at alpha 0.5 and the space frame faded to alpha 0.6, under a sorted blending: in the blended pass.
+  // A volume at alpha 0.5 and the space frame faded to alpha 0.6, under a sorted blending: in the transparent pass.
   rg_both("alpha", []()
   {
     rg_reset();
@@ -639,7 +642,7 @@ void rnr_geo(const char* keep_dir = 0, const char* only = 0, const char* pov_dir
     rg_fade_frame(0.6, true);
     rg_alpha("RICH_3", 0.5, rg_sorted);
   });
-  // The same without a blending in their labels: drawn opaque.
+  // The same without a blending in their render states: drawn opaque.
   rg_both("alpha_nomod", []() { rg_reset(); rg_filled(); rg_fade_frame(0.6, false); rg_alpha("RICH_3", 0.5, 0); });
   // See-through volumes earlier in tree order than the opaque space frame behind them.
   rg_both("seethrough", []()
@@ -672,7 +675,8 @@ void rnr_geo(const char* keep_dir = 0, const char* only = 0, const char* pov_dir
     sc->GetGlobLamps()->Add(rg_near);
   });
   rg_both("flatnear", []() { rg_reset(); rg_mode(true, GL_FILL, GL_FILL, true, true); rg_shell(false); });
-  // Rows of two: the copy beside the first, and on it, where the first drawn wins the depth test in both ways.
+  // Instanced draws of two: the copy beside the first, and on it, where the first drawn wins the depth test in both
+  // ways.
   rg_both("copies", []() { rg_reset(); rg_filled(); rg_show_copy(700, -900, -300); });
   rg_both("copies_coincident", []() { rg_reset(); rg_filled(); rg_show_copy(0, 0, 0); });
 

@@ -5,7 +5,7 @@
 #include "SolarSystem_GL_Rnr.h"
 #include <Glasses/CosmicBall.h>
 #include <Rnr/GL/GLRnrDriver.h>
-#include <RnrBase/ResExtensa.h>
+#include <RnrBase/Renderable.h>
 #include <TMath.h>
 
 using namespace gled;
@@ -15,10 +15,10 @@ using namespace gled;
 
 void SolarSystem_GL_Rnr::_init()
 {
-  // ZNode_GL_Rnr's PreDraw and PostDraw draw nothing, but the node markup, which lets go first.
-  bRexSafe       = true;
-  mRexMaxR       = -1;
-  mRexRingsStamp = mRexVelocitiesStamp = 0;
+  // ZNode_GL_Rnr's PreDraw and PostDraw draw nothing, but the node markup, which flushes first.
+  bBatchSafe     = true;
+  mMeshMaxR      = -1;
+  mRingMeshesStamp = mVelocityMeshStamp = 0;
 }
 
 /**************************************************************************/
@@ -85,20 +85,21 @@ bool SolarSystem_GL_Rnr::Fabricate(RnrDriver* rd)
   typedef REveRenderData RD;
   SolarSystem &SS = *mSolarSystem;
 
-  const bool     first = mRexMark.First(rd);
+  const bool     first = mMeshMark.First(rd);
   const Double_t max_r = SS.mOrbitMaxR;
-  if (first && max_r != mRexMaxR)
+  if (first && max_r != mMeshMaxR)
   {
-    // Let go before the arrays are rebuilt at the same address, as an open row may still point at them.
-    if (mRexRingsStamp) rd->ReleaseRex();
+    // Flush before the arrays are rebuilt at the same address, as an open instanced draw may still point at them.
+    if (mRingMeshesStamp) rd->FlushBatch();
     // Run Draw's own loops, so that each ring gets Draw's vertices and is a loop of its own.
     const Double_t two_pi = TMath::TwoPi(), phi_step = two_pi/60.0;
     for (int k = 0; k < 2; ++k)
     {
-      mRexRings[k].emplace(k ? "SolarSystem stippled rings" : "SolarSystem rings");
-      RD::Entry &pos = mRexRings[k]->NewEntry("pos", RD::EType::kF32, 3).Role(RD::ERole::kVertex);
-      RD::Entry &idx = mRexRings[k]->NewEntry("idx", RD::EType::kU32, 1).Role(RD::ERole::kIndex).Prim(RD::EPrim::kLineLoop);
-      mRexRanges[k].clear();
+      mRingMeshes[k].emplace(k ? "SolarSystem stippled rings" : "SolarSystem rings");
+      RD::Entry &pos = mRingMeshes[k]->NewEntry("pos", RD::EType::kF32, 3).Role(RD::ERole::kVertex);
+      RD::Entry &idx = mRingMeshes[k]->NewEntry("idx", RD::EType::kU32, 1).Role(RD::ERole::kIndex)
+                                     .Prim(RD::EPrim::kLineLoop);
+      mRingRanges[k].clear();
       UInt_t n = 0;
       for (Double_t r = k ? 20 : 100; r <= max_r; r += k ? 20 : 100)
       {
@@ -108,39 +109,40 @@ bool SolarSystem_GL_Rnr::Fabricate(RnrDriver* rd)
           pos.Push((Float_t) (r*TMath::Cos(phi)), (Float_t) (r*TMath::Sin(phi)), 0.0f);
           idx.Push(n++);
         }
-        mRexRanges[k].push_back(first);
-        mRexRanges[k].push_back(n - first);
+        mRingRanges[k].push_back(first);
+        mRingRanges[k].push_back(n - first);
       }
     }
-    mRexMaxR       = max_r;
-    mRexRingsStamp = NewMeshStamp();
+    mMeshMaxR      = max_r;
+    mRingMeshesStamp = NewMeshStamp();
   }
 
-  ResExtensa rings(&*mRexRings[0], ResExtensa::K_LitTriangles, this), dashed(&*mRexRings[1], ResExtensa::K_LitTriangles, this);
+  Renderable rings(&*mRingMeshes[0], Renderable::K_LitTriangles, this),
+             dashed(&*mRingMeshes[1], Renderable::K_LitTriangles, this);
   rings.fLineWidth = 2;
   dashed.fLineWidth      = 1;
   dashed.fStippleFactor  = 4;
   dashed.fStipplePattern = 0x5555;
-  ResExtensa *parts[3];
+  Renderable *parts[3];
   Int_t       n = 0;
   for (int k = 0; k < 2; ++k)
   {
-    ResExtensa &r = k ? dashed : rings;
-    if (mRexRanges[k].empty()) continue;
-    r.fMeshStamp = mRexRingsStamp;
+    Renderable &r = k ? dashed : rings;
+    if (mRingRanges[k].empty()) continue;
+    r.fMeshStamp = mRingMeshesStamp;
     r.bUnlit     = true;
     r.fColor     = SS.RefColor();
-    r.fRanges    = mRexRanges[k].data();
-    r.fNRanges   = mRexRanges[k].size() / 2;
+    r.fRanges    = mRingRanges[k].data();
+    r.fNRanges   = mRingRanges[k].size() / 2;
     parts[n++]   = &r;
   }
 
   // The balls move between renders, so their lines are made again in each.
   if (first)
   {
-    if (mRexVelocities) rd->ReleaseRex();
-    mRexVelocities.emplace("SolarSystem velocities");
-    RD::Entry &pos = mRexVelocities->NewEntry("pos", RD::EType::kF32, 3).Role(RD::ERole::kVertex)
+    if (mVelocityMesh) rd->FlushBatch();
+    mVelocityMesh.emplace("SolarSystem velocities");
+    RD::Entry &pos = mVelocityMesh->NewEntry("pos", RD::EType::kF32, 3).Role(RD::ERole::kVertex)
                                                                        .Prim(RD::EPrim::kLines);
     AList::Stepper<CosmicBall> stepper(SS.GetBalls());
     while (stepper.step())
@@ -150,13 +152,13 @@ bool SolarSystem_GL_Rnr::Fabricate(RnrDriver* rd)
       pos.Push((Float_t) P[0], (Float_t) P[1], (Float_t) P[2]);
       pos.Push((Float_t) (P[0] + 100*V.x), (Float_t) (P[1] + 100*V.y), (Float_t) (P[2] + 100*V.z));
     }
-    mRexVelocitiesStamp = NewMeshStamp();
+    mVelocityMeshStamp = NewMeshStamp();
   }
-  ResExtensa velocities(&*mRexVelocities, ResExtensa::K_LitTriangles, this);
-  velocities.fMeshStamp = mRexVelocitiesStamp;
+  Renderable velocities(&*mVelocityMesh, Renderable::K_LitTriangles, this);
+  velocities.fMeshStamp = mVelocityMeshStamp;
   velocities.bUnlit     = true;
   velocities.fColor.rgba(1, 0, 0, 1);
   velocities.fLineWidth = 2;
-  if (mRexVelocities->Find("pos")->Count() > 0) parts[n++] = &velocities;
-  return n == 0 || rd->DrawResExtensas(parts, n);
+  if (mVelocityMesh->Find("pos")->Count() > 0) parts[n++] = &velocities;
+  return n == 0 || rd->SubmitRenderables(parts, n);
 }

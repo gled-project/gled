@@ -1,4 +1,4 @@
-// Tringula's terrain and Extendios drawn as ResExtensas of the GL driver (GLED_RNR_REX) and the old way, in
+// Tringula's terrain and Extendios drawn as renderables of the GL driver (GLED_RNR_RENDERABLES) and the old way, in
 // still scenes; compares the pictures. See test/README.md.
 #include <Gled/GledNS.h>
 #include <gl_defines.h>
@@ -15,17 +15,17 @@
 
 using namespace gled;
 
-// In GledCore's GL renderer library: the ResExtensa switch of every GL driver and how many they drew; the
+// In GledCore's GL renderer library: the renderables switch of every GL driver and how many they drew; the
 // POV-Ray file the next render writes.
-namespace gled { ULong64_t SetRnrRex(Bool_t on); ULong64_t SetRnrPov(const char* file); }
+namespace gled { void UseRenderables(Bool_t on); ULong64_t RenderablesDrawn(); ULong64_t SetRnrPov(const char* file); }
 
 namespace
 {
   struct RtShot
   {
-    TString               fName;   // Of the picture: <scene>_<off|rex>.
+    TString               fName;   // Of the picture: <scene>_<off|renderables>.
     Int_t                 fWorld;  // The world shown.
-    bool                  bRex;
+    bool                  bRenderables;
     std::function<void()> fSetup;  // Run in the tick before the picture.
     double                fMaxShare = 0;
     ULong64_t             fDrawn = 0;
@@ -220,7 +220,7 @@ namespace
     return d;
   }
 
-  // On the planet seen whole: a row of Staticos sharing one mesh.
+  // On the planet seen whole: an instanced draw of Staticos sharing one mesh.
   void rt_fill_row(const RtWorld& w)
   {
     rt_row_mesh = rt_box_mesh("Row box", 1.6, 1.6, 3);
@@ -283,19 +283,19 @@ namespace
   // Shots
   //----------------------------------------------------------------------------
 
-  void rt_shot(const TString& name, Int_t world, bool rex, std::function<void()> setup = {},
+  void rt_shot(const TString& name, Int_t world, bool renderables, std::function<void()> setup = {},
                double max_share = rt_max_share)
   {
     RtShot s;
-    s.fName     = name + (rex ? "_rex" : "_off");
-    s.fWorld    = world;
-    s.bRex      = rex;
-    s.fSetup    = setup;
-    s.fMaxShare = max_share;
+    s.fName        = name + (renderables ? "_renderables" : "_off");
+    s.fWorld       = world;
+    s.bRenderables = renderables;
+    s.fSetup       = setup;
+    s.fMaxShare    = max_share;
     rt_shots.push_back(s);
   }
 
-  // A scene drawn the ResExtensa way first, then the old way; setup runs before the first. Taken only when
+  // A scene drawn the renderables way first, then the old way; setup runs before the first. Taken only when
   // rt_only is empty or names it.
   void rt_both(const TString& name, Int_t world, std::function<void()> setup = {}, double max_share = rt_max_share)
   {
@@ -375,8 +375,8 @@ namespace
     int failed = 0;
     for (const RtShot &s : rt_shots)
     {
-      if ( ! s.bRex) continue;
-      const TString base = s.fName(0, s.fName.Length() - 4);
+      if ( ! s.bRenderables) continue;
+      const TString base = s.fName(0, s.fName.Length() - 12);
       const RtShot *off  = rt_find(base + "_off");
       bool   pass = s.fDrawn > 0;
       size_t over = 0, npx = 1;
@@ -385,18 +385,18 @@ namespace
       const double share = (double) over / npx;
       if (share > s.fMaxShare) pass = false;
       if ( ! pass) ++failed;
-      printf("rnr_tringula: %-12s off - rex max %3d, over %d %5zu of %zu (%.4f%%, max %.2f%%); ResExtensa drawn "
-             "%llu  %s\n", base.Data(), dmax, tol, over, npx, 100 * share, 100 * s.fMaxShare,
+      printf("rnr_tringula: %-12s off - renderables max %3d, over %d %5zu of %zu (%.4f%%, max %.2f%%); renderables "
+             "drawn %llu  %s\n", base.Data(), dmax, tol, over, npx, 100 * share, 100 * s.fMaxShare,
              (unsigned long long) s.fDrawn, pass ? "ok" : "FAILED");
     }
 
-    // Pictures that must differ: what the scene changed reaches the ResExtensa way.
+    // Pictures that must differ: what the scene changed reaches the renderables way.
     struct Pair { const char *fA, *fB, *fWhy; };
     const Pair pairs[] = {
-      { "flat_rex",  "smooth_rex",     "smooth shading" },
-      { "flat_rex",  "light_rex",      "the light field" },
-      { "flat_rex",  "rebuilt_rex",    "the rebuilt meshes" },
-      { "close_rex", "closelight_rex", "the light field, close" },
+      { "flat_renderables",  "smooth_renderables",     "smooth shading" },
+      { "flat_renderables",  "light_renderables",      "the light field" },
+      { "flat_renderables",  "rebuilt_renderables",    "the rebuilt meshes" },
+      { "close_renderables", "closelight_renderables", "the light field, close" },
     };
     for (const Pair &p : pairs)
     {
@@ -497,7 +497,7 @@ void rnr_tringula_tick()
   {
     g_pupil->SetCameraBase((ZNode*) g_scene->FindLensByPath("Cam"));
     g_pupil->EmitCameraHomeRay();
-    SetRnrRex(false);
+    UseRenderables(false);
     k = 1;
     return;
   }
@@ -526,7 +526,8 @@ void rnr_tringula_tick()
     static int n_wait = 0;
     if (shot >= 0 && gSystem->AccessPathName(rt_file(rt_shots[shot].fName) + ".tga") && n_wait++ < 30) return;
     n_wait = 0;
-    const ULong64_t drawn = SetRnrRex(false);
+    UseRenderables(false);
+    const ULong64_t drawn = RenderablesDrawn();
     if (shot >= 0) rt_shots[shot].fDrawn = drawn - drawn_before;
     if (++shot >= (int) rt_shots.size())
     {
@@ -547,7 +548,8 @@ void rnr_tringula_tick()
     RtShot &s = rt_shots[shot];
     for (size_t j = 0; j < rt_worlds.size(); ++j) rt_worlds[j].fTop->SetRnrElements((int) j == s.fWorld);
     if (s.fSetup) s.fSetup();
-    drawn_before = SetRnrRex(s.bRex);
+    UseRenderables(s.bRenderables);
+    drawn_before = RenderablesDrawn();
     k = 3;
     return;
   }
@@ -617,7 +619,8 @@ void rnr_tringula(const char* keep_dir = 0, const char* only = 0, const char* po
   rt_both("rebuilt",     0, []()
   {
     rt_light(0, false);
-    // The row's mesh changed in place: its arrays follow the mesh's stamp, the old way's lists the Staticos'.
+    // The instanced draw's mesh changed in place: its arrays follow the mesh's stamp, the old way's lists the
+    // Staticos'.
     {
       GLensWriteHolder wlck(rt_row_mesh);
       TringTvor &tt = *rt_row_mesh->GetTTvor();
@@ -640,10 +643,10 @@ void rnr_tringula(const char* keep_dir = 0, const char* only = 0, const char* po
     }
     rt_worlds[0].fRep->ColorByTerrainProps(1);
   });
-  // Without a light field the old way lights the terrain under a label that lights nothing: it falls back.
-  ZGlLightModel *unlit = rt_held<ZGlLightModel>("Unlit label");
+  // Without a light field the old way lights the terrain under a render state that lights nothing: it falls back.
+  ZGlLightModel *unlit = rt_held<ZGlLightModel>("Unlit state");
   unlit->SetLightModelOp(ZRnrModBase::O_Off);
-  rt_both("unlitlabel",  0, [top_a, unlit]()
+  rt_both("unlitstate",  0, [top_a, unlit]()
   {
     GLensWriteHolder wlck(top_a);
     top_a->SetRnrMod(unlit);
@@ -668,7 +671,7 @@ void rnr_tringula(const char* keep_dir = 0, const char* only = 0, const char* po
     rt_tsp->GetSelection()->Add(rt_selected);
   });
 
-  // A Crawler whose barrel has no inverse: the driver refuses the body with it, and the old way draws both.
+  // A Crawler whose barrel has no inverse: the body falls back with it, and the old way draws both.
   rt_both("nolaser",     1, []()
   {
     rt_close(true);

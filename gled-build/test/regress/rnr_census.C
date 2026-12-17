@@ -1,6 +1,6 @@
 // The census of the GL driver (GLED_RNR_CENSUS) in still scenes of known content: the draws taken through Fabricate,
-// refused by reason, declined and without Fabricate, the old draws that emit, the blended pass, a pure render, and
-// pick renders left out, each count checked exactly per render. See test/README.md.
+// falling back by reason, declined and without Fabricate, the old draws that emit, the transparent pass, a pure render,
+// and pick renders left out, each count checked exactly per render. See test/README.md.
 #include <Gled/GledNS.h>
 #include <gl_defines.h>
 
@@ -13,10 +13,10 @@
 
 using namespace gled;
 
-// In GledCore's GL renderer library: the ResExtensa switch, the census switch and the census's counts.
+// In GledCore's GL renderer library: the renderables switch, the census switch and the census's counts.
 namespace gled
 {
-  ULong64_t SetRnrRex(Bool_t on);
+  void      UseRenderables(Bool_t on);
   void      SetRnrCensus(Bool_t on);
   ULong64_t RnrCensus(const char* glass, const char* what);
 }
@@ -178,7 +178,7 @@ void rnr_census_tick()
   {
     g_pupil->SetCameraBase(rc_cam);
     g_pupil->EmitCameraHomeRay();
-    SetRnrRex(true);
+    UseRenderables(true);
     SetRnrCensus(true);
     k = 1;
     return;
@@ -269,7 +269,7 @@ void rnr_census(bool pick = true)
   g_queen->CheckIn(rc_scene);
   g_queen->Add(rc_scene);
   g_scene = rc_scene;
-  // Back faces culled: the pupil draws them as lines, and the driver refuses faces whose back faces would show.
+  // Back faces culled: the pupil draws them as lines, and faces whose back faces would show fall back.
   ZGlLightModel *cull = rc_lens<ZGlLightModel>("Cull");
   cull->SetFaceCullOp(ZRnrModBase::O_On);
   cull->SetFaceCullMode(GL_BACK);
@@ -289,7 +289,7 @@ void rnr_census(bool pick = true)
   rc_sphere(pure, "Pure sphere", -1.5);
   rc_box(pure, "Pure box", 1.5, 1.4);
 
-  // Taken, refused under an image in scope, declined by a box with a side of 0, a glass without Fabricate.
+  // Taken, falling back under an image in scope, declined by a box with a side of 0, a glass without Fabricate.
   ZImage *img = rc_lens<ZImage>("Checker");
   ZList  *images = rc_lens<ZList>("Images");
   g_queen->Add(images);
@@ -306,8 +306,8 @@ void rnr_census(bool pick = true)
   ZNode *scope = rc_node(mixed, "ImageScope", img);
   rc_sphere(scope, "Scoped sphere", 4.5);
 
-  // Under a sorted blending: a sphere taken and listed for the blended pass, and a button drawn the old way, in place.
-  // The group's own empty draw is taken and lists nothing.
+  // Under a sorted blending: a sphere taken and listed for the transparent pass, and a button drawn the old way, in
+  // place. The group's own empty draw is taken and lists nothing.
   ZGlBlending *sorted = rc_lens<ZGlBlending>("Sorted");
   sorted->SetBlendOp(ZRnrModBase::O_On);
   sorted->SetRnrAlgo(ZGlBlending::RA_Sorted);
@@ -327,36 +327,37 @@ void rnr_census(bool pick = true)
   // Per render. ZNode draws: Cam, the three groups and the overlay, and ImageScope when Mixed is shown. The overlay's
   // sphere is taken in every render.
   const std::vector<RcExpect> pure_expect = {
-    { "Sphere", "draws", 2 }, { "Sphere", "taken", 2 }, { "Sphere", "rex", 2 }, { "Sphere", "old", 0 },
-    { "Box", "draws", 1 }, { "Box", "taken", 1 }, { "Box", "rex", 1 }, { "WGlButton", "draws", 0 },
+    { "Sphere", "draws", 2 }, { "Sphere", "taken", 2 }, { "Sphere", "renderables", 2 }, { "Sphere", "old", 0 },
+    { "Box", "draws", 1 }, { "Box", "taken", 1 }, { "Box", "renderables", 1 }, { "WGlButton", "draws", 0 },
     { "ZNode", "draws", 5 }, { "ZNode", "taken", 5 }, { "ZNode", "old", 0 }, { "ZNode", "emitting", 0 },
-    { "Lamp", "draws", 1 }, { "Lamp", "taken", 1 }, { "Lamp", "rex", 0 }, { "Lamp", "emitting", 0 },
-    { "", "refused", 0 }, { "", "declined", 0 }, { "", "off", 0 }, { "", "listed", 0 }, { "", "mixed", 0 },
+    { "Lamp", "draws", 1 }, { "Lamp", "taken", 1 }, { "Lamp", "renderables", 0 }, { "Lamp", "emitting", 0 },
+    { "", "fallback", 0 }, { "", "declined", 0 }, { "", "off", 0 }, { "", "listed", 0 }, { "", "mixed", 0 },
     { "", "emitting", 0 }, { "", "prims", 0 }, { "", "other", 0 }, { "", "other-prims", 0 },
-    { "", "picking", 0 }, { "", "pure", 1 }, { "", "frame-items", 3 }, { "", "runs", 2 }
+    { "", "picking", 0 }, { "", "pure", 1 }, { "", "items", 3 }, { "", "batches", 2 }
   };
   rc_shot("pure", [=]() { rc_show(pure, 0); }, pure_expect);
   rc_shot("mixed", [=]() { rc_show(mixed, 100); }, {
-    { "Sphere", "draws", 3 }, { "Sphere", "taken", 2 }, { "Sphere", "rex", 2 }, { "Sphere", "refused", 1 },
+    { "Sphere", "draws", 3 }, { "Sphere", "taken", 2 }, { "Sphere", "renderables", 2 }, { "Sphere", "fallback", 1 },
     { "Sphere", "texture-in-scope", 1 }, { "Sphere", "old", 1 }, { "Sphere", "emitting", 1 }, { "Sphere", "prims", -1 },
-    { "Box", "draws", 2 }, { "Box", "taken", 1 }, { "Box", "rex", 1 }, { "Box", "declined", 1 }, { "Box", "old", 1 },
+    { "Box", "draws", 2 }, { "Box", "taken", 1 }, { "Box", "renderables", 1 }, { "Box", "declined", 1 },
+    { "Box", "old", 1 },
     { "Box", "emitting", 1 },
     { "WGlButton", "draws", 1 }, { "WGlButton", "without", 1 }, { "WGlButton", "old", 1 },
-    { "WGlButton", "emitting", 1 }, { "WGlButton", "blended", 0 },
+    { "WGlButton", "emitting", 1 }, { "WGlButton", "transparent", 0 },
     { "ZNode", "draws", 6 }, { "ZNode", "taken", 6 }, { "ZNode", "emitting", 0 },
-    { "", "refused", 1 }, { "", "texture-in-scope", 1 }, { "", "declined", 1 }, { "", "emitting", 3 },
-    { "", "mixed", 0 }, { "", "other", 0 }, { "", "picking", 0 }, { "", "pure", 0 }, { "", "frame-items", 3 },
-    { "", "runs", 2 }
+    { "", "fallback", 1 }, { "", "texture-in-scope", 1 }, { "", "declined", 1 }, { "", "emitting", 3 },
+    { "", "mixed", 0 }, { "", "other", 0 }, { "", "picking", 0 }, { "", "pure", 0 }, { "", "items", 3 },
+    { "", "batches", 2 }
   });
-  rc_shot("blended", [=]() { rc_show(blended, 200); }, {
-    { "Sphere", "draws", 2 }, { "Sphere", "taken", 2 }, { "Sphere", "rex", 2 }, { "Sphere", "old", 0 },
+  rc_shot("transparent", [=]() { rc_show(blended, 200); }, {
+    { "Sphere", "draws", 2 }, { "Sphere", "taken", 2 }, { "Sphere", "renderables", 2 }, { "Sphere", "old", 0 },
     { "WGlButton", "draws", 1 }, { "WGlButton", "without", 1 }, { "WGlButton", "old", 1 },
-    { "WGlButton", "emitting", 1 }, { "WGlButton", "blended", 0 }, { "Sphere", "blended", 1 },
-    { "ZNode", "draws", 5 }, { "ZNode", "blended", 0 }, { "", "blended", 1 }, { "", "emitting", 1 },
-    { "", "refused", 0 }, { "", "other", 0 },
-    { "", "picking", 0 }, { "", "pure", 0 }, { "", "frame-items", 2 }, { "", "runs", 2 }
+    { "WGlButton", "emitting", 1 }, { "WGlButton", "transparent", 0 }, { "Sphere", "transparent", 1 },
+    { "ZNode", "draws", 5 }, { "ZNode", "transparent", 0 }, { "", "transparent", 1 }, { "", "emitting", 1 },
+    { "", "fallback", 0 }, { "", "other", 0 },
+    { "", "picking", 0 }, { "", "pure", 0 }, { "", "items", 2 }, { "", "batches", 2 }
   });
-  // Pointer moves make pick renders of the overlay, where the driver refuses its sphere: none may be counted.
+  // Pointer moves make pick renders of the overlay, where its sphere falls back: none may be counted.
   if (rc_pick) rc_shot("pick", [=]() { rc_show(pure, 0); }, pure_expect, true);
 
   eye();

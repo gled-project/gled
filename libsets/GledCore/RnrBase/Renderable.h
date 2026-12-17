@@ -2,8 +2,8 @@
 // This file is part of Gled.
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
-#ifndef GledCore_ResExtensa_H
-#define GledCore_ResExtensa_H
+#ifndef GledCore_Renderable_H
+#define GledCore_Renderable_H
 
 #include <RnrBase/REveRenderData.h>
 #include <Gled/GledNS.h>
@@ -17,7 +17,7 @@ namespace gled {
 class A_Rnr;
 class ZGlass;
 
-// A texture, filled and kept by whoever made it, for as long as it lives; a ResExtensa names it by pointer. A
+// A texture, filled and kept by whoever made it, for as long as it lives; a renderable names it by pointer. A
 // ZImage's renderer owns one, and so can a maker of textures that no ZImage owns. Nothing of a backend in it but fName.
 struct RnrTexture
 {
@@ -43,24 +43,24 @@ struct RnrTexture
 };
 
 // One draw of a lens, as its renderer's Fabricate hands it to the driver; nothing of a backend in it.
-struct ResExtensa
+struct Renderable
 {
   // Lit triangles: vertex entries pos, nrm (not if unlit) and col (four bytes, for fColor), drawn as an index entry's
   // primitive says, or pos's in order. A stroke: an instance entry of StrokePoints, each two in a row a segment.
   enum Kind_e { K_LitTriangles, K_Stroke };
-  // As the label's light model says, or as the arrays were made: flat takes a triangle's colour and normal
+  // As the render state's light model says, or as the arrays were made: flat takes a triangle's colour and normal
   // from its last vertex.
-  enum Shade_e { S_Label, S_Smooth, S_Flat };
+  enum Shade_e { S_RenderState, S_Smooth, S_Flat };
   // The roles of textures: the colour texture combines with the draw's colour by its env, as GL 1's unit 0.
   enum TexRole_e { TR_Color, TR_N };
   // P_Lens: fLocal in the lens's frame. P_Sky: fLocal from a sky's frame to the global axes, placed by the view's
   // rotation only, and drawn without depth test or writes, faces filled and none culled.
   enum Place_e { P_Lens, P_Sky };
-  // A draw's own state, replacing its label's where a Draw sets GL itself; such a draw is never in a row.
+  // A draw's own state, replacing its render state's where a Draw sets GL itself; such a draw is never instanced.
   // B_Alpha is SRC_ALPHA, ONE_MINUS_SRC_ALPHA.
-  enum Cull_e  { C_Label, C_None, C_Back, C_Front };
-  enum Blend_e { B_Label, B_Off, B_Alpha };
-  enum Depth_e { D_Label, D_On, D_Off };
+  enum Cull_e  { C_RenderState, C_None, C_Back, C_Front };
+  enum Blend_e { B_RenderState, B_Off, B_Alpha };
+  enum Depth_e { D_RenderState, D_On, D_Off };
 
   const REveRenderData *fMesh;     // Shared by lenses of one shape; the backends keep copies by its address.
   TimeStamp_t           fMeshStamp; // Moves when the mesh's arrays are rebuilt; 0 for a mesh that never changes.
@@ -72,7 +72,7 @@ struct ResExtensa
   Cull_e                fCull;
   Blend_e               fBlend;
   Depth_e               fDepthWrite;
-  bool                  bFilled;   // Both faces filled, whatever the label's polygon modes.
+  bool                  bFilled;   // Both faces filled, whatever the render state's polygon modes.
   // The line stipple as glLineStipple takes it, factor and pattern; a factor of 0 draws no stipple.
   Int_t                 fStippleFactor;
   UShort_t              fStipplePattern;
@@ -90,33 +90,36 @@ struct ResExtensa
   A_Rnr                *fRnr;      // Who it is, for picking, as the name stack holds it.
   void                 *fUserData;
   // Set by the driver: fLocal in the global frame (a sky's is fLocal), the colour, the line width and the point size
-  // times the fader, the label. A receiver gets a point size of 0 as the size the backend draws with.
+  // times the fader, the render state. A receiver gets a point size of 0 as the size the backend draws with.
   ZTrans                fGlobal;
-  Int_t                 fLabel;
+  Int_t                 fRenderState;
 
-  ResExtensa(const REveRenderData* mesh, Kind_e kind, A_Rnr* rnr, void* ud = 0) :
-    fMesh(mesh), fMeshStamp(0), fKind(kind), fShade(S_Label), bUnlit(false), bOpen(false), fPlace(P_Lens),
-    fCull(C_Label), fBlend(B_Label), fDepthWrite(D_Label), bFilled(false), fStippleFactor(0), fStipplePattern(0xffff),
-    fAlong(0), fAround(0), fRanges(0),
+  Renderable(const REveRenderData* mesh, Kind_e kind, A_Rnr* rnr, void* ud = 0) :
+    fMesh(mesh), fMeshStamp(0), fKind(kind), fShade(S_RenderState), bUnlit(false), bOpen(false), fPlace(P_Lens),
+    fCull(C_RenderState), fBlend(B_RenderState), fDepthWrite(D_RenderState), bFilled(false), fStippleFactor(0),
+    fStipplePattern(0xffff), fAlong(0), fAround(0), fRanges(0),
     fNRanges(0), fLineWidth(0), fPointSize(0), fTex{}, fUVScale{1, 1}, fUVOffset{0, 0}, fRnr(rnr), fUserData(ud),
-    fLabel(-1) {}
+    fRenderState(-1) {}
 
   bool OwnState() const
   {
-    return fCull != C_Label || fBlend != B_Label || fDepthWrite != D_Label || bFilled || fStippleFactor > 0;
+    return fCull != C_RenderState || fBlend != B_RenderState || fDepthWrite != D_RenderState || bFilled ||
+           fStippleFactor > 0;
   }
 };
 
-// An item of a render's frame list holds a copy of a ResExtensa, made at its hand-over after the driver placed it.
-struct RnrFrameItem
+// An item of the render queue holds a copy of a renderable, made when it was submitted and the driver placed it.
+struct RnrRenderItem
 {
-  ResExtensa fRex;
-  bool       bRefused;  // GL refused it, and the renderer's Draw drew it; only a receiver takes it.
-  Int_t      fState;    // The pipeline-state key: its label with its own state, numbered per render; -1 when refused.
-  // Where the driver keeps its copy of fRex's ranges, as a renderer may refill them in the render; -1 for none.
-  // fRex.fRanges is the renderer's and is read only at the hand-over.
+  Renderable fRenderable;
+  bool       bFallback;      // It fell back: the renderer's Draw drew it; only a receiver takes it.
+  // Its render state with its own state, numbered per render; -1 for a fallback.
+  Int_t      fPipelineState;
+  // Where the driver keeps its copy of fRenderable's ranges, as a renderer may refill them in the render; -1 for none.
+  // fRenderable.fRanges is the renderer's and is read only when the renderable is submitted.
   Int_t      fRangesAt = -1;
-  // RnrDriver::BlendedPass_e: the blended pass draws it, not the let-go; then fPoint is its op's sort point, global.
+  // RnrDriver::TransparentPass_e: the transparent pass draws it, not the flush; then fPoint is its op's sort point,
+  // global.
   UChar_t    fPass     = 0;
   Double_t   fPoint[3] = {};
 };
@@ -129,7 +132,7 @@ TimeStamp_t NewMeshStamp();
 // WSPoint::Coff and WSSeed::ring make it, an ellipse by the scales, in a frame mixing the two up vectors.
 struct StrokePoint
 {
-  // Half the opening angle is held below this, as in WSPoint::Coff.
+  // Half the opening angle is bound below this, as in WSPoint::Coff.
   static constexpr Double_t sMaxHalfOpening = 80 * 3.14159265358979323846 / 180;
 
   Float_t fPos[3], fW;          // Position and width.
@@ -157,30 +160,30 @@ struct RnrLamp
   Float_t fAtten[3];                 // Constant, linear, quadratic.
 };
 
-// The state of a label, taken at its first ResExtensa in a render, for a backend to read later without GL.
-struct RnrLabelState
+// The values of a render state, taken at its first renderable in a render, for a backend to read later without GL.
+struct RnrRenderState
 {
-  struct Fold
+  struct StackTop
   {
     GledNS::ClassInfo   *fClass;
-    std::vector<ZGlass*> fLenses;  // Copies of the resolved lenses on top of the class's fold stack; owned.
+    std::vector<ZGlass*> fLenses;  // Copies of the lenses on top of the class's state stack; owned.
   };
-  std::vector<Fold>    fFolds;
-  std::vector<RnrLamp> fLamps;
-  // Per face, front and back, the material's colours that take the ResExtensa's colour: bit 0 ambient,
-  // 1 diffuse, 2 specular, 3 emission. They are NaN in the resolved lens, as is a colour GL froze.
-  UChar_t              fTracked[2];
+  std::vector<StackTop> fStackTops;
+  std::vector<RnrLamp>  fLamps;
+  // Per face, front and back, the material's colours that take the renderable's colour: bit 0 ambient,
+  // 1 diffuse, 2 specular, 3 emission. They are NaN in the stack's lens, as is a colour GL froze.
+  UChar_t               fTracked[2];
 
-  RnrLabelState() : fTracked{0, 0} {}
-  RnrLabelState(const RnrLabelState&) = delete;
-  RnrLabelState& operator=(const RnrLabelState&) = delete;
-  ~RnrLabelState();
+  RnrRenderState() : fTracked{0, 0} {}
+  RnrRenderState(const RnrRenderState&) = delete;
+  RnrRenderState& operator=(const RnrRenderState&) = delete;
+  ~RnrRenderState();
 
-  // Of the class or of its nearest parent class with a fold stack; 0 for none.
+  // Of the class or of its nearest parent class with a state stack; 0 for none.
   ZGlass* const* Lenses(GledNS::ClassInfo* ci) const;
 };
 
-// The render as a whole, for a backend that receives its ResExtensas.
+// The render as a whole, for a backend that receives its renderables.
 struct RnrView
 {
   ZTrans  fView;           // From the global frame to the eye's: the eye at its origin, looking along -z, y up.
@@ -192,14 +195,14 @@ struct RnrView
   ZColor  fBackground;
 };
 
-// A backend fed beside the driver that walks: between BeginRender and EndRender, every ResExtensa that a
-// Fabricate hands over, placed by the driver, with the state of its label.
-class RnrRexReceiver
+// A backend fed beside the driver that traverses: between BeginRender and EndRender, every renderable that a
+// Fabricate submits, placed by the driver, with the values of its render state.
+class RnrRenderableReceiver
 {
 public:
-  virtual ~RnrRexReceiver() {}
+  virtual ~RnrRenderableReceiver() {}
   virtual void BeginRender(const RnrView& view) = 0;
-  virtual void ReceiveRex(const ResExtensa& rex, const RnrLabelState& state) = 0;
+  virtual void ReceiveRenderable(const Renderable& rable, const RnrRenderState& state) = 0;
   virtual void EndRender() = 0;
 };
 

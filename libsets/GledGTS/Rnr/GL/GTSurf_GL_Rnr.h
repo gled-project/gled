@@ -18,14 +18,14 @@ class GTSurf_GL_Rnr : public ZNode_GL_Rnr
 protected:
   GTSurf*       mGTSurf;
 
-  // The arrays of the surface's ResExtensas, each made again in place, so that the backends that keep it by its
+  // The arrays of the surface's renderables, each made again in place, so that the backends that keep it by its
   // address replace it.
-  std::optional<REveRenderData> mRexFaces, mRexPoints;
-  TimeStamp_t   mRexStampTring;                  // The surface's when the arrays were made.
-  TimeStamp_t   mRexFacesStamp, mRexPointsStamp; // ResExtensa::fMeshStamp of each; 0 before it is made.
+  std::optional<REveRenderData> mFacesMesh, mPointsMesh;
+  TimeStamp_t   mMeshStampTring;                 // The surface's when the arrays were made.
+  TimeStamp_t   mFacesMeshStamp, mPointsMeshStamp; // Renderable::fMeshStamp of each; 0 before it is made.
 
-  void make_rex_faces(GTS::Mesh& m);
-  void make_rex_points(GTS::Mesh& m);
+  void make_faces_mesh(GTS::Mesh& m);
+  void make_points_mesh(GTS::Mesh& m);
 
 public:
   GTSurf_GL_Rnr(GTSurf* idol);

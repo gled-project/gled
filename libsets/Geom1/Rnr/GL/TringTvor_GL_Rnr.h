@@ -117,7 +117,7 @@ public:
   static bool MakeRenderArrays(TringTvor& ttvor, Bool_t smoothp, Arrays& a);
   // Entries pos, nrm, col when a has colours, uv when asked and a has texture coordinates, and idx of triangles, in
   // rd, made or refilled.
-  static void FillRexMesh(REveRenderData& rd, const Arrays& a, bool uv = false);
+  static void FillMesh(REveRenderData& rd, const Arrays& a, bool uv = false);
 
   static void RenderCEBBox(const Float_t* x, Float_t f=1.0f, Bool_t pushpop=true);
 

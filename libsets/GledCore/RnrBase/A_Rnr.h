@@ -67,13 +67,13 @@ protected:
   bool        bInRender;      // Between entry and exit of RnrDriver::Render.
   bool        bCycleReported;
   bool        bOutsideEffects; // The class's rule is mod; set by the driver that creates it.
-  // Set by a renderer whose PreDraw and PostDraw draw nothing the old way, or let go of the ResExtensa
-  // bindings first (RnrDriver::ReleaseRex); the walk lets go before the ops of the others.
-  bool        bRexSafe;
+  // Set by a renderer whose PreDraw and PostDraw draw nothing the old way, or flush the batch first
+  // (RnrDriver::FlushBatch); the traversal flushes before the ops of the others.
+  bool        bBatchSafe;
 
 public:
   A_Rnr() : OptoStructs::A_View(0), mProgram(0), bOnePerRnrDriver(false),
-            bInRender(false), bCycleReported(false), bOutsideEffects(false), bRexSafe(false)
+            bInRender(false), bCycleReported(false), bOutsideEffects(false), bBatchSafe(false)
   {}
   virtual ~A_Rnr();
 
@@ -87,16 +87,16 @@ public:
   virtual bool GetCullBox(RnrDriver* rd, Float_t* ctr_ext) { return false; }
   // True when a draw changes state for what is drawn after the lens.
   bool         HasOutsideEffects() const { return bOutsideEffects; }
-  bool         RexSafe() const { return bRexSafe; }
-  // True when the draw is blended, so that its ResExtensas go to the blended pass unless the blending in scope draws
-  // in place; by default when a ZGlBlending in scope turned blending on (RnrDriver::BlendingOn).
+  bool         BatchSafe() const { return bBatchSafe; }
+  // True when the draw is blended, so that its renderables go to the transparent pass unless the blending in scope
+  // draws in place; by default when a ZGlBlending in scope turned blending on (RnrDriver::BlendingOn).
   virtual bool IsBlended(RnrDriver* rd);
 
   virtual void PreDraw(RnrDriver* rd) = 0;
   virtual void Draw(RnrDriver* rd) = 0;
   virtual void PostDraw(RnrDriver* rd) = 0;
   // Hands the driver the arrays of the lens, made again only when its stamp moved, and this draw's values
-  // (RnrDriver::DrawResExtensa); true when the driver took them. Issues no GL. The default tells it there is none.
+  // (RnrDriver::SubmitRenderable); true when the driver took them. Issues no GL. The default tells it there is none.
   virtual bool Fabricate(RnrDriver* rd);
 
   virtual void CleanUp(RnrDriver* rd) {}
@@ -107,7 +107,7 @@ public:
   static const int sMaxRnrLevel;
 };
 
-// Within a render no mesh or texture that a renderer handed over may change, so a renderer that keeps one refreshes it
+// Within a render no mesh or texture that a renderer submitted may change, so a renderer that keeps one refreshes it
 // at most once per render, at its first visit. First is true at the first call in a driver's render.
 struct RnrRenderMark
 {
@@ -179,7 +179,7 @@ public:
 
   UInt_t   fCleanFrame; // Frame for which bClean was computed.
   bool     bClean;      // No op in the subtree has outside effects.
-  UInt_t   fStaleFrame; // In check mode, the frame that first found the program stale; 0 when it is not.
+  UInt_t   fStaleFrame; // In validation, the frame that first found the program stale; 0 when it is not.
 
   RnrProgram() : bDirty(true), bUnpaired(false), fCleanFrame(0), bClean(false), fStaleFrame(0) {}
   ~RnrProgram();

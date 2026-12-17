@@ -246,11 +246,11 @@ Pupil::~Pupil()
 {
   Fl::remove_timeout((Fl_Timeout_Handler)redraw_timeout, this);
   if(bAutoRedraw) mShell->UnregisterROARWindow(this);
-  // The ResExtensa buffers are in the share group of the pupils' contexts, as is the holder's context.
+  // The buffers of the renderables are in the share group of the pupils' contexts, as is the holder's context.
   if (gl_ctx_holder && gl_ctx_holder->shown())
   {
     gl_ctx_holder->make_current();
-    mDriver->FreeRexGL();
+    mDriver->FreeGLResources();
   }
   delete mDriver;
   delete mCameraView;
@@ -769,7 +769,7 @@ namespace
       for (glGetIntegerv(GL_ATTRIB_STACK_DEPTH, &d); d > fAttrib; --d) glPopAttrib();
       for (glGetIntegerv(GL_NAME_STACK_DEPTH, &d); d > fName; --d) glPopName();
       while (rd->SizePM() > 1) rd->PopPM();
-      rd->UnwindFolds();
+      rd->UnwindStates();
     }
   };
 }
@@ -815,14 +815,14 @@ void Pupil::Render(bool rnr_self, bool rnr_overlay)
       mDriver->SetMaxDepth(mInfo->GetMaxRnrDepth());
     }
   }
-  // The blended pass belongs to the scene; the overlay draws in place.
+  // The transparent pass belongs to the scene; the overlay draws in place.
   try
   {
-    mDriver->FlushBlended();
+    mDriver->FlushTransparent();
   }
   catch(Exc_t &exc)
   {
-    std::cout << _eh << "blended pass exception: '" << exc << "'.\n";
+    std::cout << _eh << "transparent pass exception: '" << exc << "'.\n";
     gl_depths.Restore(mDriver);
   }
   if (bShowOverlay && rnr_overlay && mOverlayImg)

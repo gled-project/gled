@@ -4,7 +4,7 @@
 
 #include "WGlMarker_GL_Rnr.h"
 #include <Rnr/GL/GLRnrDriver.h>
-#include <RnrBase/ResExtensa.h>
+#include <RnrBase/Renderable.h>
 
 #include <TMath.h>
 #include <algorithm>
@@ -39,8 +39,8 @@ void WGlMarker_GL_Rnr::_init()
   mQuadric = gluNewQuadric();
   gluQuadricDrawStyle(mQuadric, GLU_FILL);
   gluQuadricNormals(mQuadric, GLU_SMOOTH);
-  // ZNode_GL_Rnr's PreDraw and PostDraw draw nothing, but the node markup, which lets go first.
-  bRexSafe = true;
+  // ZNode_GL_Rnr's PreDraw and PostDraw draw nothing, but the node markup, which flushes first.
+  bBatchSafe = true;
 }
 
 WGlMarker_GL_Rnr::~WGlMarker_GL_Rnr()
@@ -99,7 +99,7 @@ void WGlMarker_GL_Rnr::Draw(RnrDriver* rd)
                GL_LIGHTING_BIT | GL_POLYGON_BIT);
   glEnable(GL_CULL_FACE);
   glCullFace(GL_BACK);
-  // The sphere writes depth even in the blended pass, so it hides the ring and walls behind it.
+  // The sphere writes depth even in the transparent pass, so it hides the ring and walls behind it.
   glDepthMask(GL_TRUE);
   rd->GL()->Color(c);
   gluSphere(mQuadric, M.mRadius * (1 + 0.15 * s), M.mLOD, M.mLOD);
@@ -134,14 +134,14 @@ bool WGlMarker_GL_Rnr::Fabricate(RnrDriver* rd)
   ZColor  c;
   marker_state(rd, inside, s, c);
 
-  typedef ResExtensa R;
+  typedef Renderable R;
   R sphere(UnitSphereMesh(M.mLOD), R::K_LitTriangles, this);
   const Double_t r = M.mRadius * (1 + 0.15 * s);
   sphere.fLocal.Scale(r, r, r);
   sphere.fColor      = c;
   sphere.fCull       = R::C_Back;
   sphere.fDepthWrite = R::D_On;
-  if ( ! region_shows()) return rd->DrawResExtensa(sphere);
+  if ( ! region_shows()) return rd->SubmitRenderable(sphere);
 
   R wall(region_mesh(M.mLOD, false), R::K_LitTriangles, this), ring(region_mesh(M.mLOD, true), R::K_LitTriangles, this);
   for (R *x : { &wall, &ring })
@@ -160,5 +160,5 @@ bool WGlMarker_GL_Rnr::Fabricate(RnrDriver* rd)
   ring.fLocal.Scale(M.mRegion, M.mRegion, 1);
   ring.fColor.rgba(c.r(), c.g(), c.b(), std::min(1.0f, M.mRegionAlpha * (inside ? 6 : 4)) * (0.8 + 0.2 * s));
   R *parts[3] = { &sphere, &wall, &ring };
-  return rd->DrawResExtensas(parts, 3);
+  return rd->SubmitRenderables(parts, 3);
 }

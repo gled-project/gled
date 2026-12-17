@@ -1,7 +1,7 @@
-// The frame list of the GL driver (GLED_RNR_REX): the ResExtensas of a render collected and drawn at each let-go, with
-// records in the global frame less the frame's origin. Compares the two ways in still scenes, counts the items listed
-// and the runs drawn per render through the census, compares a scene 2^14 m from the origin with the same scene near it,
-// and counts the objects a POV-Ray receiver wrote. See test/README.md.
+// The render queue of the GL driver (GLED_RNR_RENDERABLES): the renderables of a render collected and drawn at each
+// flush, with per-draw blocks in the global frame less the camera-relative origin. Compares the two ways in still
+// scenes, counts the items listed and the batches drawn per render through the census, compares a scene 2^14 m from the
+// origin with the same scene near it, and counts the objects a POV-Ray receiver wrote. See test/README.md.
 #include <Gled/GledNS.h>
 #include <gl_defines.h>
 
@@ -17,12 +17,14 @@
 
 using namespace gled;
 
-// In GledCore's GL renderer library: the ResExtensa and rows switches and their counts, the census and its counts, and
-// the POV-Ray file the next render writes.
+// In GledCore's GL renderer library: the renderables and instancing switches and their counts, the census and its
+// counts, and the POV-Ray file the next render writes.
 namespace gled
 {
-  ULong64_t SetRnrRex(Bool_t on);
-  ULong64_t SetRnrRows(Bool_t on);
+  void      UseRenderables(Bool_t on);
+  ULong64_t RenderablesDrawn();
+  void      UseInstancing(Bool_t on);
+  ULong64_t InstancedDrawn();
   ULong64_t SetRnrPov(const char* file);
   void      SetRnrCensus(Bool_t on);
   ULong64_t RnrCensus(const char* glass, const char* what);
@@ -32,11 +34,12 @@ namespace
 {
   struct RfShot
   {
-    TString               fName;   // Of the picture: <scene>_<off|rex>.
-    bool                  bRex;
+    TString               fName;   // Of the picture: <scene>_<off|renderables>.
+    bool                  bRenderables;
     std::function<void()> fSetup;  // Run in the tick before the picture.
-    Int_t                 fExpect, fRows, fRuns; // ResExtensas, row draws and runs of a render; runs -1 for any.
-    ULong64_t             fDrawn = 0, fRowsDrawn = 0, fRunsDrawn = 0, fItems = 0;
+    // Renderables, instanced draws and batches of a render; batches -1 for any.
+    Int_t                 fExpect, fInstanced, fBatches;
+    ULong64_t             fDrawn = 0, fInstancedDrawn = 0, fBatchesDrawn = 0, fItems = 0;
   };
 
   // The share of pixels with a channel more than 2 levels apart (test/README.md).
@@ -142,22 +145,22 @@ namespace
     if (on) rf_scene->GetGlobLamps()->Add(rf_near);
   }
 
-  // A scene drawn the ResExtensa way first, then the old way; setup runs before the first. Taken only when rf_only is
+  // A scene drawn the renderables way first, then the old way; setup runs before the first. Taken only when rf_only is
   // empty or names it among its words.
-  void rf_both(const TString& name, std::function<void()> setup, Int_t expect, Int_t rows, Int_t runs)
+  void rf_both(const TString& name, std::function<void()> setup, Int_t expect, Int_t instanced, Int_t batches)
   {
     if ( ! rf_only.IsNull() && ! (" " + rf_only + " ").Contains(" " + name + " ")) return;
     RfShot s;
-    s.fName   = name + "_rex";
-    s.bRex    = true;
-    s.fSetup  = setup;
-    s.fExpect = expect;
-    s.fRows   = rows;
-    s.fRuns   = runs;
+    s.fName        = name + "_renderables";
+    s.bRenderables = true;
+    s.fSetup       = setup;
+    s.fExpect      = expect;
+    s.fInstanced   = instanced;
+    s.fBatches     = batches;
     rf_shots.push_back(s);
-    s.fName   = name + "_off";
-    s.bRex    = false;
-    s.fSetup  = {};
+    s.fName        = name + "_off";
+    s.bRenderables = false;
+    s.fSetup       = {};
     rf_shots.push_back(s);
   }
 
@@ -206,31 +209,32 @@ namespace
     int failed = 0;
     for (const RfShot &s : rf_shots)
     {
-      if ( ! s.bRex) continue;
-      const TString base = s.fName(0, s.fName.Length() - 4);
+      if ( ! s.bRenderables) continue;
+      const TString base = s.fName(0, s.fName.Length() - 12);
       const RfShot *off  = rf_find(base + "_off");
-      // A render draws fExpect ResExtensas, all listed, in fRows row draws and fRuns runs.
+      // A render draws fExpect renderables, all listed, in fInstanced instanced draws and fBatches batches.
       const ULong64_t renders = s.fExpect > 0 ? s.fDrawn / s.fExpect : 0;
       bool pass = s.fExpect > 0 && s.fDrawn > 0 && s.fDrawn % s.fExpect == 0;
-      pass = pass && s.fRowsDrawn == renders * s.fRows && s.fItems == s.fDrawn;
-      if (s.fRuns >= 0) pass = pass && s.fRunsDrawn == renders * s.fRuns;
+      pass = pass && s.fInstancedDrawn == renders * s.fInstanced && s.fItems == s.fDrawn;
+      if (s.fBatches >= 0) pass = pass && s.fBatchesDrawn == renders * s.fBatches;
       size_t over = 0, npx = 1;
       int    dmax = 0;
       if ( ! off || ! rf_diff(off->fName, s.fName, over, dmax, npx, rf_tol)) pass = false;
       const double share = (double) over / npx;
       if (share > rf_max_share) pass = false;
       if ( ! pass) ++failed;
-      printf("rnr_frame: %-9s off - rex max %3d, over %d %5zu of %zu (%.4f%%, max %.2f%%); drawn %llu, %d a render; "
-             "listed %llu; row draws %llu, %d a render; runs %llu, %d a render  %s\n", base.Data(), dmax, rf_tol, over,
+      printf("rnr_frame: %-9s off - renderables max %3d, over %d %5zu of %zu (%.4f%%, max %.2f%%); drawn %llu, %d a "
+             "render; listed %llu; instanced draws %llu, %d a render; batches %llu, %d a render  %s\n",
+             base.Data(), dmax, rf_tol, over,
              npx, 100 * share, 100 * rf_max_share, (unsigned long long) s.fDrawn, s.fExpect,
-             (unsigned long long) s.fItems, (unsigned long long) s.fRowsDrawn, s.fRows,
-             (unsigned long long) s.fRunsDrawn, s.fRuns, pass ? "ok" : "FAILED");
+             (unsigned long long) s.fItems, (unsigned long long) s.fInstancedDrawn, s.fInstanced,
+             (unsigned long long) s.fBatchesDrawn, s.fBatches, pass ? "ok" : "FAILED");
     }
 
     // Pictures that must agree: the same scene near the origin and far from it, both ways.
     struct Pair { const char *fA, *fB, *fWhy; };
     const Pair same[] = {
-      { "near_rex", "far_rex", "the scene far from the origin, as ResExtensas" },
+      { "near_renderables", "far_renderables", "the scene far from the origin, as renderables" },
       { "near_off", "far_off", "the scene far from the origin, the old way" },
     };
     for (const Pair &p : same)
@@ -339,15 +343,15 @@ void rnr_frame_tick()
   // As rnr_box.C: per shot, run its setup and set the switch in one tick; dump in the next.
   static int       k = 0, n_warm = 0, n_same = 0, shot = -1;
   static long      warm_size = 0;
-  static ULong64_t drawn_before = 0, rows_before = 0, runs_before = 0, items_before = 0;
+  static ULong64_t drawn_before = 0, instanced_before = 0, batches_before = 0, items_before = 0;
   static int       rf_failed = 0;
   static ULong64_t rf_pov_before = 0;
   if (k == 0)
   {
     g_pupil->SetCameraBase(rf_cam);
     g_pupil->EmitCameraHomeRay();
-    SetRnrRex(false);
-    SetRnrRows(true);
+    UseRenderables(false);
+    UseInstancing(true);
     SetRnrCensus(true);
     k = 1;
     return;
@@ -377,14 +381,16 @@ void rnr_frame_tick()
     static int n_wait = 0;
     if (shot >= 0 && gSystem->AccessPathName(rf_file(rf_shots[shot].fName) + ".tga") && n_wait++ < 30) return;
     n_wait = 0;
-    const ULong64_t drawn = SetRnrRex(false), rows = SetRnrRows(true);
-    const ULong64_t runs  = RnrCensus("", "runs"), items = RnrCensus("", "frame-items");
+    UseInstancing(true);
+    UseRenderables(false);
+    const ULong64_t drawn   = RenderablesDrawn(), instanced = InstancedDrawn();
+    const ULong64_t batches = RnrCensus("", "batches"), items = RnrCensus("", "items");
     if (shot >= 0)
     {
       RfShot &s = rf_shots[shot];
       s.fDrawn     = drawn - drawn_before;
-      s.fRowsDrawn = rows - rows_before;
-      s.fRunsDrawn = runs - runs_before;
+      s.fInstancedDrawn = instanced - instanced_before;
+      s.fBatchesDrawn = batches - batches_before;
       s.fItems     = items - items_before;
     }
     if (++shot >= (int) rf_shots.size())
@@ -397,9 +403,9 @@ void rnr_frame_tick()
         k = 6;
         return;
       }
-      // The scene of the last shot, written by the render that dumps GL's picture, as ResExtensas, so that the
+      // The scene of the last shot, written by the render that dumps GL's picture, as renderables, so that the
       // receiver takes the parts the driver draws.
-      SetRnrRex(true);
+      UseRenderables(true);
       rf_pov_before = SetRnrPov(rf_pov_dir + "/scene.pov");
       g_pupil->EmitDumpImageRay(rf_pov_dir + "/scene_gl", 1, false, false);
       k = 4;
@@ -407,17 +413,20 @@ void rnr_frame_tick()
     }
     RfShot &s = rf_shots[shot];
     if (s.fSetup) s.fSetup();
-    drawn_before = SetRnrRex(s.bRex);
+    UseRenderables(s.bRenderables);
+    drawn_before = RenderablesDrawn();
     k = 3;
     return;
   }
   if (k == 3)
   {
     // The renders of the setup are over: count from here.
-    drawn_before = SetRnrRex(rf_shots[shot].bRex);
-    rows_before  = SetRnrRows(true);
-    runs_before  = RnrCensus("", "runs");
-    items_before = RnrCensus("", "frame-items");
+    UseRenderables(rf_shots[shot].bRenderables);
+    drawn_before = RenderablesDrawn();
+    UseInstancing(true);
+    instanced_before  = InstancedDrawn();
+    batches_before  = RnrCensus("", "batches");
+    items_before = RnrCensus("", "items");
     g_pupil->EmitDumpImageRay(rf_file(rf_shots[shot].fName), 1, false, false);
     k = 2;
     return;
@@ -470,8 +479,8 @@ void rnr_frame(const char* keep_dir = 0, const char* only = 0, const char* pov_d
   rf_near->SetQuadAtt(0.05);
   rf_scene->Add(rf_near);
 
-  // Under depth GL_ALWAYS the later draw wins: spheres and boxes, the ResExtensas, between texts drawn the old way,
-  // each over the one before on the screen. A run ends at each text and the let-go draws it before the text.
+  // Under depth GL_ALWAYS the later draw wins: spheres and boxes, the renderables, between texts drawn the old way,
+  // each over the one before on the screen. A batch ends at each text and the flush draws it before the text.
   ZGlBlending *always = rf_lens<ZGlBlending>("Always");
   always->SetDepthOp(ZRnrModBase::O_On);
   always->SetDepthFunc(GL_ALWAYS);
@@ -513,16 +522,16 @@ void rnr_frame(const char* keep_dir = 0, const char* only = 0, const char* pov_d
     b->SetRotByDegrees(30 * i, 20, 10);
   }
 
-  // Spheres under thirty plain nodes. The op of each node lets go, so each node makes a run of its own.
+  // Spheres under thirty plain nodes. The op of each node flushes, so each node makes a batch of its own.
   const int n_nodes = 30, per_node = 4;
-  ZNode *runs = rf_group("Runs");
-  runs->SetPos(200, 0, 0);
+  ZNode *batches = rf_group("Batches");
+  batches->SetPos(200, 0, 0);
   for (int i = 0; i < n_nodes; ++i)
   {
-    ZNode *n = rf_node(runs, GForm("Run %d", i));
+    ZNode *n = rf_node(batches, GForm("Batch %d", i));
     n->SetPos(-7.5 + 0.5 * i, 0.3 * (i % 5), 0);
     for (int j = 0; j < per_node; ++j)
-      rf_sphere(n, GForm("Run %d sphere %d", i, j), 0, 0, -1.5 + j, 0.2, 0.3 + 0.02 * i, 0.5, 0.9 - 0.2 * j, 8);
+      rf_sphere(n, GForm("Batch %d sphere %d", i, j), 0, 0, -1.5 + j, 0.2, 0.3 + 0.02 * i, 0.5, 0.9 - 0.2 * j, 8);
   }
 
   rf_cam = rf_lens<ZNode>("Cam");
@@ -540,7 +549,7 @@ void rnr_frame(const char* keep_dir = 0, const char* only = 0, const char* pov_d
     rf_near_lamp(true, 100, -3, 3);
     rf_look(99, -11, 6, 80, -28, 23);
   }, 10, 2, 1);
-  rf_both("runs", [=]() { reset(); rf_show({ runs }); rf_look(200, -12, 4, 90, -15); }, n_nodes * per_node,
+  rf_both("batches", [=]() { reset(); rf_show({ batches }); rf_look(200, -12, 4, 90, -15); }, n_nodes * per_node,
           n_nodes, n_nodes);
   // The last scene goes to POV-Ray, which must hold its objects once each.
   rf_both("pov", [=]() { reset(); rf_show({ turned }); rf_look(100, -12, 5, 90, -22); }, 10, 2, 1);

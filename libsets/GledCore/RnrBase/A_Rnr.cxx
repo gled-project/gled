@@ -307,7 +307,7 @@ void RnrProgram::Set(RnrDriver* rd, const RnrScheme& sch)
     if ((op.fKind != RnrOp::K_PreDraw && op.fKind != RnrOp::K_PostDraw) || op.fPair >= 0)
       continue;
     bUnpaired = true;
-    if (rd->CheckMode())
+    if (rd->ValidationOn())
       printf("RnrProgram::Set unpaired %s of %s.\n", op.fKind == RnrOp::K_PreDraw ? "pre" : "post",
              op.fRnr->fImg->fLens->Identify().Data());
   }

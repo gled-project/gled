@@ -7,7 +7,7 @@
 
 #include "A_Rnr.h"
 #include "PMSEntry.h"
-#include "ResExtensa.h"
+#include "Renderable.h"
 #include <Gled/GledNS.h>
 #include <Stones/ZTrans.h>
 #include <Stones/ZColor.h>
@@ -26,8 +26,8 @@ namespace gled {
 /**************************************************************************/
 
 class GLRnrDriver;
-struct ResExtensa;
-class RnrRexReceiver;
+struct Renderable;
+class RnrRenderableReceiver;
 
 // A node of the chain a headset rides, and its transform as read at the start of a frame.
 struct RnrRiddenNode { const ZNode* fNode; ZTrans fTrans; };
@@ -69,14 +69,14 @@ protected:
 
   //----------------------------------------------------------------
   // RnrMod stack: gives a renderer the innermost mod of a class, as pushed (GetRnrMod).
-  // The GL driver's FoldStack, beside it, gives the backend what the mods in scope amount to.
+  // The GL driver's StateStack, beside it, gives the backend what the mods in scope amount to.
 
   struct RMStack
   {
     RnrMod*             m_def;
     RnrMod*             m_def_autogen;
     std::stack<RnrMod*> m_stack;
-    // Check mode: the render that set m_def, and the glass whose op set it.
+    // Validation: the render that set m_def, and the glass whose op set it.
     UInt_t              m_def_render;
     GledNS::ClassInfo*  m_def_setter;
     RMStack() : m_def(0), m_def_autogen(0), m_def_render(0), m_def_setter(0) {}
@@ -100,7 +100,7 @@ protected:
 
   A_Rnr      *mOpRnr; // The renderer whose op runs, 0 outside the ops.
 
-  // Check mode: each mod read is checked against the uses rules of the reader's
+  // Validation: each mod read is checked against the uses rules of the reader's
   // glass and counted by reader, mod, source and the glass that set the default.
   enum ModSource_e { MS_Scoped, MS_RenderDefault, MS_LeakedDefault, MS_Autogen };
   struct ModRead
@@ -130,7 +130,7 @@ protected:
   std::vector<OptoStructs::A_View*> mRetiredViews;
   void flush_retired_views();
 
-  bool          bCheckPrograms;
+  bool          bValidation;
 
   void assert_program(A_Rnr* rnr);
   bool subtree_clean(A_Rnr* rnr);
@@ -156,36 +156,38 @@ protected:
   static UInt_t sFrameCount;
 
   virtual void check_entry_frame(A_Rnr* rnr) {}
-  // Check mode: the backend's state against the mods in scope, before and after a draw.
-  virtual void check_fold(A_Rnr* rnr, bool after) {}
+  // Validation: the backend's state against the mods in scope, before and after a draw.
+  virtual void check_stacks(A_Rnr* rnr, bool after) {}
 
   // Set by a backend for a render whose draws it measures: measure_draw is called before and after
-  // each draw of a renderer without outside effects, in place or in the blended pass.
+  // each draw of a renderer without outside effects, in place or in the transparent pass.
   bool          bMeasureDraws;
   virtual void  measure_draw(A_Rnr* rnr, bool after) {}
 
   //----------------------------------------------------------------
-  // ResExtensa: a backend may keep its bindings from one ResExtensa to the next, until it lets go.
+  // renderable: a backend may keep its bindings from one renderable to the next, until it flushes.
 
-  bool            bRexOn;       // Set by the backend; GLED_RNR_REX=1 for GL.
-  bool            bFabricate;   // bRexOn, or a receiver set: the walk asks the renderers to Fabricate.
-  RnrRexReceiver *mRexReceiver; // Set by the backend for a render; gets its ResExtensas.
-  bool            bRexHeld;     // ResExtensas wait in the frame list for the backend's let-go, which draws them.
-  Int_t           mUnsafeOps;   // Ops running that the backend let go for.
+  bool                   bRenderablesOn; // Set by the backend; GLED_RNR_RENDERABLES=1 for GL.
+  // bRenderablesOn, or a receiver set: the traversal asks the renderers to Fabricate.
+  bool                   bFabricate;
+  RnrRenderableReceiver *mReceiver;      // Set by the backend for a render; gets its renderables.
+  bool                   bBatchOpen;     // Renderables wait in the render queue for the flush, which draws them.
+  Int_t                  mUnsafeOps;     // Ops running that the backend flushed for.
 
-  // The frame list: the placed ResExtensas of a render, in the order they were handed over. Those before
-  // mFrameSubmitted were drawn. The list is kept until the next render begins, for passes after the walk.
-  std::vector<RnrFrameItem> mFrame;
-  Int_t                     mFrameSubmitted;
-  std::vector<UInt_t>       mFrameRanges; // The items' copies of their ranges, as RnrFrameItem::fRangesAt places them.
+  // The render queue: the placed renderables of a render, in the order they were submitted. Those before
+  // mQueueFlushed were drawn. The queue is kept until the next render begins, for passes after the traversal.
+  std::vector<RnrRenderItem> mRenderQueue;
+  Int_t                      mQueueFlushed;
+  // The items' copies of their ranges, as RnrRenderItem::fRangesAt places them.
+  std::vector<UInt_t>        mQueueRanges;
 
-  virtual void  release_rex() {}
-  // Check mode: before a Draw, that the backend let go; around a safe renderer's PostDraw, that it lets go before it
+  virtual void  flush_batch() {}
+  // Validation: before a Draw, that the backend flushed; around a safe renderer's PostDraw, that it flushes before it
   // draws.
-  virtual void  check_let_go(A_Rnr* rnr) {}
+  virtual void  check_flushed(A_Rnr* rnr) {}
   virtual void  check_post_op(A_Rnr* rnr, bool after) {}
 
-  // Around an op: unless it is safe, the backend lets go before it.
+  // Around an op: unless it is safe, the backend flushes before it.
   struct OpGuard
   {
     RnrDriver *fRD;
@@ -193,21 +195,22 @@ protected:
     OpGuard(RnrDriver* rd, bool unsafe) : fRD(rd), bUnsafe(unsafe)
     {
       if ( ! bUnsafe) return;
-      if (rd->bRexHeld) rd->release_rex();
+      if (rd->bBatchOpen) rd->flush_batch();
       ++rd->mUnsafeOps;
     }
     ~OpGuard() { if (bUnsafe) --fRD->mUnsafeOps; }
   };
 
-  // The draw of a renderer without outside effects: its ResExtensa, or else its Draw.
+  // The draw of a renderer without outside effects: its renderable, or else its Draw.
   void draw_op(A_Rnr* rnr);
 
   //----------------------------------------------------------------
-  // Census of a render (GLED_RNR_CENSUS for GL): the walk tells the backend each op and what became of each Fabricate.
+  // Census of a render (GLED_RNR_CENSUS for GL): the traversal tells the backend each op and what became of each
+  // Fabricate.
 
 public:
   enum CensusKind_e    { CK_Draw, CK_Pre, CK_Post, CK_Mod };
-  // Fabricated: Fabricate returned false; the backend knows whether it refused.
+  // Fabricated: Fabricate returned false; the backend knows whether it fell back.
   enum CensusOutcome_e { CO_Taken, CO_Fabricated, CO_Without, CO_Off };
 
 protected:
@@ -216,7 +219,7 @@ protected:
 
   virtual void  census_push(A_Rnr* rnr, CensusKind_e kind) {}
   virtual void  census_pop() {}
-  // Of the draw op on top; for an old draw, after the let-go and before Draw.
+  // Of the draw op on top; for an old draw, after the flush and before Draw.
   virtual void  census_outcome(CensusOutcome_e o) {}
 
   struct CensusOp
@@ -241,26 +244,26 @@ protected:
   void trace_op(A_Rnr* rnr, const char* op);
 
   //----------------------------------------------------------------
-  // Blended pass: the backend lists the parts of a blended draw with its op's sort point, and draws them after the rest
-  // of the scene.
+  // Transparent pass: the backend lists the parts of a blended draw with its op's sort point, and draws them after the
+  // rest of the scene.
 
 public:
-  // Where the parts of a blended draw go: not to the blended pass, sorted back to front, or in tree order before the
-  // sorted ones.
-  enum BlendedPass_e { BP_None, BP_Sorted, BP_Ordered };
+  // Where the parts of a blended draw go: not to the transparent pass, sorted back to front, or in tree order before
+  // the sorted ones.
+  enum TransparentPass_e { TP_None, TP_Sorted, TP_Ordered };
 
 protected:
-  Bool_t   bBlendedPass;  // X{gs} The blended pass; GLED_RNR_BLENDED=0 turns it off.
-  Bool_t   bDeferBlended; // From BeginRender until FlushBlended.
-  UInt_t   mBlendedCount; // X{g} Parts listed for the blended pass in the last render.
-  // The blended pass of the draw op running, set before its Fabricate: its parts are listed for it with the op's sort
-  // point, global, and drawn by FlushBlended; BP_None draws them at the let-go.
+  Bool_t   bTransparentPass;  // X{gs} The transparent pass; GLED_RNR_TRANSPARENT=0 turns it off.
+  Bool_t   bDeferTransparent; // From BeginRender until FlushTransparent.
+  UInt_t   mTransparentCount; // X{g} Parts listed for the transparent pass in the last render.
+  // The transparent pass of the draw op running, set before its Fabricate: its parts are listed for it with the op's
+  // sort point, global, and drawn by FlushTransparent; TP_None draws them at the flush.
   UChar_t  mOpPass;
   Double_t mOpPoint[3];
-  Int_t    mCallDepth;    // Of the Render calls of the walk; 0 outside them.
+  Int_t    mCallDepth;    // Of the Render calls of the traversal; 0 outside them.
 
-  // The pass of a blended draw by the backend's state; BP_None draws it in place.
-  virtual UChar_t blended_pass() { return BP_None; }
+  // The pass of a blended draw by the backend's state; TP_None draws it in place.
+  virtual UChar_t transparent_pass() { return TP_None; }
   // The cull-box centre through the frame at the lens's entry, else the origin of the op's frame; entry is 0 for a
   // draw through a link, whose box is another lens's.
   void            op_sort_point(A_Rnr* rnr, PMSEntry* entry);
@@ -285,7 +288,7 @@ public:
   virtual void Render(A_Rnr* img);
 
   // For a renderer that calls PreDraw, Draw or PostDraw of another itself, outside the program:
-  // the mod reads and folds of that call are then attributed to the called renderer.
+  // the mod reads and mod applications of that call are then attributed to the called renderer.
   class OpRnrHolder
   {
     RnrDriver *fRD;
@@ -299,7 +302,7 @@ public:
   bool IsVisible(const Float_t* ctr_ext);
 
   bool CullingActive() const { return bCulling && bFrustumOK; }
-  bool CheckMode()     const { return bCheckPrograms; }
+  bool ValidationOn()  const { return bValidation; }
   void AddCulledParts(Int_t n) { mCullPartCount += n; }
   virtual void CheckCulled(const TString& what, const Float_t* ctr_ext) {}
 
@@ -327,7 +330,7 @@ public:
   virtual bool FacesAsLines() { return false; }
   // True when faces are shaded flat, by the colour of their last vertex. False when the backend cannot say.
   virtual bool ShadesFlat() { return false; }
-  // True when the label lights faces. False when the backend cannot say.
+  // True when the render state lights faces. False when the backend cannot say.
   virtual bool LightingOn() { return false; }
 
   virtual void BeginRender();
@@ -335,21 +338,22 @@ public:
 
   // True when a mod in scope turned blending on, as the backend's state says; A_Rnr::IsBlended by default.
   virtual bool BlendingOn() { return false; }
-  // Draws the parts listed for the blended pass; later draws in the render are drawn in place.
-  virtual void FlushBlended() { bDeferBlended = false; }
+  // Draws the parts listed for the transparent pass; later draws in the render are drawn in place.
+  virtual void FlushTransparent() { bDeferTransparent = false; }
 
-  // Called by Fabricate. True when the backend draws it; false refuses it, and the walk calls Draw.
-  virtual bool DrawResExtensa(ResExtensa& rex) { return false; }
-  // The parts of one draw, all or none: false refuses every part.
-  virtual bool DrawResExtensas(ResExtensa* const* parts, Int_t n) { return false; }
-  // True when the backend draws ResExtensas in this render; false when it only hands them to a receiver.
-  bool         RexOn() const { return bRexOn; }
-  // True while the walk in progress asks renderers for ResExtensas, for the backend or a receiver; a PostDraw may
+  // Called by Fabricate. True when the backend draws it; false when it falls back, and the traversal calls Draw.
+  virtual bool SubmitRenderable(Renderable& rable) { return false; }
+  // The parts of one draw, all or none: false when every part falls back.
+  virtual bool SubmitRenderables(Renderable* const* parts, Int_t n) { return false; }
+  // True when the backend draws renderables in this render; false when it only hands them to a receiver.
+  bool         RenderablesOn() const { return bRenderablesOn; }
+  // True while the traversal in progress asks renderers for renderables, for the backend or a receiver; a PostDraw may
   // then hand some.
   bool         IsFabricating() const { return bFabricate; }
-  // A renderer lets go before it frees or refills a mesh an open row may name. A RexSafe op changes no GL state outside
-  // the label in a run; widths, the projection, lamps and clip planes change only through the driver.
-  void         ReleaseRex() { if (bRexHeld) release_rex(); }
+  // A renderer flushes before it frees or refills a mesh an open instanced draw may name. A BatchSafe op changes no GL
+  // state outside the render state in a batch; widths, the projection, lamps and clip planes change only through the
+  // driver.
+  void         FlushBatch() { if (bBatchOpen) flush_batch(); }
   // Called by A_Rnr::Fabricate, the default: the renderer has no Fabricate of its own.
   void         NoteNoFabricate() { bNoFabricate = true; }
 

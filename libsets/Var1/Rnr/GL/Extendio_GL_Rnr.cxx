@@ -9,7 +9,7 @@
 
 #include <Rnr/GL/TringTvor_GL_Rnr.h>
 #include <Rnr/GL/GLRnrDriver.h>
-#include <RnrBase/ResExtensa.h>
+#include <RnrBase/Renderable.h>
 
 #include <GL/glew.h>
 
@@ -23,8 +23,8 @@ using namespace gled;
 void Extendio_GL_Rnr::_init()
 {
   bRnrBBoxes = false;
-  // PreDraw draws nothing; PostDraw lets go before the debug boxes.
-  bRexSafe = true;
+  // PreDraw draws nothing; PostDraw flushes before the debug boxes.
+  bBatchSafe = true;
 }
 
 Extendio_GL_Rnr::Extendio_GL_Rnr(Extendio* idol) :
@@ -88,7 +88,7 @@ void Extendio_GL_Rnr::Render(RnrDriver* rd)
   TringTvor_GL_Rnr::Render(mesh->GetTTvor());
 }
 
-bool Extendio_GL_Rnr::body_rex(RnrDriver* rd, ResExtensa& rex)
+bool Extendio_GL_Rnr::fill_body(RnrDriver* rd, Renderable& rable)
 {
   Extendio &E    = * mExtendio;
   TriMesh  *mesh = E.GetMesh();
@@ -97,20 +97,20 @@ bool Extendio_GL_Rnr::body_rex(RnrDriver* rd, ResExtensa& rex)
   TriMesh_GL_Rnr       *mr     = dynamic_cast<TriMesh_GL_Rnr*>(rd->GetLensRnr(mesh));
   TimeStamp_t           stamp  = 0;
   bool                  flat   = false;
-  const REveRenderData *arrays = mr ? mr->RexMesh(rd, stamp, flat) : 0;
+  const REveRenderData *arrays = mr ? mr->Mesh(rd, stamp, flat) : 0;
   if ( ! arrays) return false;
 
-  rex.fMesh      = arrays;
-  rex.fMeshStamp = stamp;
-  rex.fShade     = flat ? ResExtensa::S_Flat : ResExtensa::S_Smooth;
-  rex.fColor     = E.mColor;
+  rable.fMesh    = arrays;
+  rable.fMeshStamp = stamp;
+  rable.fShade   = flat ? Renderable::S_Flat : Renderable::S_Smooth;
+  rable.fColor   = E.mColor;
   return true;
 }
 
 bool Extendio_GL_Rnr::Fabricate(RnrDriver* rd)
 {
-  ResExtensa rex(0, ResExtensa::K_LitTriangles, this);
-  if ( ! body_rex(rd, rex) || ! rd->DrawResExtensa(rex)) return false;
+  Renderable rable(0, Renderable::K_LitTriangles, this);
+  if ( ! fill_body(rd, rable) || ! rd->SubmitRenderable(rable)) return false;
   bRnrBBoxes = false;
   return true;
 }
@@ -124,7 +124,7 @@ void Extendio_GL_Rnr::PostDraw(RnrDriver* rd)
 
   if (bRnrBBoxes)
   {
-    rd->ReleaseRex();
+    rd->FlushBatch();
     GL_Capability_Switch ligt_off(GL_LIGHTING, false);
     glColor3f(0, 0, 1);
     TringTvor_GL_Rnr::RenderCEBBox((Float_t*)&E.RefLastAABB(), 1.01f);

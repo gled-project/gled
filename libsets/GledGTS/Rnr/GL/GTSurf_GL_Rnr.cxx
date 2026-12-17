@@ -5,7 +5,7 @@
 #include "GTSurf_GL_Rnr.h"
 #include <GTS/GTS.h>
 #include <Rnr/GL/GLRnrDriver.h>
-#include <RnrBase/ResExtensa.h>
+#include <RnrBase/Renderable.h>
 #include <GL/glew.h>
 
 #include <vector>
@@ -18,10 +18,10 @@ using namespace gled;
 /**************************************************************************/
 
 GTSurf_GL_Rnr::GTSurf_GL_Rnr(GTSurf* idol) :
-  ZNode_GL_Rnr(idol), mGTSurf(idol), mRexStampTring(0), mRexFacesStamp(0), mRexPointsStamp(0)
+  ZNode_GL_Rnr(idol), mGTSurf(idol), mMeshStampTring(0), mFacesMeshStamp(0), mPointsMeshStamp(0)
 {
-  // ZNode_GL_Rnr's PreDraw and PostDraw draw nothing, but the node markup, which lets go first.
-  bRexSafe = true;
+  // ZNode_GL_Rnr's PreDraw and PostDraw draw nothing, but the node markup, which flushes first.
+  bBatchSafe = true;
 }
 
 /**************************************************************************/
@@ -65,7 +65,7 @@ void GTSurf_GL_Rnr::Render(RnrDriver* rd)
 
 /**************************************************************************/
 
-void GTSurf_GL_Rnr::make_rex_faces(GTS::Mesh& m)
+void GTSurf_GL_Rnr::make_faces_mesh(GTS::Mesh& m)
 {
   // As Render draws them: three corners with the face's normal, which the shader normalises as GL_NORMALIZE does.
   const gts::Geometrium &g = m.geo();
@@ -82,23 +82,23 @@ void GTSurf_GL_Rnr::make_rex_faces(GTS::Mesh& m)
       idx.push_back(v.i);
     }
   }
-  mRexFaces.emplace("GTSurf faces");
-  MakeFlatMesh(*mRexFaces, pos.data(), idx.data(), 3, nrm.data(), idx.size() / 3);
-  mRexFacesStamp = NewMeshStamp();
+  mFacesMesh.emplace("GTSurf faces");
+  MakeFlatMesh(*mFacesMesh, pos.data(), idx.data(), 3, nrm.data(), idx.size() / 3);
+  mFacesMeshStamp = NewMeshStamp();
 }
 
-void GTSurf_GL_Rnr::make_rex_points(GTS::Mesh& m)
+void GTSurf_GL_Rnr::make_points_mesh(GTS::Mesh& m)
 {
   typedef REveRenderData RD;
   const gts::Geometrium &g = m.geo();
-  mRexPoints.emplace("GTSurf points");
-  RD::Entry &pos = mRexPoints->NewEntry("pos", RD::EType::kF32, 3).Role(RD::ERole::kVertex).Prim(RD::EPrim::kPoints);
+  mPointsMesh.emplace("GTSurf points");
+  RD::Entry &pos = mPointsMesh->NewEntry("pos", RD::EType::kF32, 3).Role(RD::ERole::kVertex).Prim(RD::EPrim::kPoints);
   for (gts::VertexId v : m.surf().vertices())
   {
     const gts::Vec3 &p = g.vertex(v).p;
     pos.Push((Float_t) p.x, (Float_t) p.y, (Float_t) p.z);
   }
-  mRexPointsStamp = NewMeshStamp();
+  mPointsMeshStamp = NewMeshStamp();
 }
 
 bool GTSurf_GL_Rnr::Fabricate(RnrDriver* rd)
@@ -108,24 +108,24 @@ bool GTSurf_GL_Rnr::Fabricate(RnrDriver* rd)
   if ( ! m || m->surf().face_number() == 0) return false;
 
   // Every change of the mesh stamps the triangulation, a change of a colour or of RnrPoints too.
-  if (S.GetStampReqTring() != mRexStampTring)
+  if (S.GetStampReqTring() != mMeshStampTring)
   {
-    mRexStampTring = S.GetStampReqTring();
-    mRexFacesStamp = mRexPointsStamp = 0;
+    mMeshStampTring = S.GetStampReqTring();
+    mFacesMeshStamp = mPointsMeshStamp = 0;
   }
-  // The arrays are made again in place, where an open row may name them.
-  if ((mRexFaces && mRexFacesStamp == 0) || (mRexPoints && S.bRnrPoints && mRexPointsStamp == 0)) rd->ReleaseRex();
-  if (mRexFacesStamp == 0) make_rex_faces(*m);
-  ResExtensa faces(&*mRexFaces, ResExtensa::K_LitTriangles, this);
-  faces.fMeshStamp = mRexFacesStamp;
+  // The arrays are made again in place, where an open instanced draw may name them.
+  if ((mFacesMesh && mFacesMeshStamp == 0) || (mPointsMesh && S.bRnrPoints && mPointsMeshStamp == 0)) rd->FlushBatch();
+  if (mFacesMeshStamp == 0) make_faces_mesh(*m);
+  Renderable faces(&*mFacesMesh, Renderable::K_LitTriangles, this);
+  faces.fMeshStamp = mFacesMeshStamp;
   faces.fColor     = S.mColor;
-  if ( ! S.bRnrPoints) return rd->DrawResExtensa(faces);
+  if ( ! S.bRnrPoints) return rd->SubmitRenderable(faces);
 
-  if (mRexPointsStamp == 0) make_rex_points(*m);
-  ResExtensa points(&*mRexPoints, ResExtensa::K_LitTriangles, this);
-  points.fMeshStamp = mRexPointsStamp;
+  if (mPointsMeshStamp == 0) make_points_mesh(*m);
+  Renderable points(&*mPointsMesh, Renderable::K_LitTriangles, this);
+  points.fMeshStamp = mPointsMeshStamp;
   points.bUnlit     = true;
   points.fColor     = S.mPointColor;
-  ResExtensa *parts[2] = { &faces, &points };
-  return rd->DrawResExtensas(parts, 2);
+  Renderable *parts[2] = { &faces, &points };
+  return rd->SubmitRenderables(parts, 2);
 }

@@ -13,7 +13,7 @@
 namespace gled {
 
 class GLRnrDriver;
-class GLFoldDiffs;
+class GLStateDiffs;
 
 class ZGlMaterial_GL_Rnr : public ZRnrModBase_GL_Rnr {
 private:
@@ -35,16 +35,16 @@ public:
 
   void SetupGL(RnrDriver* rd);
 
-  // The resolved lenses the GL driver keeps (docs/render-rules.md). ToGL also sets the values
-  // of an Off group: a resolved lens holds them as GL had them.
+  // The state stacks' lenses the GL driver keeps (docs/render-rules.md). ToGL also sets the values
+  // of an Off group: a stack's lens holds them as GL had them.
   static void Copy(ZGlMaterial& into, const ZGlMaterial& from);
   static void ToGL(const ZGlMaterial& x, GLRnrDriver* rd);
-  // The bytes of what Copy copies, for the driver's state label; a tracked colour is NaN.
+  // The bytes of what Copy copies, for the driver's render state; a tracked colour is NaN.
   static void Content(const ZGlMaterial& x, std::string& bytes);
   // An entry is two lenses, x[0] with the front face and x[1] with the back; both hold the mode.
-  static void Fold(ZGlMaterial* const* into, const ZGlMaterial& mod);
+  static void Apply(ZGlMaterial* const* into, const ZGlMaterial& mod);
   static void FromGL(ZGlMaterial* const* x, GLRnrDriver* rd);
-  static void CompareGL(const ZGlMaterial* const* x, GLRnrDriver* rd, GLFoldDiffs& c);
+  static void CompareGL(const ZGlMaterial* const* x, GLRnrDriver* rd, GLStateDiffs& c);
 
 }; // endclass ZGlMaterial_GL_Rnr
 

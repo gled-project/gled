@@ -7,7 +7,7 @@
 
 #include <Glasses/WSSeed.h>
 #include <Rnr/GL/ZNode_GL_Rnr.h>
-#include <RnrBase/ResExtensa.h>
+#include <RnrBase/Renderable.h>
 
 namespace gled {
 
@@ -19,7 +19,7 @@ protected:
   // A fat seed as a stroke: its StrokePoints, and the seed's request stamp and UpFromPoints they were filled at.
   REveRenderData mStroke;
   TimeStamp_t    mStrokeStamp;
-  TimeStamp_t    mStrokeSerial; // The ResExtensa's mesh stamp: unique in the process, as backends key by address.
+  TimeStamp_t    mStrokeSerial; // The renderable's mesh stamp: unique in the process, as backends key by address.
   Bool_t         bStrokeUp;
   // The request stamp moved since the old tube was built; the old Draw builds it.
   Bool_t         bTubeStale;

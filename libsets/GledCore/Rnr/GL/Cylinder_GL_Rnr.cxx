@@ -4,7 +4,7 @@
 
 #include "Cylinder_GL_Rnr.h"
 #include <Rnr/GL/GLRnrDriver.h>
-#include <RnrBase/ResExtensa.h>
+#include <RnrBase/Renderable.h>
 
 #include <TMath.h>
 
@@ -18,7 +18,7 @@ using namespace gled;
 namespace gled
 {
   // The triangles of one shape of cylinder, for the cylinders of that shape in all Eyes.
-  struct CylinderRexMesh
+  struct CylinderMesh
   {
     std::array<UInt_t, 8> fKey;
     REveRenderData        fMesh { "Cylinder" };
@@ -34,11 +34,11 @@ namespace
 
   // Never destroyed: renderers that outlive the statics at exit still release their meshes.
   std::mutex&                                      meshes_mutex() { static auto *m = new std::mutex; return *m; }
-  std::map<Key_t, std::weak_ptr<CylinderRexMesh>>& meshes()
-  { static auto *m = new std::map<Key_t, std::weak_ptr<CylinderRexMesh>>; return *m; }
+  std::map<Key_t, std::weak_ptr<CylinderMesh>>& meshes()
+  { static auto *m = new std::map<Key_t, std::weak_ptr<CylinderMesh>>; return *m; }
 
   // Render's parts, in its order, of height 1 and the radii of the key; a part GLU refuses is left out, as by GLU.
-  void cylinder_mesh(CylinderRexMesh& m)
+  void cylinder_mesh(CylinderMesh& m)
   {
     const Key_t &k = m.fKey;
     const Float_t ib = std::bit_cast<Float_t>(k[0]), it = std::bit_cast<Float_t>(k[1]),
@@ -70,13 +70,13 @@ namespace
   }
 
   // The entry of the key, made when there is none. The key goes with the last cylinder that holds it.
-  std::shared_ptr<CylinderRexMesh> rex_mesh(const Key_t& key)
+  std::shared_ptr<CylinderMesh> shared_mesh(const Key_t& key)
   {
     std::lock_guard<std::mutex>       lock(meshes_mutex());
-    std::weak_ptr<CylinderRexMesh>   &w = meshes()[key];
-    std::shared_ptr<CylinderRexMesh>  m = w.lock();
+    std::weak_ptr<CylinderMesh>      &w = meshes()[key];
+    std::shared_ptr<CylinderMesh>     m = w.lock();
     if (m) return m;
-    m.reset(new CylinderRexMesh, [](CylinderRexMesh* x)
+    m.reset(new CylinderMesh, [](CylinderMesh* x)
     {
       {
         std::lock_guard<std::mutex> lock(meshes_mutex());
@@ -101,9 +101,9 @@ void Cylinder_GL_Rnr::_init()
   mQuadric = gluNewQuadric();
   gluQuadricDrawStyle(mQuadric, GLU_FILL);
   gluQuadricNormals(mQuadric, GLU_SMOOTH);
-  // ZNode_GL_Rnr's PreDraw and PostDraw draw nothing, but the node markup, which lets go first.
-  bRexSafe = true;
-  mRexKey.fill(0);
+  // ZNode_GL_Rnr's PreDraw and PostDraw draw nothing, but the node markup, which flushes first.
+  bBatchSafe = true;
+  mMeshKey.fill(0);
 }
 
 Cylinder_GL_Rnr::~Cylinder_GL_Rnr()
@@ -164,19 +164,19 @@ bool Cylinder_GL_Rnr::Fabricate(RnrDriver* rd)
   auto bits = [](Float_t f) { return std::bit_cast<UInt_t>(f); };
   const Key_t key { bits(r[0] / rmax), bits(r[1] / rmax), bits(r[2] / rmax), bits(r[3] / rmax), (UInt_t) C.mLodPhi,
                     (UInt_t) C.mLodH, (UInt_t) C.bRnrDisks, (UInt_t) disk_only };
-  if ( ! mRexMesh || key != mRexKey)
+  if ( ! mMesh || key != mMeshKey)
   {
-    // An open row may name the mesh, which can go with this cylinder.
-    rd->ReleaseRex();
-    mRexMesh = rex_mesh(key);
-    mRexKey  = key;
+    // An open instanced draw may name the mesh, which can go with this cylinder.
+    rd->FlushBatch();
+    mMesh    = shared_mesh(key);
+    mMeshKey = key;
   }
-  if (mRexMesh->bEmpty) return false;
-  ResExtensa rex(&mRexMesh->fMesh, ResExtensa::K_LitTriangles, this);
-  rex.fMeshStamp = mRexMesh->fStamp;
-  rex.fColor     = C.mColor;
-  rex.bOpen      = mRexMesh->bOpen;
-  ZTrans &t = rex.fLocal;
+  if (mMesh->bEmpty) return false;
+  Renderable rable(&mMesh->fMesh, Renderable::K_LitTriangles, this);
+  rable.fMeshStamp = mMesh->fStamp;
+  rable.fColor   = C.mColor;
+  rable.bOpen    = mMesh->bOpen;
+  ZTrans &t = rable.fLocal;
   switch (C.mOrientation) {
   case Cylinder::O_Z: break;
   case Cylinder::O_Y: t.RotateLF(2, 3, -TMath::PiOver2()); break;
@@ -185,5 +185,5 @@ bool Cylinder_GL_Rnr::Fabricate(RnrDriver* rd)
   if (C.mPhiOffset != 0) t.RotateLF(1, 2, (Float_t) (C.mPhiOffset*360/C.mLodPhi) * TMath::DegToRad());
   t.MoveLF(3, -C.mHeight/2);
   t.Scale(rmax, rmax, disk_only ? 1 : C.mHeight);
-  return rd->DrawResExtensa(rex);
+  return rd->SubmitRenderable(rable);
 }
