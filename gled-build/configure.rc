@@ -32,6 +32,9 @@ uld		=s	.	USER_LD_FLAGS	""
 usepch		!	.	USE_PCH		0
 pchname         =s      .       PCH_NAME        "gled.pch.h"
 debug		!	.	DEBUG		0
+# The render instruments: validation, the draw census and the state-change
+# statistics (GLED_RNR_VALIDATION and the others). After a change, make clean.
+rnrinstruments	!	.	RNR_INSTRUMENTS	1
 # ':' separated directories where foreign software is installed.
 # These will be added to cpp/ld flags and to gled environmnet scripts.
 external	=s	.	EXTERNAL	""

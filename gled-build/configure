@@ -239,6 +239,7 @@ sub make_config_text
   push @ext_areas, split(':', $config->{EXTRA_PATHS}) if $config->{EXTRA_PATHS};
   my @user_cpp_elms;
   push @user_cpp_elms, "-DDEBUG" if($config->{DEBUG});
+  push @user_cpp_elms, "-DGLED_RNR_INSTRUMENTS" if($config->{RNR_INSTRUMENTS});
   push @user_cpp_elms, map { "-I$_/include" } @ext_areas;
   push @user_cpp_elms, $config->{USER_CPP_FLAGS} if $config->{USER_CPP_FLAGS};
 

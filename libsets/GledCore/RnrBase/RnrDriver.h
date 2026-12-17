@@ -19,6 +19,15 @@
 #include <string>
 #include <unordered_set>
 
+// The render instruments' code at a call site; a build configured without them (configure --no-rnrinstruments)
+// drops it. Includes stay outside #ifdef GLED_RNR_INSTRUMENTS: rmkdepend does not see the define, and would not list
+// headers included inside as dependencies.
+#ifdef GLED_RNR_INSTRUMENTS
+#define RNR_INSTRUMENT(...) __VA_ARGS__
+#else
+#define RNR_INSTRUMENT(...)
+#endif
+
 namespace gled {
 
 /**************************************************************************/
