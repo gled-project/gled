@@ -32,6 +32,7 @@ struct GLDrawPart;
 struct GLDrawCommand;
 class GLDrawCensus;
 class GLStateStats;
+class GLValidation;
 
 // Implemented by the renderer of a mod class that can draw an item in place of the item's own GL
 // calls; registered with GLItemDrawerRegistration. False leaves the draw to the item's renderer.
@@ -158,40 +159,33 @@ protected:
     std::vector<ZGlass*> fBase;
     // Per entry the groups that mods in scope set, by the class's bits (GLStateFuncs::fGroups); 0 at the bottom.
     std::vector<UInt_t>  fSet;
-    std::vector<ZGlass*> fFirstBottom; // The bottom of the first render, to see what leaks across renders.
     Int_t                fTop;
     // Per entry the number of its content in fContentIds, -1 once the entry changed; CurrentRenderState fills it.
     std::vector<Int_t>                     fContent;
     std::unordered_map<std::string, Int_t> fContentIds; // Per render.
+#ifdef GLED_RNR_INSTRUMENTS
+    std::vector<ZGlass*> fFirstBottom; // Validation: the bottom of the first render, to see what leaks across renders.
+#endif
 
     ZGlass** entry(Int_t k) { return &fEntries[k * fFuncs.fNLenses]; }
   };
-  enum CompareWhen_e { CW_AtDraw, CW_AfterPre, CW_AfterDraw, CW_AfterPost };
-
   // Per driver, so per pupil. Down a stack is scope; across the stacks, the tops together
   // are the state a draw is made under.
   std::vector<StateStack>        mStateStacks;
   Int_t                          mBlendStack;     // The index of ZGlBlending's stack; -1 for none.
   bool                           bStacksActive;   // BeginRender to EndRender.
+#ifdef GLED_RNR_INSTRUMENTS
   bool                           bValidateStacks; // Validation, not picking.
+#endif
   bool                           bStacksSetUp;
   Int_t                          mStacksNUses;     // The classes of backend.uses at the last set-up.
-  std::vector<GLStateDiffs::Diff> mStatePrevDiffs; // The differences at the last check.
-  // Validation: the counts printed at exit.
-  std::map<TString, ULong64_t>   mStateDiffs, mStateCalls;
-  ULong64_t                      mStateDrawChecks, mStateCallChecks;
   std::set<TString>              mStateWarned;    // Warnings printed once, in every mode.
 
   void       stacks_setup();
   void       stacks_begin();
-  void       check_stack_bottoms();
   StateStack* find_state_stack(GledNS::ClassInfo* ci);
-  bool       has_state_stack(A_Rnr* rnr);
-  void       compare_stacks(A_Rnr* rnr, CompareWhen_e when);
-  void       note_stack_call(StateStack& s, const char* call, A_Rnr* rnr);
   void       stack_warn(const TString& msg);
   void       reset_stacks_to_base();
-  void       print_stack_checks();
 
   // The render state: per render, numbers for the content of the stack tops, for the lamps and clip planes on, and
   // for the tuple of these; the lamps and clip planes are read back when the serial says one was turned on or off.
@@ -274,20 +268,17 @@ protected:
   UInt_t                mTexBlockRender; // mRnrCount when the texture block was bound to its binding.
   Int_t                 mTexBlockLast[12]; // The texture block last uploaded, by bytes.
   bool                  bTexBlockLast;
-  std::set<std::pair<GLuint, TimeStamp_t>> mTexelsChecked; // Validation: textures compared with GL, by name and stamp.
   std::deque<RenderState> mRenderStates; // Indexed by render state; kept over renders as storage.
   std::vector<GLDrawPart> *mDrawParts;   // The parts of a draw, checked before any is drawn.
   // Per item of the render queue, how GL draws it. A batch is the items between two flushes: they share the render
   // state and the projection read at the batch's first item, and they are drawn at the flush that ends it.
   std::vector<GLDrawCommand> *mDrawCommands;
-  // The pipeline states of a render: a render state with a draw's own state, as GL draws it. Validation compares GL
-  // with each pipeline state at its first item in a batch.
+  // The pipeline states of a render: a render state with a draw's own state, as GL draws it.
   std::vector<GLShaderNS::PipelineState> mPipelineStates;
   // By a key packing a draw's own state and its render state, each pipeline state's index and the render that
   // numbered it. The map is kept across renders, so that a render allocates no entries for keys seen before.
   struct PipelineStateId { UInt_t fRender; Int_t fId; };
   std::unordered_map<ULong64_t, PipelineStateId> mPipelineStateIds;
-  std::vector<Int_t>                     mPipelineStatesChecked;
   ZTrans                mBatchProj;
   bool                  bBatchBound;   // From bind_batch to unbind_batch.
   // Instanced draws: equal renderables of an opaque render state, drawn at the flush as one instanced call each;
@@ -318,7 +309,6 @@ protected:
   // Places a part that was taken and adds it to the render queue, for the flush or for the transparent pass.
   void         list_part(Renderable& rable, Int_t rs, bool opaque, GLDrawPart& p, UChar_t pass, bool depth_off);
   Int_t        pipeline_state(const Renderable& rable, const RenderState& L, bool depth_off);
-  void         check_pipeline_state(const Renderable& rable, Int_t key);
   // The driver's values of a renderable: its render state, its global transform, the colour times the fader. The
   // fader is not read for a mesh with a colour per vertex, which it leaves as it is.
   // With global_set, rable already holds the global transform that check_part computed.
@@ -336,11 +326,6 @@ protected:
   void         begin_batch_unit0(bool tex_2d);
   // Binds the textures of a textured draw and uploads its block, what differs from the draw before.
   void         bind_tex(const GLDrawTextures& t);
-  // Validation: GL's unit 0 against what the driver takes it to apply; the units of the roles against what it bound;
-  // the kind of texels against GL's, once per making of the texels.
-  void         check_unit0(const char* where);
-  void         check_units(const char* where, bool batch_open);
-  void         check_texels(const RnrTexture& t);
   // Lamps are turned on by GetLamp, and GL_LIGHT0 by the pupil; clip planes by GetClipPlane only. Validation
   // confirms both against GL.
   UInt_t       lamp_candidates();
@@ -369,20 +354,14 @@ protected:
                               const GLShaderNS::BlockPerDraw* per_draw, const GLDrawTextures* tex);
   // Draws the open instanced draws; during an exception drops them.
   void         flush_instanced();
-  virtual void check_flushed(A_Rnr* rnr);
-  virtual void check_post_op(A_Rnr* rnr, bool after);
-  GLuint       mPostQuery;     // The query of check_post_op, open from before a post op while a batch is open.
-  bool         bPostQueryOpen;
-  bool         bPostSegOpen;   // True while the query counts: a batch is open and the driver draws nothing itself.
-  A_Rnr       *mPostRnr;
-  void         post_segment(bool open);
-  void         print_counts();
 
 #ifdef GLED_RNR_INSTRUMENTS
   friend class GLDrawCensus;
   friend class GLStateStats;
+  friend class GLValidation;
   GLDrawCensus *mCensus;
   GLStateStats *mStateStats; // 0 without GLED_RNR_STATE_STATS.
+  GLValidation *mValidation; // 0 without GLED_RNR_VALIDATION.
   virtual void census_push(A_Rnr* rnr, CensusKind_e kind);
   virtual void census_pop();
   virtual void census_outcome(CensusOutcome_e o);
@@ -392,10 +371,11 @@ protected:
   std::vector<GLuint> mQueryPool;
   UInt_t              mQueryPoolUsed;
   GLuint              next_query();
-#endif
-
   virtual void check_stacks(A_Rnr* rnr, bool after);
+  virtual void check_flushed(A_Rnr* rnr);
+  virtual void check_post_op(A_Rnr* rnr, bool after);
   virtual void print_rnrmod_reads();
+#endif
 
 public:
   GLRnrDriver(Eye* e, const TString& r);
@@ -420,9 +400,11 @@ public:
   Double_t      mStatsSum, mStatsMax, mStatsCulled, mStatsCulledParts, mStatsTransparent;
   Double_t      mStatsPassMs;    // CPU time of the transparent pass, without waiting for the GPU.
   GTime         mStatsStart;
-  virtual void  check_entry_frame(A_Rnr* rnr);
   bool          modelview_is_pm_stack();
+#ifdef GLED_RNR_INSTRUMENTS
+  virtual void  check_entry_frame(A_Rnr* rnr);
   virtual void  CheckCulled(const TString& what, const Float_t* ctr_ext);
+#endif
 
   // NameStack
   virtual void BeginPick();
