@@ -2382,10 +2382,12 @@ void GLRnrDriver::ReturnClipPlane(Int_t clip)
 // Color, PointSize and LineWidth scaling
 /**************************************************************************/
 
+#ifdef GLED_RNR_INSTRUMENTS
 void GLRnrDriver::check_fader_read()
 {
   check_rnrmod_read(ZGlColorFader::FID(), *mFaderStack);
 }
+#endif
 
 Float_t GLRnrDriver::Color(Float_t r, Float_t g, Float_t b, Float_t a)
 {

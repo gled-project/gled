@@ -190,6 +190,7 @@ void ZGlLightModel_GL_Rnr::FromGL(ZGlLightModel& x, GLRnrDriver* rd)
   glGetIntegerv(GL_CULL_FACE_MODE, i); x.mFaceCullMode = i[0];
 }
 
+#ifdef GLED_RNR_INSTRUMENTS
 void ZGlLightModel_GL_Rnr::CompareGL(const ZGlLightModel& x, GLRnrDriver* rd, GLStateDiffs& c)
 {
   GLfloat f[4];
@@ -227,3 +228,4 @@ void ZGlLightModel_GL_Rnr::CompareGL(const ZGlLightModel& x, GLRnrDriver* rd, GL
     c.Enum("FaceCull", "FaceCullMode", x.mFaceCullMode, i[0]);
   }
 }
+#endif

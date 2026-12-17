@@ -28,11 +28,13 @@ using namespace gled;
 namespace OS   = OptoStructs;
 namespace GVNS = GledViewNS;
 
+#ifdef GLED_RNR_INSTRUMENTS
 namespace
 {
   // Validation: the pupils are not deleted at exit, so their drivers print the mod reads then.
   std::set<RnrDriver*>& check_drivers() { static std::set<RnrDriver*> s; return s; }
 }
+#endif
 
 /**************************************************************************/
 
@@ -47,7 +49,6 @@ RnrDriver::RnrDriver(Eye* e, const TString& r) : mEye(e), mRnrName(r)
 
   mBotPMSE.bTo = true; mBotPMSE.bFrom = true; // Bottom PMSE holds the identity.
 
-  bValidation    = RnrEnvFlag("GLED_RNR_VALIDATION", false);
   bMeasureDraws  = false;
   mOpRnr         = 0;
   bRenderablesOn = bFabricate = bBatchOpen = false;
@@ -55,6 +56,8 @@ RnrDriver::RnrDriver(Eye* e, const TString& r) : mEye(e), mRnrName(r)
   mReceiver      = 0;
   mUnsafeOps     = 0;
   RNR_INSTRUMENT(bCensus = bNoFabricate = false);
+#ifdef GLED_RNR_INSTRUMENTS
+  bValidation = RnrEnvFlag("GLED_RNR_VALIDATION", false);
   if (bValidation)
   {
     static bool s_at_exit = false;
@@ -66,6 +69,7 @@ RnrDriver::RnrDriver(Eye* e, const TString& r) : mEye(e), mRnrName(r)
     }
     check_drivers().insert(this);
   }
+#endif
 
   bCulling   = RnrEnvFlag("GLED_RNR_CULL", true);
   mCullCount = mCullPartCount = 0;
@@ -96,11 +100,13 @@ RnrDriver::RnrDriver(Eye* e, const TString& r) : mEye(e), mRnrName(r)
 
 RnrDriver::~RnrDriver()
 {
+#ifdef GLED_RNR_INSTRUMENTS
   if (bValidation)
   {
     print_rnrmod_reads();
     check_drivers().erase(this);
   }
+#endif
   if (mTraceFile) fclose(mTraceFile);
   flush_retired_views();
   mEye->UnregisterImageConsumer(this);
@@ -191,7 +197,7 @@ void RnrDriver::assert_program(A_Rnr* rnr)
     rnr->mProgram = new RnrProgram;
   RnrProgram &prog = *rnr->mProgram;
 
-  if (prog.bDirty || bValidation)
+  if (prog.bDirty || ValidationOn())
   {
     RnrScheme sch;
     {
@@ -202,6 +208,7 @@ void RnrDriver::assert_program(A_Rnr* rnr)
     {
       prog.Set(this, sch);
     }
+#ifdef GLED_RNR_INSTRUMENTS
     else if ( ! prog.Matches(sch))
     {
       // The traversal reads lenses as they are, so a change can show before its ray marks the program dirty.
@@ -213,6 +220,7 @@ void RnrDriver::assert_program(A_Rnr* rnr)
       printf("%sstale program of %s, no ray in two frames.\n", _eh.Data(), rnr->fImg->fLens->Identify().Data());
       prog.fStaleFrame = 0;
     }
+#endif
   }
 }
 
@@ -286,10 +294,10 @@ void RnrDriver::Render(A_Rnr* rnr)
     }
     if (has_box)
     {
-      if (bValidation) check_entry_frame(rnr);
+      RNR_INSTRUMENT(if (bValidation) check_entry_frame(rnr));
       if ( ! IsVisible(box) && subtree_clean(rnr))
       {
-        if (bValidation) CheckCulled(rnr->fImg->fLens->Identify(), box);
+        RNR_INSTRUMENT(if (bValidation) CheckCulled(rnr->fImg->fLens->Identify(), box));
         if (mTraceFile) trace_op(rnr, "culled");
         ++mCullCount;
         return;
@@ -346,10 +354,10 @@ void RnrDriver::Render(A_Rnr* rnr)
           OpGuard  _op_flush(this, true);
           RNR_INSTRUMENT(CensusOp _census(this, op.fRnr, CK_Mod));
           if (mTraceFile) trace_op(op.fRnr, "draw");
-          if (bValidation) check_stacks(op.fRnr, false);
-          if (bValidation) check_flushed(op.fRnr);
+          RNR_INSTRUMENT(if (bValidation) check_stacks(op.fRnr, false));
+          RNR_INSTRUMENT(if (bValidation) check_flushed(op.fRnr));
           op.fRnr->Draw(this);
-          if (bValidation) check_stacks(op.fRnr, true);
+          RNR_INSTRUMENT(if (bValidation) check_stacks(op.fRnr, true));
         }
         else
         {
@@ -359,11 +367,11 @@ void RnrDriver::Render(A_Rnr* rnr)
           if (mOpPass != TP_None && ! op.fRnr->IsBlended(this)) mOpPass = TP_None;
           if (mOpPass != TP_None) op_sort_point(op.fRnr, op.fRnr == rnr ? entry : 0);
           if (mTraceFile) trace_op(op.fRnr, "draw");
-          if (bValidation) check_stacks(op.fRnr, false);
+          RNR_INSTRUMENT(if (bValidation) check_stacks(op.fRnr, false));
           RNR_INSTRUMENT(if (bMeasureDraws) measure_draw(op.fRnr, false));
           draw_op(op.fRnr);
           RNR_INSTRUMENT(if (bMeasureDraws) measure_draw(op.fRnr, true));
-          if (bValidation) check_stacks(op.fRnr, true);
+          RNR_INSTRUMENT(if (bValidation) check_stacks(op.fRnr, true));
         }
         break;
       }
@@ -372,15 +380,7 @@ void RnrDriver::Render(A_Rnr* rnr)
         OpGuard  _op_flush(this, ! op.fRnr->BatchSafe());
         RNR_INSTRUMENT(CensusOp _census(this, op.fRnr, CK_Post));
         if (mTraceFile) trace_op(op.fRnr, "post");
-        struct PostCheck
-        {
-          RnrDriver *fRD;
-          A_Rnr     *fRnr;
-          bool       bOn;
-          PostCheck(RnrDriver* rd, A_Rnr* r, bool on) : fRD(rd), fRnr(r), bOn(on)
-          { if (bOn) fRD->check_post_op(fRnr, false); }
-          ~PostCheck() { if (bOn) fRD->check_post_op(fRnr, true); }
-        } _post_check(this, op.fRnr, bValidation && op.fRnr->BatchSafe());
+        RNR_INSTRUMENT(PostCheck _post_check(this, op.fRnr, bValidation && op.fRnr->BatchSafe()));
         op.fRnr->PostDraw(this);
         break;
       }
@@ -397,7 +397,7 @@ void RnrDriver::draw_op(A_Rnr* rnr)
   // A renderer that fabricates its renderable draws nothing itself; Draw is how it drew before.
   if (bFabricate && rnr->Fabricate(this)) return;
   OpGuard _op_flush(this, true);
-  if (bValidation) check_flushed(rnr);
+  RNR_INSTRUMENT(if (bValidation) check_flushed(rnr));
   rnr->Draw(this);
 }
 
@@ -580,11 +580,13 @@ void RnrDriver::SetDefRnrMod(FID_t fid, RnrMod* ud)
 {
   RMStack &s = find_rnrmod(fid) ? mRMI->second : mRMStacks[fid];
   s.m_def = ud;
+#ifdef GLED_RNR_INSTRUMENTS
   if (bValidation)
   {
     s.m_def_render = mRnrCount;
     s.m_def_setter = mOpRnr ? mOpRnr->fImg->GetCI() : 0;
   }
+#endif
 }
 
 RnrMod* RnrDriver::GetDefRnrMod(FID_t fid)
@@ -631,7 +633,7 @@ RnrMod* RnrDriver::GetRnrMod(FID_t fid)
     mRMI = mRMStacks.insert(std::make_pair(fid, RMStack())).first;
     mRMFid = fid;
   }
-  if (bValidation) check_rnrmod_read(fid, mRMI->second);
+  RNR_INSTRUMENT(if (bValidation) check_rnrmod_read(fid, mRMI->second));
 
   if (mRMI->second.m_stack.empty()) {
     if (mRMI->second.m_def) return mRMI->second.m_def;
@@ -646,6 +648,7 @@ RnrMod* RnrDriver::GetRnrMod(FID_t fid)
   }
 }
 
+#ifdef GLED_RNR_INSTRUMENTS
 void RnrDriver::check_rnrmod_read(FID_t fid, const RMStack& s)
 {
   GledNS::ClassInfo *mod    = GledNS::FindClassInfo(fid);
@@ -701,6 +704,7 @@ void RnrDriver::print_rnrmod_reads_at_exit()
 {
   for (RnrDriver *d : check_drivers()) d->print_rnrmod_reads();
 }
+#endif
 
 /**************************************************************************/
 

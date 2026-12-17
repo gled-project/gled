@@ -33,6 +33,7 @@ struct GLDrawCommand;
 class GLDrawCensus;
 class GLStateStats;
 class GLValidation;
+class GLStateDiffs;
 
 // Implemented by the renderer of a mod class that can draw an item in place of the item's own GL
 // calls; registered with GLItemDrawerRegistration. False leaves the draw to the item's renderer.
@@ -51,7 +52,7 @@ struct GLStateFuncs
   void (*fApply)    (ZGlass* const* into, const ZGlass* mod);
   void (*fCopy)     (ZGlass* const* into, ZGlass* const* from);
   void (*fFromGL)   (ZGlass* const* x, GLRnrDriver* rd);
-  void (*fCompareGL)(ZGlass* const* x, GLRnrDriver* rd, GLStateDiffs& c);
+  void (*fCompareGL)(ZGlass* const* x, GLRnrDriver* rd, GLStateDiffs& c); // Validation; 0 without the instruments.
   void (*fToGL)     (ZGlass* const* x, GLRnrDriver* rd);
   void (*fContent)  (ZGlass* const* x, std::string& bytes); // Appends what Copy copies, for the render state.
   UInt_t (*fGroups) (const ZGlass* mod); // The groups the mod sets, by the class's bits; 0 for a class without Groups.
@@ -105,7 +106,9 @@ protected:
   Bool_t        bRedraw;         // X{gs}
 
   RMStack*      mFaderStack;
+#ifdef GLED_RNR_INSTRUMENTS
   void          check_fader_read();
+#endif
 
   //--------------------------------
 
@@ -444,7 +447,7 @@ public:
 
   ZGlColorFader& ColorFader()
   {
-    if (bValidation) check_fader_read();
+    RNR_INSTRUMENT(if (bValidation) check_fader_read());
     return (ZGlColorFader&) *mFaderStack->get_active()->fLens;
   }
   // Without counting a read: for the driver's own reads, as FromGL at each BeginRender.
@@ -539,7 +542,11 @@ template<class G, class R, int N = 1>
 struct GLStateRegistration
 {
   GLStateRegistration()
-  { GLRnrDriver::RegisterState(G::FID(), { N, apply, copy, from_gl, compare_gl, to_gl, content, groups }); }
+  {
+    GLStateFuncs f { N, apply, copy, from_gl, 0, to_gl, content, groups };
+    RNR_INSTRUMENT(f.fCompareGL = compare_gl);
+    GLRnrDriver::RegisterState(G::FID(), f);
+  }
 
   // The renderer's statics of these names; N is the lenses per entry. Apply, FromGL and CompareGL
   // take one lens, or with N > 1 the array of an entry's lenses.
@@ -562,11 +569,13 @@ struct GLStateRegistration
     if constexpr (N == 1) R::FromGL(static_cast<G&>(*x[0]), rd);
     else                  R::FromGL(lenses<G>(x).data(), rd);
   }
+#ifdef GLED_RNR_INSTRUMENTS
   static void compare_gl(ZGlass* const* x, GLRnrDriver* rd, GLStateDiffs& c)
   {
     if constexpr (N == 1) R::CompareGL(static_cast<const G&>(*x[0]), rd, c);
     else                  R::CompareGL(lenses<const G>(x).data(), rd, c);
   }
+#endif
   static void to_gl(ZGlass* const* x, GLRnrDriver* rd)
   { for (int i = 0; i < N; ++i) R::ToGL(static_cast<const G&>(*x[i]), rd); }
   static void content(ZGlass* const* x, std::string& bytes)

@@ -194,6 +194,7 @@ void ZGlMaterial_GL_Rnr::FromGL(ZGlMaterial* const* x, GLRnrDriver* rd)
   }
 }
 
+#ifdef GLED_RNR_INSTRUMENTS
 void ZGlMaterial_GL_Rnr::CompareGL(const ZGlMaterial* const* x, GLRnrDriver* rd, GLStateDiffs& c)
 {
   const bool cm_on = glIsEnabled(GL_COLOR_MATERIAL);
@@ -229,3 +230,4 @@ void ZGlMaterial_GL_Rnr::CompareGL(const ZGlMaterial* const* x, GLRnrDriver* rd,
     c.Floats("Mat", s_mat_names[k][4], &m.mShininess, f, 1);
   }
 }
+#endif

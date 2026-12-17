@@ -43,7 +43,9 @@ public:
   static UInt_t Groups(const ZGlBlending& mod);
   static void Copy(ZGlBlending& into, const ZGlBlending& from);
   static void FromGL(ZGlBlending& x, GLRnrDriver* rd);
+#ifdef GLED_RNR_INSTRUMENTS
   static void CompareGL(const ZGlBlending& x, GLRnrDriver* rd, GLStateDiffs& c);
+#endif
   static void ToGL(const ZGlBlending& x, GLRnrDriver* rd);
   // The bytes of what Copy copies, for the driver's render state.
   static void Content(const ZGlBlending& x, std::string& bytes);

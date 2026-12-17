@@ -85,10 +85,12 @@ protected:
     RnrMod*             m_def;
     RnrMod*             m_def_autogen;
     std::stack<RnrMod*> m_stack;
+#ifdef GLED_RNR_INSTRUMENTS
     // Validation: the render that set m_def, and the glass whose op set it.
-    UInt_t              m_def_render;
-    GledNS::ClassInfo*  m_def_setter;
-    RMStack() : m_def(0), m_def_autogen(0), m_def_render(0), m_def_setter(0) {}
+    UInt_t              m_def_render = 0;
+    GledNS::ClassInfo*  m_def_setter = 0;
+#endif
+    RMStack() : m_def(0), m_def_autogen(0) {}
 
     RnrMod* get_active()
     {
@@ -109,6 +111,7 @@ protected:
 
   A_Rnr      *mOpRnr; // The renderer whose op runs, 0 outside the ops.
 
+#ifdef GLED_RNR_INSTRUMENTS
   // Validation: each mod read is checked against the uses rules of the reader's
   // glass and counted by reader, mod, source and the glass that set the default.
   enum ModSource_e { MS_Scoped, MS_RenderDefault, MS_LeakedDefault, MS_Autogen };
@@ -126,6 +129,7 @@ protected:
   void         check_rnrmod_read(FID_t fid, const RMStack& s);
   virtual void print_rnrmod_reads();
   static void  print_rnrmod_reads_at_exit();
+#endif
 
   //----------------------------------------------------------------
   // Local renderer stash
@@ -139,7 +143,9 @@ protected:
   std::vector<OptoStructs::A_View*> mRetiredViews;
   void flush_retired_views();
 
+#ifdef GLED_RNR_INSTRUMENTS
   bool          bValidation;
+#endif
 
   void assert_program(A_Rnr* rnr);
   bool subtree_clean(A_Rnr* rnr);
@@ -164,9 +170,11 @@ protected:
 
   static UInt_t sFrameCount;
 
+#ifdef GLED_RNR_INSTRUMENTS
   virtual void check_entry_frame(A_Rnr* rnr) {}
   // Validation: the backend's state against the mods in scope, before and after a draw.
   virtual void check_stacks(A_Rnr* rnr, bool after) {}
+#endif
 
   // Set by a backend for a render whose draws it measures, never without the instruments: measure_draw is called
   // before and after each draw of a renderer without outside effects, in place or in the transparent pass.
@@ -193,10 +201,21 @@ protected:
   std::vector<UInt_t>        mQueueRanges;
 
   virtual void  flush_batch() {}
+#ifdef GLED_RNR_INSTRUMENTS
   // Validation: before a Draw, that the backend flushed; around a safe renderer's PostDraw, that it flushes before it
   // draws.
   virtual void  check_flushed(A_Rnr* rnr) {}
   virtual void  check_post_op(A_Rnr* rnr, bool after) {}
+  struct PostCheck
+  {
+    RnrDriver *fRD;
+    A_Rnr     *fRnr;
+    bool       bOn;
+    PostCheck(RnrDriver* rd, A_Rnr* r, bool on) : fRD(rd), fRnr(r), bOn(on)
+    { if (bOn) fRD->check_post_op(fRnr, false); }
+    ~PostCheck() { if (bOn) fRD->check_post_op(fRnr, true); }
+  };
+#endif
 
   // Around an op: unless it is safe, the backend flushes before it.
   struct OpGuard
@@ -315,9 +334,15 @@ public:
   bool IsVisible(const Float_t* ctr_ext);
 
   bool CullingActive() const { return bCulling && bFrustumOK; }
+#ifdef GLED_RNR_INSTRUMENTS
   bool ValidationOn()  const { return bValidation; }
+#else
+  bool ValidationOn()  const { return false; }
+#endif
   void AddCulledParts(Int_t n) { mCullPartCount += n; }
+#ifdef GLED_RNR_INSTRUMENTS
   virtual void CheckCulled(const TString& what, const Float_t* ctr_ext) {}
+#endif
 
   void SetEyePos(const Double_t* eye) { for (int i = 0; i < 4; ++i) mEyePos[i] = eye[i]; }
   void GetLocalEyePos(Double_t* eye);

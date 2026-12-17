@@ -10,6 +10,8 @@
 
 #include <vector>
 
+#ifdef GLED_RNR_INSTRUMENTS
+
 namespace gled {
 
 // Validation: the differences of a state stack's lens from the GL state, collected by
@@ -35,4 +37,5 @@ public:
 
 } // endnamespace gled
 
+#endif
 #endif

@@ -273,6 +273,7 @@ bool TringTvor_GL_Rnr::MakeArrays(Arrays& a, bool last_corner) const
     if (mCArr) for (Int_t i = 0; i < 4; ++i) col[4*v + i] = mCArr[4*o + i];
   }
 
+#ifdef GLED_RNR_INSTRUMENTS
   if (RnrEnvFlag("GLED_RNR_VALIDATION", false) && ! owner.empty())
   {
     // Same corners in the same cyclic order; the last carries the triangle's attributes.
@@ -289,6 +290,7 @@ bool TringTvor_GL_Rnr::MakeArrays(Arrays& a, bool last_corner) const
       }
     }
   }
+#endif
   return true;
 }
 
@@ -532,6 +534,7 @@ bool TringTvor_GL_Rnr::faces_away(const TringTvor::Patch& p, const Double_t* e) 
   return a[0]*v[0] + a[1]*v[1] + a[2]*v[2] < - p.fConeSin * vlen - e[3] * r * (1 + p.fConeSin);
 }
 
+#ifdef GLED_RNR_INSTRUMENTS
 void TringTvor_GL_Rnr::check_away(const TringTvor::Patch& p, const Double_t* e,
                                   const TString& what) const
 {
@@ -552,6 +555,7 @@ void TringTvor_GL_Rnr::check_away(const TringTvor::Patch& p, const Double_t* e,
     }
   }
 }
+#endif
 
 void TringTvor_GL_Rnr::SelectVisiblePatches(RnrDriver* rd, std::vector<Int_t>& vis,
                                             const TString& what)
@@ -586,12 +590,12 @@ Int_t TringTvor_GL_Rnr::SelectPatches(RnrDriver* rd, std::vector<Int_t>& vis, co
     const TringTvor::Patch &p = mTT.mPatches[i];
     if ( ! rd->IsVisible(p.fCtrExt))
     {
-      if (rd->ValidationOn()) rd->CheckCulled(GForm("%s patch %d", what.Data(), i), p.fCtrExt);
+      RNR_INSTRUMENT(if (rd->ValidationOn()) rd->CheckCulled(GForm("%s patch %d", what.Data(), i), p.fCtrExt));
       ++n_culled;
     }
     else if (cone && p.fConeSin < 1 && faces_away(p, eye))
     {
-      if (rd->ValidationOn()) check_away(p, eye, GForm("%s patch %d", what.Data(), i));
+      RNR_INSTRUMENT(if (rd->ValidationOn()) check_away(p, eye, GForm("%s patch %d", what.Data(), i)));
       ++n_culled;
     }
     else

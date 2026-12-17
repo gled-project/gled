@@ -44,7 +44,9 @@ public:
   // An entry is two lenses, x[0] with the front face and x[1] with the back; both hold the mode.
   static void Apply(ZGlMaterial* const* into, const ZGlMaterial& mod);
   static void FromGL(ZGlMaterial* const* x, GLRnrDriver* rd);
+#ifdef GLED_RNR_INSTRUMENTS
   static void CompareGL(const ZGlMaterial* const* x, GLRnrDriver* rd, GLStateDiffs& c);
+#endif
 
 }; // endclass ZGlMaterial_GL_Rnr
 

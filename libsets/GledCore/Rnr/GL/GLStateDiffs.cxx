@@ -3,10 +3,13 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
 #include "GLStateDiffs.h"
+
 #include <Glasses/ZRnrModBase.h>
 
 #include <algorithm>
 #include <cmath>
+
+#ifdef GLED_RNR_INSTRUMENTS
 
 using namespace gled;
 
@@ -58,3 +61,5 @@ void GLStateDiffs::Floats(const char* g, const char* m, const Float_t* stack, co
   };
   fDiffs.push_back({ fStack, g, m, text(stack), text(gl) });
 }
+
+#endif

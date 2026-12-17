@@ -138,6 +138,13 @@ The programs are built from the render rules of the libsets,
 `Rnr/<Renderer>/rules`, which the renderer libraries embed when they are
 built.
 
+Validation (`GLED_RNR_VALIDATION`), the draw census (`GLED_RNR_CENSUS`) and
+the state-change statistics (`GLED_RNR_STATE_STATS`) are the render
+instruments. A tree configured with `--no-rnrinstruments` is built without
+them, and their switches then do nothing. `rnr_frame.C`, `rnr_transparent.C`
+and `rnr_census.C` check the census's counts, so they need the instruments.
+After a change of the option, run `make clean` before `make`.
+
 Each pre op of a program is paired with the next post op of the same renderer.
 Validation prints `unpaired pre` or `unpaired post` when one has no partner;
 such a program is never culled. A renderer reached again inside its own

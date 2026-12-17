@@ -37,8 +37,8 @@ void A_Rnr::MarkProgramDirty()
 {
   if (mProgram)
   {
-    mProgram->bDirty      = true;
-    mProgram->fStaleFrame = 0;
+    mProgram->bDirty = true;
+    RNR_INSTRUMENT(mProgram->fStaleFrame = 0);
   }
 }
 
@@ -274,8 +274,8 @@ RnrProgram::DepObserver::~DepObserver()
   if (fProg)
   {
     fProg->mDeps.erase(std::find(fProg->mDeps.begin(), fProg->mDeps.end(), this));
-    fProg->bDirty      = true;
-    fProg->fStaleFrame = 0;
+    fProg->bDirty = true;
+    RNR_INSTRUMENT(fProg->fStaleFrame = 0);
   }
 }
 
@@ -283,8 +283,8 @@ void RnrProgram::DepObserver::AbsorbRay(Ray& ray)
 {
   if (fProg && (ray.fEyeBits & Ray::EB_StructuralChange))
   {
-    fProg->bDirty      = true;
-    fProg->fStaleFrame = 0;
+    fProg->bDirty = true;
+    RNR_INSTRUMENT(fProg->fStaleFrame = 0);
   }
 }
 
@@ -332,6 +332,7 @@ void RnrProgram::Set(RnrDriver* rd, const RnrScheme& sch)
   bDirty = false;
 }
 
+#ifdef GLED_RNR_INSTRUMENTS
 bool RnrProgram::Matches(const RnrScheme& sch) const
 {
   vRnrOp_t ops;
@@ -346,3 +347,4 @@ bool RnrProgram::Matches(const RnrScheme& sch) const
   }
   return true;
 }
+#endif

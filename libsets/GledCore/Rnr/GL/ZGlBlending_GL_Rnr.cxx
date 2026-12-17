@@ -300,6 +300,7 @@ void ZGlBlending_GL_Rnr::FromGL(ZGlBlending& x, GLRnrDriver* rd)
   x.mDepthMaskOp = b ? ZRnrModBase::O_On : ZRnrModBase::O_Off;
 }
 
+#ifdef GLED_RNR_INSTRUMENTS
 void ZGlBlending_GL_Rnr::CompareGL(const ZGlBlending& x, GLRnrDriver* rd, GLStateDiffs& c)
 {
   GLfloat   f[4];
@@ -352,3 +353,4 @@ void ZGlBlending_GL_Rnr::CompareGL(const ZGlBlending& x, GLRnrDriver* rd, GLStat
   glGetBooleanv(GL_DEPTH_WRITEMASK, &b);
   c.Op("DepthMask", "DepthMaskOp", x.mDepthMaskOp, b);
 }
+#endif

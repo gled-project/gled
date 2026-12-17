@@ -39,7 +39,9 @@ public:
   static void Apply(ZGlLightModel& into, const ZGlLightModel& mod);
   static void Copy(ZGlLightModel& into, const ZGlLightModel& from);
   static void FromGL(ZGlLightModel& x, GLRnrDriver* rd);
+#ifdef GLED_RNR_INSTRUMENTS
   static void CompareGL(const ZGlLightModel& x, GLRnrDriver* rd, GLStateDiffs& c);
+#endif
   static void ToGL(const ZGlLightModel& x, GLRnrDriver* rd);
   // The bytes of what Copy copies, for the driver's render state.
   static void Content(const ZGlLightModel& x, std::string& bytes);

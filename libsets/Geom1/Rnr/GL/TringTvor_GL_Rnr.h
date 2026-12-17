@@ -52,7 +52,9 @@ protected:
   void render_mixed (Int_t t0, Int_t nt);
 
   bool faces_away   (const TringTvor::Patch& p, const Double_t* eye) const;
+#ifdef GLED_RNR_INSTRUMENTS
   void check_away   (const TringTvor::Patch& p, const Double_t* eye, const TString& what) const;
+#endif
 
 public:
   TringTvor_GL_Rnr(TringTvor* tvor);
