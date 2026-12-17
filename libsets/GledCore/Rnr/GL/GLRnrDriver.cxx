@@ -8,6 +8,7 @@
 
 #include "GLRnrDriver.h"
 #include "GLDrawCensus.h"
+#include "GLResourceCache.h"
 #include "GLShaderNS.h"
 #include "GLStateStats.h"
 #include "GLValidation.h"
@@ -37,17 +38,6 @@ using namespace gled;
 
 namespace gled
 {
-  // The GL objects of renderables, which the pupils of an Eye share; FLTK makes all contexts in one share group.
-  struct GLResourceCache
-  {
-    Int_t  fDrivers = 0;
-    std::unordered_map<const REveRenderData*, GLShaderNS::GLMesh> fMeshes;
-    std::map<std::pair<Int_t, Int_t>, REveRenderData>             fPatches; // A stroke's unit patch, by its steps.
-    // Lit triangles and strokes; by the bits flat 1, a colour per vertex 2, unlit 4, instanced 8, textured 16.
-    GLuint fPrograms[2][32] = {};
-    bool   fFailed[2][32]   = {};
-  };
-
   // The textures of a textured draw by role, and its texture block, copied, as the owner can change them before an
   // instanced draw is drawn; compared by bytes.
   struct GLDrawTextures
@@ -110,9 +100,6 @@ namespace
   // For UseRenderables and the other functions that a macro calls from its own thread.
   std::mutex&             gl_drivers_mutex() { static std::mutex m; return m; }
   std::set<GLRnrDriver*>& gl_drivers()        { static std::set<GLRnrDriver*> s; return s; }
-
-  // Per Eye; kept when its last driver goes without a context, for the next pupil.
-  std::map<Eye*, GLResourceCache>& resource_caches() { static std::map<Eye*, GLResourceCache> s; return s; }
 
   // Taken by the first GL driver that begins a render that is not a pick.
   std::atomic<RnrRenderableReceiver*> s_next_receiver { 0 };
@@ -243,7 +230,7 @@ GLRnrDriver::~GLRnrDriver()
     gl_drivers().erase(this);
   }
   // Without FreeGLResources no context was current: the buffers stay, the Eye's for its next pupil.
-  if (mResourceCache) --mResourceCache->fDrivers;
+  if (mResourceCache) mResourceCache->Release(false);
   RNR_INSTRUMENT(delete mStateStats);
   RNR_INSTRUMENT(delete mCensus);
   RNR_INSTRUMENT(delete mValidation);
@@ -940,21 +927,6 @@ using namespace GLShaderNS;
 
 namespace
 {
-  // The buffers of a mesh, uploaded again when its stamp moved.
-  const GLMesh& store_mesh(GLResourceCache& store, const REveRenderData* rd, TimeStamp_t stamp, ULong64_t& uploads)
-  {
-    auto mi = store.fMeshes.find(rd);
-    if (mi != store.fMeshes.end() && mi->second.fStamp == stamp) return mi->second;
-    if (mi == store.fMeshes.end())
-      mi = store.fMeshes.emplace(rd, GLMesh()).first;
-    else
-      Delete(mi->second);
-    mi->second        = Upload(*rd);
-    mi->second.fStamp = stamp;
-    ++uploads;
-    return mi->second;
-  }
-
   // The primitive of a mesh: its index entry's, or without one its entry pos's.
   REveRenderData::EPrim mesh_prim(const REveRenderData& rd)
   {
@@ -970,17 +942,6 @@ namespace
     typedef REveRenderData::EPrim P;
     const P p = mesh_prim(rd);
     return p != P::kPoints && p != P::kLines && p != P::kLineStrip && p != P::kLineLoop;
-  }
-
-  const REveRenderData* stroke_patch(GLResourceCache& store, Int_t along, Int_t around)
-  {
-    auto pi = store.fPatches.find({ along, around });
-    if (pi == store.fPatches.end())
-    {
-      pi = store.fPatches.try_emplace({ along, around }, "stroke patch").first;
-      MakeStrokePatch(pi->second, along, around);
-    }
-    return &pi->second;
   }
 }
 
@@ -1351,20 +1312,6 @@ namespace
     own_state(ps, rable);
     return ps.UnfilledFacesShow(rable.bOpen);
   }
-
-  // Bits: flat 1, a colour per vertex 2, unlit 4, instanced 8, textured 16; an instanced program takes both colours
-  // without bit 2. 0 when it does not build.
-  GLuint program_variant(GLResourceCache& store, bool stroke, int variant)
-  {
-    GLuint &prog = store.fPrograms[stroke][variant];
-    if ( ! prog && ! store.fFailed[stroke][variant])
-    {
-      prog = BuildProgram(variant & 1, false, "", stroke ? Renderable::K_Stroke : Renderable::K_LitTriangles,
-                          (variant & 2) != 0, (variant & 4) != 0, (variant & 8) != 0, (variant & 16) != 0);
-      store.fFailed[stroke][variant] = prog == 0;
-    }
-    return prog;
-  }
 }
 
 bool GLRnrDriver::SubmitRenderable(Renderable& rable)
@@ -1386,11 +1333,7 @@ bool GLRnrDriver::SubmitRenderables(Renderable* const* parts, Int_t n)
   RenderState &L = render_state(rs);
   if (L.fFallback >= 0) return fall_back(parts, n, L.fFallback);
 
-  if ( ! mResourceCache)
-  {
-    mResourceCache = &resource_caches()[mEye];
-    ++mResourceCache->fDrivers;
-  }
+  if ( ! mResourceCache) mResourceCache = GLResourceCache::Acquire(mEye);
   // The transparent pass draws without depth writes, unless a blending in scope set them.
   const UChar_t pass      = mOpPass;
   const bool    depth_off = pass != TP_None &&
@@ -1468,7 +1411,7 @@ int GLRnrDriver::check_part(Renderable& rable, const RenderState& L, GLDrawPart&
   }
   const bool flat = rable.fShade == Renderable::S_RenderState ? L.bFlat : rable.fShade == Renderable::S_Flat;
   p.fVariant = (flat ? 1 : 0) | (p.bColours ? 2 : 0) | (rable.bUnlit ? 4 : 0) | (p.fOwn ? 16 : 0);
-  if ( ! program_variant(*mResourceCache, p.bStroke, p.fVariant)) return FR_NoShader;
+  if ( ! mResourceCache->Program(p.bStroke, p.fVariant)) return FR_NoShader;
   // The normal matrix inverts the model, which a scale or a size of zero makes singular. A sky keeps its local
   // transform as the model, without the origin.
   p.fPerDraw = BlockPerDraw {};
@@ -1616,10 +1559,10 @@ void GLRnrDriver::draw_item(const RnrRenderItem& it, const GLDrawCommand& r)
   }
 
   // A stroke's mesh is the unit patch of its steps, shared by all strokes with those; its points come apart.
-  bind_draw(store.fPrograms[1][variant], rs, stroke_patch(store, rable.fAlong, rable.fAround), 0, true);
+  bind_draw(store.FindProgram(true, variant), rs, store.StrokePatch(rable.fAlong, rable.fAround), 0, true);
   if (rable.fMesh != mBoundPoints || rable.fMeshStamp != mBoundPointsStamp)
   {
-    const GLMesh  &gm = store_mesh(store, rable.fMesh, rable.fMeshStamp, mCounts[RC_MeshUploads]);
+    const GLMesh  &gm = store.Mesh(rable.fMesh, rable.fMeshStamp, mCounts[RC_MeshUploads]);
     const GLEntry *pe = gm.Instances();
     BindStrokePoints(mVAO, pe ? pe->fBuffer : 0);
     mBoundSegments   = pe ? std::max(pe->fNElements / pe->fItemSize - 1, 0) : 0;
@@ -1752,7 +1695,7 @@ void GLRnrDriver::bind_draw(GLuint prog, Int_t rs, const REveRenderData* mesh, T
   }
   if (mesh != mBoundMesh || stamp != mBoundMeshStamp)
   {
-    const GLMesh  &gm  = store_mesh(*mResourceCache, mesh, stamp, mCounts[RC_MeshUploads]);
+    const GLMesh  &gm  = mResourceCache->Mesh(mesh, stamp, mCounts[RC_MeshUploads]);
     const GLEntry *idx = gm.Index();
     // Locations 2 to 9 are a stroke's points, from the bindings BindStrokePoints sets.
     UInt_t attribs = stroke ? 0x3fcu : 0;
@@ -1799,8 +1742,8 @@ void GLRnrDriver::draw_single(int variant, Int_t rs, const REveRenderData* mesh,
   GLResourceCache &store = *mResourceCache;
   // A mesh without colours keeps a bound program that reads them; the draw's colour is then the attribute's value.
   const bool constant_colour = ! (variant & 2) && mBoundProgram != 0 &&
-                               mBoundProgram == store.fPrograms[0][variant | 2];
-  bind_draw(store.fPrograms[0][constant_colour ? variant | 2 : variant], rs, mesh, stamp, false);
+                               mBoundProgram == store.FindProgram(false, variant | 2);
+  bind_draw(store.FindProgram(false, constant_colour ? variant | 2 : variant), rs, mesh, stamp, false);
   if (tex) bind_tex(*tex);
   glNamedBufferSubData(mUBO[1], 0, sizeof(bd), &bd);
   ++mCounts[RC_PerDrawUploads];
@@ -1935,7 +1878,7 @@ void GLRnrDriver::draw_instanced(int variant, Int_t rs, const REveRenderData* me
                                  const BlockPerDraw* per_draw, const GLDrawTextures* tex)
 {
   // Meshes with colours and without, so that the draws of a render state keep one program.
-  const GLuint prog = program_variant(*mResourceCache, false, (variant & ~2) | 8);
+  const GLuint prog = mResourceCache->Program(false, (variant & ~2) | 8);
   if ( ! prog)
   {
     for (Int_t i = 0; i < n; ++i)
@@ -2101,13 +2044,7 @@ void GLRnrDriver::FreeGLResources()
   mVAO = 0;
   mBoundMesh  = mBoundPoints = 0;
   mVAOAttribs = 0;
-  if (mResourceCache && --mResourceCache->fDrivers == 0)
-  {
-    for (auto &[rd, m] : mResourceCache->fMeshes) Delete(m);
-    for (auto &kind : mResourceCache->fPrograms)
-      for (GLuint p : kind) if (p) glDeleteProgram(p);
-    resource_caches().erase(mEye);
-  }
+  if (mResourceCache) mResourceCache->Release(true);
   mResourceCache = 0;
 }
 
@@ -2180,9 +2117,7 @@ void GLRnrDriver::CheckCulled(const TString& what, const Float_t* ctr_ext) { mVa
 void GLRnrDriver::check_flushed(A_Rnr* rnr)
 {
   // What draws the old way must not find a renderable program bound.
-  if ( ! mResourceCache) return;
-  GLuint (&p)[2][32] = mResourceCache->fPrograms;
-  mValidation->CheckFlushed(rnr, { &p[0][0], sizeof(p) / sizeof(GLuint) });
+  if (mResourceCache) mValidation->CheckFlushed(rnr, mResourceCache->Programs());
 }
 
 void GLRnrDriver::print_rnrmod_reads()

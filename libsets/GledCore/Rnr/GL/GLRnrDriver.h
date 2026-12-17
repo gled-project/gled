@@ -25,7 +25,7 @@ namespace gled {
 
 class ZGlColorFader;
 class GLRnrDriver;
-struct GLResourceCache;
+class GLResourceCache;
 struct GLInstancedDraws;
 struct GLDrawTextures;
 struct GLDrawPart;
