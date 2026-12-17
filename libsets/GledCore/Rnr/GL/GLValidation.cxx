@@ -51,10 +51,10 @@ void GLValidation::PrintCounts()
 
 void GLValidation::BeginRender()
 {
-  if ( ! fRD.mTexStack.empty())
+  if ( ! fRD.mStateTracker.mTexStack.empty())
   {
     const TString msg = TString::Format("GLRnrDriver::BeginRender %zu textures were pushed and not popped.",
-                                        fRD.mTexStack.size());
+                                        fRD.mStateTracker.mTexStack.size());
     if (mWarned.insert(msg).second) printf("%s\n", msg.Data());
   }
 }
@@ -73,19 +73,20 @@ void GLValidation::StacksBegin()
 
 void GLValidation::StacksEnd()
 {
-  for (GLRnrDriver::StateStack &f : fRD.mStateStacks)
+  GLStateTracker &st = fRD.mStateTracker;
+  for (GLStateTracker::StateStack &f : st.mStateStacks)
     if (f.fTop != 0)
-      fRD.stack_warn(TString::Format("GLRnrDriver::EndRender state stack of %s not empty at the end of a render.",
-                                     f.fCI->fName.Data()));
+      st.stack_warn(TString::Format("GLRnrDriver::EndRender state stack of %s not empty at the end of a render.",
+                                    f.fCI->fName.Data()));
 }
 
 void GLValidation::check_stack_bottoms()
 {
   // What earlier renders left in GL: the first render's bottom against GL now.
   GLStateDiffs c;
-  for (Int_t k = 0; k < (Int_t) fRD.mStateStacks.size(); ++k)
+  for (Int_t k = 0; k < (Int_t) fRD.mStateTracker.mStateStacks.size(); ++k)
   {
-    GLRnrDriver::StateStack &f = fRD.mStateStacks[k];
+    GLStateTracker::StateStack &f = fRD.mStateTracker.mStateStacks[k];
     if (f.fFirstBottom.empty())
     {
       for (Int_t i = 0; i < f.fFuncs.fNLenses; ++i) f.fFirstBottom.push_back(GledNS::ConstructLens(f.fCI->fFid));
@@ -97,17 +98,17 @@ void GLValidation::check_stack_bottoms()
   }
   for (const GLStateDiffs::Diff &d : c.fDiffs)
   {
-    const char *mod = fRD.mStateStacks[d.fStack].fCI->fName.Data();
+    const char *mod = fRD.mStateTracker.mStateStacks[d.fStack].fCI->fName.Data();
     if (++mStateDiffs[TString::Format("%s.%s bottom - %s", mod, d.fGroup, d.fMember)] == 1)
       printf("RnrDriver stack bottom differs from the first render's: %s.%s: %s first %s now %s\n",
              mod, d.fGroup, d.fMember, d.fStackValue.Data(), d.fGL.Data());
   }
 }
 
-void GLValidation::NoteStackCall(GLRnrDriver::StateStack& s, const char* call, A_Rnr* rnr)
+void GLValidation::NoteStackCall(GLStateTracker::StateStack& s, const char* call, A_Rnr* rnr)
 {
   Int_t others = 0;
-  for (GLRnrDriver::StateStack &f : fRD.mStateStacks)
+  for (GLStateTracker::StateStack &f : fRD.mStateTracker.mStateStacks)
     if (&f != &s && f.fTop > 0) ++others;
   // 'op' also for a ZRnrModList's elements (OpRnrHolder); a glass only when a renderer calls a mod itself.
   const char *via = fRD.mOpRnr == rnr ? "op" : glass_name(fRD.mOpRnr);
@@ -118,9 +119,9 @@ void GLValidation::CompareStacks(A_Rnr* rnr, CompareWhen_e when)
 {
   // At a draw every difference counts; after a call only those the call made.
   GLStateDiffs c;
-  for (Int_t k = 0; k < (Int_t) fRD.mStateStacks.size(); ++k)
+  for (Int_t k = 0; k < (Int_t) fRD.mStateTracker.mStateStacks.size(); ++k)
   {
-    GLRnrDriver::StateStack &f = fRD.mStateStacks[k];
+    GLStateTracker::StateStack &f = fRD.mStateTracker.mStateStacks[k];
     c.fStack = k;
     f.fFuncs.fCompareGL(f.entry(f.fTop), &fRD, c);
   }
@@ -134,7 +135,7 @@ void GLValidation::CompareStacks(A_Rnr* rnr, CompareWhen_e when)
                     { return p.fStack == d.fStack && p.fGroup == d.fGroup && p.fMember == d.fMember &&
                              p.fStackValue == d.fStackValue && p.fGL == d.fGL; }))
       continue;
-    const char *mod   = fRD.mStateStacks[d.fStack].fCI->fName.Data();
+    const char *mod   = fRD.mStateTracker.mStateStacks[d.fStack].fCI->fName.Data();
     const char *glass = glass_name(rnr);
     const TString key = TString::Format("%s.%s %s %s %s", mod, d.fGroup, s_compare_when[when], glass, d.fMember);
     if (++mStateDiffs[key] > 1) continue;
@@ -152,7 +153,7 @@ void GLValidation::CompareStacks(A_Rnr* rnr, CompareWhen_e when)
 void GLValidation::CheckStacks(A_Rnr* rnr, bool after)
 {
   // The mods of backend.uses check after their own calls.
-  if ( ! fRD.find_state_stack(rnr->fImg->GetCI())) CompareStacks(rnr, after ? CW_AfterDraw : CW_AtDraw);
+  if ( ! fRD.mStateTracker.find_state_stack(rnr->fImg->GetCI())) CompareStacks(rnr, after ? CW_AfterDraw : CW_AtDraw);
 }
 
 void GLValidation::print_stack_checks()
@@ -253,7 +254,7 @@ void GLValidation::check_texels(const RnrTexture& t)
 
 void GLValidation::CheckUnit0(const char* where)
 {
-  const RnrTexture *unit0 = fRD.mUnit0;
+  const RnrTexture *unit0 = fRD.mStateTracker.mUnit0;
   GLint active = 0, name = 0, env = 0, gen = 0;
   glGetIntegerv(GL_ACTIVE_TEXTURE, &active);
   const bool on = glIsEnabled(GL_TEXTURE_2D);
@@ -268,7 +269,7 @@ void GLValidation::CheckUnit0(const char* where)
   for (int k = 0; k < 16; ++k) identity = identity && m[k] == (k % 5 == 0 ? 1 : 0);
   TString what;
   if (active != GL_TEXTURE0) what += TString::Format(" active unit %d;", active - GL_TEXTURE0);
-  if ( ! fRD.bUnit0Known)
+  if ( ! fRD.mStateTracker.bUnit0Known)
   {
     if ( ! on) what += " GL_TEXTURE_2D off but taken as unknown;";
   }
@@ -487,7 +488,7 @@ void GLValidation::CheckItem(const Renderable& rable, const UInt_t* ranges, ULon
   }
   // Only an op that is not BatchSafe changes the state, and it flushes before it does. The transparent pass sets GL
   // from the pipeline states, not from the state stacks.
-  if ( ! fRD.bInTransparentPass && rable.fRenderState != fRD.CurrentRenderState())
+  if ( ! fRD.bInTransparentPass && rable.fRenderState != fRD.mStateTracker.CurrentRenderState())
   {
     const TString msg = TString::Format("GLRnrDriver::draw_batch the render state of %s when it was submitted differs "
                                         "from GL's state at its draw.", glass_name(rable.fRnr));

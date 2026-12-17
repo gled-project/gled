@@ -65,14 +65,14 @@ void GLStateStats::MeasureDraw(A_Rnr* rnr, bool after)
   if ( ! after)
   {
     // A display-list compile draws nothing; the query of a draw around it goes on.
-    const Int_t rs = fRD.bInDLRebuild ? -1 : fRD.CurrentRenderState();
+    const Int_t rs = fRD.bInDLRebuild ? -1 : fRD.mStateTracker.CurrentRenderState();
     if (rs < 0) { mDrawsOpen.push_back(-1); return; }
     if (bQueryOpen) { glEndQuery(GL_PRIMITIVES_GENERATED); bQueryOpen = false; }
     if (rs >= (Int_t) mRenderStatePushers.size()) mRenderStatePushers.resize(rs + 1);
     if (mRenderStatePushers[rs].IsNull()) mRenderStatePushers[rs] = render_state_pushers();
     // What the serials of the lamps over-count: the render state's stack numbers with the lamps' renderers.
-    mRenderStateBytes.assign(reinterpret_cast<const char*>(fRD.mRenderStateKey.data()),
-                             (fRD.mRenderStateKey.size() - 1) * sizeof(Int_t));
+    mRenderStateBytes.assign(reinterpret_cast<const char*>(fRD.mStateTracker.mRenderStateKey.data()),
+                             (fRD.mStateTracker.mRenderStateKey.size() - 1) * sizeof(Int_t));
     for (Int_t i = 0; i < fRD.mMaxLamps; ++i)      AppendBytes(mRenderStateBytes, fRD.mLamps[i]);
     for (Int_t i = 0; i < fRD.mMaxClipPlanes; ++i) AppendBytes(mRenderStateBytes, fRD.mClipPlanes[i]);
     const Int_t by_rnr = mRenderStateByRnrIds.emplace(mRenderStateBytes, mRenderStateByRnrIds.size()).first->second;
@@ -111,20 +111,20 @@ TString GLStateStats::render_state_pushers()
 {
   // With the numbers of the render state's parts in brackets: an unscoped mod changes an entry, not its pusher.
   TString s;
-  const Int_t ns = fRD.mStateStacks.size();
+  const Int_t ns = fRD.mStateTracker.mStateStacks.size();
   for (Int_t k = 0; k < ns; ++k)
   {
-    const GLRnrDriver::StateStack &f = fRD.mStateStacks[k];
+    const GLStateTracker::StateStack &f = fRD.mStateTracker.mStateStacks[k];
     ZGlass *p = f.fPushers[f.fTop];
     s += k ? ", " : "";
     s += f.fCI->fName + " ";
     s += p ? TString("'") + p->GetName() + "'" : TString("bottom");
-    s += TString::Format(" [%d]", fRD.mRenderStateKey[k]);
+    s += TString::Format(" [%d]", fRD.mStateTracker.mRenderStateKey[k]);
   }
   Int_t nl = 0, nc = 0;
   for (Int_t i = 0; i < fRD.mMaxLamps; ++i)      if (fRD.mLamps[i])      ++nl;
   for (Int_t i = 0; i < fRD.mMaxClipPlanes; ++i) if (fRD.mClipPlanes[i]) ++nc;
-  s += TString::Format(", lamps %d, clip planes %d [%d]", nl, nc, fRD.mRenderStateKey[ns]);
+  s += TString::Format(", lamps %d, clip planes %d [%d]", nl, nc, fRD.mStateTracker.mRenderStateKey[ns]);
   return s;
 }
 

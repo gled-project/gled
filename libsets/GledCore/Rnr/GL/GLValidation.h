@@ -35,7 +35,7 @@ public:
   // after a call and at a draw, and empty at the end.
   void StacksBegin();
   void StacksEnd();
-  void NoteStackCall(GLRnrDriver::StateStack& s, const char* call, A_Rnr* rnr);
+  void NoteStackCall(GLStateTracker::StateStack& s, const char* call, A_Rnr* rnr);
   void CompareStacks(A_Rnr* rnr, CompareWhen_e when);
   void CheckStacks(A_Rnr* rnr, bool after);
 

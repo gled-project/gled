@@ -113,7 +113,7 @@ namespace
 }
 
 
-GLRnrDriver::GLRnrDriver(Eye* e, const TString& r) : RnrDriver(e, r)
+GLRnrDriver::GLRnrDriver(Eye* e, const TString& r) : RnrDriver(e, r), mStateTracker(*this)
 {
   bInPicking = false;
   bDoPickOps = false;
@@ -140,21 +140,13 @@ GLRnrDriver::GLRnrDriver(Eye* e, const TString& r) : RnrDriver(e, r)
   bBaseState         = bBasePushed = false; mBaseAttribDepth = 0;
   bInTransparentPass = false;
 
-  bStacksActive = bStacksSetUp = false;
-  RNR_INSTRUMENT(bValidateStacks = false);
-  mBlendStack     = -1;
-  mStacksNUses    = 0;
-
   mMaxLamps = 8;
   mLamps = new A_Rnr* [mMaxLamps];
 
   mMaxClipPlanes = 6;
   mClipPlanes = new A_Rnr* [mMaxClipPlanes];
 
-  mLightsSerial    = mRenderStateLightsAt = 0;
-  mClipRender      = 0;
-  mRenderState     = -1;
-  bRenderStateUsed = false;
+  mClipRender = 0;
 
   bRenderablesOn       = RnrEnvFlag("GLED_RNR_RENDERABLES", false);
   mResourceCache       = 0;
@@ -178,8 +170,6 @@ GLRnrDriver::GLRnrDriver(Eye* e, const TString& r) : RnrDriver(e, r)
   mGL45                = -1;
   mVAO                 = 0;
   std::fill(mUBO, mUBO + 5, 0);
-  mUnit0               = 0;
-  bUnit0Known          = true;
   std::fill(mUnitName, mUnitName + Renderable::TR_N, 0);
   mUnitsUsed           = 0;
   mTexBlockRender      = 0;
@@ -234,12 +224,6 @@ GLRnrDriver::~GLRnrDriver()
   RNR_INSTRUMENT(delete mStateStats);
   RNR_INSTRUMENT(delete mCensus);
   RNR_INSTRUMENT(delete mValidation);
-  for (StateStack &f : mStateStacks)
-  {
-    for (ZGlass *g : f.fEntries)     delete g;
-    for (ZGlass *g : f.fBase)        delete g;
-    RNR_INSTRUMENT(for (ZGlass *g : f.fFirstBottom) delete g);
-  }
   delete mInstanced;
   delete mDrawParts;
   delete mDrawCommands;
@@ -312,7 +296,7 @@ void GLRnrDriver::BeginRender()
   for(int i=0; i<mMaxClipPlanes; ++i) {
     mClipPlanes[i] = 0;
   }
-  ++mLightsSerial;
+  mStateTracker.LightsChanged();
   bInDLRebuild = false;
 
   const Int_t asked = mRenderablesAsked.exchange(-1);
@@ -323,20 +307,9 @@ void GLRnrDriver::BeginRender()
   mDrawCommands->clear();
   mPipelineStates.clear();
   RNR_INSTRUMENT(if (mValidation) mValidation->BeginRender());
-  mTexStack.clear();
-  mUnit0      = 0;
-  bUnit0Known = false;
+  mStateTracker.BeginRender();
   if (s_next_receiver.load(std::memory_order_relaxed) && ! bInPicking && bSceneRender) begin_receiver();
   bFabricate = bRenderablesOn || mReceiver;
-
-  if (bRenderStateUsed)
-  {
-    for (StateStack &f : mStateStacks) f.fContentIds.clear();
-    mLightsIds.clear();
-    mRenderStateIds.clear();
-    mRenderStateKey.clear();
-    bRenderStateUsed = false;
-  }
 
   bBasePushed = bBaseState && bDeferTransparent && ! bInPicking;
   if (bBasePushed)
@@ -345,9 +318,7 @@ void GLRnrDriver::BeginRender()
     glPushAttrib(GL_ALL_ATTRIB_BITS);
   }
 
-  bStacksActive = true;
-  RNR_INSTRUMENT(bValidateStacks = bValidation && ! bInPicking);
-  stacks_begin();
+  mStateTracker.BeginStacks();
 
   RNR_INSTRUMENT(bMeasureDraws = mStateStats && mStateStats->BeginRender());
   RNR_INSTRUMENT(mCensus->BeginRender());
@@ -371,7 +342,7 @@ void GLRnrDriver::EndRender()
   }
   mRenderablesDrawn.store(mCounts[RC_Drawn], std::memory_order_relaxed);
   mInstancedDrawn.store(mCounts[RC_InstancedDraws], std::memory_order_relaxed);
-  RNR_INSTRUMENT(if (bValidateStacks) mValidation->StacksEnd());
+  RNR_INSTRUMENT(if (mStateTracker.bValidateStacks) mValidation->StacksEnd());
   pop_to_base();
   if (mTransparentCount > 0) bBaseState = true;
   for(int l=0; l<mMaxLamps; ++l) {
@@ -388,8 +359,7 @@ void GLRnrDriver::EndRender()
   }
 
   RnrDriver::EndRender();
-  bStacksActive = false;
-  RNR_INSTRUMENT(bValidateStacks = false);
+  mStateTracker.EndRender();
 
   RNR_INSTRUMENT(if (mValidation) mValidation->EndRender());
 
@@ -617,7 +587,7 @@ void GLRnrDriver::pop_to_base()
   // The pop returns GL to the state at BeginRender, so the bottoms go back to fBase too.
   const bool popped = d > mBaseAttribDepth;
   for ( ; d > mBaseAttribDepth; --d) glPopAttrib();
-  if (popped && bStacksActive) reset_stacks_to_base();
+  if (popped && mStateTracker.bStacksActive) mStateTracker.reset_stacks_to_base();
 
   glMatrixMode(GL_MODELVIEW);
   glPushMatrix();
@@ -641,170 +611,7 @@ void GLRnrDriver::pop_to_base()
   }
   glPopMatrix();
   // The pop also restored the lights; the render state reads them again.
-  ++mLightsSerial;
-}
-
-/**************************************************************************/
-// The state stacks of the mods of backend.uses, kept beside GL and equal to
-// it at every draw; validation verifies that
-/**************************************************************************/
-
-namespace
-{
-  void construct_lenses(std::vector<ZGlass*>& v, GledNS::ClassInfo* ci, Int_t n)
-  {
-    for (Int_t i = 0; i < n; ++i) v.push_back(GledNS::ConstructLens(ci->fFid));
-  }
-
-  typedef std::vector<std::pair<FID_t, GLStateFuncs>> vStateReg_t;
-
-  // RegisterState runs at the load of a renderer library while a driver may set up its stacks.
-  std::mutex& state_registry_mutex() { static std::mutex m; return m; }
-  vStateReg_t& state_registry()     { static vStateReg_t r; return r; }
-
-  vStateReg_t state_registry_copy()
-  {
-    std::lock_guard<std::mutex> lock(state_registry_mutex());
-    return state_registry();
-  }
-}
-
-void GLRnrDriver::RegisterState(FID_t fid, const GLStateFuncs& f)
-{
-  std::lock_guard<std::mutex> lock(state_registry_mutex());
-  state_registry().emplace_back(fid, f);
-}
-
-void GLRnrDriver::stacks_setup()
-{
-  // Again when a libset loaded later adds to backend.uses; stacks are kept.
-  static std::set<GledNS::ClassInfo*> s_warned;
-  bStacksSetUp = true;
-  RnrRules *rules = RnrRules::Find(mRnrName);
-  if ( ! rules) return;
-  const std::vector<GledNS::ClassInfo*> uses = rules->GetBackendUses();
-  const vStateReg_t                     reg  = state_registry_copy();
-  mStacksNUses = uses.size();
-  for (GledNS::ClassInfo *ci : uses)
-  {
-    if (std::any_of(mStateStacks.begin(), mStateStacks.end(), [ci](const StateStack& f) { return f.fCI == ci; }))
-      continue;
-    auto r = std::find_if(reg.begin(), reg.end(), [ci](const std::pair<FID_t, GLStateFuncs>& p)
-                          { return p.first == ci->fFid; });
-    if (r == reg.end())
-    {
-      if (s_warned.insert(ci).second)
-        printf("GLRnrDriver::stacks_setup %s is in backend.uses but its GL renderer has no GLStateRegistration; "
-               "its mods are not applied.\n", ci->fName.Data());
-      continue;
-    }
-    StateStack f { ci, r->second, {}, {}, {}, {}, 0, {}, {} };
-    construct_lenses(f.fEntries, ci, f.fFuncs.fNLenses);
-    f.fPushers.push_back(0);
-    f.fContent.push_back(-1);
-    f.fSet.push_back(0);
-    construct_lenses(f.fBase, ci, f.fFuncs.fNLenses);
-    mStateStacks.push_back(f);
-    if (ci == ZGlBlending::GlassInfo()) mBlendStack = mStateStacks.size() - 1;
-  }
-  for (auto &[fid, f] : reg)
-  {
-    GledNS::ClassInfo *ci = GledNS::FindClassInfo(fid);
-    if (ci && std::find(uses.begin(), uses.end(), ci) == uses.end() && s_warned.insert(ci).second)
-      printf("GLRnrDriver::stacks_setup %s has a GLStateRegistration but no rules file names it in backend.uses; "
-             "its mods restore nothing.\n", ci->fName.Data());
-  }
-}
-
-void GLRnrDriver::stacks_begin()
-{
-  // The bottom is the GL state now, after the pupil's set-up.
-  if ( ! bStacksSetUp)
-  {
-    stacks_setup();
-  }
-  else if (RnrRules *rules = RnrRules::Find(mRnrName))
-  {
-    if (rules->GetNBackendUses() != mStacksNUses) stacks_setup();
-  }
-  // FromGL reads every group with glGet, each render and in every mode.
-  for (StateStack &f : mStateStacks)
-  {
-    f.fTop = 0;
-    f.fFuncs.fFromGL(f.entry(0), this);
-    f.fFuncs.fCopy(f.fBase.data(), f.entry(0));
-    f.fContent[0] = -1;
-    f.fSet[0]     = 0;
-  }
-  RNR_INSTRUMENT(if (bValidateStacks) mValidation->StacksBegin());
-}
-
-GLRnrDriver::StateStack* GLRnrDriver::find_state_stack(GledNS::ClassInfo* ci)
-{
-  // The stack of the nearest class up the parent chain: a subclass of a mod shares its parent's.
-  for ( ; ci != 0; ci = ci->GetParentCI())
-    for (StateStack &f : mStateStacks)
-      if (f.fCI == ci) return &f;
-  return 0;
-}
-
-void GLRnrDriver::stack_warn(const TString& msg)
-{
-  if (mStateWarned.insert(msg).second) printf("%s\n", msg.Data());
-}
-
-void GLRnrDriver::PushState(A_Rnr* rnr, ZGlass* mod)
-{
-  StateStack *s = bStacksActive ? find_state_stack(mod->VGlassInfo()) : 0;
-  if ( ! s) return;
-  RNR_INSTRUMENT(if (bValidateStacks) mValidation->NoteStackCall(*s, "push", rnr));
-  if (++s->fTop == (Int_t) s->fPushers.size())
-  {
-    construct_lenses(s->fEntries, s->fCI, s->fFuncs.fNLenses);
-    s->fPushers.push_back(0);
-    s->fContent.push_back(-1);
-    s->fSet.push_back(0);
-  }
-  ZGlass **e = s->entry(s->fTop);
-  s->fFuncs.fCopy(e, s->entry(s->fTop - 1));
-  s->fFuncs.fApply(e, mod);
-  s->fPushers[s->fTop] = mod;
-  s->fContent[s->fTop] = -1;
-  s->fSet[s->fTop]     = s->fSet[s->fTop - 1] | s->fFuncs.fGroups(mod);
-  RNR_INSTRUMENT(if (bValidateStacks) mValidation->CompareStacks(rnr, GLValidation::CW_AfterPre));
-}
-
-void GLRnrDriver::ApplyUnscoped(A_Rnr* rnr, ZGlass* mod)
-{
-  StateStack *s = bStacksActive ? find_state_stack(mod->VGlassInfo()) : 0;
-  if ( ! s) return;
-  RNR_INSTRUMENT(if (bValidateStacks) mValidation->NoteStackCall(*s, "draw", rnr));
-  s->fFuncs.fApply(s->entry(s->fTop), mod);
-  s->fContent[s->fTop] = -1;
-  s->fSet[s->fTop]    |= s->fFuncs.fGroups(mod);
-  RNR_INSTRUMENT(if (bValidateStacks) mValidation->CompareStacks(rnr, GLValidation::CW_AfterDraw));
-}
-
-void GLRnrDriver::PopState(A_Rnr* rnr, ZGlass* mod)
-{
-  StateStack *s = bStacksActive ? find_state_stack(mod->VGlassInfo()) : 0;
-  if ( ! s) return;
-  RNR_INSTRUMENT(if (bValidateStacks) mValidation->NoteStackCall(*s, "pop", rnr));
-  if (s->fTop == 0)
-  {
-    stack_warn(TString::Format("GLRnrDriver::PopState state stack of %s empty at the pop of %s.",
-                              s->fCI->fName.Data(), mod->Identify().Data()));
-    return;
-  }
-  // Crossed pairs (pre A, pre B, post A) pop the top anyway, as glPopAttrib did.
-  if (s->fPushers[s->fTop] != mod)
-  {
-    stack_warn(TString::Format("GLRnrDriver::PopState state stack of %s: the pop of %s does not match its push.",
-                              s->fCI->fName.Data(), mod->Identify().Data()));
-  }
-  --s->fTop;
-  s->fFuncs.fToGL(s->entry(s->fTop), this);
-  RNR_INSTRUMENT(if (bValidateStacks) mValidation->CompareStacks(rnr, GLValidation::CW_AfterPost));
+  mStateTracker.LightsChanged();
 }
 
 void GLRnrDriver::UnwindStates()
@@ -812,84 +619,8 @@ void GLRnrDriver::UnwindStates()
   FlushBatch();
   // The pops of the images' GL_TEXTURE_BIT can give the units of the roles a texture back; unit 0 is read when a
   // batch begins.
-  mTexStack.clear();
-  mUnit0      = 0;
-  bUnit0Known = false;
   for (int k = 0; k < Renderable::TR_N && mResourceCache; ++k) glBindTextureUnit(GLShaderNS::TextureUnit + k, 0);
-  if ( ! bStacksActive) return;
-  for (StateStack &f : mStateStacks)
-  {
-    f.fTop = 0;
-    f.fFuncs.fToGL(f.entry(0), this);
-  }
-}
-
-ZGlass* const* GLRnrDriver::StateTop(GledNS::ClassInfo* ci)
-{
-  StateStack *s = bStacksActive ? find_state_stack(ci) : 0;
-  return s ? s->entry(s->fTop) : 0;
-}
-
-void GLRnrDriver::reset_stacks_to_base()
-{
-  for (StateStack &f : mStateStacks)
-  {
-    f.fTop = 0;
-    f.fFuncs.fCopy(f.entry(0), f.fBase.data());
-    f.fContent[0] = -1;
-    f.fSet[0]     = 0;
-  }
-}
-
-Int_t GLRnrDriver::CurrentRenderState()
-{
-  // Only what changed since the last call is made again: a stack's top entry that changed, the lights.
-  if ( ! bStacksActive) return -1;
-  bRenderStateUsed = true;
-  const Int_t ns = mStateStacks.size();
-  if ((Int_t) mRenderStateKey.size() != ns + 1)
-  {
-    mRenderStateKey.assign(ns + 1, -1);
-    mRenderState   = -1;
-    mRenderStateLightsAt = mLightsSerial - 1;
-  }
-  bool changed = mRenderState < 0;
-  for (Int_t k = 0; k < ns; ++k)
-  {
-    StateStack &f = mStateStacks[k];
-    Int_t     &id = f.fContent[f.fTop];
-    if (id < 0)
-    {
-      mRenderStateBytes.clear();
-      f.fFuncs.fContent(f.entry(f.fTop), mRenderStateBytes);
-      id = f.fContentIds.emplace(mRenderStateBytes, f.fContentIds.size()).first->second;
-    }
-    if (mRenderStateKey[k] != id) { mRenderStateKey[k] = id; changed = true; }
-  }
-  if (mRenderStateLightsAt != mLightsSerial)
-  {
-    // By content: a lamp turned on again in another scope is the same lamp.
-    mRenderStateLightsAt = mLightsSerial;
-    GLShaderNS::ReadLamps(mRenderStateLamps, &mViewAtBegin, lamp_candidates());
-    mRenderStateBytes.clear();
-    for (const RnrLamp &l : mRenderStateLamps) AppendBytes(mRenderStateBytes, l);
-    for (Int_t i = 0; i < mMaxClipPlanes && clip_planes_used(); ++i)
-    {
-      if ( ! glIsEnabled(GL_CLIP_PLANE0 + i)) continue;
-      GLdouble eq[4];
-      glGetClipPlane(GL_CLIP_PLANE0 + i, eq);
-      AppendBytes(mRenderStateBytes, i, eq);
-    }
-    const Int_t id = mLightsIds.emplace(mRenderStateBytes, mLightsIds.size()).first->second;
-    if (mRenderStateKey[ns] != id) { mRenderStateKey[ns] = id; changed = true; }
-  }
-  if (changed)
-  {
-    mRenderStateBytes.assign(reinterpret_cast<const char*>(mRenderStateKey.data()),
-                             mRenderStateKey.size() * sizeof(Int_t));
-    mRenderState = mRenderStateIds.emplace(mRenderStateBytes, mRenderStateIds.size()).first->second;
-  }
-  return mRenderState;
+  mStateTracker.Unwind();
 }
 
 /**************************************************************************/
@@ -960,17 +691,7 @@ GLRnrDriver::RenderState& GLRnrDriver::render_state(Int_t rs)
   L.fRender = mRnrCount;
 
   RnrRenderState &st = L.fState;
-  for (Int_t k = st.fStackTops.size(); k < (Int_t) mStateStacks.size(); ++k)
-  {
-    st.fStackTops.push_back({ mStateStacks[k].fCI, {} });
-    construct_lenses(st.fStackTops.back().fLenses, mStateStacks[k].fCI, mStateStacks[k].fFuncs.fNLenses);
-  }
-  for (Int_t k = 0; k < (Int_t) mStateStacks.size(); ++k)
-  {
-    StateStack &f = mStateStacks[k];
-    f.fFuncs.fCopy(st.fStackTops[k].fLenses.data(), f.entry(f.fTop));
-  }
-  st.fLamps = mRenderStateLamps;
+  mStateTracker.RenderStateValues(st);
 
   ZGlass* const *bl  = st.Lenses(ZGlBlending::GlassInfo());
   ZGlass* const *lm  = st.Lenses(ZGlLightModel::GlassInfo());
@@ -1199,7 +920,7 @@ bool GLRnrDriver::fall_back(Renderable* const* parts, Int_t n, Int_t reason)
 {
   if (mReceiver && ! bInDLRebuild)
   {
-    const Int_t rs = CurrentRenderState();
+    const Int_t rs = mStateTracker.CurrentRenderState();
     for (Int_t i = 0; rs >= 0 && i < n; ++i)
     {
       // Places a copy, so that the renderer's renderable stays as the renderer made it.
@@ -1328,7 +1049,7 @@ bool GLRnrDriver::SubmitRenderables(Renderable* const* parts, Int_t n)
   if (bInDLRebuild)      return fall_back(parts, n, FR_DisplayList);
   if (mGL45 < 0) mGL45 = HasGL45("GLRnrDriver renderable draws");
   if ( ! mGL45) return fall_back(parts, n, FR_NoShader);
-  const Int_t rs = CurrentRenderState();
+  const Int_t rs = mStateTracker.CurrentRenderState();
   if (rs < 0) return fall_back(parts, n, FR_NoStack);
   RenderState &L = render_state(rs);
   if (L.fFallback >= 0) return fall_back(parts, n, L.fFallback);
@@ -1336,9 +1057,7 @@ bool GLRnrDriver::SubmitRenderables(Renderable* const* parts, Int_t n)
   if ( ! mResourceCache) mResourceCache = GLResourceCache::Acquire(mEye);
   // The transparent pass draws without depth writes, unless a blending in scope set them.
   const UChar_t pass      = mOpPass;
-  const bool    depth_off = pass != TP_None &&
-                            ! (mStateStacks[mBlendStack].fSet[mStateStacks[mBlendStack].fTop] &
-                               ZGlBlending_GL_Rnr::G_DepthMask);
+  const bool    depth_off = pass != TP_None && ! (mStateTracker.BlendGroups() & ZGlBlending_GL_Rnr::G_DepthMask);
   // Every part is checked before any is drawn: a draw is drawn whole, or by Draw.
   std::vector<GLDrawPart> &P = *mDrawParts;
   P.resize(n);
@@ -1359,9 +1078,9 @@ bool GLRnrDriver::SubmitRenderables(Renderable* const* parts, Int_t n)
     begin_batch_unit0(tex_2d);
   }
   // GL 1 must apply the draw's own texture, or none: a texture in scope over a subtree stays the old way's.
-  if ( ! bUnit0Known) return fall_back(parts, n, FR_Texture);
+  if ( ! mStateTracker.bUnit0Known) return fall_back(parts, n, FR_Texture);
   for (Int_t i = 0; i < n; ++i)
-    if (mUnit0 != P[i].fOwn) return fall_back(parts, n, FR_TexScope);
+    if (mStateTracker.mUnit0 != P[i].fOwn) return fall_back(parts, n, FR_TexScope);
   RNR_INSTRUMENT(if (mValidation) mValidation->PostSegment(false));
   if ( ! bBatchOpen) begin_batch();
   for (Int_t i = 0; i < n; ++i)
@@ -1449,8 +1168,7 @@ void GLRnrDriver::list_part(Renderable& rable, Int_t rs, bool opaque, GLDrawPart
   if (pass != TP_None)
   {
     // GL's widths as the state stack has them, which validation confirms at each draw.
-    const ZGlBlending   &b = *static_cast<ZGlBlending*>(
-                               mStateStacks[mBlendStack].entry(mStateStacks[mBlendStack].fTop)[0]);
+    const ZGlBlending   &b = mStateTracker.BlendTop();
     const ZGlColorFader &f = PeekColorFader();
     r.fLineWidth = b.GetLineWidth() * f.GetLineWidthFac();
     r.fPointSize = b.GetPointSize() * f.GetPointSizeFac();
@@ -1585,26 +1303,14 @@ void GLRnrDriver::draw_item(const RnrRenderItem& it, const GLDrawCommand& r)
 
 void GLRnrDriver::PushTexture(const RnrTexture* tex)
 {
-  // Before a batch begins, an op since the flush may have changed unit 0 untold: what it applied is saved as unknown.
-  mTexStack.push_back({ tex, mUnit0, bBatchOpen && bUnit0Known, {} });
-  std::copy(mUnitName, mUnitName + Renderable::TR_N, mTexStack.back().fUnits);
-  mUnit0      = tex && tex->fName ? tex : 0;
-  bUnit0Known = true;
+  mStateTracker.PushTexture(tex, bBatchOpen, mUnitName);
 }
 
 void GLRnrDriver::PopTexture(const RnrTexture* tex)
 {
-  if (mTexStack.empty() || mTexStack.back().fTex != tex)
-  {
-    const TString msg = TString::Format("GLRnrDriver::PopTexture pops texture %u with %s on top.",
-                                        tex ? tex->fName : 0, mTexStack.empty() ? "nothing" : "another");
-    if (mWarned.insert(msg).second) printf("%s\n", msg.Data());
-    return;
-  }
-  mUnit0      = mTexStack.back().fPrev;
-  bUnit0Known = mTexStack.back().bPrevKnown;
+  GLuint units[Renderable::TR_N];
+  if ( ! mStateTracker.PopTexture(tex, units)) return;
   // The pop of GL_TEXTURE_BIT gave the units back what they bound at the push, which a batch since may have unbound.
-  const GLuint *units = mTexStack.back().fUnits;
   for (int k = 0; k < Renderable::TR_N; ++k)
   {
     if (units[k] == 0) continue;
@@ -1614,18 +1320,13 @@ void GLRnrDriver::PopTexture(const RnrTexture* tex)
       glBindTextureUnit(TextureUnit + k, 0);
   }
   if (bBatchOpen) std::copy(units, units + Renderable::TR_N, mUnitName);
-  mTexStack.pop_back();
   // The pop gave GL_TEXTURE_2D back as it was at the push; in a batch it is read once.
-  if (bBatchOpen && ! bUnit0Known) begin_batch_unit0(glIsEnabled(GL_TEXTURE_2D));
+  if (bBatchOpen && ! mStateTracker.bUnit0Known) begin_batch_unit0(glIsEnabled(GL_TEXTURE_2D));
 }
 
 void GLRnrDriver::begin_batch_unit0(bool tex_2d)
 {
-  // A renderer that tells its texture turns GL_TEXTURE_2D on exactly when the texture has a name.
-  const RnrTexture *top    = mTexStack.empty() ? 0 : mTexStack.back().fTex;
-  const bool        top_on = top && top->fName;
-  mUnit0      = tex_2d && top_on ? top : 0;
-  bUnit0Known = ! tex_2d || top_on;
+  mStateTracker.SetUnit0(tex_2d);
   RNR_INSTRUMENT(if (mValidation) mValidation->CheckUnit0("begin batch"));
 }
 
@@ -1835,7 +1536,7 @@ void GLRnrDriver::flush_instanced()
   R.bInOrder = false;
   // A traversal that throws ends with its instanced draws undrawn.
   if (std::uncaught_exceptions() > 0) return;
-  RNR_INSTRUMENT(const Int_t now = mValidation && ! bInTransparentPass ? CurrentRenderState() : -1);
+  RNR_INSTRUMENT(const Int_t now = mValidation && ! bInTransparentPass ? mStateTracker.CurrentRenderState() : -1);
 
   // The per-draw blocks of all instanced draws to the uniform ring, each draw's after those of the draw before.
   Int_t n_all = 0;
@@ -1975,57 +1676,12 @@ void GLRnrDriver::free_uniform_ring()
   mUniformRingPart     = -1;
 }
 
-bool GLRnrDriver::BlendingOn()
-{
-  if ( ! bStacksActive || mBlendStack < 0) return false;
-  StateStack &f = mStateStacks[mBlendStack];
-  return (f.fSet[f.fTop] & ZGlBlending_GL_Rnr::G_Blend) &&
-         static_cast<ZGlBlending*>(f.entry(f.fTop)[0])->GetBlendOp() == ZRnrModBase::O_On;
-}
-
-UChar_t GLRnrDriver::transparent_pass()
-{
-  if ( ! bStacksActive || mBlendStack < 0 || bInPicking || bInDLRebuild) return TP_None;
-  StateStack &f = mStateStacks[mBlendStack];
-  if ( ! (f.fSet[f.fTop] & ZGlBlending_GL_Rnr::G_Blend)) return TP_Sorted;
-  switch (static_cast<ZGlBlending*>(f.entry(f.fTop)[0])->GetRnrAlgo())
-  {
-    case ZGlBlending::RA_Sorted:  return TP_Sorted;
-    case ZGlBlending::RA_Ordered: return TP_Ordered;
-    default:                      return TP_None;
-  }
-}
-
-bool GLRnrDriver::BackFacesCulled()
-{
-  ZGlass* const *lm = StateTop(ZGlLightModel::GlassInfo());
-  if ( ! lm) return false;
-  const ZGlLightModel &l = *static_cast<ZGlLightModel*>(lm[0]);
-  return l.GetFaceCullOp() == ZRnrModBase::O_On && l.GetFaceCullMode() != GL_FRONT && l.GetFrontFace() == GL_CCW;
-}
-
-bool GLRnrDriver::FacesAsLines()
-{
-  ZGlass* const *lm = StateTop(ZGlLightModel::GlassInfo());
-  if ( ! lm) return false;
-  const ZGlLightModel &l = *static_cast<ZGlLightModel*>(lm[0]);
-  // Lines face the viewer, so they cannot take the back faces' lighting, nor a face's last corner's colour.
-  const bool lit = l.GetLightModelOp() == ZRnrModBase::O_On;
-  return l.GetFrontMode() == GL_LINE && l.GetBackMode() == GL_LINE && l.GetFaceCullOp() != ZRnrModBase::O_On &&
-         ( ! lit || ( ! l.GetLiMoTwoSide() && l.GetShadeModel() == GL_SMOOTH));
-}
-
-bool GLRnrDriver::ShadesFlat()
-{
-  ZGlass* const *lm = StateTop(ZGlLightModel::GlassInfo());
-  return lm && static_cast<ZGlLightModel*>(lm[0])->GetShadeModel() == GL_FLAT;
-}
-
-bool GLRnrDriver::LightingOn()
-{
-  ZGlass* const *lm = StateTop(ZGlLightModel::GlassInfo());
-  return lm && static_cast<ZGlLightModel*>(lm[0])->GetLightModelOp() == ZRnrModBase::O_On;
-}
+bool    GLRnrDriver::BlendingOn()       { return mStateTracker.BlendingOn(); }
+UChar_t GLRnrDriver::transparent_pass() { return mStateTracker.TransparentPass(); }
+bool    GLRnrDriver::BackFacesCulled()  { return mStateTracker.BackFacesCulled(); }
+bool    GLRnrDriver::FacesAsLines()     { return mStateTracker.FacesAsLines(); }
+bool    GLRnrDriver::ShadesFlat()       { return mStateTracker.ShadesFlat(); }
+bool    GLRnrDriver::LightingOn()       { return mStateTracker.LightingOn(); }
 
 void GLRnrDriver::FreeGLResources()
 {
@@ -2109,7 +1765,10 @@ const char* GLRnrDriver::FallbackName(Int_t reason)
   return s_fallback_names[reason];
 }
 
-void GLRnrDriver::check_stacks(A_Rnr* rnr, bool after) { if (bValidateStacks) mValidation->CheckStacks(rnr, after); }
+void GLRnrDriver::check_stacks(A_Rnr* rnr, bool after)
+{
+  if (mStateTracker.bValidateStacks) mValidation->CheckStacks(rnr, after);
+}
 void GLRnrDriver::check_entry_frame(A_Rnr* rnr)        { mValidation->CheckEntryFrame(rnr); }
 void GLRnrDriver::check_post_op(A_Rnr* rnr, bool after) { mValidation->CheckPostOp(rnr, after); }
 void GLRnrDriver::CheckCulled(const TString& what, const Float_t* ctr_ext) { mValidation->CheckCulled(what, ctr_ext); }
@@ -2285,7 +1944,7 @@ void GLRnrDriver::PreEventHandling(A_Rnr::Fl_Event& e)
 Int_t GLRnrDriver::GetLamp(A_Rnr* rnr)
 {
   for(Int_t i=0; i<mMaxLamps; ++i) {
-    if(mLamps[i] == 0) { mLamps[i] = rnr; ++mLightsSerial; return i; }
+    if(mLamps[i] == 0) { mLamps[i] = rnr; mStateTracker.LightsChanged(); return i; }
   }
   return -1;
 }
@@ -2293,7 +1952,7 @@ Int_t GLRnrDriver::GetLamp(A_Rnr* rnr)
 void GLRnrDriver::ReturnLamp(Int_t lamp)
 {
   mLamps[lamp] = 0;
-  ++mLightsSerial;
+  mStateTracker.LightsChanged();
 }
 
 /**************************************************************************/
@@ -2302,7 +1961,7 @@ Int_t GLRnrDriver::GetClipPlane(A_Rnr* rnr)
 {
   mClipRender = mRnrCount;
   for(Int_t i=0; i<mMaxClipPlanes; ++i) {
-    if(mClipPlanes[i] == 0) { mClipPlanes[i] = rnr; ++mLightsSerial; return i; }
+    if(mClipPlanes[i] == 0) { mClipPlanes[i] = rnr; mStateTracker.LightsChanged(); return i; }
   }
   return -1;
 }
@@ -2310,7 +1969,7 @@ Int_t GLRnrDriver::GetClipPlane(A_Rnr* rnr)
 void GLRnrDriver::ReturnClipPlane(Int_t clip)
 {
   mClipPlanes[clip] = 0;
-  ++mLightsSerial;
+  mStateTracker.LightsChanged();
 }
 
 /**************************************************************************/

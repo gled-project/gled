@@ -9,8 +9,8 @@
 #include <RnrBase/Renderable.h>
 #include <Gled/GTime.h>
 #include <Stones/RadixSort.h>
-#include "GLStateDiffs.h"
 #include "GLShaderNS.h"
+#include "GLStateTracker.h"
 
 #include <GL/glew.h>
 
@@ -33,7 +33,6 @@ struct GLDrawCommand;
 class GLDrawCensus;
 class GLStateStats;
 class GLValidation;
-class GLStateDiffs;
 
 // Implemented by the renderer of a mod class that can draw an item in place of the item's own GL
 // calls; registered with GLItemDrawerRegistration. False leaves the draw to the item's renderer.
@@ -43,24 +42,6 @@ public:
   virtual ~GLItemDrawer() {}
   virtual bool DrawItem(GLRnrDriver* rd, A_Rnr* item) = 0;
 };
-
-// The functions by which the GL driver keeps the state stack of a mod class
-// of backend.uses; the class's renderer registers them (GLStateRegistration).
-struct GLStateFuncs
-{
-  Int_t   fNLenses; // Per stack entry: 1, or 2 for a class with a front and a back face.
-  void (*fApply)    (ZGlass* const* into, const ZGlass* mod);
-  void (*fCopy)     (ZGlass* const* into, ZGlass* const* from);
-  void (*fFromGL)   (ZGlass* const* x, GLRnrDriver* rd);
-  void (*fCompareGL)(ZGlass* const* x, GLRnrDriver* rd, GLStateDiffs& c); // Validation; 0 without the instruments.
-  void (*fToGL)     (ZGlass* const* x, GLRnrDriver* rd);
-  void (*fContent)  (ZGlass* const* x, std::string& bytes); // Appends what Copy copies, for the render state.
-  UInt_t (*fGroups) (const ZGlass* mod); // The groups the mod sets, by the class's bits; 0 for a class without Groups.
-};
-
-// Appends the bytes of each value; equal bytes, not equal values, so a NaN equals itself.
-template<class... T> void AppendBytes(std::string& b, const T&... v)
-{ (b.append(reinterpret_cast<const char*>(&v), sizeof(T)), ...); }
 
 class GLRnrDriver : public RnrDriver
 {
@@ -147,60 +128,11 @@ protected:
   GLint mBaseAttribDepth;
   void  pop_to_base();
 
-  // One stack per mod class of backend.uses; docs/render-rules.md, "The mods a glass reads". Entry 0
-  // is GL at BeginRender, each above it the one below with a mod applied to it; none has a group at Nop.
-  struct StateStack
-  {
-    GledNS::ClassInfo   *fCI;
-    GLStateFuncs         fFuncs;
-    // The entries' lenses, fFuncs.fNLenses per entry. Made by ConstructLens, in no queen: no ID, no ray, no lock;
-    // ~GLRnrDriver deletes them. Kept over renders as storage only; every render applies the mods to them again.
-    std::vector<ZGlass*> fEntries;
-    // The mod that pushed each entry; 0 for the bottom.
-    std::vector<ZGlass*> fPushers;
-    // The bottom at BeginRender; top-level unscoped mods change entry 0, pop_to_base resets it from this.
-    std::vector<ZGlass*> fBase;
-    // Per entry the groups that mods in scope set, by the class's bits (GLStateFuncs::fGroups); 0 at the bottom.
-    std::vector<UInt_t>  fSet;
-    Int_t                fTop;
-    // Per entry the number of its content in fContentIds, -1 once the entry changed; CurrentRenderState fills it.
-    std::vector<Int_t>                     fContent;
-    std::unordered_map<std::string, Int_t> fContentIds; // Per render.
-#ifdef GLED_RNR_INSTRUMENTS
-    std::vector<ZGlass*> fFirstBottom; // Validation: the bottom of the first render, to see what leaks across renders.
-#endif
 
-    ZGlass** entry(Int_t k) { return &fEntries[k * fFuncs.fNLenses]; }
-  };
-  // Per driver, so per pupil. Down a stack is scope; across the stacks, the tops together
-  // are the state a draw is made under.
-  std::vector<StateStack>        mStateStacks;
-  Int_t                          mBlendStack;     // The index of ZGlBlending's stack; -1 for none.
-  bool                           bStacksActive;   // BeginRender to EndRender.
-#ifdef GLED_RNR_INSTRUMENTS
-  bool                           bValidateStacks; // Validation, not picking.
-#endif
-  bool                           bStacksSetUp;
-  Int_t                          mStacksNUses;     // The classes of backend.uses at the last set-up.
-  std::set<TString>              mStateWarned;    // Warnings printed once, in every mode.
-
-  void       stacks_setup();
-  void       stacks_begin();
-  StateStack* find_state_stack(GledNS::ClassInfo* ci);
-  void       stack_warn(const TString& msg);
-  void       reset_stacks_to_base();
-
-  // The render state: per render, numbers for the content of the stack tops, for the lamps and clip planes on, and
-  // for the tuple of these; the lamps and clip planes are read back when the serial says one was turned on or off.
-  UInt_t                                 mLightsSerial;  // Counts the Get and Return calls of both.
-  UInt_t                                 mClipRender;    // mRnrCount at the last GetClipPlane.
-  UInt_t                                 mRenderStateLightsAt; // mLightsSerial when the lights' number was made.
-  std::vector<Int_t>                     mRenderStateKey; // The number of each stack's top, then the lights'.
-  Int_t                                  mRenderState;
-  bool                                   bRenderStateUsed; // Since BeginRender; its tables are then cleared.
-  std::unordered_map<std::string, Int_t> mLightsIds, mRenderStateIds;
-  std::string                            mRenderStateBytes;
-  std::vector<RnrLamp>                   mRenderStateLamps; // As read for the lights' number.
+  // The state stacks, the render states and the texture in scope.
+  friend class GLStateTracker;
+  GLStateTracker mStateTracker;
+  UInt_t         mClipRender;    // mRnrCount at the last GetClipPlane.
 
   // Renderables, per driver, so per context: what is bound and the render states; the meshes and programs are the
   // Eye's (mResourceCache). FR_TexScope: GL 1 applies another texture than the draw's own; FR_Texture: one no
@@ -260,12 +192,7 @@ protected:
   bool                  bColNegative;
   Float_t               mLastColour[4]; // Of the last renderable since the batch began, for flush_batch.
   bool                  bLastColour;
-  // GL 1's texture on unit 0 as the images tell it, each entry with what was applied before, known only in a batch.
   // Units TextureUnit and up hold the draws' textures by role in a batch; the flush binds 0 on them.
-  struct TexEntry { const RnrTexture *fTex, *fPrev; bool bPrevKnown; GLuint fUnits[Renderable::TR_N]; };
-  std::vector<TexEntry> mTexStack;
-  const RnrTexture     *mUnit0;         // What GL 1 applies; 0 for nothing.
-  bool                  bUnit0Known;    // False when GL_TEXTURE_2D is on with no texture told.
   GLuint                mUnitName[Renderable::TR_N];
   UInt_t                mUnitsUsed;     // By role, since the batch began.
   UInt_t                mTexBlockRender; // mRnrCount when the texture block was bound to its binding.
@@ -302,7 +229,6 @@ protected:
   ULong64_t             mCounts[RC_N], mFallbacks[FR_N];
   std::atomic<ULong64_t> mRenderablesDrawn; // Published at EndRender for RenderablesDrawn.
   ULong64_t             mStatsCounts[RC_N]; // mCounts at the last GLED_RNR_STATS line.
-  std::set<TString>     mWarned;
 
   RenderState& render_state(Int_t rs);
   bool         count_fallback(Int_t reason);
@@ -453,28 +379,22 @@ public:
   // Without counting a read: for the driver's own reads, as FromGL at each BeginRender.
   ZGlColorFader& PeekColorFader() { return (ZGlColorFader&) *mFaderStack->get_active()->fLens; }
 
-  // The functions of a mod class, by its renderer's GLStateRegistration.
-  static void RegisterState(FID_t fid, const GLStateFuncs& f);
-
   // By a renderer that sets GL 1's texture on unit 0 and pushes GL_TEXTURE_BIT, as ZImage's PreDraw, after it set them;
   // PopTexture after its glPopAttrib, which also gives the units of the roles back their bindings at the push.
   void PushTexture(const RnrTexture* tex);
   void PopTexture(const RnrTexture* tex);
   // What GL 1 applies on unit 0 as the renderers told it; 0 for nothing or not known.
-  const RnrTexture* Unit0Texture() const { return bUnit0Known ? mUnit0 : 0; }
+  const RnrTexture* Unit0Texture() const { return mStateTracker.Unit0Texture(); }
 
   // Called by the mods of backend.uses after they set GL in PreDraw and Draw, under the running op's lock;
   // PopState, in PostDraw, sets GL from the entry below. All do nothing outside BeginRender..EndRender.
-  void PushState(A_Rnr* rnr, ZGlass* mod);
-  void ApplyUnscoped(A_Rnr* rnr, ZGlass* mod);
-  void PopState(A_Rnr* rnr, ZGlass* mod);
+  void PushState(A_Rnr* rnr, ZGlass* mod)     { mStateTracker.PushState(rnr, mod); }
+  void ApplyUnscoped(A_Rnr* rnr, ZGlass* mod) { mStateTracker.ApplyUnscoped(rnr, mod); }
+  void PopState(A_Rnr* rnr, ZGlass* mod)      { mStateTracker.PopState(rnr, mod); }
   // After an exception in a render: each stack back to its bottom, in GL too; no texture told, none on the units.
   void UnwindStates();
   // The lenses on top of the state stack of the class, fNLenses of them; 0 outside a render.
-  ZGlass* const* StateTop(GledNS::ClassInfo* ci);
-  // Equal within a render exactly when the stack tops have equal content and equal lamps and clip planes
-  // are on; -1 outside a render. Not the colour fader.
-  Int_t CurrentRenderState();
+  ZGlass* const* StateTop(GledNS::ClassInfo* ci) { return mStateTracker.StateTop(ci); }
   // Blending that a mod in scope turned on, by the ZGlBlending on top of its stack; the pupil's own does not count.
   virtual bool BlendingOn();
   // From the ZGlLightModel on top of its stack.
@@ -536,56 +456,6 @@ void      SetRnrCensus(Bool_t on);
 // instruments.
 ULong64_t RnrCensus(const char* glass, const char* what);
 
-// A static object of this in a mod renderer's source registers its class at library load, before the rules,
-// apart from the glue. The class must also be in backend.uses: without both, PostDraw restores nothing.
-template<class G, class R, int N = 1>
-struct GLStateRegistration
-{
-  GLStateRegistration()
-  {
-    GLStateFuncs f { N, apply, copy, from_gl, 0, to_gl, content, groups };
-    RNR_INSTRUMENT(f.fCompareGL = compare_gl);
-    GLRnrDriver::RegisterState(G::FID(), f);
-  }
-
-  // The renderer's statics of these names; N is the lenses per entry. Apply, FromGL and CompareGL
-  // take one lens, or with N > 1 the array of an entry's lenses.
-  template<class T> static std::array<T*, N> lenses(ZGlass* const* x)
-  {
-    std::array<T*, N> a;
-    for (int i = 0; i < N; ++i) a[i] = static_cast<T*>(x[i]);
-    return a;
-  }
-
-  static void apply(ZGlass* const* into, const ZGlass* mod)
-  {
-    if constexpr (N == 1) R::Apply(static_cast<G&>(*into[0]), static_cast<const G&>(*mod));
-    else                  R::Apply(lenses<G>(into).data(), static_cast<const G&>(*mod));
-  }
-  static void copy(ZGlass* const* into, ZGlass* const* from)
-  { for (int i = 0; i < N; ++i) R::Copy(static_cast<G&>(*into[i]), static_cast<const G&>(*from[i])); }
-  static void from_gl(ZGlass* const* x, GLRnrDriver* rd)
-  {
-    if constexpr (N == 1) R::FromGL(static_cast<G&>(*x[0]), rd);
-    else                  R::FromGL(lenses<G>(x).data(), rd);
-  }
-#ifdef GLED_RNR_INSTRUMENTS
-  static void compare_gl(ZGlass* const* x, GLRnrDriver* rd, GLStateDiffs& c)
-  {
-    if constexpr (N == 1) R::CompareGL(static_cast<const G&>(*x[0]), rd, c);
-    else                  R::CompareGL(lenses<const G>(x).data(), rd, c);
-  }
-#endif
-  static void to_gl(ZGlass* const* x, GLRnrDriver* rd)
-  { for (int i = 0; i < N; ++i) R::ToGL(static_cast<const G&>(*x[i]), rd); }
-  static void content(ZGlass* const* x, std::string& bytes)
-  { for (int i = 0; i < N; ++i) R::Content(static_cast<const G&>(*x[i]), bytes); }
-  static UInt_t groups(const ZGlass* mod)
-  {
-    if constexpr (requires (const G& g) { R::Groups(g); }) return R::Groups(static_cast<const G&>(*mod));
-    else                                                    return 0;
-  }
-};
 
 // A static object of this in a mod renderer's source registers its class as the item drawer.
 template<class G, class R>
