@@ -230,22 +230,71 @@ void* Mountain::DancerBeat(DancerInfo* di)
 
   bool exc_p = false, exit_p = false, suspend_p = false, suspend_now = false;
 
-  {
-    GMutexHolder lck(di->fOpArg->fSuspendidor);
-    if (di->fShouldSuspend)
-    {
-      // Hack: allows connecting moons to properly initialize multix
-      // suspended threads.
-      // Time difference is wrong, but this shouldn't matter for multixen.
-      op_arg->fBeatStart.SetNow();
-      op_arg->fBeatStart -= GTime::MiliSec(di->fEventor->GetInterBeatMS() / 2);
-    }
-  }
-  // A Stop or a Suspend that came before the first beat acts before it.
-  goto suspend_exit_check;
+  // The first beat is due at once, and each later one the inter-beat time after the start of the beat before it.
+  GTime next_beat(GTime::I_Now);
 
   while (true)
   {
+    // A stop or a suspend, from the beat before or from outside, acts before the next beat.
+    {
+      GMutexHolder lck(di->fOpArg->fSuspendidor);
+      if (exit_p || di->fShouldExit)
+        return 0;
+      suspend_now = suspend_p || di->fShouldSuspend;
+      if (suspend_now)
+        di->fSuspended = true;
+    }
+
+    if (suspend_now)
+    {
+      // The state is decided; the eventor's flag only reflects it, and reads it back.
+      {
+        GLensWriteHolder wrlck(di->fEventor);
+        di->fEventor->OnSuspend(op_arg);
+      }
+      if (op_arg->fSignalSafe)
+        di->fThread->Kill(GThread::SigUSR1);
+
+      GMutexHolder lck(di->fOpArg->fSuspendidor);
+      if ( ! op_arg->fSignalSafe)
+      {
+        while (di->fSuspended && ! di->fShouldExit)
+          di->fOpArg->fSuspendidor.Wait();
+      }
+      if (di->fShouldExit)
+        return 0;
+      // The eventor's own wait, from OE_Wait, is over.
+      suspend_p = false;
+    }
+
+    // Sleeps until the next beat is due, unless a stop or a suspend comes.
+    if (next_beat > GTime::Now())
+    {
+      if (op_arg->fSignalSafe)
+      {
+        Long64_t ms = (next_beat - GTime::Now()).ToMiliSec();
+        if (ms > di->fEventor->GetInterBeatMS()) ms = di->fEventor->GetInterBeatMS();
+        if (ms > 0) gSystem->Sleep(UInt_t(ms));
+      }
+      else
+      {
+        bool woken;
+        {
+          GMutexHolder lck(di->fOpArg->fSuspendidor);
+          di->fSleeping = true;
+          while ( ! di->fShouldExit && ! di->fShouldSuspend)
+          {
+            if (di->fOpArg->fSuspendidor.TimedWaitUntil(next_beat))
+              break;
+          }
+          woken = di->fShouldExit || di->fShouldSuspend;
+          di->fSleeping = false;
+        }
+        if (woken)
+          continue;
+      }
+    }
+
     exc_p = exit_p = suspend_p = false;
 
     op_arg->fBeatStart.SetNow();
@@ -344,70 +393,7 @@ void* Mountain::DancerBeat(DancerInfo* di)
       exit_p = true;
     }
 
-  suspend_exit_check:
-    {
-      GMutexHolder lck(di->fOpArg->fSuspendidor);
-      if (exit_p || di->fShouldExit)
-        return 0;
-      suspend_now = suspend_p || di->fShouldSuspend;
-      if (suspend_now)
-        di->fSuspended = true;
-    }
-
-    if (suspend_now)
-    {
-      // The state is decided; the eventor's flag only reflects it, and reads it back.
-      {
-        GLensWriteHolder wrlck(di->fEventor);
-        di->fEventor->OnSuspend(op_arg);
-      }
-      if (op_arg->fSignalSafe)
-        di->fThread->Kill(GThread::SigUSR1);
-
-      GMutexHolder lck(di->fOpArg->fSuspendidor);
-      if ( ! op_arg->fSignalSafe)
-      {
-        while (di->fSuspended && ! di->fShouldExit)
-          di->fOpArg->fSuspendidor.Wait();
-      }
-      if (di->fShouldExit)
-        return 0;
-      // The eventor's own wait, from OE_Wait, is over.
-      suspend_p = false;
-    }
-
-    GTime since_start(GTime::I_Now);
-    since_start -= op_arg->fBeatStart;
-
-    Int_t sleep_time = di->fEventor->GetInterBeatMS() - since_start.ToMiliSec();
-    if (sleep_time > 0)
-    {
-      if (op_arg->fSignalSafe)
-      {
-        gSystem->Sleep(UInt_t(sleep_time));
-      }
-      else
-      {
-        // Sleeps until the next beat, unless a stop or a suspend comes.
-        const GTime wake = GTime::Now() + GTime::MiliSec(sleep_time);
-        bool woken;
-        {
-          GMutexHolder lck(di->fOpArg->fSuspendidor);
-          di->fSleeping = true;
-          while ( ! di->fShouldExit && ! di->fShouldSuspend)
-          {
-            if (di->fOpArg->fSuspendidor.TimedWaitUntil(wake))
-              break;
-          }
-          woken = di->fShouldExit || di->fShouldSuspend;
-          di->fSleeping = false;
-        }
-        if (woken)
-        {
-          goto suspend_exit_check;
-        }
-      }
-    }
+    next_beat = op_arg->fBeatStart + GTime::MiliSec(di->fEventor->GetInterBeatMS());
   } // end forever
 
   ISerr(_eh + "Got to the end of function ... not expected to end here.");
