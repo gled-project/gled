@@ -7,6 +7,7 @@
 //
 
 #include "GLRnrDriver.h"
+#include "GLDrawCensus.h"
 #include "GLShaderNS.h"
 #include "ZGlBlending_GL_Rnr.h"
 #include <RnrBase/Fl_Event_Enums.h>
@@ -25,11 +26,9 @@
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
-#include <cxxabi.h>
 #include <exception>
 #include <mutex>
 #include <numeric>
-#include <typeinfo>
 #include <vector>
 
 using namespace gled;
@@ -118,15 +117,6 @@ namespace
                                                "texture-in-scope", "texture-without-uv", "decal-undefined",
                                                "singular", "model-view", "no-steps", "polygon-mode", "clip-plane",
                                                "texture", "program", "fog" };
-
-  // GLED_RNR_CENSUS: the drivers that print at exit; the mutex of the counts published for RnrCensus. The names of
-  // the columns, by CensusCol_e up to the fallback reasons.
-  std::set<GLRnrDriver*>& census_drivers() { static std::set<GLRnrDriver*> s; return s; }
-  std::mutex&             census_mutex()   { static std::mutex m; return m; }
-  const char* const s_census_cols[] = { "draws", "taken", "renderables", "fallback", "declined", "without", "off",
-                                        "listed", "mixed", "old", "emitting", "prims", "transparent", "other",
-                                        "other-prims" };
-  const char* const s_census_outside = "(outside-ops)";
 }
 
 
@@ -156,30 +146,7 @@ GLRnrDriver::GLRnrDriver(Eye* e, const TString& r) : RnrDriver(e, r)
   bPostQueryOpen = bPostSegOpen = false;
   mPostRnr       = 0;
 
-  const char* census = getenv("GLED_RNR_CENSUS");
-  mCensusEvery   = census ? std::max(atoi(census), 0) : 0;
-  mCensusAsked   = -1;
-  bCensusOn      = mCensusEvery > 0;
-  mCensusId      = 0;
-  mCensusQuery   = -1;
-  std::fill(mCensusRenders, mCensusRenders + 2, 0);
-  std::fill(mCensusPure,    mCensusPure + 2,    0);
-  std::fill(mCensusPicks,   mCensusPicks + 2,   0);
-  std::fill(mCensusItems,   mCensusItems + 2,   0);
-  std::fill(mCensusBatches, mCensusBatches + 2, 0);
-  std::fill(mCensusPubTot,  mCensusPubTot + 5,  0);
-  mBatchesInRender          = 0;
-  if (mCensusEvery > 0)
-  {
-    static int s_count = 0;
-    if (s_count == 0)
-    {
-      census_drivers(); // Made first, so destroyed after the handler has run.
-      std::atexit(census_print_at_exit);
-    }
-    mCensusId = s_count++;
-    census_drivers().insert(this);
-  }
+  RNR_INSTRUMENT(mCensus = new GLDrawCensus(*this));
   if (mStateStatsEvery > 0)
   {
     static int s_count = 0;
@@ -295,11 +262,7 @@ GLRnrDriver::~GLRnrDriver()
     print_state_stats_top();
     state_stats_drivers().erase(this);
   }
-  if (mCensusEvery > 0)
-  {
-    census_print(true);
-    census_drivers().erase(this);
-  }
+  RNR_INSTRUMENT(delete mCensus);
   for (StateStack &f : mStateStacks)
   {
     for (ZGlass *g : f.fEntries)     delete g;
@@ -387,7 +350,6 @@ void GLRnrDriver::BeginRender()
   if (instancing_asked >= 0) bInstancingOn = instancing_asked;
   bBatchOpen = false;
   mDrawCommands->clear();
-  mBatchesInRender = 0;
   mPipelineStates.clear();
   if (bValidation && ! mTexStack.empty())
   {
@@ -437,7 +399,7 @@ void GLRnrDriver::BeginRender()
     mRenderStateByRnrIds.clear();
     mQueryPoolUsed = 0;
   }
-  census_begin_render();
+  RNR_INSTRUMENT(mCensus->BeginRender());
 }
 
 
@@ -489,7 +451,7 @@ void GLRnrDriver::EndRender()
       printf("GLRnrDriver::EndRender GL error 0x%x.\n", e);
   }
 
-  if (bCensusOn) census_end_render();
+  RNR_INSTRUMENT(mCensus->EndRender());
 
   if (mStatsEvery > 0)
   {
@@ -585,7 +547,7 @@ void GLRnrDriver::FlushTransparent()
     GLRnrDriver *fRD;
     PassGuard(GLRnrDriver* rd) : fRD(rd)
     {
-      if (fRD->bCensus) fRD->census_suspend();
+      RNR_INSTRUMENT(if (fRD->bCensus) fRD->mCensus->Suspend());
       glPushAttrib(GL_ALL_ATTRIB_BITS);
       fRD->bInTransparentPass = true;
     }
@@ -593,13 +555,13 @@ void GLRnrDriver::FlushTransparent()
     {
       fRD->bInTransparentPass = fRD->bBatchOpen = false;
       glPopAttrib();
-      if (fRD->bCensus) fRD->census_resume();
+      RNR_INSTRUMENT(if (fRD->bCensus) fRD->mCensus->Resume());
     }
   } _flush { this };
   begin_batch();
   bind_batch();
   mPipelineStatesChecked.clear();
-  ++mBatchesInRender;
+  RNR_INSTRUMENT(if (bCensus) mCensus->CountBatch());
   TransparentCache cache;
   Int_t      measured = -1;
   for (UInt_t o : mTransparentOrder)
@@ -1293,279 +1255,6 @@ void GLRnrDriver::print_state_stats_at_exit()
   for (GLRnrDriver *d : state_stats_drivers()) d->print_state_stats_top();
 }
 
-/**************************************************************************/
-// GLED_RNR_CENSUS: what became of each draw op, and what the old way emitted
-/**************************************************************************/
-
-Int_t GLRnrDriver::census_class(A_Rnr* rnr)
-{
-  GledNS::ClassInfo *ci = rnr && rnr->fImg ? rnr->fImg->GetCI() : 0;
-  auto i = mCensusIdx.find(ci);
-  if (i != mCensusIdx.end()) return i->second;
-  CensusClass k;
-  k.fCI = ci;
-  if (ci)
-  {
-    int   st = 0;
-    char *dm = abi::__cxa_demangle(typeid(*rnr).name(), 0, 0, &st);
-    TString n(st == 0 && dm ? dm : typeid(*rnr).name());
-    free(dm);
-    if (n.BeginsWith("gled::")) n.Remove(0, 6);
-    if (n != ci->fName + "_GL_Rnr") k.fRnrName = n;
-  }
-  mCensusIdx[ci] = mCensusClasses.size();
-  mCensusClasses.push_back(k);
-  return mCensusClasses.size() - 1;
-}
-
-void GLRnrDriver::census_suspend()
-{
-  // Query commands in a display-list compile would be compiled; the query open goes on, the list draws nothing.
-  if (mCensusQuery < 0 || bInDLRebuild) return;
-  glEndQuery(GL_PRIMITIVES_GENERATED);
-  mCensusQuery = -1;
-}
-
-void GLRnrDriver::census_resume()
-{
-  // A draw op is measured from its old draw on: Fabricate draws renderables.
-  if (mCensusQuery >= 0 || bInDLRebuild || mCensusFrames.empty()) return;
-  CensusFrame &f = mCensusFrames.back();
-  if (f.bListed || (f.fKind == CK_Draw && ! f.bOld)) return;
-  if (f.fRec < 0)
-  {
-    f.fRec = mCensusRecs.size();
-    mCensusRecs.push_back({ f.fClass, f.fKind == CK_Draw, 0 });
-  }
-  const GLuint q = next_query();
-  glBeginQuery(GL_PRIMITIVES_GENERATED, q);
-  mCensusQueries.push_back({ f.fRec, q });
-  mCensusQuery = mCensusFrames.size() - 1;
-}
-
-void GLRnrDriver::census_push(A_Rnr* rnr, CensusKind_e kind)
-{
-  census_suspend();
-  mCensusFrames.push_back({ census_class(rnr), -1, (UChar_t) kind, (UChar_t) CO_Taken, false, (bool) bInDLRebuild,
-                            0, 0, 0 });
-  census_resume();
-}
-
-void GLRnrDriver::census_pop()
-{
-  if (mCensusQuery == (Int_t) mCensusFrames.size() - 1) census_suspend();
-  const CensusFrame f = mCensusFrames.back();
-  mCensusFrames.pop_back();
-  if (f.fKind == CK_Draw)
-  {
-    CensusCounts &c = mCensusClasses[f.fClass].fRender;
-    ++c[CC_Draws];
-    c[CC_Renderables] += f.fRenderables;
-    c[CC_Transparent] += f.fTransparent;
-    if (f.bListed)
-    {
-      ++c[CC_Listed];
-    }
-    else
-    {
-      switch (f.fOutcome)
-      {
-        case CO_Taken:      ++c[CC_Taken]; break;
-        case CO_Fabricated: ++c[f.fFallbacks ? CC_Fallback : CC_Declined]; break;
-        case CO_Without:    ++c[CC_Without]; break;
-        case CO_Off:        ++c[CC_Off]; break;
-      }
-      if (f.bOld) ++c[CC_Old];
-    }
-    // A part that fell back in a draw taken is lost; a part drawn in a draw that fell back is drawn twice.
-    if (f.fOutcome == CO_Taken ? f.fFallbacks > 0 : f.fRenderables > 0) ++c[CC_Mixed];
-  }
-  census_resume();
-}
-
-void GLRnrDriver::census_outcome(CensusOutcome_e o)
-{
-  CensusFrame &f = mCensusFrames.back();
-  f.fOutcome = o;
-  if (o == CO_Taken) return;
-  f.bOld = true;
-  census_resume();
-}
-
-void GLRnrDriver::census_begin_render()
-{
-  const Int_t asked = mCensusAsked.exchange(-1);
-  if (asked >= 0) bCensusOn = asked;
-  bCensus = false;
-  if ( ! bCensusOn) return;
-  if (bInPicking)
-  {
-    ++mCensusPicks[0];
-    ++mCensusPicks[1];
-    return;
-  }
-  if (mStateStatsEvery > 0 || ! GLEW_VERSION_3_0)
-  {
-    printf("GLRnrDriver GLED_RNR_CENSUS needs GL 3.0 for GL_PRIMITIVES_GENERATED, and GLED_RNR_STATE_STATS off, "
-           "which uses the same queries; off.\n");
-    bCensusOn = false;
-    return;
-  }
-  bCensus        = true;
-  mCensusFrames.clear();
-  mCensusRecs.clear();
-  mCensusQueries.clear();
-  mCensusQuery   = -1;
-  mQueryPoolUsed = 0;
-  // What the pupil and the driver draw between the ops.
-  census_push(0, CK_Mod);
-}
-
-void GLRnrDriver::census_end_render()
-{
-  if (bCensus)
-  {
-    while ( ! mCensusFrames.empty()) census_pop();
-    bCensus = false;
-    for (auto &[rec, q] : mCensusQueries)
-    {
-      GLuint n = 0;
-      glGetQueryObjectuiv(q, GL_QUERY_RESULT, &n);
-      mCensusRecs[rec].fPrims += n;
-    }
-    ULong64_t prims = 0;
-    for (const CensusRec &r : mCensusRecs)
-    {
-      CensusCounts &c = mCensusClasses[r.fClass].fRender;
-      if (r.fPrims > 0) ++c[r.bOld ? CC_OldEmitting : CC_OtherEmitting];
-      c[r.bOld ? CC_OldPrims : CC_OtherPrims] += r.fPrims;
-      prims += r.fPrims;
-    }
-    for (CensusClass &k : mCensusClasses)
-    {
-      for (int i = 0; i < CC_N; ++i)
-      {
-        k.fWindow[i] += k.fRender[i];
-        k.fAll[i]    += k.fRender[i];
-      }
-      k.fRender.fill(0);
-    }
-    ++mCensusRenders[0];
-    ++mCensusRenders[1];
-    for (int w = 0; w < 2; ++w)
-    {
-      mCensusItems[w]   += mRenderQueue.size();
-      mCensusBatches[w] += mBatchesInRender;
-    }
-    if (prims == 0)
-    {
-      ++mCensusPure[0];
-      ++mCensusPure[1];
-    }
-    if (mCensusEvery > 0 && mCensusRenders[0] >= (ULong64_t) mCensusEvery)
-    {
-      census_print(false);
-      for (CensusClass &k : mCensusClasses) k.fWindow.fill(0);
-      mCensusRenders[0] = mCensusPure[0] = mCensusPicks[0] = mCensusItems[0] = mCensusBatches[0] = 0;
-    }
-  }
-  std::lock_guard<std::mutex> lock(census_mutex());
-  for (const CensusClass &k : mCensusClasses) mCensusPub[k.fCI ? k.fCI->fName : TString(s_census_outside)] = k.fAll;
-  mCensusPubTot[0] = mCensusRenders[1];
-  mCensusPubTot[1] = mCensusPure[1];
-  mCensusPubTot[2] = mCensusPicks[1];
-  mCensusPubTot[3] = mCensusItems[1];
-  mCensusPubTot[4] = mCensusBatches[1];
-}
-
-void GLRnrDriver::census_print(bool all)
-{
-  const int       w = all ? 1 : 0;
-  const ULong64_t n = mCensusRenders[w];
-  if (n == 0) return;
-  const Double_t r = n;
-  auto counts = [&](const CensusClass& k) -> const CensusCounts& { return all ? k.fAll : k.fWindow; };
-  CensusCounts t {};
-  for (const CensusClass &k : mCensusClasses)
-    for (int i = 0; i < CC_N; ++i) t[i] += counts(k)[i];
-
-  const char *what = all ? "census over all renders" : "census";
-  printf("GLRnrDriver %s, driver %d, %llu renders, per render: draw ops %.1f, taken %.1f, renderables %.1f, in the "
-         "transparent pass %.1f, fallback %.1f, declined %.1f, without Fabricate %.1f, path off %.1f, in a list "
-         "compile %.1f, mixed %.1f; old draws %.1f, emitting %.1f, primitives %.0f; other ops emitting %.1f, "
-         "primitives %.0f; render queue items %.1f in %.1f batches; pure renders %llu; pick renders "
-         "not counted %llu\n", what, mCensusId,
-         (unsigned long long) n,
-         t[CC_Draws] / r, t[CC_Taken] / r, t[CC_Renderables] / r, t[CC_Transparent] / r, t[CC_Fallback] / r,
-         t[CC_Declined] / r, t[CC_Without] / r, t[CC_Off] / r, t[CC_Listed] / r, t[CC_Mixed] / r, t[CC_Old] / r,
-         t[CC_OldEmitting] / r, t[CC_OldPrims] / r, t[CC_OtherEmitting] / r, t[CC_OtherPrims] / r,
-         mCensusItems[w] / r, mCensusBatches[w] / r,
-         (unsigned long long) mCensusPure[w],
-         (unsigned long long) mCensusPicks[w]);
-  TString fallbacks;
-  for (int i = 0; i < FR_N; ++i)
-    if (t[CC_FallbackReason + i] > 0)
-      fallbacks += TString::Format(" %s %.1f", s_fallback_names[i], t[CC_FallbackReason + i] / r);
-  printf("GLRnrDriver %s fallbacks, driver %d, per render:%s\n", what, mCensusId,
-         fallbacks.IsNull() ? " none" : fallbacks.Data());
-
-  // By glass name, the code outside the ops first.
-  std::vector<const CensusClass*> v;
-  for (const CensusClass &k : mCensusClasses)
-    if (std::any_of(counts(k).begin(), counts(k).end(), [](ULong64_t x) { return x > 0; })) v.push_back(&k);
-  std::sort(v.begin(), v.end(), [](const CensusClass* a, const CensusClass* b)
-            { return ! a->fCI ? b->fCI != 0 : b->fCI && a->fCI->fName < b->fCI->fName; });
-  for (const CensusClass *k : v)
-  {
-    const CensusCounts &c = counts(*k);
-    TString l = TString::Format("GLRnrDriver %s-class %d %-22s draws %6.1f taken %6.1f renderables %6.1f transparent "
-                                "%5.1f fallback %6.1f declined %6.1f without %6.1f off %6.1f listed %5.1f old %6.1f "
-                                "emitting %6.1f prims %8.0f other %5.1f prims %7.0f", all ? "census-all" : "census",
-                                mCensusId, k->fCI ? k->fCI->fName.Data() : s_census_outside, c[CC_Draws] / r,
-                                c[CC_Taken] / r, c[CC_Renderables] / r, c[CC_Transparent] / r, c[CC_Fallback] / r,
-                                c[CC_Declined] / r, c[CC_Without] / r, c[CC_Off] / r, c[CC_Listed] / r, c[CC_Old] / r,
-                                c[CC_OldEmitting] / r, c[CC_OldPrims] / r, c[CC_OtherEmitting] / r,
-                                c[CC_OtherPrims] / r);
-    if (c[CC_Mixed] > 0) l += TString::Format(" mixed %.1f", c[CC_Mixed] / r);
-    bool by = false;
-    for (int i = 0; i < FR_N; ++i)
-    {
-      if (c[CC_FallbackReason + i] == 0) continue;
-      l += TString::Format("%s %s %.1f", by ? "" : " fallback-by", s_fallback_names[i], c[CC_FallbackReason + i] / r);
-      by = true;
-    }
-    if ( ! k->fRnrName.IsNull()) l += " rnr " + k->fRnrName;
-    printf("%s\n", l.Data());
-  }
-}
-
-void GLRnrDriver::census_print_at_exit()
-{
-  for (GLRnrDriver *d : census_drivers()) d->census_print(true);
-}
-
-ULong64_t GLRnrDriver::CensusCount(const char* glass, const char* what)
-{
-  const TString w(what);
-  const bool    all = ! glass || ! glass[0];
-  Int_t col = -1;
-  for (int i = 0; i < CC_FallbackReason; ++i) if (w == s_census_cols[i]) col = i;
-  for (int i = 0; i < FR_N; ++i)       if (w == s_fallback_names[i]) col = CC_FallbackReason + i;
-  std::lock_guard<std::mutex> lock(census_mutex());
-  const char *tots[5] = { "renders", "pure", "picks", "items", "batches" };
-  for (int i = 0; i < 5 && all; ++i)
-    if (w == tots[i]) return mCensusPubTot[i];
-  if (col < 0)
-  {
-    printf("GLRnrDriver::CensusCount no count '%s'.\n", what);
-    return 0;
-  }
-  ULong64_t n = 0;
-  for (auto &[g, c] : mCensusPub)
-    if (all || g == glass) n += c[col];
-  return n;
-}
-
 void GLRnrDriver::print_stack_checks()
 {
   printf("RnrDriver state checks in %u renders: %llu at draws, %llu after calls; differences: mod.group, "
@@ -1737,12 +1426,7 @@ GLRnrDriver::RenderState& GLRnrDriver::render_state(Int_t rs)
 bool GLRnrDriver::count_fallback(Int_t reason)
 {
   ++mFallbacks[reason];
-  if (bCensus)
-  {
-    CensusFrame &f = mCensusFrames.back();
-    ++f.fFallbacks;
-    ++mCensusClasses[f.fClass].fRender[CC_FallbackReason + reason];
-  }
+  RNR_INSTRUMENT(if (bCensus) mCensus->CountFallback(reason));
   return false;
 }
 
@@ -1859,9 +1543,9 @@ void GLRnrDriver::flush_batch()
 {
   post_segment(false);
   // The census does not count the batch's renderables as draws of the old way.
-  if (bCensus) census_suspend();
+  RNR_INSTRUMENT(if (bCensus) mCensus->Suspend());
   draw_batch();
-  if (bCensus) census_resume();
+  RNR_INSTRUMENT(if (bCensus) mCensus->Resume());
   bBatchOpen = false;
   ++mCounts[RC_Flushes];
 }
@@ -1878,7 +1562,7 @@ void GLRnrDriver::draw_batch()
   if (drawn == 0 || std::uncaught_exceptions() > 0) return;
   bind_batch();
   mPipelineStatesChecked.clear();
-  ++mBatchesInRender;
+  RNR_INSTRUMENT(if (bCensus) mCensus->CountBatch());
   for (Int_t i = first; i < n; ++i)
     if (here(i)) draw_item(mRenderQueue[i], (*mDrawCommands)[i]);
   flush_instanced();
@@ -2247,7 +1931,7 @@ void GLRnrDriver::list_part(Renderable& rable, Int_t rs, bool opaque, GLDrawPart
     if (mWarned.insert(msg).second) printf("%s\n", msg.Data());
   }
   ++mCounts[RC_Drawn];
-  if (bCensus) ++mCensusFrames.back().fRenderables;
+  RNR_INSTRUMENT(if (bCensus) mCensus->CountRenderable());
   r.fPart   = p;
   r.bOpaque = opaque && pass == TP_None;
   r.fHash   = bValidation ? item_hash(*rable.fMesh, rable.fRanges, rable.fNRanges) : 0;
@@ -2261,7 +1945,7 @@ void GLRnrDriver::list_part(Renderable& rable, Int_t rs, bool opaque, GLDrawPart
     r.fPointSize = b.GetPointSize() * f.GetPointSizeFac();
     if (bMeasureDraws && ! mDrawsOpen.empty()) r.fMeasured = mDrawsOpen.back();
     ++mTransparentCount;
-    if (bCensus) ++mCensusFrames.back().fTransparent;
+    RNR_INSTRUMENT(if (bCensus) mCensus->CountTransparent());
   }
   mRenderQueue.push_back({ rable, false, pipeline_state(rable, mRenderStates[rs], depth_off) });
   RnrRenderItem &it = mRenderQueue.back();
@@ -3013,7 +2697,8 @@ void GLRnrDriver::check_post_op(A_Rnr* rnr, bool after)
   // The census and the state-change statistics use the same query target.
   if ( ! after)
   {
-    bPostQueryOpen = bBatchOpen && ! bCensus && ! bMeasureDraws && mGL45 > 0;
+    bPostQueryOpen = bBatchOpen && ! bMeasureDraws && mGL45 > 0;
+    RNR_INSTRUMENT(if (bCensus) bPostQueryOpen = false);
     mPostRnr       = rnr;
     post_segment(true);
     return;
@@ -3131,17 +2816,32 @@ ULong64_t gled::InstancedDrawn()
   return n;
 }
 
+#ifdef GLED_RNR_INSTRUMENTS
+void GLRnrDriver::census_push(A_Rnr* rnr, CensusKind_e kind) { mCensus->Push(rnr, kind); }
+void GLRnrDriver::census_pop()                               { mCensus->Pop(); }
+void GLRnrDriver::census_outcome(CensusOutcome_e o)          { mCensus->Outcome(o); }
+
+void      GLRnrDriver::SetCensusOn(bool on)                              { mCensus->SetOn(on); }
+ULong64_t GLRnrDriver::CensusCount(const char* glass, const char* what) { return mCensus->Count(glass, what); }
+
+const char* GLRnrDriver::FallbackName(Int_t reason) { return s_fallback_names[reason]; }
+#endif
+
 void gled::SetRnrCensus(Bool_t on)
 {
+#ifdef GLED_RNR_INSTRUMENTS
   std::lock_guard<std::mutex> lock(gl_drivers_mutex());
   for (GLRnrDriver *d : gl_drivers()) d->SetCensusOn(on);
+#endif
 }
 
 ULong64_t gled::RnrCensus(const char* glass, const char* what)
 {
-  std::lock_guard<std::mutex> lock(gl_drivers_mutex());
   ULong64_t n = 0;
+#ifdef GLED_RNR_INSTRUMENTS
+  std::lock_guard<std::mutex> lock(gl_drivers_mutex());
   for (GLRnrDriver *d : gl_drivers()) n += d->CensusCount(glass, what);
+#endif
   return n;
 }
 

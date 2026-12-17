@@ -192,6 +192,15 @@ void rnr_census_tick()
       return;
     }
     n_wait = 0;
+    if (renders == 0)
+    {
+      printf("rnr_census: the census counted nothing; built without the instruments?\n");
+      printf("rnr_census: FAILED\n");
+      gSystem->Unlink(rc_helper);
+      Gled::CoreTaskFinished("rnr_census.C", 1);
+      k = 9;
+      return;
+    }
     k = 6;
     return;
   }

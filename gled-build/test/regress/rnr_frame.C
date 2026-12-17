@@ -207,6 +207,13 @@ namespace
   int rf_analyse()
   {
     int failed = 0;
+    // Without the instruments the census counts nothing; that fails once, and its counts are not checked.
+    const bool census = RnrCensus("", "renders") > 0;
+    if ( ! census)
+    {
+      printf("rnr_frame: the census counted nothing; built without the instruments?\n");
+      ++failed;
+    }
     for (const RfShot &s : rf_shots)
     {
       if ( ! s.bRenderables) continue;
@@ -215,8 +222,8 @@ namespace
       // A render draws fExpect renderables, all listed, in fInstanced instanced draws and fBatches batches.
       const ULong64_t renders = s.fExpect > 0 ? s.fDrawn / s.fExpect : 0;
       bool pass = s.fExpect > 0 && s.fDrawn > 0 && s.fDrawn % s.fExpect == 0;
-      pass = pass && s.fInstancedDrawn == renders * s.fInstanced && s.fItems == s.fDrawn;
-      if (s.fBatches >= 0) pass = pass && s.fBatchesDrawn == renders * s.fBatches;
+      pass = pass && s.fInstancedDrawn == renders * s.fInstanced && ( ! census || s.fItems == s.fDrawn);
+      if (census && s.fBatches >= 0) pass = pass && s.fBatchesDrawn == renders * s.fBatches;
       size_t over = 0, npx = 1;
       int    dmax = 0;
       if ( ! off || ! rf_diff(off->fName, s.fName, over, dmax, npx, rf_tol)) pass = false;

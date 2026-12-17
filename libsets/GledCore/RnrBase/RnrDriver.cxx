@@ -54,7 +54,7 @@ RnrDriver::RnrDriver(Eye* e, const TString& r) : mEye(e), mRnrName(r)
   mQueueFlushed  = 0;
   mReceiver      = 0;
   mUnsafeOps     = 0;
-  bCensus        = bNoFabricate = false;
+  RNR_INSTRUMENT(bCensus = bNoFabricate = false);
   if (bValidation)
   {
     static bool s_at_exit = false;
@@ -334,7 +334,7 @@ void RnrDriver::Render(A_Rnr* rnr)
       case RnrOp::K_PreDraw:
       {
         OpGuard  _op_flush(this, ! op.fRnr->BatchSafe());
-        CensusOp _census(this, op.fRnr, CK_Pre);
+        RNR_INSTRUMENT(CensusOp _census(this, op.fRnr, CK_Pre));
         if (mTraceFile) trace_op(op.fRnr, "pre");
         op.fRnr->PreDraw(this);
         break;
@@ -344,7 +344,7 @@ void RnrDriver::Render(A_Rnr* rnr)
         if (op.fRnr->HasOutsideEffects())
         {
           OpGuard  _op_flush(this, true);
-          CensusOp _census(this, op.fRnr, CK_Mod);
+          RNR_INSTRUMENT(CensusOp _census(this, op.fRnr, CK_Mod));
           if (mTraceFile) trace_op(op.fRnr, "draw");
           if (bValidation) check_stacks(op.fRnr, false);
           if (bValidation) check_flushed(op.fRnr);
@@ -370,7 +370,7 @@ void RnrDriver::Render(A_Rnr* rnr)
       case RnrOp::K_PostDraw:
       {
         OpGuard  _op_flush(this, ! op.fRnr->BatchSafe());
-        CensusOp _census(this, op.fRnr, CK_Post);
+        RNR_INSTRUMENT(CensusOp _census(this, op.fRnr, CK_Post));
         if (mTraceFile) trace_op(op.fRnr, "post");
         struct PostCheck
         {
@@ -393,7 +393,7 @@ void RnrDriver::Render(A_Rnr* rnr)
 
 void RnrDriver::draw_op(A_Rnr* rnr)
 {
-  if (bCensus) { census_draw_op(rnr); return; }
+  RNR_INSTRUMENT(if (bCensus) { census_draw_op(rnr); return; })
   // A renderer that fabricates its renderable draws nothing itself; Draw is how it drew before.
   if (bFabricate && rnr->Fabricate(this)) return;
   OpGuard _op_flush(this, true);
@@ -401,6 +401,7 @@ void RnrDriver::draw_op(A_Rnr* rnr)
   rnr->Draw(this);
 }
 
+#ifdef GLED_RNR_INSTRUMENTS
 void RnrDriver::census_draw_op(A_Rnr* rnr)
 {
   // A draw op nested in Fabricate leaves bNoFabricate as it found it.
@@ -414,6 +415,7 @@ void RnrDriver::census_draw_op(A_Rnr* rnr)
   if (bValidation) check_flushed(rnr);
   rnr->Draw(this);
 }
+#endif
 
 /**************************************************************************/
 // Transparent pass

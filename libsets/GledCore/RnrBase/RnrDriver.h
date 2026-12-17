@@ -217,6 +217,7 @@ protected:
   // Census of a render (GLED_RNR_CENSUS for GL): the traversal tells the backend each op and what became of each
   // Fabricate.
 
+#ifdef GLED_RNR_INSTRUMENTS
 public:
   enum CensusKind_e    { CK_Draw, CK_Pre, CK_Post, CK_Mod };
   // Fabricated: Fabricate returned false; the backend knows whether it fell back.
@@ -241,6 +242,7 @@ protected:
 
   // draw_op, telling the census.
   void census_draw_op(A_Rnr* rnr);
+#endif
 
   //----------------------------------------------------------------
   // Frame trace, written when GLED_RNR_TRACE gives a file prefix.
@@ -363,8 +365,10 @@ public:
   // state outside the render state in a batch; widths, the projection, lamps and clip planes change only through the
   // driver.
   void         FlushBatch() { if (bBatchOpen) flush_batch(); }
+#ifdef GLED_RNR_INSTRUMENTS
   // Called by A_Rnr::Fabricate, the default: the renderer has no Fabricate of its own.
   void         NoteNoFabricate() { bNoFabricate = true; }
+#endif
 
   // Position Matrix Stack
   void PushPM(PMSEntry& pmse) { pmse.fPrev = mPMStack.back(); mPMStack.push_back(&pmse); }

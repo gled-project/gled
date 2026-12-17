@@ -49,7 +49,7 @@ bool A_Rnr::IsBlended(RnrDriver* rd)
 
 bool A_Rnr::Fabricate(RnrDriver* rd)
 {
-  rd->NoteNoFabricate();
+  RNR_INSTRUMENT(rd->NoteNoFabricate());
   return false;
 }
 

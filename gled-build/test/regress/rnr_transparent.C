@@ -139,9 +139,16 @@ namespace
     if ( ! ok) ++bl_failed;
   }
 
-  // The parts listed per render, an exact multiple of the shot's renders.
+  // The parts listed per render, an exact multiple of the shot's renders. Without the instruments the census counts
+  // nothing, which fails once.
   void bl_counts()
   {
+    if (RnrCensus("", "renders") == 0)
+    {
+      printf("rnr_transparent: the census counted nothing; built without the instruments?\n");
+      ++bl_failed;
+      return;
+    }
     for (const BlShot &s : bl_shots)
     {
       const Int_t expect = bl_pass && s.bRenderables ? s.fTransparent : 0;
