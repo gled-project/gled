@@ -164,7 +164,6 @@ void Pupil::_build()
   mDriver->SetCamFixTrans(&mCamera->ref_trans());
   mDriver->SetCamBaseTrans(&mCamBaseTrans);
   mDriver->SetCamAbsTrans(&mCamAbsTrans);
-  mDriver->SetProjBase(&mProjBase);
   mDriver->SetProjMatrix(&mProjMatrix);
 
   mCamBase = mInfo->GetCameraBase();
@@ -413,8 +412,6 @@ void Pupil::AbsorbRay(Ray& ray)
 
 void Pupil::SetProjection(Int_t n_tiles, Int_t x_i, Int_t y_i)
 {
-  glGetDoublev(GL_PROJECTION_MATRIX, mProjBase.Array());
-
   mFAspect = mInfo->GetYFac() * w()/h();
   mFNear   = TMath::Max(mInfo->GetNearClip(), 1e-5f);
   mFFar    = mInfo->GetFarClip();
@@ -912,12 +909,20 @@ Int_t Pupil::Pick(int xpick, int ypick, bool rnr_self, bool rnr_overlay)
 {
   make_current();
 
+  // The pick matrix as gluPickMatrix makes it: the PickR by PickR pixels about the pointer fill the view. A PickR of 0
+  // leaves the identity.
   GLint vp[4];
   glGetIntegerv(GL_VIEWPORT, vp);
-  glMatrixMode(GL_PROJECTION);
-  glLoadIdentity();
-  gluPickMatrix((GLdouble) xpick, (GLdouble)(vp[3] - ypick),
-                mInfo->GetPickR(), mInfo->GetPickR(), vp);
+  const Double_t x = xpick, y = vp[3] - ypick, d = mInfo->GetPickR();
+  ZTrans pick;
+  if (d > 0)
+  {
+    pick.CM(0,0) = vp[2] / d;
+    pick.CM(1,1) = vp[3] / d;
+    pick.CM(0,3) = (vp[2] - 2 * (x - vp[0])) / d;
+    pick.CM(1,3) = (vp[3] - 2 * (y - vp[1])) / d;
+  }
+  mDriver->SetProjBase(pick);
   SetProjection();
 
   glMatrixMode(GL_MODELVIEW);
@@ -1318,9 +1323,8 @@ void Pupil::rnr_standard(bool rnr_overlay_p, Int_t n_tiles, Int_t x_i, Int_t y_i
 {
   static const Exc_t _eh("Pupil::rnr_standard ");
 
-  glMatrixMode(GL_PROJECTION);
-  glLoadIdentity();
   glViewport(0, 0, w(), h());
+  mDriver->SetProjBase(ZTrans());
   SetProjection(n_tiles, x_i, y_i);
 
   glMatrixMode(GL_MODELVIEW);
@@ -1352,9 +1356,8 @@ void Pupil::rnr_stereo(bool rnr_overlay_p)
 {
   static const Exc_t _eh("Pupil::rnr_stereo ");
 
-  glMatrixMode(GL_PROJECTION);
-  glLoadIdentity();
   glViewport(0, 0, w(), h());
+  mDriver->SetProjBase(ZTrans());
   SetProjection();
 
   glMatrixMode(GL_MODELVIEW);
@@ -1386,10 +1389,7 @@ void Pupil::rnr_stereo(bool rnr_overlay_p)
   glPushMatrix();
   glTranslated(stereo_offset*left_vec[0], stereo_offset*left_vec[1], stereo_offset*left_vec[2]);
 
-  glMatrixMode(GL_PROJECTION);
-  glLoadMatrixd(mProjBase.Array());
   mDriver->SetProjection({ mFLft + frustum_asym, mFRgt + frustum_asym, mFBot, mFTop, mFNear, mFFar, false });
-  glMatrixMode(GL_MODELVIEW);
 
   rnr_default_init();
   Render();
@@ -1403,10 +1403,7 @@ void Pupil::rnr_stereo(bool rnr_overlay_p)
   glPushMatrix();
   glTranslated(-stereo_offset*left_vec[0], -stereo_offset*left_vec[1], -stereo_offset*left_vec[2]);
 
-  glMatrixMode(GL_PROJECTION);
-  glLoadMatrixd(mProjBase.Array());
   mDriver->SetProjection({ mFLft - frustum_asym, mFRgt - frustum_asym, mFBot, mFTop, mFNear, mFFar, false });
-  glMatrixMode(GL_MODELVIEW);
 
   rnr_default_init();
   Render();

@@ -119,7 +119,7 @@ void GLTextNS::RnrTextBar(RnrDriver* rd, const TString& text,
   glLoadIdentity();
   glMatrixMode(GL_PROJECTION);
   glPushMatrix();
-  glLoadMatrixd(rd->GetProjBase()->Array());
+  glLoadMatrixd(rd->GetProjBase().Array());
   glOrtho(0, rd->GetWidth(), 0, rd->GetHeight(), 0, -1);
   glMatrixMode(GL_MODELVIEW);
 
@@ -287,7 +287,7 @@ void GLTextNS::RnrText(RnrDriver* rd, const TString& text,
   glLoadIdentity();
   glMatrixMode(GL_PROJECTION);
   glPushMatrix();
-  glLoadMatrixd(rd->GetProjBase()->Array());
+  glLoadMatrixd(rd->GetProjBase().Array());
   glOrtho(0, rd->GetWidth(), 0, rd->GetHeight(), 0, -1);
 
   if(x < 0)
@@ -362,7 +362,7 @@ void GLTextNS::RnrTextAt(RnrDriver* rd, const TString& text,
   glLoadIdentity();
   glMatrixMode(GL_PROJECTION);
   glPushMatrix();
-  glLoadMatrixd(rd->GetProjBase()->Array());
+  glLoadMatrixd(rd->GetProjBase().Array());
   glOrtho(0, rd->GetWidth(), 0, rd->GetHeight(), 0, -1);
   glMatrixMode(GL_MODELVIEW);
 

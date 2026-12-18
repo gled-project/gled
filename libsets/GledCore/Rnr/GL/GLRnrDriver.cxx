@@ -144,8 +144,11 @@ GLRnrDriver::~GLRnrDriver()
 void GLRnrDriver::SetProjection(const RnrFrustum& f)
 {
   mProjFrustum = f;
+  glMatrixMode(GL_PROJECTION);
+  glLoadMatrixd(mProjBase.Array());
   if (f.bOrtho) glOrtho  (f.fLeft, f.fRight, f.fBottom, f.fTop, f.fNear, f.fFar);
   else          glFrustum(f.fLeft, f.fRight, f.fBottom, f.fTop, f.fNear, f.fFar);
+  glMatrixMode(GL_MODELVIEW);
 }
 
 void GLRnrDriver::BeginRender()

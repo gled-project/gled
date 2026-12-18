@@ -32,7 +32,7 @@ void ZGlPerspective_GL_Rnr::setup_matrices(RnrDriver* rd, bool push_p)
     glMatrixMode(GL_PROJECTION);
     if (push_p)
       glPushMatrix();
-    glLoadMatrixd(rd->GetProjBase()->Array());
+    glLoadMatrixd(rd->GetProjBase().Array());
 
     switch(M.mViewMode)
     {

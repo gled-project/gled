@@ -66,7 +66,8 @@ protected:
   ZTrans*         mCamFixTrans;  // X{gs} Transformation from camera to camera-base.
   ZTrans*         mCamBaseTrans; // X{gs} CameraBase transformation in abs ref-frame.
   ZTrans*         mCamAbsTrans;  // X{gs} Camera transformation in abs ref-frame.
-  ZTrans*         mProjBase;     // X{gs} Projection matrix before cam applied.
+  // The projection that the frustum is multiplied on: the pick matrix in a pick, else the identity.
+  ZTrans          mProjBase;     // X{GsQ}
   ZTrans*         mProjMatrix;   // X{gs} Projection matrix after cam.
 
   Int_t           mWidth;        // X{g}

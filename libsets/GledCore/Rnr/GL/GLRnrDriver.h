@@ -169,8 +169,8 @@ public:
   GLRnrDriver(Eye* e, const TString& r);
   virtual ~GLRnrDriver();
 
-  // Multiplies the current matrix, the projection, by the frustum, as glFrustum or glOrtho does; a receiver of the
-  // next render gets the frustum.
+  // Loads GL's projection, the projection base times the frustum, and leaves the model-view current; a receiver of
+  // the next render gets the frustum.
   void SetProjection(const RnrFrustum& f);
   virtual void BeginRender();
   virtual void EndRender();

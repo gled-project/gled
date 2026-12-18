@@ -761,10 +761,9 @@ ZNode* PupilXr::pick_node(const ZTrans& pose, bool box, ZNode** refused, Double_
   struct Timer { Double_t &s; const GTime &t0; ~Timer() { s += (GTime::Now() - t0).ToDouble(); } } timer { M.fPickSum, t0 };
 
   const Double_t n = 0.05, f = 100, a = n * std::tan(0.5 * TMath::DegToRad());
-  glMatrixMode(GL_PROJECTION);
-  glLoadIdentity();
-  if (box) glOrtho(-n, n, -n, n, -n, n);
-  else     glFrustum(-a, a, -a, a, n, f);
+  P.mDriver->SetProjBase(ZTrans());
+  if (box) P.mDriver->SetProjection({ -n, n, -n, n, -n, n, true });
+  else     P.mDriver->SetProjection({ -a, a, -a, a, n, f, false });
   ZTrans mv = pose;
   mv.Invert();
   mv *= M.fCortex.fRig.RefFromWorld();
@@ -883,9 +882,7 @@ void PupilXr::render_panel()
   M.fPanel.ensure(P.w(), P.h(), true);
   glBindFramebuffer(GL_FRAMEBUFFER, M.fPanel.fFBO);
   glViewport(0, 0, P.w(), P.h());
-  // The overlay's projection starts from the pupil's base projection, which an
-  // overlay pick leaves as its pick matrix; SetProjection resets it.
-  glMatrixMode(GL_PROJECTION); glLoadIdentity();
+  P.mDriver->SetProjBase(ZTrans());
   P.SetProjection();
   glMatrixMode(GL_MODELVIEW);  glLoadIdentity();
   P.rnr_default_init();
@@ -967,8 +964,7 @@ void PupilXr::render_eye(int e)
   // Near and far in metres, as the scene can be scaled by hand.
   const XrFovf  &fov = M.fViews[e].fov;
   const Double_t n = 0.05, f = 1000;
-  glMatrixMode(GL_PROJECTION);
-  glLoadIdentity();
+  P.mDriver->SetProjBase(ZTrans());
   P.mDriver->SetProjection({ n*std::tan(fov.angleLeft), n*std::tan(fov.angleRight),
                              n*std::tan(fov.angleDown), n*std::tan(fov.angleUp), n, f, false });
 

@@ -53,7 +53,6 @@ protected:
   ZNode*        mCamBase;
   ZTrans        mCamBaseTrans; // Transforamtion of camera-base in absolute space
   ZTrans        mCamAbsTrans;  // Camera transforamtion in absolute space
-  ZTrans        mProjBase;
   ZTrans        mProjMatrix;
 
   OptoStructs::ZGlassImgHandle mOverlayImg;
