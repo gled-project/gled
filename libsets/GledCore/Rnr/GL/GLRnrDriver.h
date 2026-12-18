@@ -10,6 +10,7 @@
 #include <Gled/GTime.h>
 #include <Stones/RadixSort.h>
 #include "GLShaderNS.h"
+#include "GLRenderQueue.h"
 #include "GLStateTracker.h"
 
 #include <GL/glew.h>
@@ -25,11 +26,6 @@ namespace gled {
 
 class ZGlColorFader;
 class GLRnrDriver;
-class GLResourceCache;
-struct GLInstancedDraws;
-struct GLDrawTextures;
-struct GLDrawPart;
-struct GLDrawCommand;
 class GLDrawCensus;
 class GLStateStats;
 class GLValidation;
@@ -98,27 +94,9 @@ protected:
 
   //--------------------------------
 
-  RadixSort<UInt_t, UInt_t> mTransparentRadix;
-  std::vector<UInt_t>       mTransparentKeys, mTransparentRanks, mTransparentIdx, mTransparentOrder;
-
   // The pass by the ZGlBlending on top of its stack: of the innermost blending that set the blend op, its algorithm;
   // with none, sorted, for a renderer blended by its own state. None in picking and in a display-list compile.
   virtual UChar_t transparent_pass();
-  // The GL state of the transparent pass as set for the item before: its pipeline state; its render state, and by
-  // value the render state's blend colour, smoothing and hints, which render states of other content share; GL's
-  // widths.
-  struct TransparentCache
-  {
-    Int_t   fPipelineState = -1, fRenderState = -1;
-    bool    bRenderStateSet = false;
-    Float_t fBlendColor[4] = {};
-    Int_t   fPointHint = 0, fLineHint = 0;
-    bool    bPointSmooth = false, bLineSmooth = false;
-    Float_t fLineWidth = -1, fPointSize = -1;
-  };
-  void         transparent_state(const RnrRenderItem& it, const GLDrawCommand& r, TransparentCache& c);
-  // While FlushTransparent draws the items, from their render states and pipeline states and not from the stacks.
-  bool         bInTransparentPass;
 
   // GL state at the start of the scene, restored before the blended draws so
   // that state leaked in the scene does not reach them; lamps are kept. Only
@@ -128,161 +106,41 @@ protected:
   GLint mBaseAttribDepth;
   void  pop_to_base();
 
-
   // The state stacks, the render states and the texture in scope.
   friend class GLStateTracker;
   GLStateTracker mStateTracker;
+  // The GL side of the render queue.
+  friend class GLRenderQueue;
+  GLRenderQueue  mGLRenderQueue;
   UInt_t         mClipRender;    // mRnrCount at the last GetClipPlane.
 
-  // Renderables, per driver, so per context: what is bound and the render states; the meshes and programs are the
-  // Eye's (mResourceCache). FR_TexScope: GL 1 applies another texture than the draw's own; FR_Texture: one no
+  // Why a renderable falls back. FR_TexScope: GL 1 applies another texture than the draw's own; FR_Texture: one no
   // renderer told.
   enum FallbackReason_e { FR_Picking, FR_DisplayList, FR_NoShader, FR_NoStack, FR_FrozenColour, FR_TexScope,
                           FR_TexNoUV, FR_TexDecal, FR_Singular, FR_ModelView, FR_NoSteps, FR_PolygonMode, FR_ClipPlane,
                           FR_Texture, FR_Program, FR_Fog, FR_N };
-  enum Count_e          { RC_Renders, RC_Drawn, RC_ProgramBinds, RC_MeshBinds, RC_PointBinds, RC_RenderStateBinds,
-                          RC_Flushes, RC_RenderUploads, RC_PerDrawUploads, RC_ScopeUploads, RC_LightsUploads,
-                          RC_MeshUploads, RC_InstancedDraws, RC_MultiInstanceDraws, RC_UniformRingWrites,
-                          RC_UniformRingWaits, RC_DrawCalls, RC_TexBinds, RC_TexUploads, RC_N };
 
-  // Per render state of a render, from its first renderable: its values, why its draws fall back, its blocks.
-  struct RenderState
-  {
-    RnrRenderState fState;
-    UInt_t         fRender   = 0; // mRnrCount when taken.
-    UInt_t         fUploaded = 0; // mRnrCount when its blocks were uploaded.
-    Int_t          fFallback = -1;
-    bool           bUnfilled = false; // Faces in line or point mode can show: draws of faces fall back.
-    bool           bUnfilledOpen = false; // So too, for the faces of an open surface.
-    GLShaderNS::PipelineState fPS {};    // For a draw with its own state.
-    bool           bFlat     = false;
-    // Blending off, the depth test less or less-equal, depth writes on: the order of draws decides only where
-    // faces lie on each other, so its renderables join instanced draws.
-    bool           bOpaque   = false;
-    GLuint         fUBO[2]   = {}; // The render-state uniform buffers, the scope and lights blocks.
-  };
-
-  GLResourceCache     *mResourceCache;
   std::atomic<Int_t>    mRenderablesAsked; // -1, or the switch from UseRenderables for the next render.
   bool                  bSceneRender;      // From SetSceneRender.
   Int_t                 mGL45;          // -1 before the first renderable.
-  GLuint                mVAO, mUBO[5]; // The render, draw, glass and texture blocks, and the sky's render block.
-  UInt_t                mBatchRender;   // mRnrCount at the last render's first renderable.
-  ZTrans                mRenderProj;    // In the render block.
   // Per-draw blocks hold global positions less this point, the frame's head or the render's eye, which keeps floats
   // precise far from the global origin; the render block's view adds it back.
   Double_t              mCameraOrigin[3];
   ZTrans                mRenderView;    // The render's view with the origin added.
-  ZTrans                mSkyProj;       // The projection in the sky's render block.
-  GLuint                mBoundProgram;
-  const REveRenderData *mBoundMesh, *mBoundPoints; // The mesh or a stroke's patch; a stroke's points.
-  TimeStamp_t           mBoundMeshStamp, mBoundPointsStamp;
-  Int_t                 mBoundRenderState, mBoundIndexCount, mBoundSegments;
-  Int_t                 mBoundVertexCount; // Of a mesh without an index entry, drawn in order.
-  GLenum                mBoundIndexType, mBoundPrim;
-  bool                  bBoundColours;  // The bound mesh has a colour per vertex.
-  UInt_t                mVAOAttribs;    // The locations enabled in the vertex array, by bit.
-  std::vector<GLsizei>      mRangeCounts;  // A renderable's index ranges, as glMultiDrawElements takes them.
-  std::vector<const void*>  mRangeOffsets;
-  // GL's when the batch began, read at the first draw that sets one.
-  Float_t               mBaseLineWidth, mBasePointSize;
-  bool                  bBaseWidths;    // Read since the batch began.
-  // The colour attribute's value is negative, which an instanced program reads as no colour per vertex. Other
-  // attributes can alias it in the old way, so a batch forgets it when it begins.
-  bool                  bColNegative;
-  Float_t               mLastColour[4]; // Of the last renderable since the batch began, for flush_batch.
-  bool                  bLastColour;
-  // Units TextureUnit and up hold the draws' textures by role in a batch; the flush binds 0 on them.
-  GLuint                mUnitName[Renderable::TR_N];
-  UInt_t                mUnitsUsed;     // By role, since the batch began.
-  UInt_t                mTexBlockRender; // mRnrCount when the texture block was bound to its binding.
-  Int_t                 mTexBlockLast[12]; // The texture block last uploaded, by bytes.
-  bool                  bTexBlockLast;
-  std::deque<RenderState> mRenderStates; // Indexed by render state; kept over renders as storage.
-  std::vector<GLDrawPart> *mDrawParts;   // The parts of a draw, checked before any is drawn.
-  // Per item of the render queue, how GL draws it. A batch is the items between two flushes: they share the render
-  // state and the projection read at the batch's first item, and they are drawn at the flush that ends it.
-  std::vector<GLDrawCommand> *mDrawCommands;
-  // The pipeline states of a render: a render state with a draw's own state, as GL draws it.
-  std::vector<GLShaderNS::PipelineState> mPipelineStates;
-  // By a key packing a draw's own state and its render state, each pipeline state's index and the render that
-  // numbered it. The map is kept across renders, so that a render allocates no entries for keys seen before.
-  struct PipelineStateId { UInt_t fRender; Int_t fId; };
-  std::unordered_map<ULong64_t, PipelineStateId> mPipelineStateIds;
-  ZTrans                mBatchProj;
-  bool                  bBatchBound;   // From bind_batch to unbind_batch.
-  // Instanced draws: equal renderables of an opaque render state, drawn at the flush as one instanced call each;
-  // under any other render state, only adjacent ones, drawn before the next draw.
-  GLInstancedDraws     *mInstanced;
-  std::atomic<Int_t>    mInstancingAsked; // -1, or the switch from UseInstancing for the next render.
-  bool                  bInstancingOn;
-  Int_t                 mInstancingGL;  // -1 before the first batch, then whether the vertex stage reads an SSBO.
-  // The uniform ring: a buffer mapped for good, which the instanced program reads by base instance. A render writes its
-  // per-draw blocks to one of three parts, which a fence at its end guards until the GPU has read them.
-  GLuint                mUniformRing;
-  GLShaderNS::BlockPerDraw *mUniformRingPtr;
-  Int_t                 mUniformRingPartSize, mUniformRingPart, mUniformRingUsed; // In per-draw blocks.
-  UInt_t                mUniformRingRender; // mRnrCount of the render the part is written by.
-  GLsync                mUniformRingFence[3];
-  bool                  bUniformRingFailed; // The buffer could not be mapped; per-draw blocks go to the uniform buffer.
-  std::atomic<ULong64_t> mInstancedDrawn; // Published at EndRender for InstancedDrawn.
-  ULong64_t             mCounts[RC_N], mFallbacks[FR_N];
+  ULong64_t             mFallbacks[FR_N];
+  std::atomic<ULong64_t> mInstancedDrawn;   // Published at EndRender for InstancedDrawn.
   std::atomic<ULong64_t> mRenderablesDrawn; // Published at EndRender for RenderablesDrawn.
-  ULong64_t             mStatsCounts[RC_N]; // mCounts at the last GLED_RNR_STATS line.
+  ULong64_t             mStatsCounts[GLRenderQueue::RC_N]; // The queue's counts at the last GLED_RNR_STATS line.
 
-  RenderState& render_state(Int_t rs);
   bool         count_fallback(Int_t reason);
-  // A part's fallback reason, -1 for none; its program, texture and per-draw block. Before any batch begins, so that
-  // the traversal can call Draw. With depth_off, judged with depth writes off, as the transparent pass draws the part.
-  int          check_part(Renderable& rable, const RenderState& L, GLDrawPart& p, bool depth_off);
-  // Places a part that was taken and adds it to the render queue, for the flush or for the transparent pass.
-  void         list_part(Renderable& rable, Int_t rs, bool opaque, GLDrawPart& p, UChar_t pass, bool depth_off);
-  Int_t        pipeline_state(const Renderable& rable, const RenderState& L, bool depth_off);
-  // The driver's values of a renderable: its render state, its global transform, the colour times the fader. The
-  // fader is not read for a mesh with a colour per vertex, which it leaves as it is.
-  // With global_set, rable already holds the global transform that check_part computed.
-  void         set_world_transform(Renderable& rable, Int_t rs, bool fade, bool global_set = false);
-  // Takes the receiver asked for and gives it the camera; the renderables follow, but not in a display-list
-  // compile, whose content later renders replay without the traversal.
-  void         begin_receiver();
-  // A draw falls back, -1 for no count; a receiver still gets its parts, which go to the render queue as fallbacks.
-  bool         fall_back(Renderable* const* parts, Int_t n, Int_t reason);
-  void         feed_receiver(const Renderable& rable);
-  // Opens a batch at its first item: sets up what a render needs once, and reads the projection.
-  void         begin_batch();
-  void         base_widths();
   // What GL 1 applies on unit 0 when a batch begins, from GL_TEXTURE_2D and the top of the stack.
   void         begin_batch_unit0(bool tex_2d);
-  // Binds the textures of a textured draw and uploads its block, what differs from the draw before.
-  void         bind_tex(const GLDrawTextures& t);
   // Lamps are turned on by GetLamp, and GL_LIGHT0 by the pupil; clip planes by GetClipPlane only. Validation
   // confirms both against GL.
   UInt_t       lamp_candidates();
   bool         clip_planes_used();
-  // The flush: draws the batch and gives the bindings back.
+  // The flush of the render queue's batch.
   virtual void flush_batch();
-  void         draw_batch();
-  void         bind_batch();
-  void         unbind_batch();
-  void         draw_item(const RnrRenderItem& it, const GLDrawCommand& r);
-  // Binds what differs from the draw before: the program, the render state's blocks, the mesh or a stroke's patch.
-  void         bind_draw(GLuint prog, Int_t rs, const REveRenderData* mesh, TimeStamp_t stamp, bool stroke);
-  // One lit draw, not a stroke, with its per-draw block; variant as GLResourceCache's programs.
-  void         draw_single(int variant, Int_t rs, const REveRenderData* mesh, TimeStamp_t stamp,
-                           const GLShaderNS::BlockPerDraw& bd, Float_t line_width, Float_t point_size,
-                           const UInt_t* ranges, Int_t n_ranges, const GLDrawTextures* tex);
-  void         add_instance(const Renderable& rable, Int_t rs, int variant, const GLShaderNS::BlockPerDraw& bd,
-                          bool opaque, const GLDrawTextures* tex);
-  // The index in the uniform ring of room for n per-draw blocks of this render; -1 when there is no uniform ring.
-  Int_t        uniform_ring_alloc(Int_t n);
-  void         free_uniform_ring();
-  // n instances of the instanced program from per-draw block first of the uniform ring on; without the program,
-  // draws the n per-draw blocks one by one, as the uniform ring is not read back.
-  void         draw_instanced(int variant, Int_t rs, const REveRenderData* mesh, TimeStamp_t stamp,
-                              Float_t line_width, Float_t point_size, Int_t n, Int_t first,
-                              const GLShaderNS::BlockPerDraw* per_draw, const GLDrawTextures* tex);
-  // Draws the open instanced draws; during an exception drops them.
-  void         flush_instanced();
 
 #ifdef GLED_RNR_INSTRUMENTS
   friend class GLDrawCensus;
@@ -402,7 +260,7 @@ public:
   void         UseRenderables(bool on) { mRenderablesAsked = on; }
   // GLED_RNR_INSTANCING=0 turns instancing off, UseInstancing from the next render; without it each renderable is drawn
   // at once.
-  void         UseInstancing(bool on) { mInstancingAsked = on; }
+  void         UseInstancing(bool on) { mGLRenderQueue.mInstancingAsked = on; }
   ULong64_t    InstancedDrawn() const { return mInstancedDrawn.load(std::memory_order_relaxed); }
 #ifdef GLED_RNR_INSTRUMENTS
   // The census (GLDrawCensus) from the next render.
@@ -417,7 +275,7 @@ public:
   static void  ReceiveNextRender(RnrRenderableReceiver* r);
   ULong64_t    RenderablesDrawn() const { return mRenderablesDrawn.load(std::memory_order_relaxed); }
   // The values of a render state of this render that a renderable had; 0 for none.
-  const RnrRenderState* RenderStateOf(Int_t rs);
+  const RnrRenderState* RenderStateOf(Int_t rs) { return mGLRenderQueue.RenderStateOf(rs); }
   // With a context of the pupils' share group current: deletes the driver's buffers, and the Eye's
   // meshes and programs with its last driver. The vertex array goes with the pupil's context.
   void         FreeGLResources();

@@ -1,0 +1,218 @@
+// Copyright (C) Matevz Tadel.
+// This file is part of Gled.
+// SPDX-License-Identifier: LGPL-3.0-or-later
+
+#ifndef GledCore_GLRenderQueue_H
+#define GledCore_GLRenderQueue_H
+
+#include <RnrBase/RnrDriver.h>
+#include <RnrBase/Renderable.h>
+#include <Stones/RadixSort.h>
+#include "GLShaderNS.h"
+
+#include <GL/glew.h>
+
+#include <atomic>
+#include <deque>
+#include <unordered_map>
+#include <vector>
+
+namespace gled {
+
+class GLRnrDriver;
+class GLResourceCache;
+struct GLInstancedDraws;
+struct GLDrawTextures;
+struct GLDrawCommand;
+
+// A part of a draw as SubmitRenderables checked it: its program, colour texture and per-draw block, coloured at
+// the draw.
+struct GLDrawPart
+{
+  int                      fVariant;
+  bool                     bStroke, bColours;
+  const RnrTexture        *fOwn;
+  GLShaderNS::BlockPerDraw fPerDraw;
+};
+
+// The GL side of the render queue, per driver, so per context: how GL draws each item, the batches from their first
+// item to the flush, the instanced draws and the uniform ring, the transparent pass, and what is bound between draws;
+// the render states' GL data and blocks; the receiver's feed. The meshes and programs are the Eye's (mResourceCache).
+class GLRenderQueue
+{
+  friend class GLRnrDriver;
+  friend class GLValidation;
+
+public:
+  GLRenderQueue(GLRnrDriver& rd);
+  ~GLRenderQueue();
+
+  // The values of a render state of this render that a renderable had; 0 for none.
+  const RnrRenderState* RenderStateOf(Int_t rs);
+
+private:
+  GLRnrDriver          &fRD;
+
+  RadixSort<UInt_t, UInt_t> mTransparentRadix;
+  std::vector<UInt_t>       mTransparentKeys, mTransparentRanks, mTransparentIdx, mTransparentOrder;
+
+  // The GL state of the transparent pass as set for the item before: its pipeline state; its render state, and by
+  // value the render state's blend colour, smoothing and hints, which render states of other content share; GL's
+  // widths.
+  struct TransparentCache
+  {
+    Int_t   fPipelineState = -1, fRenderState = -1;
+    bool    bRenderStateSet = false;
+    Float_t fBlendColor[4] = {};
+    Int_t   fPointHint = 0, fLineHint = 0;
+    bool    bPointSmooth = false, bLineSmooth = false;
+    Float_t fLineWidth = -1, fPointSize = -1;
+  };
+  void         transparent_state(const RnrRenderItem& it, const GLDrawCommand& r, TransparentCache& c);
+  // While FlushTransparent draws the items, from their render states and pipeline states and not from the stacks.
+  bool         bInTransparentPass;
+
+  enum Count_e { RC_Renders, RC_Drawn, RC_ProgramBinds, RC_MeshBinds, RC_PointBinds, RC_RenderStateBinds,
+                 RC_Flushes, RC_RenderUploads, RC_PerDrawUploads, RC_ScopeUploads, RC_LightsUploads,
+                 RC_MeshUploads, RC_InstancedDraws, RC_MultiInstanceDraws, RC_UniformRingWrites,
+                 RC_UniformRingWaits, RC_DrawCalls, RC_TexBinds, RC_TexUploads, RC_N };
+
+  // Per render state of a render, from its first renderable: its values, why its draws fall back, its blocks.
+  struct RenderState
+  {
+    RnrRenderState fState;
+    UInt_t         fRender   = 0; // mRnrCount when taken.
+    UInt_t         fUploaded = 0; // mRnrCount when its blocks were uploaded.
+    Int_t          fFallback = -1;
+    bool           bUnfilled = false; // Faces in line or point mode can show: draws of faces fall back.
+    bool           bUnfilledOpen = false; // So too, for the faces of an open surface.
+    GLShaderNS::PipelineState fPS {};    // For a draw with its own state.
+    bool           bFlat     = false;
+    // Blending off, the depth test less or less-equal, depth writes on: the order of draws decides only where
+    // faces lie on each other, so its renderables join instanced draws.
+    bool           bOpaque   = false;
+    GLuint         fUBO[2]   = {}; // The render-state uniform buffers, the scope and lights blocks.
+  };
+
+  GLResourceCache     *mResourceCache;
+
+  GLuint                mVAO, mUBO[5]; // The render, draw, glass and texture blocks, and the sky's render block.
+  UInt_t                mBatchRender;   // mRnrCount at the last render's first renderable.
+  ZTrans                mRenderProj;    // In the render block.
+
+  ZTrans                mSkyProj;       // The projection in the sky's render block.
+  GLuint                mBoundProgram;
+  const REveRenderData *mBoundMesh, *mBoundPoints; // The mesh or a stroke's patch; a stroke's points.
+  TimeStamp_t           mBoundMeshStamp, mBoundPointsStamp;
+  Int_t                 mBoundRenderState, mBoundIndexCount, mBoundSegments;
+  Int_t                 mBoundVertexCount; // Of a mesh without an index entry, drawn in order.
+  GLenum                mBoundIndexType, mBoundPrim;
+  bool                  bBoundColours;  // The bound mesh has a colour per vertex.
+  UInt_t                mVAOAttribs;    // The locations enabled in the vertex array, by bit.
+  std::vector<GLsizei>      mRangeCounts;  // A renderable's index ranges, as glMultiDrawElements takes them.
+  std::vector<const void*>  mRangeOffsets;
+  // GL's when the batch began, read at the first draw that sets one.
+  Float_t               mBaseLineWidth, mBasePointSize;
+  bool                  bBaseWidths;    // Read since the batch began.
+  // The colour attribute's value is negative, which an instanced program reads as no colour per vertex. Other
+  // attributes can alias it in the old way, so a batch forgets it when it begins.
+  bool                  bColNegative;
+  Float_t               mLastColour[4]; // Of the last renderable since the batch began, for flush_batch.
+  bool                  bLastColour;
+  // Units TextureUnit and up hold the draws' textures by role in a batch; the flush binds 0 on them.
+  GLuint                mUnitName[Renderable::TR_N];
+  UInt_t                mUnitsUsed;     // By role, since the batch began.
+  UInt_t                mTexBlockRender; // mRnrCount when the texture block was bound to its binding.
+  Int_t                 mTexBlockLast[12]; // The texture block last uploaded, by bytes.
+  bool                  bTexBlockLast;
+  std::deque<RenderState> mRenderStates; // Indexed by render state; kept over renders as storage.
+  std::vector<GLDrawPart> *mDrawParts;   // The parts of a draw, checked before any is drawn.
+  // Per item of the render queue, how GL draws it. A batch is the items between two flushes: they share the render
+  // state and the projection read at the batch's first item, and they are drawn at the flush that ends it.
+  std::vector<GLDrawCommand> *mDrawCommands;
+  // The pipeline states of a render: a render state with a draw's own state, as GL draws it.
+  std::vector<GLShaderNS::PipelineState> mPipelineStates;
+  // By a key packing a draw's own state and its render state, each pipeline state's index and the render that
+  // numbered it. The map is kept across renders, so that a render allocates no entries for keys seen before.
+  struct PipelineStateId { UInt_t fRender; Int_t fId; };
+  std::unordered_map<ULong64_t, PipelineStateId> mPipelineStateIds;
+  ZTrans                mBatchProj;
+  bool                  bBatchBound;   // From bind_batch to unbind_batch.
+  // Instanced draws: equal renderables of an opaque render state, drawn at the flush as one instanced call each;
+  // under any other render state, only adjacent ones, drawn before the next draw.
+  GLInstancedDraws     *mInstanced;
+  std::atomic<Int_t>    mInstancingAsked; // -1, or the switch from UseInstancing for the next render.
+  bool                  bInstancingOn;
+  Int_t                 mInstancingGL;  // -1 before the first batch, then whether the vertex stage reads an SSBO.
+  // The uniform ring: a buffer mapped for good, which the instanced program reads by base instance. A render writes its
+  // per-draw blocks to one of three parts, which a fence at its end guards until the GPU has read them.
+  GLuint                mUniformRing;
+  GLShaderNS::BlockPerDraw *mUniformRingPtr;
+  Int_t                 mUniformRingPartSize, mUniformRingPart, mUniformRingUsed; // In per-draw blocks.
+  UInt_t                mUniformRingRender; // mRnrCount of the render the part is written by.
+  GLsync                mUniformRingFence[3];
+  bool                  bUniformRingFailed; // The buffer could not be mapped; per-draw blocks go to the uniform buffer.
+
+  ULong64_t             mCounts[RC_N];
+
+  RenderState& render_state(Int_t rs);
+
+  // A part's fallback reason, -1 for none; its program, texture and per-draw block. Before any batch begins, so that
+  // the traversal can call Draw. With depth_off, judged with depth writes off, as the transparent pass draws the part.
+  int          check_part(Renderable& rable, const RenderState& L, GLDrawPart& p, bool depth_off);
+  // Places a part that was taken and adds it to the render queue, for the flush or for the transparent pass.
+  void         list_part(Renderable& rable, Int_t rs, bool opaque, GLDrawPart& p, UChar_t pass, bool depth_off);
+  Int_t        pipeline_state(const Renderable& rable, const RenderState& L, bool depth_off);
+  // The driver's values of a renderable: its render state, its global transform, the colour times the fader. The
+  // fader is not read for a mesh with a colour per vertex, which it leaves as it is.
+  // With global_set, rable already holds the global transform that check_part computed.
+  void         set_world_transform(Renderable& rable, Int_t rs, bool fade, bool global_set = false);
+  // Takes the receiver asked for and gives it the camera; the renderables follow, but not in a display-list
+  // compile, whose content later renders replay without the traversal.
+  void         begin_receiver(RnrRenderableReceiver* r);
+  // A draw falls back, -1 for no count; a receiver still gets its parts, which go to the render queue as fallbacks.
+  bool         fall_back(Renderable* const* parts, Int_t n, Int_t reason);
+  void         feed_receiver(const Renderable& rable);
+
+  // Opens a batch at its first item: sets up what a render needs once, and reads the projection.
+  void         begin_batch();
+  void         base_widths();
+
+  // Binds the textures of a textured draw and uploads its block, what differs from the draw before.
+  void         bind_tex(const GLDrawTextures& t);
+
+  // The flush: draws the batch and gives the bindings back.
+  void         flush_batch();
+  void         draw_batch();
+  void         bind_batch();
+  void         unbind_batch();
+  void         draw_item(const RnrRenderItem& it, const GLDrawCommand& r);
+  // Binds what differs from the draw before: the program, the render state's blocks, the mesh or a stroke's patch.
+  void         bind_draw(GLuint prog, Int_t rs, const REveRenderData* mesh, TimeStamp_t stamp, bool stroke);
+  // One lit draw, not a stroke, with its per-draw block; variant as GLResourceCache's programs.
+  void         draw_single(int variant, Int_t rs, const REveRenderData* mesh, TimeStamp_t stamp,
+                           const GLShaderNS::BlockPerDraw& bd, Float_t line_width, Float_t point_size,
+                           const UInt_t* ranges, Int_t n_ranges, const GLDrawTextures* tex);
+  void         add_instance(const Renderable& rable, Int_t rs, int variant, const GLShaderNS::BlockPerDraw& bd,
+                          bool opaque, const GLDrawTextures* tex);
+  // The index in the uniform ring of room for n per-draw blocks of this render; -1 when there is no uniform ring.
+  Int_t        uniform_ring_alloc(Int_t n);
+  void         free_uniform_ring();
+  // n instances of the instanced program from per-draw block first of the uniform ring on; without the program,
+  // draws the n per-draw blocks one by one, as the uniform ring is not read back.
+  void         draw_instanced(int variant, Int_t rs, const REveRenderData* mesh, TimeStamp_t stamp,
+                              Float_t line_width, Float_t point_size, Int_t n, Int_t first,
+                              const GLShaderNS::BlockPerDraw* per_draw, const GLDrawTextures* tex);
+  // Draws the open instanced draws; during an exception drops them.
+  void         flush_instanced();
+  // The switch of instancing asked for, and the render's items and pipeline states cleared.
+  void         begin_render();
+  // Sorts the items listed for the transparent pass and draws them.
+  void         draw_transparent();
+  // With a context of the pupils' share group current: deletes the buffers, and lets the resource cache go.
+  void         free_gl_resources();
+};
+
+} // endnamespace gled
+
+#endif

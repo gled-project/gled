@@ -170,8 +170,8 @@ void GLValidation::print_stack_checks()
 
 void GLValidation::print_counts()
 {
-  using enum GLRnrDriver::Count_e;
-  const ULong64_t *c = fRD.mCounts, *f = fRD.mFallbacks;
+  using enum GLRenderQueue::Count_e;
+  const ULong64_t *c = fRD.mGLRenderQueue.mCounts, *f = fRD.mFallbacks;
   if (c[RC_Renders] == 0 && std::all_of(f, f + GLRnrDriver::FR_N, [](ULong64_t n) { return n == 0; }))
     return;
   const Double_t r = std::max<ULong64_t>(c[RC_Renders], 1);
@@ -198,7 +198,7 @@ void GLValidation::CheckPipelineState(const Renderable& rable, Int_t key)
       std::find(mPipelineStatesChecked.begin(), mPipelineStatesChecked.end(), key) != mPipelineStatesChecked.end())
     return;
   mPipelineStatesChecked.push_back(key);
-  const GLShaderNS::PipelineState &k = fRD.mPipelineStates[key];
+  const GLShaderNS::PipelineState &k = fRD.mGLRenderQueue.mPipelineStates[key];
   auto on  = [](GLenum cap) { return glIsEnabled(cap) == GL_TRUE; };
   auto get = [](GLenum e)   { GLint v = 0; glGetIntegerv(e, &v); return v; };
   TString d;
@@ -306,7 +306,7 @@ void GLValidation::CheckUnits(const char* where, bool batch_open)
     glGetIntegerv(GL_SAMPLER_BINDING, &sampler);
     const bool on = glIsEnabled(GL_TEXTURE_1D) || glIsEnabled(GL_TEXTURE_2D) || glIsEnabled(GL_TEXTURE_3D) ||
                     glIsEnabled(GL_TEXTURE_CUBE_MAP);
-    const GLuint expect = batch_open ? fRD.mUnitName[k] : 0;
+    const GLuint expect = batch_open ? fRD.mGLRenderQueue.mUnitName[k] : 0;
     if ((GLuint) name == expect && sampler == 0 && ! on) continue;
     const TString msg = TString::Format("GLRnrDriver::check_units unit %u differs from GL at %s: texture %d, not %u; "
                                         "sampler %d; a target %s.", TextureUnit + k, where, name, expect, sampler,
@@ -324,7 +324,7 @@ void GLValidation::CheckFlushed(A_Rnr* rnr, std::span<const GLuint> programs)
   GLint prog = 0, vao = 0;
   glGetIntegerv(GL_CURRENT_PROGRAM, &prog);
   glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &vao);
-  bool batch_open = vao != 0 && (GLuint) vao == fRD.mVAO;
+  bool batch_open = vao != 0 && (GLuint) vao == fRD.mGLRenderQueue.mVAO;
   for (GLuint p : programs) batch_open = batch_open || (prog != 0 && (GLuint) prog == p);
   if ( ! batch_open) return;
   const TString msg = TString::Format("GLRnrDriver::check_flushed renderable program or vertex array bound at "
@@ -483,12 +483,12 @@ void GLValidation::CheckItem(const Renderable& rable, const UInt_t* ranges, ULon
   {
     const TString msg = TString::Format("GLRnrDriver::draw_item the mesh '%s' or the ranges of %s changed before "
                                         "they were drawn%s.", rable.fMesh->GetRnrFunc().c_str(), glass_name(rable.fRnr),
-                                        fRD.bInTransparentPass ? " in the transparent pass" : "");
+                                        fRD.mGLRenderQueue.bInTransparentPass ? " in the transparent pass" : "");
     if (mWarned.insert(msg).second) printf("%s\n", msg.Data());
   }
   // Only an op that is not BatchSafe changes the state, and it flushes before it does. The transparent pass sets GL
   // from the pipeline states, not from the state stacks.
-  if ( ! fRD.bInTransparentPass && rable.fRenderState != fRD.mStateTracker.CurrentRenderState())
+  if ( ! fRD.mGLRenderQueue.bInTransparentPass && rable.fRenderState != fRD.mStateTracker.CurrentRenderState())
   {
     const TString msg = TString::Format("GLRnrDriver::draw_batch the render state of %s when it was submitted differs "
                                         "from GL's state at its draw.", glass_name(rable.fRnr));
@@ -498,7 +498,7 @@ void GLValidation::CheckItem(const Renderable& rable, const UInt_t* ranges, ULon
 
 void GLValidation::CheckInstancedDraw(Int_t rs, Int_t now)
 {
-  if (fRD.bInTransparentPass || (rs == now && ! fRD.bInPicking && ! fRD.bInDLRebuild)) return;
+  if (fRD.mGLRenderQueue.bInTransparentPass || (rs == now && ! fRD.bInPicking && ! fRD.bInDLRebuild)) return;
   const TString msg = TString::Format("GLRnrDriver::flush_instanced the render state of an instanced draw "
                                       "differs from GL's state at its draw: render state %d, now %d, picking %d, "
                                       "in a list %d.", rs, now,
@@ -510,10 +510,10 @@ void GLValidation::CheckUniformRing()
 {
   GLint bound = 0;
   glGetIntegeri_v(GL_SHADER_STORAGE_BUFFER_BINDING, InstanceBinding, &bound);
-  if ((GLuint) bound != fRD.mUniformRing && mWarned.insert("uniform ring").second)
+  if ((GLuint) bound != fRD.mGLRenderQueue.mUniformRing && mWarned.insert("uniform ring").second)
     printf("GLRnrDriver::draw_instanced the uniform ring differs from GL's storage binding: uniform ring %u, "
            "bound %d.\n",
-           fRD.mUniformRing, bound);
+           fRD.mGLRenderQueue.mUniformRing, bound);
 }
 
 #endif

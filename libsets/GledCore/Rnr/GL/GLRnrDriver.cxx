@@ -35,65 +35,7 @@
 #include <vector>
 
 using namespace gled;
-
-namespace gled
-{
-  // The textures of a textured draw by role, and its texture block, copied, as the owner can change them before an
-  // instanced draw is drawn; compared by bytes.
-  struct GLDrawTextures
-  {
-    GLuint                   fName[Renderable::TR_N];
-    GLShaderNS::BlockTexture fBlock;
-  };
-
-  // An instanced draw: renderables of one render state, mesh, program, widths and textures, each a per-draw block.
-  struct GLInstancedDraw
-  {
-    const REveRenderData                 *fMesh;
-    TimeStamp_t                           fMeshStamp;
-    Int_t                                 fRenderState, fVariant;
-    Float_t                               fLineWidth, fPointSize;
-    GLDrawTextures                        fTex;    // Zero unless the variant is textured.
-    std::vector<GLShaderNS::BlockPerDraw> fInstances;
-  };
-
-  // The open instanced draws of a driver are the first fN; the rest is kept as storage.
-  struct GLInstancedDraws
-  {
-    std::vector<GLInstancedDraw> fDraws;
-    Int_t                        fN = 0;
-    // The open instanced draw is one of adjacent draws under a render state that is not opaque.
-    bool                         bInOrder = false;
-  };
-
-  // A part of a draw as SubmitRenderables checked it: its program, colour texture and per-draw block, coloured at
-  // the draw.
-  struct GLDrawPart
-  {
-    int                      fVariant;
-    bool                     bStroke, bColours;
-    const RnrTexture        *fOwn;
-    GLShaderNS::BlockPerDraw fPerDraw;
-  };
-
-  // An item of the render queue as GL draws it: the checked part, its textures and whether its render state is opaque.
-  struct GLDrawCommand
-  {
-    GLDrawPart     fPart;
-    GLDrawTextures fTex;
-    bool           bOpaque;
-#ifdef GLED_RNR_INSTRUMENTS
-    ULong64_t      fHash;   // Validation: of the mesh's entries and the ranges when the item was submitted.
-#endif
-    // In the transparent pass: GL's line width and point size when the item was submitted, for a draw of no width of
-    // its own.
-    Float_t        fLineWidth, fPointSize;
-#ifdef GLED_RNR_INSTRUMENTS
-    // In the transparent pass: the state-change statistics' draw of its op, -1 for none.
-    Int_t          fMeasured = -1;
-#endif
-  };
-}
+using namespace GLShaderNS;
 
 namespace
 {
@@ -113,7 +55,7 @@ namespace
 }
 
 
-GLRnrDriver::GLRnrDriver(Eye* e, const TString& r) : RnrDriver(e, r), mStateTracker(*this)
+GLRnrDriver::GLRnrDriver(Eye* e, const TString& r) : RnrDriver(e, r), mStateTracker(*this), mGLRenderQueue(*this)
 {
   bInPicking = false;
   bDoPickOps = false;
@@ -138,7 +80,6 @@ GLRnrDriver::GLRnrDriver(Eye* e, const TString& r) : RnrDriver(e, r), mStateTrac
 #endif
 
   bBaseState         = bBasePushed = false; mBaseAttribDepth = 0;
-  bInTransparentPass = false;
 
   mMaxLamps = 8;
   mLamps = new A_Rnr* [mMaxLamps];
@@ -148,51 +89,14 @@ GLRnrDriver::GLRnrDriver(Eye* e, const TString& r) : RnrDriver(e, r), mStateTrac
 
   mClipRender = 0;
 
-  bRenderablesOn       = RnrEnvFlag("GLED_RNR_RENDERABLES", false);
-  mResourceCache       = 0;
-  bInstancingOn        = RnrEnvFlag("GLED_RNR_INSTANCING", true);
-  mInstanced           = new GLInstancedDraws;
-  mDrawParts           = new std::vector<GLDrawPart>;
-  mDrawCommands        = new std::vector<GLDrawCommand>;
-  bBatchBound          = false;
-  bSceneRender         = true;
-  mInstancingAsked     = -1;
-  mInstancingGL        = -1;
-  mUniformRing         = 0;
-  mUniformRingPtr      = 0;
-  mUniformRingPartSize = mUniformRingUsed = 0;
-  mUniformRingPart     = -1;
-  mUniformRingRender   = 0;
-  std::fill(mUniformRingFence, mUniformRingFence + 3, (GLsync) 0);
-  bUniformRingFailed   = false;
-  mInstancedDrawn      = 0;
-  mRenderablesAsked    = -1;
-  mGL45                = -1;
-  mVAO                 = 0;
-  std::fill(mUBO, mUBO + 5, 0);
-  std::fill(mUnitName, mUnitName + Renderable::TR_N, 0);
-  mUnitsUsed           = 0;
-  mTexBlockRender      = 0;
-  std::fill(mTexBlockLast, mTexBlockLast + 12, 0);
-  bTexBlockLast        = false;
-  mBatchRender         = 0;
-  mBoundProgram        = 0;
-  mBoundMesh           = mBoundPoints = 0;
-  mBoundMeshStamp      = mBoundPointsStamp = 0;
-  mVAOAttribs          = 0;
-  mBoundRenderState    = -1;
-  mBoundIndexCount     = mBoundSegments = mBoundVertexCount = 0;
-  mBoundIndexType      = GL_NONE;
-  mBaseLineWidth       = mBasePointSize = 1;
-  bBaseWidths          = false;
-  bColNegative         = false;
-  bLastColour          = false;
-  std::fill(mCounts, mCounts + RC_N, 0);
+  bRenderablesOn    = RnrEnvFlag("GLED_RNR_RENDERABLES", false);
+  bSceneRender      = true;
+  mInstancedDrawn   = 0;
+  mRenderablesAsked = -1;
+  mGL45             = -1;
   std::fill(mFallbacks, mFallbacks + FR_N, 0);
-  std::fill(mStatsCounts, mStatsCounts + RC_N, 0);
-  bBoundColours        = false;
-  mBoundPrim           = GL_TRIANGLES;
-  mRenderablesDrawn    = 0;
+  std::fill(mStatsCounts, mStatsCounts + GLRenderQueue::RC_N, 0);
+  mRenderablesDrawn = 0;
   {
     std::lock_guard<std::mutex> lock(gl_drivers_mutex());
     gl_drivers().insert(this);
@@ -219,14 +123,9 @@ GLRnrDriver::~GLRnrDriver()
     std::lock_guard<std::mutex> lock(gl_drivers_mutex());
     gl_drivers().erase(this);
   }
-  // Without FreeGLResources no context was current: the buffers stay, the Eye's for its next pupil.
-  if (mResourceCache) mResourceCache->Release(false);
   RNR_INSTRUMENT(delete mStateStats);
   RNR_INSTRUMENT(delete mCensus);
   RNR_INSTRUMENT(delete mValidation);
-  delete mInstanced;
-  delete mDrawParts;
-  delete mDrawCommands;
 
   delete [] mLamps;
   delete [] mClipPlanes;
@@ -301,14 +200,12 @@ void GLRnrDriver::BeginRender()
 
   const Int_t asked = mRenderablesAsked.exchange(-1);
   if (asked >= 0) bRenderablesOn = asked;
-  const Int_t instancing_asked = mInstancingAsked.exchange(-1);
-  if (instancing_asked >= 0) bInstancingOn = instancing_asked;
   bBatchOpen = false;
-  mDrawCommands->clear();
-  mPipelineStates.clear();
+  mGLRenderQueue.begin_render();
   RNR_INSTRUMENT(if (mValidation) mValidation->BeginRender());
   mStateTracker.BeginRender();
-  if (s_next_receiver.load(std::memory_order_relaxed) && ! bInPicking && bSceneRender) begin_receiver();
+  if (s_next_receiver.load(std::memory_order_relaxed) && ! bInPicking && bSceneRender)
+    mGLRenderQueue.begin_receiver(s_next_receiver.exchange(0));
   bFabricate = bRenderablesOn || mReceiver;
 
   bBasePushed = bBaseState && bDeferTransparent && ! bInPicking;
@@ -329,10 +226,11 @@ void GLRnrDriver::EndRender()
 {
   FlushBatch();
   // The GPU reads this render's part of the uniform ring until the fence.
-  if (mUniformRing && mUniformRingRender == mRnrCount && mUniformRingPart >= 0)
+  GLRenderQueue &q = mGLRenderQueue;
+  if (q.mUniformRing && q.mUniformRingRender == mRnrCount && q.mUniformRingPart >= 0)
   {
-    if (mUniformRingFence[mUniformRingPart]) glDeleteSync(mUniformRingFence[mUniformRingPart]);
-    mUniformRingFence[mUniformRingPart] = glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
+    if (q.mUniformRingFence[q.mUniformRingPart]) glDeleteSync(q.mUniformRingFence[q.mUniformRingPart]);
+    q.mUniformRingFence[q.mUniformRingPart] = glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
   }
   if (mReceiver)
   {
@@ -340,8 +238,8 @@ void GLRnrDriver::EndRender()
     mReceiver = 0;
     bFabricate   = bRenderablesOn;
   }
-  mRenderablesDrawn.store(mCounts[RC_Drawn], std::memory_order_relaxed);
-  mInstancedDrawn.store(mCounts[RC_InstancedDraws], std::memory_order_relaxed);
+  mRenderablesDrawn.store(q.mCounts[GLRenderQueue::RC_Drawn], std::memory_order_relaxed);
+  mInstancedDrawn.store(q.mCounts[GLRenderQueue::RC_InstancedDraws], std::memory_order_relaxed);
   RNR_INSTRUMENT(if (mStateTracker.bValidateStacks) mValidation->StacksEnd());
   pop_to_base();
   if (mTransparentCount > 0) bBaseState = true;
@@ -380,7 +278,8 @@ void GLRnrDriver::EndRender()
              "transparent %.1f, transparent pass %.2f ms\n",
              mStatsN, mStatsSum / mStatsN, mStatsMax, mStatsCulled / mStatsN, mStatsCulledParts / mStatsN,
              mStatsTransparent / mStatsN, mStatsPassMs / mStatsN);
-      const ULong64_t *c = mCounts, *s = mStatsCounts;
+      using enum GLRenderQueue::Count_e;
+      const ULong64_t *c = q.mCounts, *s = mStatsCounts;
       if (c[RC_Drawn] > s[RC_Drawn])
       {
         auto per = [&](int k) { return (Double_t) (c[k] - s[k]) / mStatsN; };
@@ -418,141 +317,7 @@ void GLRnrDriver::FlushTransparent()
   pop_to_base();
   if (mTransparentCount == 0) return;
 
-  const UInt_t n = mRenderQueue.size();
-  mTransparentOrder.clear();
-  mTransparentKeys.clear();
-  mTransparentIdx.clear();
-  for (UInt_t i = 0; i < n; ++i)
-    if (mRenderQueue[i].fPass == TP_Ordered) mTransparentOrder.push_back(i);
-  for (UInt_t i = 0; i < n; ++i)
-  {
-    const RnrRenderItem &it = mRenderQueue[i];
-    if (it.fPass != TP_Sorted) continue;
-    const ZTrans &v = mViewAtBegin;
-    const Float_t z = v.CM(2,0)*it.fPoint[0] + v.CM(2,1)*it.fPoint[1] + v.CM(2,2)*it.fPoint[2] + v.CM(2,3);
-    // Distance along the view is -z; map the float to a monotone key, inverted for descending.
-    const UInt_t u   = std::bit_cast<UInt_t>(-z);
-    const UInt_t key = (u & 0x80000000u) ? ~u : (u | 0x80000000u);
-    mTransparentKeys.push_back(~key);
-    mTransparentIdx.push_back(i);
-  }
-  // Both sorts are stable, so the parts of an op, which share its point, stay in their order. The radix sort's fixed
-  // cost of its histograms made std::stable_sort faster below about 256 keys (measured, g++ -O2).
-  const UInt_t ns = mTransparentKeys.size();
-  if (ns >= 256)
-  {
-    mTransparentRadix.Sort(mTransparentKeys, mTransparentRanks);
-  }
-  else
-  {
-    mTransparentRanks.resize(ns);
-    for (UInt_t i = 0; i < ns; ++i) mTransparentRanks[i] = i;
-    std::stable_sort(mTransparentRanks.begin(), mTransparentRanks.end(),
-                     [this](UInt_t a, UInt_t b) { return mTransparentKeys[a] < mTransparentKeys[b]; });
-  }
-  for (UInt_t r : mTransparentRanks) mTransparentOrder.push_back(mTransparentIdx[r]);
-
-  // The items draw from their render states and pipeline states; one push keeps GL as the scene left it for the
-  // overlay. The census does not count them as draws of the old way.
-  struct PassGuard
-  {
-    GLRnrDriver *fRD;
-    PassGuard(GLRnrDriver* rd) : fRD(rd)
-    {
-      RNR_INSTRUMENT(if (fRD->bCensus) fRD->mCensus->Suspend());
-      glPushAttrib(GL_ALL_ATTRIB_BITS);
-      fRD->bInTransparentPass = true;
-    }
-    ~PassGuard()
-    {
-      fRD->bInTransparentPass = fRD->bBatchOpen = false;
-      glPopAttrib();
-      RNR_INSTRUMENT(if (fRD->bCensus) fRD->mCensus->Resume());
-    }
-  } _flush { this };
-  begin_batch();
-  bind_batch();
-  RNR_INSTRUMENT(if (mValidation) mValidation->BeginBatch());
-  RNR_INSTRUMENT(if (bCensus) mCensus->CountBatch());
-  TransparentCache cache;
-  RNR_INSTRUMENT(Int_t measured = -1);
-  for (UInt_t o : mTransparentOrder)
-  {
-    const RnrRenderItem &it = mRenderQueue[o];
-    const GLDrawCommand &r = (*mDrawCommands)[o];
-    if (mTraceFile) trace_op(it.fRenderable.fRnr, "transparent");
-    transparent_state(it, r, cache);
-    RNR_INSTRUMENT(if (bMeasureDraws) mStateStats->TransparentItem(r.fMeasured, measured));
-    draw_item(it, r);
-  }
-  flush_instanced();
-  RNR_INSTRUMENT(if (bMeasureDraws) mStateStats->CloseQueries());
-  unbind_batch();
-}
-
-void GLRnrDriver::transparent_state(const RnrRenderItem& it, const GLDrawCommand& r, TransparentCache& c)
-{
-  // What differs from the item before: its pipeline state, its render state's blend colour and smoothing, GL's
-  // widths. The open instanced draws were drawn under the state before.
-  const bool ps = it.fPipelineState != c.fPipelineState, rs = it.fRenderable.fRenderState != c.fRenderState;
-  const bool widths = r.fLineWidth != c.fLineWidth || r.fPointSize != c.fPointSize;
-  if ( ! ps && ! rs && ! widths) return;
-  flush_instanced();
-  auto cap = [](GLenum e, bool on) { if (on) glEnable(e); else glDisable(e); };
-  if (ps)
-  {
-    const GLShaderNS::PipelineState &k = mPipelineStates[it.fPipelineState];
-    const GLShaderNS::PipelineState *w = c.fPipelineState >= 0 ? &mPipelineStates[c.fPipelineState] : 0;
-    if ( ! w || k.fBlend != w->fBlend) cap(GL_BLEND, k.fBlend);
-    if ( ! w || k.fBlendSrc != w->fBlendSrc || k.fBlendDst != w->fBlendDst) glBlendFunc(k.fBlendSrc, k.fBlendDst);
-    if ( ! w || k.fBlendEq != w->fBlendEq) glBlendEquation(k.fBlendEq);
-    if ( ! w || k.fDepthTest != w->fDepthTest) cap(GL_DEPTH_TEST, k.fDepthTest);
-    if ( ! w || k.fDepthFunc != w->fDepthFunc) glDepthFunc(k.fDepthFunc);
-    if ( ! w || k.fDepthWrite != w->fDepthWrite) glDepthMask(k.fDepthWrite);
-    if ( ! w || k.fCull != w->fCull) cap(GL_CULL_FACE, k.fCull);
-    if ( ! w || k.fCullMode != w->fCullMode) glCullFace(k.fCullMode);
-    if ( ! w || k.fFrontFace != w->fFrontFace) glFrontFace(k.fFrontFace);
-    if ( ! w || k.fFrontMode != w->fFrontMode) glPolygonMode(GL_FRONT, k.fFrontMode);
-    if ( ! w || k.fBackMode != w->fBackMode) glPolygonMode(GL_BACK, k.fBackMode);
-    if ( ! w || k.fDepthClamp != w->fDepthClamp) cap(GL_DEPTH_CLAMP, k.fDepthClamp);
-    if ( ! w || k.fStippleFactor != w->fStippleFactor || k.fStipplePattern != w->fStipplePattern)
-    {
-      cap(GL_LINE_STIPPLE, k.fStippleFactor > 0);
-      if (k.fStippleFactor > 0) glLineStipple(k.fStippleFactor, k.fStipplePattern);
-    }
-    c.fPipelineState = it.fPipelineState;
-  }
-  if (rs)
-  {
-    const RnrRenderState &st    = mRenderStates[it.fRenderable.fRenderState].fState;
-    const ZGlBlending   &b      = *static_cast<ZGlBlending*>(st.Lenses(ZGlBlending::GlassInfo())[0]);
-    const ZColor         k      = b.GetBConstCol();
-    const Float_t        col[4] = { k.r(), k.g(), k.b(), k.a() };
-    const bool           was    = c.bRenderStateSet;
-    if ( ! was || ! std::equal(col, col + 4, c.fBlendColor)) glBlendColor(col[0], col[1], col[2], col[3]);
-    if ( ! was || b.GetPointHint() != c.fPointHint)        glHint(GL_POINT_SMOOTH_HINT, b.GetPointHint());
-    if ( ! was || b.GetLineHint() != c.fLineHint)          glHint(GL_LINE_SMOOTH_HINT, b.GetLineHint());
-    if ( ! was || b.GetPointSmooth() != c.bPointSmooth)    cap(GL_POINT_SMOOTH, b.GetPointSmooth());
-    if ( ! was || b.GetLineSmooth() != c.bLineSmooth)      cap(GL_LINE_SMOOTH, b.GetLineSmooth());
-    std::copy(col, col + 4, c.fBlendColor);
-    c.fPointHint      = b.GetPointHint();
-    c.fLineHint       = b.GetLineHint();
-    c.bPointSmooth    = b.GetPointSmooth();
-    c.bLineSmooth     = b.GetLineSmooth();
-    c.bRenderStateSet = true;
-    c.fRenderState    = it.fRenderable.fRenderState;
-  }
-  if (widths)
-  {
-    // GL refuses a width or a size of 0 or less, which a fader's factor can give; GL's is then kept.
-    if (r.fLineWidth > 0) glLineWidth(r.fLineWidth);
-    if (r.fPointSize > 0) glPointSize(r.fPointSize);
-    glGetFloatv(GL_LINE_WIDTH, &mBaseLineWidth);
-    glGetFloatv(GL_POINT_SIZE, &mBasePointSize);
-    bBaseWidths  = true;
-    c.fLineWidth = r.fLineWidth;
-    c.fPointSize = r.fPointSize;
-  }
+  mGLRenderQueue.draw_transparent();
 }
 
 void GLRnrDriver::pop_to_base()
@@ -619,7 +384,8 @@ void GLRnrDriver::UnwindStates()
   FlushBatch();
   // The pops of the images' GL_TEXTURE_BIT can give the units of the roles a texture back; unit 0 is read when a
   // batch begins.
-  for (int k = 0; k < Renderable::TR_N && mResourceCache; ++k) glBindTextureUnit(GLShaderNS::TextureUnit + k, 0);
+  for (int k = 0; k < Renderable::TR_N && mGLRenderQueue.mResourceCache; ++k)
+    glBindTextureUnit(GLShaderNS::TextureUnit + k, 0);
   mStateTracker.Unwind();
 }
 
@@ -654,154 +420,11 @@ bool GLRnrDriver::DrawByShader(A_Rnr* item)
 // Renderable draws: through GLShaderNS's programs, binding only what differs from the draw before
 /**************************************************************************/
 
-using namespace GLShaderNS;
-
-namespace
-{
-  // The primitive of a mesh: its index entry's, or without one its entry pos's.
-  REveRenderData::EPrim mesh_prim(const REveRenderData& rd)
-  {
-    for (const REveRenderData::Entry &e : rd.RefEntries())
-      if (e.GetRole() == REveRenderData::ERole::kIndex) return e.GetPrim();
-    const REveRenderData::Entry *pos = rd.Find("pos");
-    return pos ? pos->GetPrim() : REveRenderData::EPrim::kNone;
-  }
-
-  // As GLShaderNS draws a mesh: faces unless it names points or lines.
-  bool draws_faces(const REveRenderData& rd)
-  {
-    typedef REveRenderData::EPrim P;
-    const P p = mesh_prim(rd);
-    return p != P::kPoints && p != P::kLines && p != P::kLineStrip && p != P::kLineLoop;
-  }
-}
-
-const RnrRenderState* GLRnrDriver::RenderStateOf(Int_t rs)
-{
-  if (rs < 0 || rs >= (Int_t) mRenderStates.size() || mRenderStates[rs].fRender != mRnrCount) return 0;
-  return &mRenderStates[rs].fState;
-}
-
-GLRnrDriver::RenderState& GLRnrDriver::render_state(Int_t rs)
-{
-  // The values at the render state's first renderable in this render: the later ones have equal stack tops and lamps.
-  while ((Int_t) mRenderStates.size() <= rs) mRenderStates.emplace_back();
-  RenderState &L = mRenderStates[rs];
-  if (L.fRender == mRnrCount) return L;
-  L.fRender = mRnrCount;
-
-  RnrRenderState &st = L.fState;
-  mStateTracker.RenderStateValues(st);
-
-  ZGlass* const *bl  = st.Lenses(ZGlBlending::GlassInfo());
-  ZGlass* const *lm  = st.Lenses(ZGlLightModel::GlassInfo());
-  ZGlass* const *mat = st.Lenses(ZGlMaterial::GlassInfo());
-  st.fTracked[0] = st.fTracked[1] = 0;
-  if (mat) TrackedColours(mat, st.fTracked);
-  L.fFallback = -1;
-  L.bUnfilled = L.bUnfilledOpen = false;
-  L.bOpaque   = false;
-  if ( ! bl || ! lm || ! mat)
-  {
-    L.fFallback = FR_NoStack;
-    return L;
-  }
-  const ZGlBlending   &blend = *static_cast<ZGlBlending*>(bl[0]);
-  const ZGlLightModel &limo  = *static_cast<ZGlLightModel*>(lm[0]);
-  PipelineState ps;
-  GetPipelineState(blend, limo, ps);
-  // Polygon mode acts on faces only: draws of faces fall back.
-  L.bUnfilled     = ps.UnfilledFacesShow();
-  L.bUnfilledOpen = ps.UnfilledFacesShow(true);
-  L.fPS           = ps;
-  if (blend.GetFogOp() == ZRnrModBase::O_On)      L.fFallback = FR_Fog;
-  // Only GL holds a frozen colour, and the draws of another render state can change it.
-  else if (HasFrozenColour(mat))                  L.fFallback = FR_FrozenColour;
-  L.bFlat = limo.GetShadeModel() == GL_FLAT;
-  L.bOpaque = ! ps.fBlend && ps.fDepthTest && ps.fDepthWrite && (ps.fDepthFunc == GL_LESS || ps.fDepthFunc == GL_LEQUAL);
-  return L;
-}
-
 bool GLRnrDriver::count_fallback(Int_t reason)
 {
   ++mFallbacks[reason];
   RNR_INSTRUMENT(if (bCensus) mCensus->CountFallback(reason));
   return false;
-}
-
-void GLRnrDriver::begin_batch()
-{
-  if (mBatchRender != mRnrCount)
-  {
-    // A pupil's context can be made anew, as when it goes full screen; the buffers are in the share group.
-    if (mVAO == 0 || ! glIsVertexArray(mVAO))
-    {
-      glCreateVertexArrays(1, &mVAO);
-      StrokeFormat(mVAO);
-      mBoundMesh  = mBoundPoints = 0;
-      mVAOAttribs = 0;
-    }
-    if (mUBO[0] == 0)
-    {
-      const size_t sizes[5] = { sizeof(BlockRender), sizeof(BlockPerDraw), sizeof(BlockGlass), sizeof(BlockTexture),
-                                sizeof(BlockRender) };
-      glCreateBuffers(5, mUBO);
-      for (int i = 0; i < 5; ++i) glNamedBufferData(mUBO[i], sizes[i], 0, GL_DYNAMIC_DRAW);
-      const BlockGlass bg {};
-      glNamedBufferSubData(mUBO[2], 0, sizeof(bg), &bg);
-    }
-    ++mCounts[RC_Renders];
-    mBatchRender = mRnrCount;
-    std::fill(mRenderProj.Array(), mRenderProj.Array() + 16, 0.0);
-    std::fill(mSkyProj.Array(), mSkyProj.Array() + 16, 0.0);
-    if (mInstancingGL < 0)
-    {
-      GLint n = 0;
-      glGetIntegerv(GL_MAX_VERTEX_SHADER_STORAGE_BLOCKS, &n);
-      // The instanced program asks for the extension, also under GL 4.6.
-      mInstancingGL = n > 0 && GLEW_ARB_shader_draw_parameters;
-      if ( ! mInstancingGL)
-        printf("GLRnrDriver instancing needs a shader storage block in the vertex stage and "
-               "GL_ARB_shader_draw_parameters; not here.\n");
-    }
-  }
-  // A mod can set the projection, as ZGlPerspective does; it is not BatchSafe, so a batch follows it.
-  glGetDoublev(GL_PROJECTION_MATRIX, mBatchProj.Array());
-  bBatchOpen = true;
-}
-
-void GLRnrDriver::bind_batch()
-{
-  if (std::memcmp(mBatchProj.Array(), mRenderProj.Array(), 16 * sizeof(Double_t)) != 0)
-  {
-    BlockRender br {};
-    RenderBlock(mBatchProj, mRenderView, br);
-    glNamedBufferSubData(mUBO[0], 0, sizeof(br), &br);
-    mRenderProj = mBatchProj;
-    ++mCounts[RC_RenderUploads];
-  }
-  glBindVertexArray(mVAO);
-  glBindBufferBase(GL_UNIFORM_BUFFER, B_Render, mUBO[0]);
-  glBindBufferBase(GL_UNIFORM_BUFFER, B_PerDraw, mUBO[1]);
-  glBindBufferBase(GL_UNIFORM_BUFFER, B_Glass,   mUBO[2]);
-  if (mUniformRing) glBindBufferBase(GL_SHADER_STORAGE_BUFFER, InstanceBinding, mUniformRing);
-  bBaseWidths  = false;
-  bColNegative = false;
-  // The flush bound 0 on the units it used; a glPopAttrib since restored what was bound before, 0 as well.
-  std::fill(mUnitName, mUnitName + Renderable::TR_N, 0);
-  mUnitsUsed   = 0;
-  // The vertex array keeps the mesh and a stroke's points bound in it; nothing else binds it.
-  mBoundProgram     = 0;
-  mBoundRenderState = -1;
-  bBatchBound       = true;
-}
-
-void GLRnrDriver::base_widths()
-{
-  if (bBaseWidths) return;
-  glGetFloatv(GL_LINE_WIDTH, &mBaseLineWidth);
-  glGetFloatv(GL_POINT_SIZE, &mBasePointSize);
-  bBaseWidths = true;
 }
 
 UInt_t GLRnrDriver::lamp_candidates()
@@ -820,221 +443,6 @@ bool GLRnrDriver::clip_planes_used()
   return used;
 }
 
-void GLRnrDriver::flush_batch()
-{
-  RNR_INSTRUMENT(if (mValidation) mValidation->PostSegment(false));
-  // The census does not count the batch's renderables as draws of the old way.
-  RNR_INSTRUMENT(if (bCensus) mCensus->Suspend());
-  draw_batch();
-  RNR_INSTRUMENT(if (bCensus) mCensus->Resume());
-  bBatchOpen = false;
-  ++mCounts[RC_Flushes];
-}
-
-void GLRnrDriver::draw_batch()
-{
-  const Int_t first = mQueueFlushed, n = mRenderQueue.size();
-  mQueueFlushed = n;
-  // A traversal that throws ends with its batch undrawn. An item that fell back was drawn by its renderer and went to
-  // a receiver at once; an item of the transparent pass waits for FlushTransparent.
-  auto here  = [this](Int_t i) { return ! mRenderQueue[i].bFallback && mRenderQueue[i].fPass == TP_None; };
-  Int_t drawn = 0;
-  for (Int_t i = first; i < n; ++i) drawn += here(i);
-  if (drawn == 0 || std::uncaught_exceptions() > 0) return;
-  bind_batch();
-  RNR_INSTRUMENT(if (mValidation) mValidation->BeginBatch());
-  RNR_INSTRUMENT(if (bCensus) mCensus->CountBatch());
-  for (Int_t i = first; i < n; ++i)
-    if (here(i)) draw_item(mRenderQueue[i], (*mDrawCommands)[i]);
-  flush_instanced();
-  unbind_batch();
-}
-
-void GLRnrDriver::unbind_batch()
-{
-  // Texture bindings are attribute state: the old way's pushes are not to keep the new path's names.
-  for (int k = 0; k < Renderable::TR_N; ++k)
-    if (mUnitsUsed & (1u << k)) glBindTextureUnit(TextureUnit + k, 0);
-  mUnitsUsed = 0;
-  std::fill(mUnitName, mUnitName + Renderable::TR_N, 0);
-  // The old way draws with no program and the default vertex array; the buffer bindings, which it does not read,
-  // stay, and the next batch binds them again.
-  glUseProgram(0);
-  glBindVertexArray(0);
-  // The colour gluSphere would have left in a material that colour material tracks.
-  if (bLastColour)
-  {
-    glPushAttrib(GL_CURRENT_BIT);
-    glColor4fv(mLastColour);
-    glPopAttrib();
-    bLastColour = false;
-  }
-  bBatchBound = false;
-}
-
-void GLRnrDriver::set_world_transform(Renderable& rable, Int_t rs, bool fade, bool global_set)
-{
-  rable.fRenderState = rs;
-  if ( ! global_set) rable.fGlobal = rable.fPlace == Renderable::P_Sky ? rable.fLocal : ToGCS() * rable.fLocal;
-  if ( ! fade) return;
-  const ZGlColorFader &fader = ColorFader();
-  const ZColor        &fac   = fader.RefColorFac();
-  rable.fColor.rgba(rable.fColor.r() * fac.r(), rable.fColor.g() * fac.g(), rable.fColor.b() * fac.b(),
-                  rable.fColor.a() * fac.a());
-  rable.fLineWidth *= fader.GetLineWidthFac();
-  rable.fPointSize *= fader.GetPointSizeFac();
-}
-
-void GLRnrDriver::begin_receiver()
-{
-  mReceiver = s_next_receiver.exchange(0);
-  if ( ! mReceiver) return;
-  // The frustum's axis is taken as the view's: the offset frustum of a tile or of a stereo eye is not kept.
-  const ZTrans &P = mProjAtBegin;
-  RnrView v;
-  v.fView   = mViewAtBegin;
-  v.fAspect = P.CM(1,1) / P.CM(0,0);
-  if (P.CM(3,2) != 0)
-  {
-    v.fZFov  = 2 * TMath::RadToDeg() * std::atan(1 / P.CM(1,1));
-    v.fZSize = 0;
-    v.fNear  = P.CM(2,3) / (P.CM(2,2) - 1);
-    v.fFar   = P.CM(2,3) / (P.CM(2,2) + 1);
-  }
-  else
-  {
-    v.fZFov  = 0;
-    v.fZSize = 2 / P.CM(1,1);
-    v.fNear  = (P.CM(2,3) + 1) / P.CM(2,2);
-    v.fFar   = (P.CM(2,3) - 1) / P.CM(2,2);
-  }
-  v.fWidth  = mWidth;
-  v.fHeight = mHeight;
-  GLfloat c[4];
-  glGetFloatv(GL_COLOR_CLEAR_VALUE, c);
-  v.fBackground.rgba(c[0], c[1], c[2], c[3]);
-  mReceiver->BeginRender(v);
-}
-
-bool GLRnrDriver::fall_back(Renderable* const* parts, Int_t n, Int_t reason)
-{
-  if (mReceiver && ! bInDLRebuild)
-  {
-    const Int_t rs = mStateTracker.CurrentRenderState();
-    for (Int_t i = 0; rs >= 0 && i < n; ++i)
-    {
-      // Places a copy, so that the renderer's renderable stays as the renderer made it.
-      Renderable r(*parts[i]);
-      set_world_transform(r, rs, r.fKind == Renderable::K_Stroke || ! r.fMesh->Find("col"));
-      mRenderQueue.push_back({ r, true, -1 });
-      mDrawCommands->emplace_back();
-      feed_receiver(mRenderQueue.back().fRenderable);
-    }
-  }
-  return reason >= 0 ? count_fallback(reason) : false;
-}
-
-void GLRnrDriver::feed_receiver(const Renderable& rable)
-{
-  // Points of no size of their own are drawn at GL's point size, which the receiver gets in their place.
-  if (rable.fPointSize <= 0 && rable.fKind != Renderable::K_Stroke &&
-      mesh_prim(*rable.fMesh) == REveRenderData::EPrim::kPoints)
-  {
-    Renderable r(rable);
-    glGetFloatv(GL_POINT_SIZE, &r.fPointSize);
-    mReceiver->ReceiveRenderable(r, render_state(r.fRenderState).fState);
-    return;
-  }
-  mReceiver->ReceiveRenderable(rable, render_state(rable.fRenderState).fState);
-}
-
-namespace
-{
-  // Sets a draw's own state, or a sky's fixed one, before the draw and restores GL after it. A sky has no depth
-  // test or writes, both faces filled, no culling or blending, and depth clamped.
-  struct DrawState
-  {
-    bool fOn;
-    DrawState(const Renderable& rable) : fOn(rable.fPlace == Renderable::P_Sky || rable.OwnState())
-    {
-      if ( ! fOn) return;
-      glPushAttrib(GL_ENABLE_BIT | GL_DEPTH_BUFFER_BIT | GL_POLYGON_BIT | GL_COLOR_BUFFER_BIT | GL_LINE_BIT);
-      if (rable.fPlace == Renderable::P_Sky)
-      {
-        glDisable(GL_DEPTH_TEST);
-        glDepthMask(GL_FALSE);
-        glDisable(GL_CULL_FACE);
-        glDisable(GL_BLEND);
-        glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
-        glEnable(GL_DEPTH_CLAMP);
-        return;
-      }
-      if (rable.fCull == Renderable::C_None) glDisable(GL_CULL_FACE);
-      if (rable.fCull == Renderable::C_Back || rable.fCull == Renderable::C_Front)
-      {
-        glEnable(GL_CULL_FACE);
-        glCullFace(rable.fCull == Renderable::C_Back ? GL_BACK : GL_FRONT);
-      }
-      if (rable.fBlend == Renderable::B_Off) glDisable(GL_BLEND);
-      if (rable.fBlend == Renderable::B_Alpha)
-      {
-        glEnable(GL_BLEND);
-        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-        glBlendEquation(GL_FUNC_ADD);
-      }
-      if (rable.fDepthWrite != Renderable::D_RenderState) glDepthMask(rable.fDepthWrite == Renderable::D_On);
-      if (rable.bFilled) glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
-      if (rable.fStippleFactor > 0)
-      {
-        glLineStipple(rable.fStippleFactor, rable.fStipplePattern);
-        glEnable(GL_LINE_STIPPLE);
-      }
-    }
-    ~DrawState() { if (fOn) glPopAttrib(); }
-  };
-
-  // Replaces the render state's pipeline state with a draw's own state, or with a sky's fixed state, as DrawState
-  // sets them.
-  void own_state(GLShaderNS::PipelineState& ps, const Renderable& rable)
-  {
-    if (rable.fPlace == Renderable::P_Sky)
-    {
-      ps.fDepthTest  = ps.fDepthWrite = ps.fCull = ps.fBlend = false;
-      ps.fFrontMode  = ps.fBackMode = GL_FILL;
-      ps.fDepthClamp = true;
-      return;
-    }
-    if (rable.fCull == Renderable::C_None) ps.fCull = false;
-    if (rable.fCull == Renderable::C_Back || rable.fCull == Renderable::C_Front)
-    {
-      ps.fCull     = true;
-      ps.fCullMode = rable.fCull == Renderable::C_Back ? GL_BACK : GL_FRONT;
-    }
-    if (rable.fBlend == Renderable::B_Off) ps.fBlend = false;
-    if (rable.fBlend == Renderable::B_Alpha)
-    {
-      ps.fBlend    = true;
-      ps.fBlendSrc = GL_SRC_ALPHA;
-      ps.fBlendDst = GL_ONE_MINUS_SRC_ALPHA;
-      ps.fBlendEq  = GL_FUNC_ADD;
-    }
-    if (rable.fDepthWrite != Renderable::D_RenderState) ps.fDepthWrite = rable.fDepthWrite == Renderable::D_On;
-    if (rable.bFilled) ps.fFrontMode = ps.fBackMode = GL_FILL;
-    if (rable.fStippleFactor > 0)
-    {
-      ps.fStippleFactor  = rable.fStippleFactor;
-      ps.fStipplePattern = rable.fStipplePattern;
-    }
-  }
-
-  // Whether faces in line or point mode can show, with the draw's own state replacing the render state's.
-  bool own_unfilled(GLShaderNS::PipelineState ps, const Renderable& rable)
-  {
-    own_state(ps, rable);
-    return ps.UnfilledFacesShow(rable.bOpen);
-  }
-}
-
 bool GLRnrDriver::SubmitRenderable(Renderable& rable)
 {
   Renderable *p = &rable;
@@ -1044,27 +452,28 @@ bool GLRnrDriver::SubmitRenderable(Renderable& rable)
 bool GLRnrDriver::SubmitRenderables(Renderable* const* parts, Int_t n)
 {
   if (n <= 0) return false;
-  if ( ! bRenderablesOn) return fall_back(parts, n, -1);
-  if (bInPicking)        return fall_back(parts, n, FR_Picking);
-  if (bInDLRebuild)      return fall_back(parts, n, FR_DisplayList);
+  GLRenderQueue &q = mGLRenderQueue;
+  if ( ! bRenderablesOn) return q.fall_back(parts, n, -1);
+  if (bInPicking)        return q.fall_back(parts, n, FR_Picking);
+  if (bInDLRebuild)      return q.fall_back(parts, n, FR_DisplayList);
   if (mGL45 < 0) mGL45 = HasGL45("GLRnrDriver renderable draws");
-  if ( ! mGL45) return fall_back(parts, n, FR_NoShader);
+  if ( ! mGL45) return q.fall_back(parts, n, FR_NoShader);
   const Int_t rs = mStateTracker.CurrentRenderState();
-  if (rs < 0) return fall_back(parts, n, FR_NoStack);
-  RenderState &L = render_state(rs);
-  if (L.fFallback >= 0) return fall_back(parts, n, L.fFallback);
+  if (rs < 0) return q.fall_back(parts, n, FR_NoStack);
+  GLRenderQueue::RenderState &L = q.render_state(rs);
+  if (L.fFallback >= 0) return q.fall_back(parts, n, L.fFallback);
 
-  if ( ! mResourceCache) mResourceCache = GLResourceCache::Acquire(mEye);
+  if ( ! q.mResourceCache) q.mResourceCache = GLResourceCache::Acquire(mEye);
   // The transparent pass draws without depth writes, unless a blending in scope set them.
   const UChar_t pass      = mOpPass;
   const bool    depth_off = pass != TP_None && ! (mStateTracker.BlendGroups() & ZGlBlending_GL_Rnr::G_DepthMask);
   // Every part is checked before any is drawn: a draw is drawn whole, or by Draw.
-  std::vector<GLDrawPart> &P = *mDrawParts;
+  std::vector<GLDrawPart> &P = *q.mDrawParts;
   P.resize(n);
   for (Int_t i = 0; i < n; ++i)
   {
-    const int reason = check_part(*parts[i], L, P[i], depth_off);
-    if (reason >= 0) return fall_back(parts, n, reason);
+    const int reason = q.check_part(*parts[i], L, P[i], depth_off);
+    if (reason >= 0) return q.fall_back(parts, n, reason);
   }
   // What GL holds outside the render state can change only in an op that is not BatchSafe, which flushes.
   if ( ! bBatchOpen)
@@ -1072,21 +481,21 @@ bool GLRnrDriver::SubmitRenderables(Renderable* const* parts, Int_t n)
     bool tex_2d = false;
     const int reason = GLFallbackReason(clip_planes_used(), &tex_2d);
     static_assert(FR_PolygonMode + (int) F_N == FR_N, "fallback reasons");
-    if (reason >= 0) return fall_back(parts, n, FR_PolygonMode + reason);
+    if (reason >= 0) return q.fall_back(parts, n, FR_PolygonMode + reason);
     // A mod that loads the model-view, as ZGlPerspective does, places what is below it apart from the position stack.
-    if ( ! modelview_is_pm_stack()) return fall_back(parts, n, FR_ModelView);
+    if ( ! modelview_is_pm_stack()) return q.fall_back(parts, n, FR_ModelView);
     begin_batch_unit0(tex_2d);
   }
   // GL 1 must apply the draw's own texture, or none: a texture in scope over a subtree stays the old way's.
-  if ( ! mStateTracker.bUnit0Known) return fall_back(parts, n, FR_Texture);
+  if ( ! mStateTracker.bUnit0Known) return q.fall_back(parts, n, FR_Texture);
   for (Int_t i = 0; i < n; ++i)
-    if (mStateTracker.mUnit0 != P[i].fOwn) return fall_back(parts, n, FR_TexScope);
+    if (mStateTracker.mUnit0 != P[i].fOwn) return q.fall_back(parts, n, FR_TexScope);
   RNR_INSTRUMENT(if (mValidation) mValidation->PostSegment(false));
-  if ( ! bBatchOpen) begin_batch();
+  if ( ! bBatchOpen) q.begin_batch();
   for (Int_t i = 0; i < n; ++i)
   {
-    list_part(*parts[i], rs, L.bOpaque, P[i], pass, depth_off);
-    if (mReceiver) feed_receiver(mRenderQueue.back().fRenderable);
+    q.list_part(*parts[i], rs, L.bOpaque, P[i], pass, depth_off);
+    if (mReceiver) q.feed_receiver(mRenderQueue.back().fRenderable);
   }
   // Flushes at once, so that the state-change statistics count each op's own draws.
   RNR_INSTRUMENT(if (bMeasureDraws) flush_batch());
@@ -1094,216 +503,9 @@ bool GLRnrDriver::SubmitRenderables(Renderable* const* parts, Int_t n)
   return true;
 }
 
-namespace
-{
-  // Two floats for every vertex of pos.
-  bool uv_per_vertex(const REveRenderData& rd)
-  {
-    const REveRenderData::Entry *uv = rd.Find("uv"), *pos = rd.Find("pos");
-    return uv && pos && uv->GetType() == REveRenderData::EType::kF32 && uv->GetItemSize() == 2 && uv->Count() > 0 &&
-           uv->Count() == pos->Count();
-  }
-}
-
-int GLRnrDriver::check_part(Renderable& rable, const RenderState& L, GLDrawPart& p, bool depth_off)
-{
-  p.bStroke = rable.fKind == Renderable::K_Stroke;
-  if (p.bStroke && (rable.fAlong < 1 || rable.fAround < 1)) return FR_NoSteps;
-  // A sky fills its faces itself.
-  const bool sky = rable.fPlace == Renderable::P_Sky;
-  PipelineState ps = L.fPS;
-  if (depth_off) ps.fDepthWrite = false;
-  const bool unfilled = rable.OwnState() ? own_unfilled(ps, rable) : depth_off ? ps.UnfilledFacesShow(rable.bOpen) :
-                        rable.bOpen ? L.bUnfilledOpen : L.bUnfilled;
-  if (unfilled && ! sky && (p.bStroke || draws_faces(*rable.fMesh))) return FR_PolygonMode;
-  // A colour per vertex takes the place of the draw's colour. The bound mesh was looked at when it was bound.
-  p.bColours = ! p.bStroke && (bBatchOpen && rable.fMesh == mBoundMesh && rable.fMeshStamp == mBoundMeshStamp ?
-                               bBoundColours : rable.fMesh->Find("col") != 0);
-  // The colour texture; one without a name draws untextured, as GL 1 with GL_TEXTURE_2D off.
-  p.fOwn = rable.fTex[Renderable::TR_Color];
-  if (p.fOwn && p.fOwn->fName == 0) p.fOwn = 0;
-  if (p.fOwn)
-  {
-    // A stroke's points carry U and V.
-    if ( ! p.bStroke && ! uv_per_vertex(*rable.fMesh)) return FR_TexNoUV;
-    if (p.fOwn->fEnv == RnrTexture::E_Decal && ! p.fOwn->DecalDefined()) return FR_TexDecal;
-  }
-  const bool flat = rable.fShade == Renderable::S_RenderState ? L.bFlat : rable.fShade == Renderable::S_Flat;
-  p.fVariant = (flat ? 1 : 0) | (p.bColours ? 2 : 0) | (rable.bUnlit ? 4 : 0) | (p.fOwn ? 16 : 0);
-  if ( ! mResourceCache->Program(p.bStroke, p.fVariant)) return FR_NoShader;
-  // The normal matrix inverts the model, which a scale or a size of zero makes singular. A sky keeps its local
-  // transform as the model, without the origin.
-  p.fPerDraw = BlockPerDraw {};
-  // The global transform is computed once here; list_part's set_world_transform takes it from rable.
-  rable.fGlobal = sky ? rable.fLocal : ToGCS() * rable.fLocal;
-  ZTrans model = rable.fGlobal;
-  if ( ! sky)
-    for (int i = 0; i < 3; ++i) model.CM(i,3) -= mCameraOrigin[i];
-  if ( ! PerDrawBlock(model, rable.fColor, ZColor(1, 1, 1, 1), p.fPerDraw)) return FR_Singular;
-  RNR_INSTRUMENT(if (mValidation && ! sky) mValidation->CheckPerDrawView(rable, model));
-  return -1;
-}
-
-void GLRnrDriver::list_part(Renderable& rable, Int_t rs, bool opaque, GLDrawPart& p, UChar_t pass, bool depth_off)
-{
-  GLDrawCommand r {};
-  if (p.fOwn)
-  {
-    r.fTex.fName[Renderable::TR_Color] = p.fOwn->fName;
-    TextureBlock(*p.fOwn, rable.fUVScale, rable.fUVOffset, r.fTex.fBlock);
-    RNR_INSTRUMENT(if (mValidation) mValidation->CheckOwnTexture(*p.fOwn));
-  }
-  set_world_transform(rable, rs, ! p.bColours, true);
-  BlockPerDraw &bd = p.fPerDraw;
-  bd.fColor[0] = rable.fColor.r();
-  bd.fColor[1] = rable.fColor.g();
-  bd.fColor[2] = rable.fColor.b();
-  bd.fColor[3] = rable.fColor.a();
-  RNR_INSTRUMENT(if (mValidation) mValidation->CheckListed(rable));
-  ++mCounts[RC_Drawn];
-  RNR_INSTRUMENT(if (bCensus) mCensus->CountRenderable());
-  r.fPart   = p;
-  r.bOpaque = opaque && pass == TP_None;
-  RNR_INSTRUMENT(if (mValidation) r.fHash = GLValidation::ItemHash(*rable.fMesh, rable.fRanges, rable.fNRanges));
-  if (pass != TP_None)
-  {
-    // GL's widths as the state stack has them, which validation confirms at each draw.
-    const ZGlBlending   &b = mStateTracker.BlendTop();
-    const ZGlColorFader &f = PeekColorFader();
-    r.fLineWidth = b.GetLineWidth() * f.GetLineWidthFac();
-    r.fPointSize = b.GetPointSize() * f.GetPointSizeFac();
-    RNR_INSTRUMENT(if (bMeasureDraws) r.fMeasured = mStateStats->OpenDraw());
-    ++mTransparentCount;
-    RNR_INSTRUMENT(if (bCensus) mCensus->CountTransparent());
-  }
-  mRenderQueue.push_back({ rable, false, pipeline_state(rable, mRenderStates[rs], depth_off) });
-  RnrRenderItem &it = mRenderQueue.back();
-  if (rable.fRanges)
-  {
-    it.fRangesAt = mQueueRanges.size();
-    mQueueRanges.insert(mQueueRanges.end(), rable.fRanges, rable.fRanges + 2 * rable.fNRanges);
-  }
-  it.fPass = pass;
-  if (pass != TP_None) std::copy(mOpPoint, mOpPoint + 3, it.fPoint);
-  mDrawCommands->push_back(r);
-}
-
-Int_t GLRnrDriver::pipeline_state(const Renderable& rable, const RenderState& L, bool depth_off)
-{
-  // The key packs a sky in bit 0, the stipple pattern in bits 1 to 16 and its factor in 17 to 25, and filled faces in
-  // bit 26. The draw's own depth writes, blending and culling take two bits each from bit 27, the transparent pass's
-  // depth writes off bit 33; the render state starts at 34.
-  const bool      sky = rable.fPlace == Renderable::P_Sky;
-  const ULong64_t fac = rable.fStippleFactor > 0 ? std::min(rable.fStippleFactor, 256) : 0;
-  const ULong64_t own = sky ? 1 : (fac ? (ULong64_t) rable.fStipplePattern << 1 : 0) | fac << 17 |
-                                  (ULong64_t) rable.bFilled << 26 | (ULong64_t) rable.fDepthWrite << 27 |
-                                  (ULong64_t) rable.fBlend << 29 | (ULong64_t) rable.fCull << 31;
-  const ULong64_t key = (ULong64_t) rable.fRenderState << 34 | (ULong64_t) depth_off << 33 | own;
-  auto [i, fresh] = mPipelineStateIds.try_emplace(key);
-  if ( ! fresh && i->second.fRender == mRnrCount) return i->second.fId;
-  GLShaderNS::PipelineState ps = L.fPS;
-  if (depth_off) ps.fDepthWrite = false;
-  own_state(ps, rable);
-  mPipelineStates.push_back(ps);
-  i->second = PipelineStateId { mRnrCount, (Int_t) mPipelineStates.size() - 1 };
-  return i->second.fId;
-}
-
-void GLRnrDriver::draw_item(const RnrRenderItem& it, const GLDrawCommand& r)
-{
-  GLResourceCache  &store   = *mResourceCache;
-  const Renderable &rable   = it.fRenderable;
-  const GLDrawPart &p       = r.fPart;
-  const bool        stroke  = p.bStroke;
-  const int         variant = p.fVariant;
-  const Int_t       rs       = rable.fRenderState;
-  const GLDrawTextures *texp = p.fOwn ? &r.fTex : 0;
-  const BlockPerDraw &bd     = p.fPerDraw;
-  const UInt_t       *ranges   = it.fRangesAt >= 0 ? &mQueueRanges[it.fRangesAt] : 0;
-  RNR_INSTRUMENT(if (mValidation) mValidation->CheckItem(rable, ranges, r.fHash));
-  // Lit triangles leave their colour for flush_batch, as gluSphere leaves it in GL; a stroke leaves the colour
-  // as it was, as a seed's old draw pops what it set, and so does a colour per vertex, as arrays leave it.
-  if ( ! stroke && ! p.bColours)
-  {
-    for (int i = 0; i < 4; ++i) mLastColour[i] = bd.fColor[i];
-    bLastColour = true;
-  }
-  // Under an opaque render state the order of draws decides only where faces lie on each other; under any other
-  // render state only adjacent draws join, which an instanced call draws in their order.
-  const bool own = rable.fPlace == Renderable::P_Sky || rable.OwnState();
-  if (bInstancingOn && mInstancingGL > 0 && ! bMeasureDraws && ! stroke && ! ranges && ! own)
-  {
-    RNR_INSTRUMENT(if (mValidation) mValidation->CheckPipelineState(rable, it.fPipelineState));
-    add_instance(rable, rs, variant, bd, r.bOpaque, texp);
-    return;
-  }
-  flush_instanced();
-  DrawState _state(rable);
-  // A sky is placed by the view's rotation alone, with a render block of its own.
-  struct SkyBlock
-  {
-    GLRnrDriver *fRD;
-    bool         bOn;
-    SkyBlock(GLRnrDriver* rd, bool on) : fRD(rd), bOn(on)
-    {
-      if ( ! bOn) return;
-      if (std::memcmp(fRD->mBatchProj.Array(), fRD->mSkyProj.Array(), 16 * sizeof(Double_t)) != 0)
-      {
-        BlockRender br {};
-        RenderBlock(fRD->mBatchProj, ViewRotation(fRD->mViewAtBegin), br);
-        glNamedBufferSubData(fRD->mUBO[4], 0, sizeof(br), &br);
-        fRD->mSkyProj = fRD->mBatchProj;
-        ++fRD->mCounts[RC_RenderUploads];
-      }
-      glBindBufferBase(GL_UNIFORM_BUFFER, B_Render, fRD->mUBO[4]);
-    }
-    ~SkyBlock() { if (bOn) glBindBufferBase(GL_UNIFORM_BUFFER, B_Render, fRD->mUBO[0]); }
-  } _sky(this, rable.fPlace == Renderable::P_Sky);
-  RNR_INSTRUMENT(if (mValidation) mValidation->CheckPipelineState(rable, it.fPipelineState));
-  // Without instancing, an instance of the instanced program, its per-draw block in the uniform ring.
-  const Int_t first = mInstancingGL > 0 && ! stroke && ! ranges ? uniform_ring_alloc(1) : -1;
-  if (first >= 0)
-  {
-    mUniformRingPtr[first] = bd;
-    ++mCounts[RC_UniformRingWrites];
-    draw_instanced(variant, rs, rable.fMesh, rable.fMeshStamp, rable.fLineWidth, rable.fPointSize, 1, first, &bd, texp);
-    return;
-  }
-  if ( ! stroke)
-  {
-    draw_single(variant, rs, rable.fMesh, rable.fMeshStamp, bd, rable.fLineWidth, rable.fPointSize, ranges,
-                rable.fNRanges, texp);
-    return;
-  }
-
-  // A stroke's mesh is the unit patch of its steps, shared by all strokes with those; its points come apart.
-  bind_draw(store.FindProgram(true, variant), rs, store.StrokePatch(rable.fAlong, rable.fAround), 0, true);
-  if (rable.fMesh != mBoundPoints || rable.fMeshStamp != mBoundPointsStamp)
-  {
-    const GLMesh  &gm = store.Mesh(rable.fMesh, rable.fMeshStamp, mCounts[RC_MeshUploads]);
-    const GLEntry *pe = gm.Instances();
-    BindStrokePoints(mVAO, pe ? pe->fBuffer : 0);
-    mBoundSegments   = pe ? std::max(pe->fNElements / pe->fItemSize - 1, 0) : 0;
-    mBoundPoints     = rable.fMesh;
-    mBoundPointsStamp = rable.fMeshStamp;
-    ++mCounts[RC_PointBinds];
-  }
-  if (texp) bind_tex(*texp);
-  glNamedBufferSubData(mUBO[1], 0, sizeof(bd), &bd);
-  ++mCounts[RC_PerDrawUploads];
-  // The line width is the mods' state: given back at once, as the old draws pop it.
-  if (rable.fLineWidth > 0) base_widths();
-  const bool line_width = rable.fLineWidth > 0 && rable.fLineWidth != mBaseLineWidth;
-  if (line_width) glLineWidth(rable.fLineWidth);
-  if (mBoundIndexCount > 0 && mBoundSegments > 0)
-    glDrawElementsInstanced(GL_TRIANGLES, mBoundIndexCount, mBoundIndexType, 0, mBoundSegments);
-  ++mCounts[RC_DrawCalls];
-  if (line_width) glLineWidth(mBaseLineWidth);
-}
-
 void GLRnrDriver::PushTexture(const RnrTexture* tex)
 {
-  mStateTracker.PushTexture(tex, bBatchOpen, mUnitName);
+  mStateTracker.PushTexture(tex, bBatchOpen, mGLRenderQueue.mUnitName);
 }
 
 void GLRnrDriver::PopTexture(const RnrTexture* tex)
@@ -1315,11 +517,11 @@ void GLRnrDriver::PopTexture(const RnrTexture* tex)
   {
     if (units[k] == 0) continue;
     if (bBatchOpen)
-      mUnitsUsed |= 1u << k;
+      mGLRenderQueue.mUnitsUsed |= 1u << k;
     else
       glBindTextureUnit(TextureUnit + k, 0);
   }
-  if (bBatchOpen) std::copy(units, units + Renderable::TR_N, mUnitName);
+  if (bBatchOpen) std::copy(units, units + Renderable::TR_N, mGLRenderQueue.mUnitName);
   // The pop gave GL_TEXTURE_2D back as it was at the push; in a batch it is read once.
   if (bBatchOpen && ! mStateTracker.bUnit0Known) begin_batch_unit0(glIsEnabled(GL_TEXTURE_2D));
 }
@@ -1330,351 +532,13 @@ void GLRnrDriver::begin_batch_unit0(bool tex_2d)
   RNR_INSTRUMENT(if (mValidation) mValidation->CheckUnit0("begin batch"));
 }
 
-void GLRnrDriver::bind_tex(const GLDrawTextures& t)
+void GLRnrDriver::FreeGLResources()
 {
-  for (int k = 0; k < Renderable::TR_N; ++k)
-  {
-    if (t.fName[k] == mUnitName[k]) continue;
-    glBindTextureUnit(TextureUnit + k, t.fName[k]);
-    mUnitName[k] = t.fName[k];
-    mUnitsUsed  |= 1u << k;
-    ++mCounts[RC_TexBinds];
-  }
-  static_assert(sizeof(mTexBlockLast) == sizeof(BlockTexture), "texture block");
-  if (mTexBlockRender != mRnrCount)
-  {
-    // Nothing else binds the texture block's binding.
-    glBindBufferBase(GL_UNIFORM_BUFFER, TextureBinding, mUBO[3]);
-    mTexBlockRender = mRnrCount;
-  }
-  if ( ! bTexBlockLast || std::memcmp(mTexBlockLast, &t.fBlock, sizeof(BlockTexture)) != 0)
-  {
-    glNamedBufferSubData(mUBO[3], 0, sizeof(BlockTexture), &t.fBlock);
-    std::memcpy(mTexBlockLast, &t.fBlock, sizeof(BlockTexture));
-    bTexBlockLast = true;
-    ++mCounts[RC_TexUploads];
-  }
-  RNR_INSTRUMENT(if (mValidation) mValidation->CheckUnits("bind_tex", true));
+  FlushBatch();
+  mGLRenderQueue.free_gl_resources();
 }
 
-void GLRnrDriver::bind_draw(GLuint prog, Int_t rs, const REveRenderData* mesh, TimeStamp_t stamp, bool stroke)
-{
-  if (prog != mBoundProgram)
-  {
-    glUseProgram(prog);
-    mBoundProgram = prog;
-    ++mCounts[RC_ProgramBinds];
-  }
-  if (rs != mBoundRenderState)
-  {
-    RenderState &L = mRenderStates[rs];
-    if (L.fUploaded != mRnrCount)
-    {
-      if (L.fUBO[0] == 0)
-      {
-        glCreateBuffers(2, L.fUBO);
-        glNamedBufferData(L.fUBO[0], sizeof(BlockScope),  0, GL_DYNAMIC_DRAW);
-        glNamedBufferData(L.fUBO[1], sizeof(BlockLights), 0, GL_DYNAMIC_DRAW);
-      }
-      const RnrRenderState &st = L.fState;
-      BlockScope  bs {};
-      BlockLights bli {};
-      ULong64_t   frozen = 0;
-      ScopeBlock(*static_cast<ZGlLightModel*>(st.Lenses(ZGlLightModel::GlassInfo())[0]),
-                 st.Lenses(ZGlMaterial::GlassInfo()), bs, frozen);
-      LightsBlock(st.fLamps, bli);
-      glNamedBufferSubData(L.fUBO[0], 0, sizeof(bs),  &bs);
-      glNamedBufferSubData(L.fUBO[1], 0, sizeof(bli), &bli);
-      mCounts[RC_ScopeUploads]     += 1;
-      mCounts[RC_LightsUploads] += 1;
-      L.fUploaded = mRnrCount;
-    }
-    glBindBufferBase(GL_UNIFORM_BUFFER, B_Scope,  L.fUBO[0]);
-    glBindBufferBase(GL_UNIFORM_BUFFER, B_Lights, L.fUBO[1]);
-    mBoundRenderState = rs;
-    ++mCounts[RC_RenderStateBinds];
-  }
-  if (mesh != mBoundMesh || stamp != mBoundMeshStamp)
-  {
-    const GLMesh  &gm  = mResourceCache->Mesh(mesh, stamp, mCounts[RC_MeshUploads]);
-    const GLEntry *idx = gm.Index();
-    // Locations 2 to 9 are a stroke's points, from the bindings BindStrokePoints sets.
-    UInt_t attribs = stroke ? 0x3fcu : 0;
-    bBoundColours = false;
-    for (const GLEntry &e : gm.fEntries)
-    {
-      const GLint loc = AttribLocation(e.fTag);
-      if (e.fRole != REveRenderData::ERole::kVertex || loc < 0) continue;
-      glBindBuffer(GL_ARRAY_BUFFER, e.fBuffer);
-      // Integers, as colours, are fractions of their range.
-      glVertexAttribPointer(loc, e.fItemSize, e.fType, e.fType != GL_FLOAT, 0, 0);
-      attribs |= 1u << loc;
-      bBoundColours = bBoundColours || e.fTag == "col";
-    }
-    // Only the locations whose state in the vertex array differs.
-    for (int loc = 0; loc <= MaxAttribLocation; ++loc)
-    {
-      const UInt_t bit = 1u << loc;
-      if ( ! ((attribs ^ mVAOAttribs) & bit)) continue;
-      if (attribs & bit)
-        glEnableVertexAttribArray(loc);
-      else
-        glDisableVertexAttribArray(loc);
-    }
-    mVAOAttribs       = attribs;
-    glBindBuffer(GL_ARRAY_BUFFER, 0);
-    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, idx ? idx->fBuffer : 0);
-    const GLEntry *pos = idx ? 0 : gm.Find("pos");
-    mBoundIndexCount  = idx ? idx->fNElements : 0;
-    mBoundIndexType   = idx ? idx->fType : GL_NONE;
-    mBoundPrim        = idx ? idx->fPrim : pos ? pos->fPrim : GL_TRIANGLES;
-    mBoundVertexCount = pos ? pos->fNElements / pos->fItemSize : 0;
-    mBoundMesh        = mesh;
-    mBoundMeshStamp   = stamp;
-    mBoundPoints      = 0;
-    ++mCounts[RC_MeshBinds];
-  }
-}
-
-void GLRnrDriver::draw_single(int variant, Int_t rs, const REveRenderData* mesh, TimeStamp_t stamp,
-                              const BlockPerDraw& bd, Float_t line_width, Float_t point_size, const UInt_t* ranges,
-                              Int_t n_ranges, const GLDrawTextures* tex)
-{
-  GLResourceCache &store = *mResourceCache;
-  // A mesh without colours keeps a bound program that reads them; the draw's colour is then the attribute's value.
-  const bool constant_colour = ! (variant & 2) && mBoundProgram != 0 &&
-                               mBoundProgram == store.FindProgram(false, variant | 2);
-  bind_draw(store.FindProgram(false, constant_colour ? variant | 2 : variant), rs, mesh, stamp, false);
-  if (tex) bind_tex(*tex);
-  glNamedBufferSubData(mUBO[1], 0, sizeof(bd), &bd);
-  ++mCounts[RC_PerDrawUploads];
-  // The line width and the point size are the mods' state: given back at once, as the old draws pop them.
-  if (line_width > 0 || point_size > 0) base_widths();
-  const bool lw = line_width > 0 && line_width != mBaseLineWidth;
-  const bool ps = point_size > 0 && point_size != mBasePointSize;
-  if (lw) glLineWidth(line_width);
-  if (ps) glPointSize(point_size);
-  if (constant_colour)
-  {
-    glVertexAttrib4fv(AttribLocation("col"), bd.fColor);
-    bColNegative = false;
-  }
-  if (ranges)
-  {
-    const UInt_t isize = mBoundIndexType == GL_UNSIGNED_SHORT ? 2 : mBoundIndexType == GL_UNSIGNED_BYTE ? 1 : 4;
-    const UInt_t total = std::max(mBoundIndexCount, 0);
-    mRangeCounts.clear();
-    mRangeOffsets.clear();
-    for (Int_t i = 0; i < n_ranges; ++i)
-    {
-      const UInt_t first = ranges[2*i], n = first < total ? std::min(ranges[2*i + 1], total - first) : 0;
-      if (n == 0) continue;
-      mRangeCounts.push_back(n);
-      mRangeOffsets.push_back((const void*) (size_t(first) * isize));
-    }
-    if ( ! mRangeCounts.empty())
-      glMultiDrawElements(mBoundPrim, mRangeCounts.data(), mBoundIndexType, mRangeOffsets.data(), mRangeCounts.size());
-  }
-  else if (mBoundIndexCount > 0)
-  {
-    glDrawElements(mBoundPrim, mBoundIndexCount, mBoundIndexType, 0);
-  }
-  else if (mBoundVertexCount > 0)
-  {
-    glDrawArrays(mBoundPrim, 0, mBoundVertexCount);
-  }
-  if (lw) glLineWidth(mBaseLineWidth);
-  if (ps) glPointSize(mBasePointSize);
-  ++mCounts[RC_DrawCalls];
-}
-
-void GLRnrDriver::add_instance(const Renderable& rable, Int_t rs, int variant, const BlockPerDraw& bd, bool opaque,
-                             const GLDrawTextures* tex)
-{
-  GLInstancedDraws &R = *mInstanced;
-  auto equal = [&](const GLInstancedDraw& r)
-  {
-    return r.fMesh == rable.fMesh && r.fMeshStamp == rable.fMeshStamp && r.fRenderState == rs &&
-           r.fVariant == variant && r.fLineWidth == rable.fLineWidth && r.fPointSize == rable.fPointSize &&
-           ( ! tex || std::memcmp(&r.fTex, tex, sizeof(GLDrawTextures)) == 0);
-  };
-  // An opaque draw joins any equal opaque instanced draw; one that is not opaque only the in-order instanced draw,
-  // which is open alone and holds the draws just before it.
-  const bool may_join = opaque ? ! R.bInOrder : R.bInOrder;
-  for (Int_t i = R.fN - 1; i >= 0 && may_join; --i)
-  {
-    if (equal(R.fDraws[i]))
-    {
-      R.fDraws[i].fInstances.push_back(bd);
-      return;
-    }
-  }
-  // The open instanced draws came before this draw: an in-order one is drawn before any draw that does not join it.
-  if (R.bInOrder || ! opaque) flush_instanced();
-  R.bInOrder = ! opaque;
-  if (R.fN == (Int_t) R.fDraws.size()) R.fDraws.emplace_back();
-  GLInstancedDraw &r = R.fDraws[R.fN++];
-  r.fMesh        = rable.fMesh;
-  r.fMeshStamp   = rable.fMeshStamp;
-  r.fRenderState = rs;
-  r.fVariant     = variant;
-  r.fLineWidth   = rable.fLineWidth;
-  r.fPointSize   = rable.fPointSize;
-  if (tex) r.fTex = *tex;
-  else     std::memset(&r.fTex, 0, sizeof(GLDrawTextures));
-  r.fInstances.clear();
-  r.fInstances.push_back(bd);
-}
-
-void GLRnrDriver::flush_instanced()
-{
-  GLInstancedDraws &R = *mInstanced;
-  const Int_t n_instanced = R.fN;
-  const bool  in_order = R.bInOrder;
-  if (n_instanced == 0) return;
-  R.fN       = 0;
-  R.bInOrder = false;
-  // A traversal that throws ends with its instanced draws undrawn.
-  if (std::uncaught_exceptions() > 0) return;
-  RNR_INSTRUMENT(const Int_t now = mValidation && ! bInTransparentPass ? mStateTracker.CurrentRenderState() : -1);
-
-  // The per-draw blocks of all instanced draws to the uniform ring, each draw's after those of the draw before.
-  Int_t n_all = 0;
-  for (Int_t i = 0; i < n_instanced; ++i) n_all += R.fDraws[i].fInstances.size();
-  Int_t first = uniform_ring_alloc(n_all);
-  if (first < 0)
-  {
-    for (Int_t i = 0; i < n_instanced; ++i)
-    {
-      const GLInstancedDraw &r = R.fDraws[i];
-      RNR_INSTRUMENT(if (mValidation) mValidation->CheckInstancedDraw(r.fRenderState, now));
-      for (const BlockPerDraw &bd : r.fInstances)
-        draw_single(r.fVariant, r.fRenderState, r.fMesh, r.fMeshStamp, bd, r.fLineWidth, r.fPointSize, 0, 0,
-                    r.fVariant & 16 ? &r.fTex : 0);
-    }
-    return;
-  }
-  BlockPerDraw *dst = mUniformRingPtr + first;
-  for (Int_t i = 0; i < n_instanced; ++i)
-    dst = std::copy(R.fDraws[i].fInstances.begin(), R.fDraws[i].fInstances.end(), dst);
-  mCounts[RC_UniformRingWrites] += n_all;
-
-  for (Int_t i = 0; i < n_instanced; ++i)
-  {
-    const GLInstancedDraw &r = R.fDraws[i];
-    RNR_INSTRUMENT(if (mValidation) mValidation->CheckInstancedDraw(r.fRenderState, now));
-    const Int_t n = r.fInstances.size();
-    draw_instanced(r.fVariant, r.fRenderState, r.fMesh, r.fMeshStamp, r.fLineWidth, r.fPointSize, n, first,
-                   r.fInstances.data(), r.fVariant & 16 ? &r.fTex : 0);
-    first += n;
-    // An in-order instanced draw of one instance counts as a draw, not as an instanced draw.
-    if (in_order && n == 1) continue;
-    ++mCounts[RC_InstancedDraws];
-    if (n > 1) ++mCounts[RC_MultiInstanceDraws];
-  }
-}
-
-void GLRnrDriver::draw_instanced(int variant, Int_t rs, const REveRenderData* mesh, TimeStamp_t stamp,
-                                 Float_t line_width, Float_t point_size, Int_t n, Int_t first,
-                                 const BlockPerDraw* per_draw, const GLDrawTextures* tex)
-{
-  // Meshes with colours and without, so that the draws of a render state keep one program.
-  const GLuint prog = mResourceCache->Program(false, (variant & ~2) | 8);
-  if ( ! prog)
-  {
-    for (Int_t i = 0; i < n; ++i)
-      draw_single(variant, rs, mesh, stamp, per_draw[i], line_width, point_size, 0, 0, tex);
-    return;
-  }
-  bind_draw(prog, rs, mesh, stamp, false);
-  if (tex) bind_tex(*tex);
-  RNR_INSTRUMENT(if (mValidation) mValidation->CheckUniformRing());
-  if ( ! bBoundColours && ! bColNegative)
-  {
-    glVertexAttrib4f(AttribLocation("col"), -1, -1, -1, -1);
-    bColNegative = true;
-  }
-  if (line_width > 0 || point_size > 0) base_widths();
-  const bool lw = line_width > 0 && line_width != mBaseLineWidth;
-  const bool ps = point_size > 0 && point_size != mBasePointSize;
-  if (lw) glLineWidth(line_width);
-  if (ps) glPointSize(point_size);
-  if (mBoundIndexCount > 0)
-    glDrawElementsInstancedBaseInstance(mBoundPrim, mBoundIndexCount, mBoundIndexType, 0, n, first);
-  else if (mBoundVertexCount > 0)
-    glDrawArraysInstancedBaseInstance(mBoundPrim, 0, mBoundVertexCount, n, first);
-  if (lw) glLineWidth(mBaseLineWidth);
-  if (ps) glPointSize(mBasePointSize);
-  ++mCounts[RC_DrawCalls];
-}
-
-Int_t GLRnrDriver::uniform_ring_alloc(Int_t n)
-{
-  if (mInstancingGL <= 0 || bUniformRingFailed || n <= 0) return -1;
-  // A render's first per-draw block takes the next part, once the GPU is done with the render that wrote it before.
-  if (mUniformRingRender != mRnrCount || mUniformRingPart < 0)
-  {
-    mUniformRingRender = mRnrCount;
-    mUniformRingPart   = (mUniformRingPart + 1) % 3;
-    mUniformRingUsed   = 0;
-    GLsync &f = mUniformRingFence[mUniformRingPart];
-    if (f)
-    {
-      if (glClientWaitSync(f, GL_SYNC_FLUSH_COMMANDS_BIT, 0) == GL_TIMEOUT_EXPIRED)
-      {
-        ++mCounts[RC_UniformRingWaits];
-        glClientWaitSync(f, GL_SYNC_FLUSH_COMMANDS_BIT, 10000000000ull);
-      }
-      glDeleteSync(f);
-      f = 0;
-    }
-  }
-  if ( ! mUniformRing || mUniformRingUsed + n > mUniformRingPartSize)
-  {
-    // A larger uniform ring, from a small one, so that the proofs grow it. The draws issued from the old one have it
-    // still, as GL deletes a buffer once they are done.
-    const Int_t size = std::max(std::max(2 * mUniformRingPartSize, 2 * (mUniformRingUsed + n)), 64);
-    free_uniform_ring();
-    const GLbitfield flags = GL_MAP_WRITE_BIT | GL_MAP_PERSISTENT_BIT | GL_MAP_COHERENT_BIT;
-    const GLsizeiptr bytes = 3 * (GLsizeiptr) size * sizeof(BlockPerDraw);
-    glCreateBuffers(1, &mUniformRing);
-    glNamedBufferStorage(mUniformRing, bytes, 0, flags);
-    mUniformRingPtr = static_cast<BlockPerDraw*>(glMapNamedBufferRange(mUniformRing, 0, bytes, flags));
-    if ( ! mUniformRingPtr)
-    {
-      printf("GLRnrDriver could not map a buffer for good; lit renderables take a per-draw block each.\n");
-      free_uniform_ring();
-      bUniformRingFailed = true;
-      return -1;
-    }
-    mUniformRingPartSize = size;
-    mUniformRingPart     = 0;
-    mUniformRingUsed     = 0;
-    mUniformRingRender   = mRnrCount;
-    if (bBatchBound) glBindBufferBase(GL_SHADER_STORAGE_BUFFER, InstanceBinding, mUniformRing);
-  }
-  const Int_t first = mUniformRingPart * mUniformRingPartSize + mUniformRingUsed;
-  mUniformRingUsed += n;
-  return first;
-}
-
-void GLRnrDriver::free_uniform_ring()
-{
-  for (GLsync &f : mUniformRingFence)
-  {
-    if (f) glDeleteSync(f);
-    f = 0;
-  }
-  if (mUniformRing)
-  {
-    glUnmapNamedBuffer(mUniformRing);
-    glDeleteBuffers(1, &mUniformRing);
-  }
-  mUniformRing         = 0;
-  mUniformRingPtr      = 0;
-  mUniformRingPartSize = mUniformRingUsed = 0;
-  mUniformRingPart     = -1;
-}
+void GLRnrDriver::flush_batch() { mGLRenderQueue.flush_batch(); }
 
 bool    GLRnrDriver::BlendingOn()       { return mStateTracker.BlendingOn(); }
 UChar_t GLRnrDriver::transparent_pass() { return mStateTracker.TransparentPass(); }
@@ -1682,27 +546,6 @@ bool    GLRnrDriver::BackFacesCulled()  { return mStateTracker.BackFacesCulled()
 bool    GLRnrDriver::FacesAsLines()     { return mStateTracker.FacesAsLines(); }
 bool    GLRnrDriver::ShadesFlat()       { return mStateTracker.ShadesFlat(); }
 bool    GLRnrDriver::LightingOn()       { return mStateTracker.LightingOn(); }
-
-void GLRnrDriver::FreeGLResources()
-{
-  FlushBatch();
-  if (mUBO[0]) glDeleteBuffers(5, mUBO);
-  std::fill(mUBO, mUBO + 5, 0);
-  mTexBlockRender = 0;
-  bTexBlockLast   = false;
-  free_uniform_ring();
-  bUniformRingFailed = false;
-  for (RenderState &L : mRenderStates)
-  {
-    if (L.fUBO[0]) glDeleteBuffers(2, L.fUBO);
-    L.fUBO[0] = L.fUBO[1] = 0;
-  }
-  mVAO = 0;
-  mBoundMesh  = mBoundPoints = 0;
-  mVAOAttribs = 0;
-  if (mResourceCache) mResourceCache->Release(true);
-  mResourceCache = 0;
-}
 
 void GLRnrDriver::ReceiveNextRender(RnrRenderableReceiver* r)
 {
@@ -1776,7 +619,7 @@ void GLRnrDriver::CheckCulled(const TString& what, const Float_t* ctr_ext) { mVa
 void GLRnrDriver::check_flushed(A_Rnr* rnr)
 {
   // What draws the old way must not find a renderable program bound.
-  if (mResourceCache) mValidation->CheckFlushed(rnr, mResourceCache->Programs());
+  if (mGLRenderQueue.mResourceCache) mValidation->CheckFlushed(rnr, mGLRenderQueue.mResourceCache->Programs());
 }
 
 void GLRnrDriver::print_rnrmod_reads()
