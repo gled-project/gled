@@ -185,17 +185,16 @@ void ZBigSky_GL_Rnr::Draw(RnrDriver* rd)
   const bool clamp = GLEW_VERSION_3_2 || GLEW_ARB_depth_clamp;
   if (clamp) glEnable(GL_DEPTH_CLAMP);
 
-  ZTrans mv, proj;
-  glGetDoublev(GL_MODELVIEW_MATRIX,  mv.Array());
-  glGetDoublev(GL_PROJECTION_MATRIX, proj.Array());
-  ZTrans sky = ViewRotation(mv) * mBigSky->RefRot();
+  // The sky is drawn before the scene, with the render's camera.
+  const RnrCamera &cam = glrd->mCamera;
+  ZTrans view = cam.fView;
+  ZTrans sky  = ViewRotation(view * rd->ToGCS()) * mBigSky->RefRot();
   if ( ! clamp)
   {
     static bool s_told = false;
     if ( ! s_told) printf("ZBigSky_GL_Rnr no depth clamp in this context; the sky is drawn between near and far.\n");
     s_told = true;
-    const Double_t n = proj.CM(2,3) / (proj.CM(2,2) - 1), f = proj.CM(2,3) / (proj.CM(2,2) + 1);
-    const Double_t r = std::sqrt(n * f);
+    const Double_t r = std::sqrt(cam.fFrustum.fNear * cam.fFrustum.fFar);
     sky.Scale(r, r, r);
   }
   glMatrixMode(GL_MODELVIEW);
