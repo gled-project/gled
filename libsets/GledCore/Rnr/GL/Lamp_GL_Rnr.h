@@ -23,11 +23,14 @@ protected:
 public:
   Lamp_GL_Rnr(Lamp* idol) : ZNode_GL_Rnr(idol), mLamp(idol), mLampID(-1) {}
 
+  // Turns the lamp on or off by bOnIfOff and bOffIfOn, before ZNode's PreDraw pushes the lamp's transform, which
+  // LampOn applies itself.
+  virtual void PreDraw(RnrDriver* rd);
   virtual void Draw(RnrDriver* rd);
-  // The marker; a draw that turns the light on is Draw's.
+  // The marker.
   virtual bool Fabricate(RnrDriver* rd);
   virtual void CleanUp(RnrDriver* rd);
-  // Its draw switches the lamp on for what follows, so it is never blended.
+  // Its marker is drawn in place, never blended.
   virtual bool IsBlended(RnrDriver*) { return false; }
 
   int LampOn(RnrDriver* rd, const ZTrans* t=0);

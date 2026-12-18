@@ -64,12 +64,15 @@ namespace
 
 /**************************************************************************/
 
+void Lamp_GL_Rnr::PreDraw(RnrDriver* rd)
+{
+  if (mLampID == -1 && mLamp->bOnIfOff)      LampOn(rd);
+  else if (mLampID != -1 && mLamp->bOffIfOn) LampOff(rd);
+  ZNode_GL_Rnr::PreDraw(rd);
+}
+
 void Lamp_GL_Rnr::Draw(RnrDriver* rd)
 {
-  if(mLampID == -1) {
-    if(mLamp->bOnIfOff)      LampOn(rd);
-    else if(mLamp->bOffIfOn) LampOff(rd);
-  }
   if(mLampID != -1 && mLamp->bDrawLamp) {
     GLRnrDriver   *gl = rd->GL();
     GLUquadricObj *q  = marker_quadric();
@@ -105,7 +108,6 @@ bool Lamp_GL_Rnr::is_spot() const
 
 bool Lamp_GL_Rnr::Fabricate(RnrDriver* rd)
 {
-  if (mLampID == -1 && mLamp->bOnIfOff) return false;
   // Draw draws nothing then.
   if (mLampID == -1 || ! mLamp->bDrawLamp) return true;
   const ZColor &c = mLamp->mDiffuse;
