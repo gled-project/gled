@@ -98,7 +98,7 @@ namespace
   void lights_block(BlockLights& b)
   {
     static std::vector<RnrLamp> s_lamps;
-    ReadLamps(s_lamps, 0);
+    ReadLamps(s_lamps);
     LightsBlock(s_lamps, b);
   }
 

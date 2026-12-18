@@ -509,7 +509,8 @@ void rnr_frame(const char* keep_dir = 0, const char* only = 0, const char* pov_d
   rf_sphere(bscope, "B sphere 3", 1.5, 0, 0, 1.1, 0.8, 0.8, 0.3);
   rf_box(bscope, "B box 2", 2.4, 0, -0.6, 1.4, 0.7, 0.3, 0.8);
 
-  // The same small scene near the origin and far from it, lit by the lamp at infinity and the pupil's own light.
+  // The same small scene near the origin and far from it, lit only by the lamp at infinity, which takes the slot of
+  // the pupil's own light.
   auto small_scene = [](ZNode* n)
   {
     for (int i = 0; i < 4; ++i)

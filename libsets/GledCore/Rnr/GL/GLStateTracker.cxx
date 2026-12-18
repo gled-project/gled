@@ -4,7 +4,6 @@
 
 #include "GLStateTracker.h"
 #include "GLRnrDriver.h"
-#include "GLShaderNS.h"
 #include "GLValidation.h"
 #include "ZGlBlending_GL_Rnr.h"
 #include <RnrBase/RnrRules.h>
@@ -289,7 +288,9 @@ Int_t GLStateTracker::CurrentRenderState()
   {
     // By content: a lamp turned on again in another scope is the same lamp.
     mRenderStateLightsAt = mLightsSerial;
-    GLShaderNS::ReadLamps(mRenderStateLamps, &fRD.mCamera.fView, fRD.lamp_candidates());
+    mRenderStateLamps.clear();
+    for (Int_t l = 0; l < fRD.mMaxLamps; ++l)
+      if (fRD.mLampsOn & (1u << l)) mRenderStateLamps.push_back(fRD.mLampTable[l]);
     mRenderStateBytes.clear();
     for (const RnrLamp &l : mRenderStateLamps) AppendBytes(mRenderStateBytes, l);
     for (Int_t i = 0; i < fRD.mMaxClipPlanes && fRD.clip_planes_used(); ++i)

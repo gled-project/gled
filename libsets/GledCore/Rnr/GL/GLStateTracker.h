@@ -128,7 +128,8 @@ private:
   void       reset_stacks_to_base();
 
   // The render state: per render, numbers for the content of the stack tops, for the lamps and clip planes on, and
-  // for the tuple of these; the lamps and clip planes are read back when the serial says one was turned on or off.
+  // for the tuple of these. When the serial says one was turned on or off, the lamps are taken from the driver's table
+  // and the clip planes read back from GL.
   UInt_t                                 mLightsSerial;  // Counts the Get and Return calls of both.
   UInt_t                                 mRenderStateLightsAt; // mLightsSerial when the lights' number was made.
   std::vector<Int_t>                     mRenderStateKey; // The number of each stack's top, then the lights'.

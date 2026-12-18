@@ -57,9 +57,9 @@ namespace GLShaderNS
   bool HasFrozenColour(ZGlass* const* mat);
   // Per face, the colours of mat that colour material tracks, as RnrRenderState::fTracked has them.
   void TrackedColours(ZGlass* const* mat, UChar_t* tracked);
-  // The enabled lights as GL holds them, in eye coordinates; with view, the eye's matrix, also global. Only the
-  // lights of the bits of candidates are asked for.
-  void ReadLamps(std::vector<RnrLamp>& lamps, const ZTrans* view, UInt_t candidates = 0xff);
+  // The enabled lights as GL holds them, in eye coordinates; the global values are left 0. For ShaderRnrMod, which
+  // reads its state back from GL.
+  void ReadLamps(std::vector<RnrLamp>& lamps);
 
   //----------------------------------------------------------------------------
   // What the shader does not do

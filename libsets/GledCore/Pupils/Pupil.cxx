@@ -1442,12 +1442,22 @@ void Pupil::rnr_default_init()
   glEnable(GL_DEPTH_TEST);
   glEnable(GL_LIGHTING);
 
-  // This is overriden with first light ... just in case there are no lights in the scene
-  GLfloat ambient[]  = { 0.1, 0.1,  0.1, 1.0 };
-  GLfloat position[] = { 0.0, 0.0, 10.0, 0.0 };
-  glLightfv(GL_LIGHT0, GL_POSITION, position);
-  glLightfv(GL_LIGHT0, GL_AMBIENT, ambient);
-  glEnable(GL_LIGHT0);
+  // The default light, at infinity along the global +z as the view is loaded, with GL's defaults but the ambient; the
+  // first lamp's GetLamp takes its slot. Every value is set, as a lamp that held the slot before leaves its own.
+  const RnrLamp lamp { .fAmbient = { 0.1, 0.1, 0.1, 1 }, .fDiffuse = { 1, 1, 1, 1 }, .fSpecular = { 1, 1, 1, 1 },
+                       .fPos = { 0, 0, 10, 0 }, .fSpotDir = { 0, 0, -1 }, .fSpotCutOff = 180, .fAtten = { 1, 0, 0 } };
+  const GLenum  L = GL_LIGHT0 + mDriver->GetLamp(0, lamp);
+  glLightfv(L, GL_POSITION, lamp.fPos);
+  glLightfv(L, GL_AMBIENT,  lamp.fAmbient);
+  glLightfv(L, GL_DIFFUSE,  lamp.fDiffuse);
+  glLightfv(L, GL_SPECULAR, lamp.fSpecular);
+  glLightfv(L, GL_SPOT_DIRECTION, lamp.fSpotDir);
+  glLightf(L, GL_SPOT_CUTOFF,    lamp.fSpotCutOff);
+  glLightf(L, GL_SPOT_EXPONENT,  lamp.fSpotExp);
+  glLightf(L, GL_CONSTANT_ATTENUATION,  lamp.fAtten[0]);
+  glLightf(L, GL_LINEAR_ATTENUATION,    lamp.fAtten[1]);
+  glLightf(L, GL_QUADRATIC_ATTENUATION, lamp.fAtten[2]);
+  glEnable(L);
 
   glMaterialfv(GL_FRONT_AND_BACK, GL_DIFFUSE, mat_diffuse);
   glMaterialfv(GL_FRONT_AND_BACK, GL_SPECULAR, mat_specular);

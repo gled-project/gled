@@ -152,7 +152,8 @@ bool EvalStroke(const StrokePoint& a, const StrokePoint& b, Double_t t, Double_t
 // GL's front faces outside. For a backend that runs no shader, and for an export as a mesh.
 void MakeStrokeMesh(REveRenderData& rd, const StrokePoint* p, Int_t n, Int_t along, Int_t around);
 
-// A lamp that is on, as plain values; fPos and fSpotDir in the global frame, the Eye ones in the eye's.
+// A lamp that is on, as plain values; fPos and fSpotDir in the global frame, the Eye ones as GL holds them, in the
+// eye's frame of the camera on top when the lamp was turned on.
 struct RnrLamp
 {
   Float_t fAmbient[4], fDiffuse[4], fSpecular[4];

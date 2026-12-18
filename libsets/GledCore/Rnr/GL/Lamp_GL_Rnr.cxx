@@ -132,13 +132,41 @@ int Lamp_GL_Rnr::LampOn(RnrDriver* rd, const ZTrans* t)
     return 1;
   }
 
-  mLampID = rd->GL()->GetLamp(this);
+  if(t == 0) t = mLamp->PtrTrans();
+
+  // GL's model-view is the view times the global transform of the position stack's top, and t is in the top's frame.
+  // The driver gets the position and the spot direction global, and GL's defaults of a spot for a lamp that is not one.
+  const ZTrans &g = rd->ToGCS();
+  const Float_t w = mLamp->mLampScale;
+  RnrLamp l {};
+  for (int i = 0; i < 4; ++i)
+  {
+    l.fAmbient[i]  = mLamp->mAmbient()[i];
+    l.fDiffuse[i]  = mLamp->mDiffuse()[i];
+    l.fSpecular[i] = mLamp->mSpecular()[i];
+    l.fPos[i]      = g.CM(i,0) * (*t)(1,4) + g.CM(i,1) * (*t)(2,4) + g.CM(i,2) * (*t)(3,4) + g.CM(i,3) * w;
+  }
+  if (is_spot())
+  {
+    for (int i = 0; i < 3; ++i)
+      l.fSpotDir[i] = g.CM(i,0) * (*t)(1,1) + g.CM(i,1) * (*t)(2,1) + g.CM(i,2) * (*t)(3,1);
+    l.fSpotCutOff = mLamp->mSpotCutOff;
+    l.fSpotExp    = mLamp->mSpotExp;
+  }
+  else
+  {
+    l.fSpotDir[2] = -1;
+    l.fSpotCutOff = 180;
+  }
+  l.fAtten[0] = mLamp->mConstAtt;
+  l.fAtten[1] = mLamp->mLinAtt;
+  l.fAtten[2] = mLamp->mQuadAtt;
+
+  mLampID = rd->GL()->GetLamp(this, l);
   if(mLampID == -1) {
     std::cout <<"Lamp_GL_Rnr::LampOn No more available lights.\n";
     return 1;
   }
-
-  if(t == 0) t = mLamp->PtrTrans();
 
   GLfloat x[4], d[4];
   x[0]=(*t)(1,4); x[1]=(*t)(2,4); x[2]=(*t)(3,4); x[3]=mLamp->mLampScale;

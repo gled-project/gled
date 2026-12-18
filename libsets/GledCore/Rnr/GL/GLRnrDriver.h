@@ -71,7 +71,11 @@ protected:
   //--------------------------------
 
   Int_t         mMaxLamps;       // X{g}
-  A_Rnr**       mLamps;
+  A_Rnr**       mLamps;          // The renderer that holds each slot; 0 for a free one.
+  // The lamps on by slot, as GL has them, with a bit per slot that is on: a renderer's lamp, or the pupil's default
+  // light in a free slot. pop_to_base gives the free slots back their values at BeginRender's push.
+  std::vector<RnrLamp> mLampTable, mBaseLampTable;
+  UInt_t               mLampsOn, mBaseLampsOn;
 
   Int_t         mMaxClipPlanes;  // X{g}
   A_Rnr**       mClipPlanes;
@@ -151,9 +155,7 @@ protected:
   bool         count_fallback(Int_t reason);
   // What GL 1 applies on unit 0 when a batch begins, from GL_TEXTURE_2D and the top of the stack.
   void         begin_batch_unit0(bool tex_2d);
-  // Lamps are turned on by GetLamp, and GL_LIGHT0 by the pupil; clip planes by GetClipPlane only. Validation
-  // confirms both against GL.
-  UInt_t       lamp_candidates();
+  // Clip planes are turned on by GetClipPlane only; validation confirms it against GL.
   bool         clip_planes_used();
   // The flush of the render queue's batch.
   virtual void flush_batch();
@@ -235,9 +237,10 @@ public:
   Int_t GetMPushX(Int_t b) const { return mMPushX[b]; }
   Int_t GetMPushY(Int_t b) const { return mMPushY[b]; }
 
-  // Lamps
+  // Lamps. GetLamp gives the first free slot, or -1, to a lamp that is on with these values, its position and spot
+  // direction global. A null renderer, as for the pupil's default light, leaves the slot free for the next GetLamp.
   A_Rnr** GetLamps() { return mLamps; }
-  Int_t   GetLamp(A_Rnr* rnr);
+  Int_t   GetLamp(A_Rnr* rnr, const RnrLamp& lamp);
   void    ReturnLamp(Int_t lamp);
 
   // Clipping planes

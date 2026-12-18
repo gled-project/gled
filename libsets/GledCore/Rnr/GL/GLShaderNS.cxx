@@ -542,20 +542,13 @@ void GLShaderNS::LightsBlock(const std::vector<RnrLamp>& lamps, BlockLights& b)
   b.fN[0] = n;
 }
 
-// As GLRnrDriver::pop_to_base reads them; this also takes the pupil's default light, which no lamp turned on.
-void GLShaderNS::ReadLamps(std::vector<RnrLamp>& lamps, const ZTrans* view, UInt_t candidates)
+void GLShaderNS::ReadLamps(std::vector<RnrLamp>& lamps)
 {
   lamps.clear();
-  ZTrans inv;
-  if (view)
-  {
-    inv = *view;
-    inv.Invert();
-  }
   for (int l = 0; l < 8; ++l)
   {
     const GLenum L = GL_LIGHT0 + l;
-    if ( ! (candidates & (1u << l)) || ! glIsEnabled(L)) continue;
+    if ( ! glIsEnabled(L)) continue;
     RnrLamp &x = lamps.emplace_back();
     glGetLightfv(L, GL_POSITION, x.fPosEye);
     glGetLightfv(L, GL_AMBIENT,  x.fAmbient);
@@ -567,12 +560,6 @@ void GLShaderNS::ReadLamps(std::vector<RnrLamp>& lamps, const ZTrans* view, UInt
     glGetLightfv(L, GL_CONSTANT_ATTENUATION,  &x.fAtten[0]);
     glGetLightfv(L, GL_LINEAR_ATTENUATION,    &x.fAtten[1]);
     glGetLightfv(L, GL_QUADRATIC_ATTENUATION, &x.fAtten[2]);
-    for (int i = 0; i < 4; ++i)
-      x.fPos[i] = view ? inv.CM(i,0)*x.fPosEye[0] + inv.CM(i,1)*x.fPosEye[1] + inv.CM(i,2)*x.fPosEye[2] +
-                         inv.CM(i,3)*x.fPosEye[3] : 0;
-    for (int i = 0; i < 3; ++i)
-      x.fSpotDir[i] = view ? inv.CM(i,0)*x.fSpotDirEye[0] + inv.CM(i,1)*x.fSpotDirEye[1] +
-                             inv.CM(i,2)*x.fSpotDirEye[2] : 0;
   }
 }
 

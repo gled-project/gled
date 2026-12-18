@@ -82,7 +82,10 @@ GLRnrDriver::GLRnrDriver(Eye* e, const TString& r) : RnrDriver(e, r), mStateTrac
   bBaseState         = bBasePushed = false; mBaseAttribDepth = 0;
 
   mMaxLamps = 8;
-  mLamps = new A_Rnr* [mMaxLamps];
+  mLamps = new A_Rnr* [mMaxLamps]();
+  mLampTable.resize(mMaxLamps);
+  mBaseLampTable.resize(mMaxLamps);
+  mLampsOn = mBaseLampsOn = 0;
 
   mMaxClipPlanes = 6;
   mClipPlanes = new A_Rnr* [mMaxClipPlanes];
@@ -255,6 +258,8 @@ void GLRnrDriver::BeginRender()
   {
     glGetIntegerv(GL_ATTRIB_STACK_DEPTH, &mBaseAttribDepth);
     glPushAttrib(GL_ALL_ATTRIB_BITS);
+    mBaseLampTable = mLampTable;
+    mBaseLampsOn   = mLampsOn;
   }
 
   mStateTracker.BeginStacks();
@@ -367,29 +372,10 @@ void GLRnrDriver::FlushTransparent()
 
 void GLRnrDriver::pop_to_base()
 {
-  // Back to the state pushed in BeginRender, keeping the lamps the scene
-  // turned on: their parameters are read back in eye coordinates.
+  // Back to the state pushed in BeginRender, keeping the lamps the scene turned on: they are specified again from the
+  // table, in eye coordinates. The free slots return to their state at the push, in GL and in the table.
   if ( ! bBasePushed) return;
   bBasePushed = false;
-
-  struct Light { GLfloat pos[4], dif[4], amb[4], spe[4], dir[3], cut, exp, att[3]; };
-  std::vector<Light> lights(mMaxLamps);
-  for (int l = 0; l < mMaxLamps; ++l)
-  {
-    if ( ! mLamps[l]) continue;
-    const GLenum L = GL_LIGHT0 + l;
-    Light &x = lights[l];
-    glGetLightfv(L, GL_POSITION, x.pos);
-    glGetLightfv(L, GL_DIFFUSE,  x.dif);
-    glGetLightfv(L, GL_AMBIENT,  x.amb);
-    glGetLightfv(L, GL_SPECULAR, x.spe);
-    glGetLightfv(L, GL_SPOT_DIRECTION, x.dir);
-    glGetLightfv(L, GL_SPOT_CUTOFF,    &x.cut);
-    glGetLightfv(L, GL_SPOT_EXPONENT,  &x.exp);
-    glGetLightfv(L, GL_CONSTANT_ATTENUATION,  &x.att[0]);
-    glGetLightfv(L, GL_LINEAR_ATTENUATION,    &x.att[1]);
-    glGetLightfv(L, GL_QUADRATIC_ATTENUATION, &x.att[2]);
-  }
 
   GLint d;
   glGetIntegerv(GL_ATTRIB_STACK_DEPTH, &d);
@@ -404,23 +390,29 @@ void GLRnrDriver::pop_to_base()
   glLoadIdentity();
   for (int l = 0; l < mMaxLamps; ++l)
   {
-    if ( ! mLamps[l]) continue;
-    const GLenum L = GL_LIGHT0 + l;
-    const Light &x = lights[l];
-    glLightfv(L, GL_POSITION, x.pos);
-    glLightfv(L, GL_DIFFUSE,  x.dif);
-    glLightfv(L, GL_AMBIENT,  x.amb);
-    glLightfv(L, GL_SPECULAR, x.spe);
-    glLightfv(L, GL_SPOT_DIRECTION, x.dir);
-    glLightf(L, GL_SPOT_CUTOFF,    x.cut);
-    glLightf(L, GL_SPOT_EXPONENT,  x.exp);
-    glLightf(L, GL_CONSTANT_ATTENUATION,  x.att[0]);
-    glLightf(L, GL_LINEAR_ATTENUATION,    x.att[1]);
-    glLightf(L, GL_QUADRATIC_ATTENUATION, x.att[2]);
+    if ( ! mLamps[l])
+    {
+      const UInt_t bit = 1u << l;
+      mLampTable[l] = mBaseLampTable[l];
+      mLampsOn      = (mLampsOn & ~bit) | (mBaseLampsOn & bit);
+      continue;
+    }
+    const GLenum   L = GL_LIGHT0 + l;
+    const RnrLamp &x = mLampTable[l];
+    glLightfv(L, GL_POSITION, x.fPosEye);
+    glLightfv(L, GL_DIFFUSE,  x.fDiffuse);
+    glLightfv(L, GL_AMBIENT,  x.fAmbient);
+    glLightfv(L, GL_SPECULAR, x.fSpecular);
+    glLightfv(L, GL_SPOT_DIRECTION, x.fSpotDirEye);
+    glLightf(L, GL_SPOT_CUTOFF,    x.fSpotCutOff);
+    glLightf(L, GL_SPOT_EXPONENT,  x.fSpotExp);
+    glLightf(L, GL_CONSTANT_ATTENUATION,  x.fAtten[0]);
+    glLightf(L, GL_LINEAR_ATTENUATION,    x.fAtten[1]);
+    glLightf(L, GL_QUADRATIC_ATTENUATION, x.fAtten[2]);
     glEnable(L);
   }
   glPopMatrix();
-  // The pop also restored the lights; the render state reads them again.
+  // The pop also restored the lights; the render state takes them again.
   mStateTracker.LightsChanged();
 }
 
@@ -475,15 +467,6 @@ bool GLRnrDriver::count_fallback(Int_t reason)
   ++mFallbacks[reason];
   RNR_INSTRUMENT(if (bCensus) mCensus->CountFallback(reason));
   return false;
-}
-
-UInt_t GLRnrDriver::lamp_candidates()
-{
-  UInt_t c = 1;
-  for (Int_t l = 0; l < mMaxLamps; ++l)
-    if (mLamps[l]) c |= 1u << l;
-  RNR_INSTRUMENT(if (mValidation) mValidation->CheckLamps(c));
-  return c;
 }
 
 bool GLRnrDriver::clip_planes_used()
@@ -858,10 +841,24 @@ void GLRnrDriver::PreEventHandling(A_Rnr::Fl_Event& e)
 // Lamps & Clipping planes
 /**************************************************************************/
 
-Int_t GLRnrDriver::GetLamp(A_Rnr* rnr)
+Int_t GLRnrDriver::GetLamp(A_Rnr* rnr, const RnrLamp& lamp)
 {
-  for(Int_t i=0; i<mMaxLamps; ++i) {
-    if(mLamps[i] == 0) { mLamps[i] = rnr; mStateTracker.LightsChanged(); return i; }
+  for (Int_t i = 0; i < mMaxLamps; ++i)
+  {
+    if (mLamps[i]) continue;
+    mLamps[i] = rnr;
+    // GL holds the lamp in the eye's frame of the camera on top; outside a render, of the camera set last.
+    const ZTrans &v = mCameraStack.empty() ? mCamera.fView : mRenderCameras[mCameraStack.back()].fCamera.fView;
+    RnrLamp      &x = mLampTable[i];
+    x = lamp;
+    for (int k = 0; k < 4; ++k)
+      x.fPosEye[k] = v.CM(k,0) * lamp.fPos[0] + v.CM(k,1) * lamp.fPos[1] + v.CM(k,2) * lamp.fPos[2] +
+                     v.CM(k,3) * lamp.fPos[3];
+    for (int k = 0; k < 3; ++k)
+      x.fSpotDirEye[k] = v.CM(k,0) * lamp.fSpotDir[0] + v.CM(k,1) * lamp.fSpotDir[1] + v.CM(k,2) * lamp.fSpotDir[2];
+    mLampsOn |= 1u << i;
+    mStateTracker.LightsChanged();
+    return i;
   }
   return -1;
 }
@@ -869,6 +866,7 @@ Int_t GLRnrDriver::GetLamp(A_Rnr* rnr)
 void GLRnrDriver::ReturnLamp(Int_t lamp)
 {
   mLamps[lamp] = 0;
+  mLampsOn    &= ~(1u << lamp);
   mStateTracker.LightsChanged();
 }
 

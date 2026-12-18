@@ -262,6 +262,11 @@ difference, as `RnrDriver state-diff <Mod>.<group> <at|pre|draw|post|bottom>
 <Glass> <member> <count>`, and the calls of the mods, by where they came from,
 the depth of their stack and the number of other classes in a scope, as
 `RnrDriver state-call <Mod> <push|draw|pop> via <op|Glass> ...`.
+Before and after each draw validation also compares GL's lights with the
+driver's table of the lamps that are on, and prints a difference once per
+light, place, glass and member, as `RnrDriver lamp table differs from GL at
+<Glass> '<lens>'[<id>]: GL_LIGHT<n> <member> table <values> GL <values>`; the
+counts at exit name it `lamp.GL_LIGHT<n>`.
 In every mode the driver also warns once about a state stack left unbalanced
 (`state stack of <Mod> ...`), and about a class that `backend.uses` names
 without a `GLStateRegistration`, or the reverse. `run_demos.sh` fails on
@@ -286,9 +291,10 @@ culling of every demo it runs.
 changes, for a render vector that would sort the draws by state. The GL
 driver gives each draw a render state, equal for two draws of a render
 exactly when the lenses on top of the state stacks have equal content and
-the lamps and clip planes that are on are equal as GL holds them, read back
-when one is turned on or off; a lamp turned on again in another scope is the
-same lamp. A `GL_PRIMITIVES_GENERATED` query around each draw of a renderer
+the lamps and clip planes that are on are equal: the lamps as the driver's
+table holds them, the clip planes as GL holds them, read back when one is
+turned on or off. A lamp turned on again in another scope is the same lamp.
+A `GL_PRIMITIVES_GENERATED` query around each draw of a renderer
 that is not a mod, and around the parts of each draw in the transparent
 pass, tells whether the draw emitted anything. Every n renders the driver
 prints, per render, the draw ops, the draws that emitted primitives, the

@@ -154,6 +154,7 @@ void GLValidation::CheckStacks(A_Rnr* rnr, bool after)
 {
   // The mods of backend.uses check after their own calls.
   if ( ! fRD.mStateTracker.find_state_stack(rnr->fImg->GetCI())) CompareStacks(rnr, after ? CW_AfterDraw : CW_AtDraw);
+  CheckLamps(rnr, after);
 }
 
 void GLValidation::print_stack_checks()
@@ -410,14 +411,70 @@ void GLValidation::CheckCulled(const TString& what, const Float_t* ce)
   printf("GLRnrDriver::CheckCulled cull of %s not confirmed.\n", what.Data());
 }
 
-void GLValidation::CheckLamps(UInt_t c)
+void GLValidation::CheckLamps(A_Rnr* rnr, bool after)
 {
-  for (Int_t l = 0; l < 8; ++l)
+  const char *when = s_compare_when[after ? CW_AfterDraw : CW_AtDraw];
+  auto report = [&](Int_t l, const char* member, const Float_t* table, const Float_t* gl, int n)
   {
-    if ((c & (1u << l)) || ! glIsEnabled(GL_LIGHT0 + l)) continue;
-    const TString msg = TString::Format("GLRnrDriver::lamp_candidates GL_LIGHT%d is on without GetLamp; the set "
-                                        "of lamps differs from GL.", l);
-    if (mWarned.insert(msg).second) printf("%s\n", msg.Data());
+    if (++mStateDiffs[TString::Format("lamp.GL_LIGHT%d %s %s %s", l, when, glass_name(rnr), member)] > 1) return;
+    TString t, g;
+    for (int i = 0; i < n; ++i)
+    {
+      t += TString::Format(i ? " %g" : "%g", table[i]);
+      g += TString::Format(i ? " %g" : "%g", gl[i]);
+    }
+    printf("RnrDriver lamp table differs from GL %s %s %s: GL_LIGHT%d %s table %s GL %s\n", after ? "after" : "at",
+           glass_name(rnr), lens_id(rnr).Data(), l, member, t.Data(), g.Data());
+  };
+  // Each value within 1e-4 of its size; a position also within GL's float rounding of the view times the global one.
+  auto check = [&](Int_t l, const char* member, const Float_t* table, const Float_t* gl, int n, const Double_t* terms)
+  {
+    for (int i = 0; i < n; ++i)
+    {
+      const Double_t tol = 1e-4 * std::max(1.0, (Double_t) std::abs(table[i])) + (terms ? 1e-6 * terms[i] : 0);
+      if (std::abs(table[i] - gl[i]) > tol) { report(l, member, table, gl, n); return; }
+    }
+  };
+
+  const ZTrans &v = fRD.mCamera.fView;
+  for (Int_t l = 0; l < fRD.mMaxLamps; ++l)
+  {
+    const GLenum  L  = GL_LIGHT0 + l;
+    const Float_t on = (fRD.mLampsOn >> l) & 1, gl_on = glIsEnabled(L);
+    if (on != gl_on) report(l, "on", &on, &gl_on, 1);
+    if ( ! on || ! gl_on) continue;
+
+    const RnrLamp &t = fRD.mLampTable[l];
+    RnrLamp        g {};
+    glGetLightfv(L, GL_POSITION, g.fPosEye);
+    glGetLightfv(L, GL_AMBIENT,  g.fAmbient);
+    glGetLightfv(L, GL_DIFFUSE,  g.fDiffuse);
+    glGetLightfv(L, GL_SPECULAR, g.fSpecular);
+    glGetLightfv(L, GL_SPOT_DIRECTION, g.fSpotDirEye);
+    glGetLightfv(L, GL_SPOT_CUTOFF,    &g.fSpotCutOff);
+    glGetLightfv(L, GL_SPOT_EXPONENT,  &g.fSpotExp);
+    glGetLightfv(L, GL_CONSTANT_ATTENUATION,  &g.fAtten[0]);
+    glGetLightfv(L, GL_LINEAR_ATTENUATION,    &g.fAtten[1]);
+    glGetLightfv(L, GL_QUADRATIC_ATTENUATION, &g.fAtten[2]);
+
+    Double_t terms[4];
+    for (int i = 0; i < 4; ++i)
+    {
+      terms[i] = 0;
+      for (int k = 0; k < 4; ++k) terms[i] += std::abs(v.CM(i,k) * t.fPos[k]);
+    }
+    check(l, "position", t.fPosEye, g.fPosEye, 4, terms);
+    check(l, "ambient",  t.fAmbient,  g.fAmbient,  4, 0);
+    check(l, "diffuse",  t.fDiffuse,  g.fDiffuse,  4, 0);
+    check(l, "specular", t.fSpecular, g.fSpecular, 4, 0);
+    check(l, "spot cut-off", &t.fSpotCutOff, &g.fSpotCutOff, 1, 0);
+    check(l, "attenuation",  t.fAtten, g.fAtten, 3, 0);
+    // GL keeps a direction and an exponent for a lamp that is not a spot, and uses neither.
+    if (t.fSpotCutOff != 180)
+    {
+      check(l, "spot direction", t.fSpotDirEye, g.fSpotDirEye, 3, 0);
+      check(l, "spot exponent",  &t.fSpotExp,   &g.fSpotExp,   1, 0);
+    }
   }
 }
 

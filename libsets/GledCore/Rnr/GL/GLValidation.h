@@ -39,8 +39,9 @@ public:
   void CompareStacks(A_Rnr* rnr, CompareWhen_e when);
   void CheckStacks(A_Rnr* rnr, bool after);
 
-  // The lamps and clip planes on in GL against those the driver gave out.
-  void CheckLamps(UInt_t candidates);
+  // GL's lights against the driver's table of lamps, before or after a draw: which are on, and their values.
+  void CheckLamps(A_Rnr* rnr, bool after);
+  // The clip planes on in GL against those the driver gave out.
   void CheckClipPlanes();
 
   // Renderables: a part's per-draw block, a listed part against GL, an item at its draw against when it was listed.
