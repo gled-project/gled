@@ -201,11 +201,11 @@ void GLRnrDriver::BeginRender()
   const Int_t asked = mRenderablesAsked.exchange(-1);
   if (asked >= 0) bRenderablesOn = asked;
   bBatchOpen = false;
-  mGLRenderQueue.begin_render();
+  mGLRenderQueue.BeginRender();
   RNR_INSTRUMENT(if (mValidation) mValidation->BeginRender());
   mStateTracker.BeginRender();
   if (s_next_receiver.load(std::memory_order_relaxed) && ! bInPicking && bSceneRender)
-    mGLRenderQueue.begin_receiver(s_next_receiver.exchange(0));
+    mGLRenderQueue.BeginReceiver(s_next_receiver.exchange(0));
   bFabricate = bRenderablesOn || mReceiver;
 
   bBasePushed = bBaseState && bDeferTransparent && ! bInPicking;
@@ -225,21 +225,16 @@ void GLRnrDriver::BeginRender()
 void GLRnrDriver::EndRender()
 {
   FlushBatch();
-  // The GPU reads this render's part of the uniform ring until the fence.
-  GLRenderQueue &q = mGLRenderQueue;
-  if (q.mUniformRing && q.mUniformRingRender == mRnrCount && q.mUniformRingPart >= 0)
-  {
-    if (q.mUniformRingFence[q.mUniformRingPart]) glDeleteSync(q.mUniformRingFence[q.mUniformRingPart]);
-    q.mUniformRingFence[q.mUniformRingPart] = glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
-  }
+  mGLRenderQueue.EndRender();
   if (mReceiver)
   {
     mReceiver->EndRender();
     mReceiver = 0;
     bFabricate   = bRenderablesOn;
   }
-  mRenderablesDrawn.store(q.mCounts[GLRenderQueue::RC_Drawn], std::memory_order_relaxed);
-  mInstancedDrawn.store(q.mCounts[GLRenderQueue::RC_InstancedDraws], std::memory_order_relaxed);
+  const ULong64_t *counts = mGLRenderQueue.Counts();
+  mRenderablesDrawn.store(counts[GLRenderQueue::RC_Drawn], std::memory_order_relaxed);
+  mInstancedDrawn.store(counts[GLRenderQueue::RC_InstancedDraws], std::memory_order_relaxed);
   RNR_INSTRUMENT(if (mStateTracker.bValidateStacks) mValidation->StacksEnd());
   pop_to_base();
   if (mTransparentCount > 0) bBaseState = true;
@@ -279,7 +274,7 @@ void GLRnrDriver::EndRender()
              mStatsN, mStatsSum / mStatsN, mStatsMax, mStatsCulled / mStatsN, mStatsCulledParts / mStatsN,
              mStatsTransparent / mStatsN, mStatsPassMs / mStatsN);
       using enum GLRenderQueue::Count_e;
-      const ULong64_t *c = q.mCounts, *s = mStatsCounts;
+      const ULong64_t *c = counts, *s = mStatsCounts;
       if (c[RC_Drawn] > s[RC_Drawn])
       {
         auto per = [&](int k) { return (Double_t) (c[k] - s[k]) / mStatsN; };
@@ -317,7 +312,7 @@ void GLRnrDriver::FlushTransparent()
   pop_to_base();
   if (mTransparentCount == 0) return;
 
-  mGLRenderQueue.draw_transparent();
+  mGLRenderQueue.DrawTransparent();
 }
 
 void GLRnrDriver::pop_to_base()
@@ -384,8 +379,7 @@ void GLRnrDriver::UnwindStates()
   FlushBatch();
   // The pops of the images' GL_TEXTURE_BIT can give the units of the roles a texture back; unit 0 is read when a
   // batch begins.
-  for (int k = 0; k < Renderable::TR_N && mGLRenderQueue.mResourceCache; ++k)
-    glBindTextureUnit(GLShaderNS::TextureUnit + k, 0);
+  mGLRenderQueue.UnbindUnits();
   mStateTracker.Unwind();
 }
 
@@ -453,27 +447,26 @@ bool GLRnrDriver::SubmitRenderables(Renderable* const* parts, Int_t n)
 {
   if (n <= 0) return false;
   GLRenderQueue &q = mGLRenderQueue;
-  if ( ! bRenderablesOn) return q.fall_back(parts, n, -1);
-  if (bInPicking)        return q.fall_back(parts, n, FR_Picking);
-  if (bInDLRebuild)      return q.fall_back(parts, n, FR_DisplayList);
+  if ( ! bRenderablesOn) return q.FallBack(parts, n, -1);
+  if (bInPicking)        return q.FallBack(parts, n, FR_Picking);
+  if (bInDLRebuild)      return q.FallBack(parts, n, FR_DisplayList);
   if (mGL45 < 0) mGL45 = HasGL45("GLRnrDriver renderable draws");
-  if ( ! mGL45) return q.fall_back(parts, n, FR_NoShader);
+  if ( ! mGL45) return q.FallBack(parts, n, FR_NoShader);
   const Int_t rs = mStateTracker.CurrentRenderState();
-  if (rs < 0) return q.fall_back(parts, n, FR_NoStack);
-  GLRenderQueue::RenderState &L = q.render_state(rs);
-  if (L.fFallback >= 0) return q.fall_back(parts, n, L.fFallback);
+  if (rs < 0) return q.FallBack(parts, n, FR_NoStack);
+  GLRenderQueue::RenderState &L = q.GetRenderState(rs);
+  if (L.fFallback >= 0) return q.FallBack(parts, n, L.fFallback);
 
-  if ( ! q.mResourceCache) q.mResourceCache = GLResourceCache::Acquire(mEye);
   // The transparent pass draws without depth writes, unless a blending in scope set them.
   const UChar_t pass      = mOpPass;
   const bool    depth_off = pass != TP_None && ! (mStateTracker.BlendGroups() & ZGlBlending_GL_Rnr::G_DepthMask);
   // Every part is checked before any is drawn: a draw is drawn whole, or by Draw.
-  std::vector<GLDrawPart> &P = *q.mDrawParts;
+  std::vector<GLDrawPart> &P = mDrawParts;
   P.resize(n);
   for (Int_t i = 0; i < n; ++i)
   {
-    const int reason = q.check_part(*parts[i], L, P[i], depth_off);
-    if (reason >= 0) return q.fall_back(parts, n, reason);
+    const int reason = q.CheckPart(*parts[i], L, P[i], depth_off);
+    if (reason >= 0) return q.FallBack(parts, n, reason);
   }
   // What GL holds outside the render state can change only in an op that is not BatchSafe, which flushes.
   if ( ! bBatchOpen)
@@ -481,21 +474,21 @@ bool GLRnrDriver::SubmitRenderables(Renderable* const* parts, Int_t n)
     bool tex_2d = false;
     const int reason = GLFallbackReason(clip_planes_used(), &tex_2d);
     static_assert(FR_PolygonMode + (int) F_N == FR_N, "fallback reasons");
-    if (reason >= 0) return q.fall_back(parts, n, FR_PolygonMode + reason);
+    if (reason >= 0) return q.FallBack(parts, n, FR_PolygonMode + reason);
     // A mod that loads the model-view, as ZGlPerspective does, places what is below it apart from the position stack.
-    if ( ! modelview_is_pm_stack()) return q.fall_back(parts, n, FR_ModelView);
+    if ( ! modelview_is_pm_stack()) return q.FallBack(parts, n, FR_ModelView);
     begin_batch_unit0(tex_2d);
   }
   // GL 1 must apply the draw's own texture, or none: a texture in scope over a subtree stays the old way's.
-  if ( ! mStateTracker.bUnit0Known) return q.fall_back(parts, n, FR_Texture);
+  if ( ! mStateTracker.bUnit0Known) return q.FallBack(parts, n, FR_Texture);
   for (Int_t i = 0; i < n; ++i)
-    if (mStateTracker.mUnit0 != P[i].fOwn) return q.fall_back(parts, n, FR_TexScope);
+    if (mStateTracker.mUnit0 != P[i].fOwn) return q.FallBack(parts, n, FR_TexScope);
   RNR_INSTRUMENT(if (mValidation) mValidation->PostSegment(false));
-  if ( ! bBatchOpen) q.begin_batch();
+  if ( ! bBatchOpen) q.BeginBatch();
   for (Int_t i = 0; i < n; ++i)
   {
-    q.list_part(*parts[i], rs, L.bOpaque, P[i], pass, depth_off);
-    if (mReceiver) q.feed_receiver(mRenderQueue.back().fRenderable);
+    q.ListPart(*parts[i], rs, L.bOpaque, P[i], pass, depth_off);
+    if (mReceiver) q.FeedReceiver(mRenderQueue.back().fRenderable);
   }
   // Flushes at once, so that the state-change statistics count each op's own draws.
   RNR_INSTRUMENT(if (bMeasureDraws) flush_batch());
@@ -505,23 +498,14 @@ bool GLRnrDriver::SubmitRenderables(Renderable* const* parts, Int_t n)
 
 void GLRnrDriver::PushTexture(const RnrTexture* tex)
 {
-  mStateTracker.PushTexture(tex, bBatchOpen, mGLRenderQueue.mUnitName);
+  mStateTracker.PushTexture(tex, bBatchOpen, mGLRenderQueue.UnitNames());
 }
 
 void GLRnrDriver::PopTexture(const RnrTexture* tex)
 {
   GLuint units[Renderable::TR_N];
   if ( ! mStateTracker.PopTexture(tex, units)) return;
-  // The pop of GL_TEXTURE_BIT gave the units back what they bound at the push, which a batch since may have unbound.
-  for (int k = 0; k < Renderable::TR_N; ++k)
-  {
-    if (units[k] == 0) continue;
-    if (bBatchOpen)
-      mGLRenderQueue.mUnitsUsed |= 1u << k;
-    else
-      glBindTextureUnit(TextureUnit + k, 0);
-  }
-  if (bBatchOpen) std::copy(units, units + Renderable::TR_N, mGLRenderQueue.mUnitName);
+  mGLRenderQueue.RestoreUnits(units);
   // The pop gave GL_TEXTURE_2D back as it was at the push; in a batch it is read once.
   if (bBatchOpen && ! mStateTracker.bUnit0Known) begin_batch_unit0(glIsEnabled(GL_TEXTURE_2D));
 }
@@ -535,10 +519,10 @@ void GLRnrDriver::begin_batch_unit0(bool tex_2d)
 void GLRnrDriver::FreeGLResources()
 {
   FlushBatch();
-  mGLRenderQueue.free_gl_resources();
+  mGLRenderQueue.FreeGLResources();
 }
 
-void GLRnrDriver::flush_batch() { mGLRenderQueue.flush_batch(); }
+void GLRnrDriver::flush_batch() { mGLRenderQueue.Flush(); }
 
 bool    GLRnrDriver::BlendingOn()       { return mStateTracker.BlendingOn(); }
 UChar_t GLRnrDriver::transparent_pass() { return mStateTracker.TransparentPass(); }
@@ -619,7 +603,7 @@ void GLRnrDriver::CheckCulled(const TString& what, const Float_t* ctr_ext) { mVa
 void GLRnrDriver::check_flushed(A_Rnr* rnr)
 {
   // What draws the old way must not find a renderable program bound.
-  if (mGLRenderQueue.mResourceCache) mValidation->CheckFlushed(rnr, mGLRenderQueue.mResourceCache->Programs());
+  if (GLResourceCache *rc = mGLRenderQueue.ResourceCache()) mValidation->CheckFlushed(rnr, rc->Programs());
 }
 
 void GLRnrDriver::print_rnrmod_reads()

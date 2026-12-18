@@ -79,7 +79,6 @@ GLRenderQueue::GLRenderQueue(GLRnrDriver& rd) : fRD(rd)
   mResourceCache       = 0;
   bInstancingOn        = RnrEnvFlag("GLED_RNR_INSTANCING", true);
   mInstanced           = new GLInstancedDraws;
-  mDrawParts           = new std::vector<GLDrawPart>;
   mDrawCommands        = new std::vector<GLDrawCommand>;
   bBatchBound          = false;
   mInstancingAsked     = -1;
@@ -120,16 +119,44 @@ GLRenderQueue::~GLRenderQueue()
   // Without FreeGLResources no context was current: the buffers stay, the Eye's for its next pupil.
   if (mResourceCache) mResourceCache->Release(false);
   delete mInstanced;
-  delete mDrawParts;
   delete mDrawCommands;
 }
 
-void GLRenderQueue::begin_render()
+void GLRenderQueue::BeginRender()
 {
   const Int_t instancing_asked = mInstancingAsked.exchange(-1);
   if (instancing_asked >= 0) bInstancingOn = instancing_asked;
   mDrawCommands->clear();
   mPipelineStates.clear();
+}
+
+void GLRenderQueue::EndRender()
+{
+  // The GPU reads this render's part of the uniform ring until the fence.
+  if (mUniformRing && mUniformRingRender == fRD.mRnrCount && mUniformRingPart >= 0)
+  {
+    if (mUniformRingFence[mUniformRingPart]) glDeleteSync(mUniformRingFence[mUniformRingPart]);
+    mUniformRingFence[mUniformRingPart] = glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
+  }
+}
+
+void GLRenderQueue::RestoreUnits(const GLuint* units)
+{
+  // The pop of GL_TEXTURE_BIT gave the units back what they bound at the push, which a batch since may have unbound.
+  for (int k = 0; k < Renderable::TR_N; ++k)
+  {
+    if (units[k] == 0) continue;
+    if (fRD.bBatchOpen)
+      mUnitsUsed |= 1u << k;
+    else
+      glBindTextureUnit(TextureUnit + k, 0);
+  }
+  if (fRD.bBatchOpen) std::copy(units, units + Renderable::TR_N, mUnitName);
+}
+
+void GLRenderQueue::UnbindUnits()
+{
+  for (int k = 0; k < Renderable::TR_N && mResourceCache; ++k) glBindTextureUnit(GLShaderNS::TextureUnit + k, 0);
 }
 
 namespace
@@ -256,7 +283,7 @@ const RnrRenderState* GLRenderQueue::RenderStateOf(Int_t rs)
   return &mRenderStates[rs].fState;
 }
 
-GLRenderQueue::RenderState& GLRenderQueue::render_state(Int_t rs)
+GLRenderQueue::RenderState& GLRenderQueue::GetRenderState(Int_t rs)
 {
   // The values at the render state's first renderable in this render: the later ones have equal stack tops and lamps.
   while ((Int_t) mRenderStates.size() <= rs) mRenderStates.emplace_back();
@@ -309,7 +336,7 @@ void GLRenderQueue::set_world_transform(Renderable& rable, Int_t rs, bool fade, 
   rable.fPointSize *= fader.GetPointSizeFac();
 }
 
-void GLRenderQueue::begin_receiver(RnrRenderableReceiver* r)
+void GLRenderQueue::BeginReceiver(RnrRenderableReceiver* r)
 {
   fRD.mReceiver = r;
   if ( ! fRD.mReceiver) return;
@@ -340,7 +367,7 @@ void GLRenderQueue::begin_receiver(RnrRenderableReceiver* r)
   fRD.mReceiver->BeginRender(v);
 }
 
-bool GLRenderQueue::fall_back(Renderable* const* parts, Int_t n, Int_t reason)
+bool GLRenderQueue::FallBack(Renderable* const* parts, Int_t n, Int_t reason)
 {
   if (fRD.mReceiver && ! fRD.bInDLRebuild)
   {
@@ -352,13 +379,13 @@ bool GLRenderQueue::fall_back(Renderable* const* parts, Int_t n, Int_t reason)
       set_world_transform(r, rs, r.fKind == Renderable::K_Stroke || ! r.fMesh->Find("col"));
       fRD.mRenderQueue.push_back({ r, true, -1 });
       mDrawCommands->emplace_back();
-      feed_receiver(fRD.mRenderQueue.back().fRenderable);
+      FeedReceiver(fRD.mRenderQueue.back().fRenderable);
     }
   }
   return reason >= 0 ? fRD.count_fallback(reason) : false;
 }
 
-void GLRenderQueue::feed_receiver(const Renderable& rable)
+void GLRenderQueue::FeedReceiver(const Renderable& rable)
 {
   // Points of no size of their own are drawn at GL's point size, which the receiver gets in their place.
   if (rable.fPointSize <= 0 && rable.fKind != Renderable::K_Stroke &&
@@ -366,14 +393,15 @@ void GLRenderQueue::feed_receiver(const Renderable& rable)
   {
     Renderable r(rable);
     glGetFloatv(GL_POINT_SIZE, &r.fPointSize);
-    fRD.mReceiver->ReceiveRenderable(r, render_state(r.fRenderState).fState);
+    fRD.mReceiver->ReceiveRenderable(r, GetRenderState(r.fRenderState).fState);
     return;
   }
-  fRD.mReceiver->ReceiveRenderable(rable, render_state(rable.fRenderState).fState);
+  fRD.mReceiver->ReceiveRenderable(rable, GetRenderState(rable.fRenderState).fState);
 }
 
-int GLRenderQueue::check_part(Renderable& rable, const RenderState& L, GLDrawPart& p, bool depth_off)
+int GLRenderQueue::CheckPart(Renderable& rable, const RenderState& L, GLDrawPart& p, bool depth_off)
 {
+  if ( ! mResourceCache) mResourceCache = GLResourceCache::Acquire(fRD.mEye);
   p.bStroke = rable.fKind == Renderable::K_Stroke;
   if (p.bStroke && (rable.fAlong < 1 || rable.fAround < 1)) return GLRnrDriver::FR_NoSteps;
   // A sky fills its faces itself.
@@ -401,7 +429,7 @@ int GLRenderQueue::check_part(Renderable& rable, const RenderState& L, GLDrawPar
   // The normal matrix inverts the model, which a scale or a size of zero makes singular. A sky keeps its local
   // transform as the model, without the origin.
   p.fPerDraw = BlockPerDraw {};
-  // The global transform is computed once here; list_part's set_world_transform takes it from rable.
+  // The global transform is computed once here; ListPart's set_world_transform takes it from rable.
   rable.fGlobal = sky ? rable.fLocal : fRD.ToGCS() * rable.fLocal;
   ZTrans model = rable.fGlobal;
   if ( ! sky)
@@ -411,7 +439,7 @@ int GLRenderQueue::check_part(Renderable& rable, const RenderState& L, GLDrawPar
   return -1;
 }
 
-void GLRenderQueue::list_part(Renderable& rable, Int_t rs, bool opaque, GLDrawPart& p, UChar_t pass, bool depth_off)
+void GLRenderQueue::ListPart(Renderable& rable, Int_t rs, bool opaque, GLDrawPart& p, UChar_t pass, bool depth_off)
 {
   GLDrawCommand r {};
   if (p.fOwn)
@@ -476,7 +504,7 @@ Int_t GLRenderQueue::pipeline_state(const Renderable& rable, const RenderState& 
   return i->second.fId;
 }
 
-void GLRenderQueue::begin_batch()
+void GLRenderQueue::BeginBatch()
 {
   if (mBatchRender != fRD.mRnrCount)
   {
@@ -551,7 +579,7 @@ void GLRenderQueue::base_widths()
   bBaseWidths = true;
 }
 
-void GLRenderQueue::flush_batch()
+void GLRenderQueue::Flush()
 {
   RNR_INSTRUMENT(if (fRD.mValidation) fRD.mValidation->PostSegment(false));
   // The census does not count the batch's renderables as draws of the old way.
@@ -616,7 +644,7 @@ void GLRenderQueue::draw_item(const RnrRenderItem& it, const GLDrawCommand& r)
   const BlockPerDraw &bd     = p.fPerDraw;
   const UInt_t       *ranges   = it.fRangesAt >= 0 ? &fRD.mQueueRanges[it.fRangesAt] : 0;
   RNR_INSTRUMENT(if (fRD.mValidation) fRD.mValidation->CheckItem(rable, ranges, r.fHash));
-  // Lit triangles leave their colour for flush_batch, as gluSphere leaves it in GL; a stroke leaves the colour
+  // Lit triangles leave their colour for Flush, as gluSphere leaves it in GL; a stroke leaves the colour
   // as it was, as a seed's old draw pops what it set, and so does a colour per vertex, as arrays leave it.
   if ( ! stroke && ! p.bColours)
   {
@@ -1043,7 +1071,7 @@ void GLRenderQueue::free_uniform_ring()
   mUniformRingPart     = -1;
 }
 
-void GLRenderQueue::draw_transparent()
+void GLRenderQueue::DrawTransparent()
 {
   const UInt_t n = fRD.mRenderQueue.size();
   mTransparentOrder.clear();
@@ -1097,7 +1125,7 @@ void GLRenderQueue::draw_transparent()
       RNR_INSTRUMENT(if (fQ->fRD.bCensus) fQ->fRD.mCensus->Resume());
     }
   } _flush { this };
-  begin_batch();
+  BeginBatch();
   bind_batch();
   RNR_INSTRUMENT(if (fRD.mValidation) fRD.mValidation->BeginBatch());
   RNR_INSTRUMENT(if (fRD.bCensus) fRD.mCensus->CountBatch());
@@ -1182,7 +1210,7 @@ void GLRenderQueue::transparent_state(const RnrRenderItem& it, const GLDrawComma
   }
 }
 
-void GLRenderQueue::free_gl_resources()
+void GLRenderQueue::FreeGLResources()
 {
   if (mUBO[0]) glDeleteBuffers(5, mUBO);
   std::fill(mUBO, mUBO + 5, 0);

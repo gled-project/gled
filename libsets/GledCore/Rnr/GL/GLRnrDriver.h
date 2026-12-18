@@ -109,9 +109,10 @@ protected:
   // The state stacks, the render states and the texture in scope.
   friend class GLStateTracker;
   GLStateTracker mStateTracker;
-  // The GL side of the render queue.
+  // The GL side of the render queue, and the parts of a draw, checked before any is drawn.
   friend class GLRenderQueue;
-  GLRenderQueue  mGLRenderQueue;
+  GLRenderQueue           mGLRenderQueue;
+  std::vector<GLDrawPart> mDrawParts;
   UInt_t         mClipRender;    // mRnrCount at the last GetClipPlane.
 
   // Why a renderable falls back. FR_TexScope: GL 1 applies another texture than the draw's own; FR_Texture: one no
@@ -260,7 +261,7 @@ public:
   void         UseRenderables(bool on) { mRenderablesAsked = on; }
   // GLED_RNR_INSTANCING=0 turns instancing off, UseInstancing from the next render; without it each renderable is drawn
   // at once.
-  void         UseInstancing(bool on) { mGLRenderQueue.mInstancingAsked = on; }
+  void         UseInstancing(bool on) { mGLRenderQueue.UseInstancing(on); }
   ULong64_t    InstancedDrawn() const { return mInstancedDrawn.load(std::memory_order_relaxed); }
 #ifdef GLED_RNR_INSTRUMENTS
   // The census (GLDrawCensus) from the next render.
