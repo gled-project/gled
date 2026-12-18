@@ -18,7 +18,30 @@ using namespace gled;
 void ZRlFont_GL_Rnr::_init()
 {
   mFont = 0;
+  bFillGlyphs = false;
   LoadFont();
+}
+
+void ZRlFont_GL_Rnr::fill_glyphs()
+{
+  // A texture font places each glyph in its texture at first use. Placing printable ASCII in one order makes the
+  // pixels of ASCII text independent of the texts drawn before it.
+  if ( ! bFillGlyphs) return;
+  if ( ! dynamic_cast<FTGLTextureFont*>(mFont)) { bFillGlyphs = false; return; }
+  GLint list = 0;
+  glGetIntegerv(GL_LIST_INDEX, &list);
+  if (list) return;
+  static const std::string ascii = [] { std::string s; for (char c = 32; c < 127; ++c) s += c; return s; }();
+  glPushAttrib(GL_TEXTURE_BIT);
+  mFont->Advance(ascii.c_str());
+  glPopAttrib();
+  bFillGlyphs = false;
+}
+
+FTFont* ZRlFont_GL_Rnr::GetFont()
+{
+  fill_glyphs();
+  return mFont;
 }
 
 ZRlFont_GL_Rnr::~ZRlFont_GL_Rnr()
@@ -42,7 +65,10 @@ void ZRlFont_GL_Rnr::AbsorbRay(Ray& ray)
         break;
       case ZRlFont::PRQN_size_change:
         if (mFont)
+        {
           mFont->FaceSize(mZRlFont->mSize);
+          bFillGlyphs = true;
+        }
         break;
       case ZRlFont::PRQN_depth_change:
         if (mFont)
@@ -130,5 +156,6 @@ bool ZRlFont_GL_Rnr::LoadFont()
   }
   mFont->UseDisplayList(false); 
   mFont->FaceSize(x.mSize);
+  bFillGlyphs = true;
   return true;
 }

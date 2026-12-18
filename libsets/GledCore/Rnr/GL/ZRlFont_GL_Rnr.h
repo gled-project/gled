@@ -16,10 +16,12 @@ class ZRlFont_GL_Rnr : public ZRnrModBase_GL_Rnr
 {
 private:
   void _init();
+  void fill_glyphs();
 
 protected:
   ZRlFont       *mZRlFont;
-  FTFont        *mFont;    // X{g}
+  FTFont        *mFont;
+  bool           bFillGlyphs; // The glyphs of a texture font are filled at the next GetFont.
 
 public:
   ZRlFont_GL_Rnr(ZRlFont* idol) :
@@ -33,6 +35,8 @@ public:
   virtual void PostDraw(RnrDriver* rd);
 
   bool LoadFont();
+  // Called while drawing, as it can fill the glyphs of a texture font.
+  FTFont* GetFont();
 
 #include "ZRlFont_GL_Rnr.h7"
 }; // endclass ZRlFont_GL_Rnr
