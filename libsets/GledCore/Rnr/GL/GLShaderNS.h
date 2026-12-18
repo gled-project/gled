@@ -31,8 +31,9 @@ namespace GLShaderNS
   struct BlockPerDraw { Float_t fModel[16], fNormal[16], fColor[4]; };
   struct Std140Mat    { Float_t fAmb[4], fDif[4], fSpe[4], fEmi[4], fShin[4]; };
   // fClipPlanes: by slot, a draw record's position dotted with the plane is its clip distance; zeros clip nothing.
+  // fFogFlags: fog on, its mode (0 linear, 1 exp, 2 exp2). fFogParams: density, end, 1 / (end - start).
   struct BlockScope   { Float_t fLmAmbient[4]; Int_t fLmFlags[4], fCmFlags[4]; Std140Mat fMat[2];
-                        Float_t fClipPlanes[6][4]; };
+                        Float_t fClipPlanes[6][4]; Int_t fFogFlags[4]; Float_t fFogParams[4], fFogColor[4]; };
   struct Std140Light { Float_t fPos[4], fAmb[4], fDif[4], fSpe[4], fSpot[4], fAtten[4]; Int_t fFlags[4]; };
   struct BlockLights { Int_t fN[4]; Std140Light fLight[8]; };
   struct BlockGlass   { Int_t fFlags[4]; };
@@ -48,8 +49,9 @@ namespace GLShaderNS
   // The normal matrix is the inverse transpose of the model; the colour is col times fac. False when the model has
   // no inverse with finite values.
   bool PerDrawBlock(const ZTrans& model, const ZColor& col, const ZColor& fac, BlockPerDraw& b);
-  // mat is the front and the back ZGlMaterial. A colour that colour material froze is read back from GL.
-  void ScopeBlock(const ZGlLightModel& l, ZGlass* const* mat, BlockScope& b, ULong64_t& frozen);
+  // mat is the front and the back ZGlMaterial; the fog is the ZGlBlending's. A colour that colour material froze is
+  // read back from GL.
+  void ScopeBlock(const ZGlBlending& bl, const ZGlLightModel& l, ZGlass* const* mat, BlockScope& b, ULong64_t& frozen);
   void LightsBlock(const std::vector<RnrLamp>& lamps, BlockLights& b);
 
   // A colour of mat that colour material froze: it has no value in the stack's lens, only in GL.
@@ -81,7 +83,7 @@ namespace GLShaderNS
   };
   void GetPipelineState(const ZGlBlending& b, const ZGlLightModel& l, PipelineState& p);
 
-  enum Fallback_e { F_PolygonMode, F_Texture, F_Program, F_Fog, F_N };
+  enum Fallback_e { F_PolygonMode, F_Texture, F_Program, F_N };
   // A texture or a program in GL; -1 for none. With tex_2d, GL_TEXTURE_2D is not a reason; it says whether that is on.
   int  GLFallbackReason(bool* tex_2d = 0);
   // Says once, as who, when the context has no GL 4.5.

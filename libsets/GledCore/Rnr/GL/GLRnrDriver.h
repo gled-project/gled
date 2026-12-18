@@ -117,7 +117,7 @@ protected:
   // renderer told.
   enum FallbackReason_e { FR_Picking, FR_DisplayList, FR_NoShader, FR_NoStack, FR_FrozenColour, FR_TexScope,
                           FR_TexNoUV, FR_TexDecal, FR_Singular, FR_NoSteps, FR_PolygonMode, FR_Texture,
-                          FR_Program, FR_Fog, FR_N };
+                          FR_Program, FR_N };
 
   std::atomic<Int_t>    mRenderablesAsked; // -1, or the switch from UseRenderables for the next render.
   bool                  bSceneRender;      // From SetSceneRender.

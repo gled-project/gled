@@ -1,4 +1,4 @@
-// Spheres drawn as renderables of the GL driver (GLED_RNR_RENDERABLES) and by gluSphere, in six static scenes;
+// Spheres drawn as renderables of the GL driver (GLED_RNR_RENDERABLES) and by gluSphere, in seven static scenes;
 // compares the pictures. See test/README.md.
 #include <Gled/GledNS.h>
 #include <gl_defines.h>
@@ -18,8 +18,8 @@ namespace gled { void UseRenderables(Bool_t on); ULong64_t RenderablesDrawn(); }
 
 namespace
 {
-  const int    rx_n_scenes = 6;
-  const char  *rx_scene_names[rx_n_scenes] = { "mods", "lamps", "between", "blended", "old", "zero" };
+  const int    rx_n_scenes = 7;
+  const char  *rx_scene_names[rx_n_scenes] = { "mods", "lamps", "between", "blended", "old", "zero", "fog" };
   const char  *rx_way_names[2]             = { "off", "renderables" };
   ZNode       *rx_scenes[rx_n_scenes];
   ULong64_t    rx_drawn[rx_n_scenes];
@@ -313,6 +313,36 @@ namespace
     rx_sphere(sc, "O4", 2, -2, 1, 1.4, 24);
   }
 
+  // Spheres near and far under GL 1's three fogs, and a blended one under the linear fog, in the transparent pass.
+  void rx_fog_scene(ZNode* sc)
+  {
+    const Int_t   modes[3]   = { GL_LINEAR, GL_EXP, GL_EXP2 };
+    const char   *names[3]   = { "FogLinear", "FogExp", "FogExp2" };
+    const Float_t density[3] = { 0, 0.12, 0.09 };
+    ZNode *scopes[3];
+    for (int i = 0; i < 3; ++i)
+    {
+      ZGlBlending *fog = rx_lens<ZGlBlending>(names[i]);
+      fog->SetFogOp(ZRnrModBase::O_On);
+      fog->SetFogMode(modes[i]);
+      fog->SetFogColor(0.55, 0.6, 0.7);
+      fog->SetFogDensity(density[i]);
+      fog->SetFogBeg(6);
+      fog->SetFogEnd(14);
+      scopes[i] = rx_node(sc, GForm("%sScope", names[i]), fog);
+      rx_sphere(scopes[i], GForm("F%d", 2 * i), -4 + 4 * i, 2);
+      rx_sphere(scopes[i], GForm("F%d", 2 * i + 1), -4 + 4 * i, -2);
+    }
+    ZGlLightModel *cull = rx_lens<ZGlLightModel>("FogCull");
+    cull->SetFaceCullOp(ZRnrModBase::O_On);
+    ZGlBlending *sorted = rx_lens<ZGlBlending>("FogSorted");
+    sorted->SetBlendOp(ZRnrModBase::O_On);
+    sorted->SetRnrAlgo(ZGlBlending::RA_Sorted);
+    sorted->SetDepthMaskOp(ZRnrModBase::O_Off);
+    ZNode *blended = rx_node(rx_node(scopes[0], "FogCullScope", cull), "FogSortedScope", sorted);
+    rx_sphere(blended, "FT", -2, 0, 0.5);
+  }
+
   // Spheres interleaved with boxes, cylinders and text, which draws with fixed function, under mods.
   void rx_old_scene(ZNode* sc)
   {
@@ -557,6 +587,7 @@ void rnr_renderables(const char* keep_dir = 0)
   rx_blended_scene(rx_scenes[3]);
   rx_old_scene(rx_scenes[4]);
   rx_zero_scene(rx_scenes[5]);
+  rx_fog_scene(rx_scenes[6]);
   for (int s = 1; s < rx_n_scenes; ++s) rx_scenes[s]->SetRnrElements(false);
 
   ZNode *cam = rx_lens<ZNode>("Cam");

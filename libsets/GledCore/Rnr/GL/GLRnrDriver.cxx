@@ -50,7 +50,7 @@ namespace
   const char* const s_fallback_names[] = { "picking", "display-list", "no-shader", "no-stack", "frozen-colour",
                                                "texture-in-scope", "texture-without-uv", "decal-undefined",
                                                "singular", "no-steps", "polygon-mode", "texture",
-                                               "program", "fog" };
+                                               "program" };
 #endif
 }
 

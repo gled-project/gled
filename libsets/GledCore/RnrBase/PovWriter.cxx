@@ -33,6 +33,7 @@ namespace
   const Int_t s_gl_cw = 0x0900, s_gl_fill = 0x1B02, s_gl_flat = 0x1D00;
   const Int_t s_gl_src_alpha = 0x0302, s_gl_one_minus_src_alpha = 0x0303, s_gl_func_add = 0x8006;
   const Int_t s_gl_less = 0x0201, s_gl_lequal = 0x0203;
+  const Int_t s_gl_linear = 0x2601, s_gl_exp = 0x0800;
 
   const char* const s_invisible = "texture { pigment { rgbt 1 } finish { ambient 0 diffuse 0 specular 0 emission 0 } }";
 
@@ -102,6 +103,32 @@ namespace
       b += TString::Format(" plane { %s, %.9g }", vec(nrm).Data(), c[3] / n);
     }
     return planes.size() > 1 ? "    clipped_by { intersection {" + b + " } }\n" : "    clipped_by {" + b + " }\n";
+  }
+
+  // A texture layer of the fog's colour over an object's, its transmit GL's fog factor of a point's distance from the
+  // eye's xy plane by the view v.
+  TString fog_layer(const ZGlBlending& b, const ZTrans& v)
+  {
+    const TString c = TString::Format("abs(%.9g*x + %.9g*y + %.9g*z + %.9g)", v.CM(2,0), v.CM(2,1), v.CM(2,2),
+                                      v.CM(2,3));
+    TString f;
+    if (b.GetFogMode() == s_gl_linear)
+    {
+      const Double_t s = b.GetFogEnd() != b.GetFogBeg() ? 1.0 / (b.GetFogEnd() - b.GetFogBeg()) : 1;
+      f = TString::Format("(%.9g - %s) * %.9g", b.GetFogEnd(), c.Data(), s);
+    }
+    else if (b.GetFogMode() == s_gl_exp)
+    {
+      f = TString::Format("exp(-%.9g * %s)", b.GetFogDensity(), c.Data());
+    }
+    else
+    {
+      f = TString::Format("exp(-pow(%.9g * %s, 2))", b.GetFogDensity(), c.Data());
+    }
+    const ZColor &k = b.GetFogColor();
+    return TString::Format(" texture { pigment { function { min(max(%s, 0), 1) } color_map { [0 rgbt <%.6g, %.6g, "
+                           "%.6g, 0>] [1 rgbt <%.6g, %.6g, %.6g, 1>] } } finish { ambient 0 diffuse 0 specular 0 "
+                           "emission 1 } }", f.Data(), k.r(), k.g(), k.b(), k.r(), k.g(), k.b());
   }
 
   bool clips(const std::vector<std::array<Double_t, 4>>& planes, const Double_t* p)
@@ -403,8 +430,10 @@ PovWriter::RenderState& PovWriter::base_render_state(Int_t id, const RnrRenderSt
     if (L.bBlend && (x.GetBSrcFac() != s_gl_src_alpha || x.GetBDstFac() != s_gl_one_minus_src_alpha ||
                      x.GetBEquation() != s_gl_func_add))
       L.fNotes.insert("blended by alpha, GL blends with other factors");
-    if (x.GetFogOp() == ZRnrModBase::O_On)
-      L.fNotes.insert("no fog: POV-Ray's fog is the whole scene's");
+    if (x.GetFogOp() == ZRnrModBase::O_On && L.bBlend)
+      L.fNotes.insert("no fog on blended objects: a layer of fog would make them more opaque");
+    else if (x.GetFogOp() == ZRnrModBase::O_On)
+      L.fFog = fog_layer(x, mView.fCamera.fView);
     if (x.GetDepthOp() == ZRnrModBase::O_Off ||
         (x.GetDepthFunc() != s_gl_less && x.GetDepthFunc() != s_gl_lequal))
       L.fNotes.insert("depth by distance, GL tests depth otherwise or not at all");
@@ -867,8 +896,8 @@ void PovWriter::write_points(FILE* f, const RenderState& L, const Object& o)
   const Double_t  t = L.bBlend ? 1 - clamp01(c.a()) : 0;
   fprintf(f, "  // %d points of %g pixels.\n  %s\n  {\n%s", n, o.fPointSize, n > 1 ? "union" : "object", spheres.Data());
   fprintf(f, "    no_shadow\n    texture { pigment { rgbt <%.6g, %.6g, %.6g, %.6g> } "
-             "finish { ambient 0 diffuse 0 specular 0 emission 1 } }\n  }\n",
-          clamp01(c.r()), clamp01(c.g()), clamp01(c.b()), t);
+             "finish { ambient 0 diffuse 0 specular 0 emission 1 } }%s\n  }\n",
+          clamp01(c.r()), clamp01(c.g()), clamp01(c.b()), t, L.fFog.Data());
 }
 
 bool PovWriter::receive_lines(const Renderable& rable, const RnrRenderState& st, const TString& who)
@@ -1017,8 +1046,8 @@ void PovWriter::write_lines(FILE* f, const RenderState& L, const Object& o)
           n > 1 ? "union" : "object", cones.Data());
   fprintf(f, "%s", clipped_by(L.fClipPlanes).Data());
   fprintf(f, "    no_shadow\n    texture { pigment { rgbt <%.6g, %.6g, %.6g, %.6g> } "
-             "finish { ambient 0 diffuse 0 specular 0 emission 1 } }\n  }\n",
-          clamp01(c.r()), clamp01(c.g()), clamp01(c.b()), t);
+             "finish { ambient 0 diffuse 0 specular 0 emission 1 } }%s\n  }\n",
+          clamp01(c.r()), clamp01(c.g()), clamp01(c.b()), t, L.fFog.Data());
 }
 
 void PovWriter::write_render_state(FILE* f, std::pair<Int_t, Int_t> id, RenderState& L)
@@ -1095,8 +1124,10 @@ void PovWriter::write_render_state(FILE* f, std::pair<Int_t, Int_t> id, RenderSt
       RenderState U = L;
       U.bLit = L.bLit && ! o.bUnlit;
       notes += " Inside as outside: the faces carry their textures.";
+      if ( ! L.fFog.IsNull()) notes += " Without fog.";
       fprintf(f, "  #macro GledTex(C) %s #end\n", colour_texture(U, out, o).Data());
     }
+    if (tex_in != tex_out && ! o.bColours && ! L.fFog.IsNull()) notes += " The inside without fog.";
     if ( ! notes.IsNull()) fprintf(f, "  //%s\n", notes.Data());
     fprintf(f, "  object\n  {\n    %s\n", o.fMesh.Data());
     fprintf(f, "    matrix <%s>\n", matrix.Data());
@@ -1107,7 +1138,7 @@ void PovWriter::write_render_state(FILE* f, std::pair<Int_t, Int_t> id, RenderSt
       fprintf(f, "    no_shadow\n  }\n  #undef GledTex\n");
       continue;
     }
-    fprintf(f, "    no_shadow\n    %s\n", tex_out.Data());
+    fprintf(f, "    no_shadow\n    %s%s\n", tex_out.Data(), L.fFog.Data());
     if (tex_in != tex_out) fprintf(f, "    interior_%s\n", tex_in.Data());
     fprintf(f, "  }\n");
   }

@@ -51,9 +51,10 @@ layout(binding = 1) uniform sampler2D uTexColor;
 
   const char* const s_glsl_state_blocks = R"glsl(// uLmFlags: lighting, two-sided, local viewer, separate specular. uCmFlags: colour material, its faces
 // (bit 0 front, 1 back), the colours it tracks (bit 0 ambient, 1 diffuse, 2 specular, 3 emission). uClipPlane: the
-// clip planes by slot, in the frame of the draw records; zeros clip nothing.
+// clip planes by slot, in the frame of the draw records; zeros clip nothing. uFogFlags: fog on, its mode (0 linear,
+// 1 exp, 2 exp2). uFogParams: density, end, 1 / (end - start).
 layout(std140, binding = 2) uniform Scope  { vec4 uLmAmbient; ivec4 uLmFlags; ivec4 uCmFlags; Material uMat[2];
-                                             vec4 uClipPlane[6]; };
+                                             vec4 uClipPlane[6]; ivec4 uFogFlags; vec4 uFogParams; vec4 uFogColor; };
 layout(std140, binding = 3) uniform Lights { ivec4 uNLights; Light uLight[8]; };
 // uGlass.x: the debug view.
 layout(std140, binding = 4) uniform Glass  { ivec4 uGlass; };
@@ -158,6 +159,8 @@ layout(location = 11) in vec2 aUV;
 // Not flat under flat shading, as GL interpolates texture coordinates.
 layout(location = 4) smooth out vec2 vUV;
 #endif
+// The fog coordinate, the distance from the eye's xy plane.
+layout(location = 5) smooth out float vFogC;
 
 layout(location = 0) INTERP out vec4 vFrontPri;
 layout(location = 1) INTERP out vec4 vFrontSec;
@@ -188,6 +191,7 @@ void emit(vec3 pos, vec3 nrm)
   for (int i = 0; i < 6; ++i) gl_ClipDistance[i] = dot(uClipPlane[i], rec);
   vec3 n   = normalize(mat3(uViewNormal) * (mat3(DRAW_NORMAL) * nrm));
   gl_Position = uProj * eye;
+  vFogC       = abs(eye.z);
   shade(eye.xyz, n, vFrontPri, vFrontSec, vBackPri, vBackSec);
 }
 
@@ -272,6 +276,8 @@ layout(location = 1) INTERP in vec4 vFrontSec;
 layout(location = 2) INTERP in vec4 vBackPri;
 layout(location = 3) INTERP in vec4 vBackSec;
 
+layout(location = 5) smooth in float vFogC;
+
 layout(location = 0) out vec4 oColor;
 
 #if TEXTURED
@@ -319,6 +325,13 @@ void main()
   pri = tex_env(pri);
 #endif
   oColor = vec4(pri.rgb + sec.rgb, pri.a);
+  // GL 1's fog, after the colour sum; alpha stays.
+  if (uFogFlags.x != 0)
+  {
+    float d = uFogParams.x * vFogC;
+    float f = uFogFlags.y == 0 ? (uFogParams.y - vFogC) * uFogParams.z : uFogFlags.y == 1 ? exp(-d) : exp(-d * d);
+    oColor.rgb = mix(uFogColor.rgb, oColor.rgb, clamp(f, 0.0, 1.0));
+  }
 }
 )glsl";
 
@@ -372,7 +385,7 @@ void main()
 //==============================================================================
 
 static_assert(sizeof(GLShaderNS::BlockRender) == 192 && sizeof(GLShaderNS::BlockPerDraw) == 144 &&
-              sizeof(GLShaderNS::BlockScope) == 304 && sizeof(GLShaderNS::BlockLights) == 912 &&
+              sizeof(GLShaderNS::BlockScope) == 352 && sizeof(GLShaderNS::BlockLights) == 912 &&
               sizeof(GLShaderNS::BlockGlass) == 16 && sizeof(GLShaderNS::BlockTexture) == 48, "std140 block sizes");
 
 namespace
@@ -437,8 +450,16 @@ bool GLShaderNS::PerDrawBlock(const ZTrans& model, const ZColor& col, const ZCol
 }
 
 // A colour colour material tracks goes in as zero, the shader takes the colour of the draw.
-void GLShaderNS::ScopeBlock(const ZGlLightModel& l, ZGlass* const* mat, BlockScope& b, ULong64_t& n_frozen)
+void GLShaderNS::ScopeBlock(const ZGlBlending& bl, const ZGlLightModel& l, ZGlass* const* mat, BlockScope& b,
+                            ULong64_t& n_frozen)
 {
+  b.fFogFlags[0] = bl.GetFogOp() == ZRnrModBase::O_On;
+  b.fFogFlags[1] = bl.GetFogMode() == GL_LINEAR ? 0 : bl.GetFogMode() == GL_EXP ? 1 : 2;
+  b.fFogParams[0] = bl.GetFogDensity();
+  b.fFogParams[1] = bl.GetFogEnd();
+  // A start equal to the end gives a scale of 1.
+  b.fFogParams[2] = bl.GetFogEnd() != bl.GetFogBeg() ? 1 / (bl.GetFogEnd() - bl.GetFogBeg()) : 1;
+  copy4(b.fFogColor, bl.GetFogColor()());
   copy4(b.fLmAmbient, l.GetLiMoAmbient()());
   b.fLmFlags[0] = l.GetLightModelOp() == ZRnrModBase::O_On;
   b.fLmFlags[1] = l.GetLiMoTwoSide();

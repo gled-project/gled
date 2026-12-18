@@ -357,7 +357,7 @@ renderers not marked `BatchSafe`, at the end of the traversal and before the
 transparent pass. A renderable falls back in picking, in a display-list
 compile, without GL 4.5, and in a state the shader does not draw: a face in
 line or point mode that can show, a texture other than the draw's own
-(below), a program, fog, a colour that colour material froze, and
+(below), a program, a colour that colour material froze, and
 a transform without an inverse (a radius or a scale of 0). A draw of several
 parts, as a Crawler's body and barrel or a surface's faces and points
 (`RnrDriver::SubmitRenderables`), is drawn whole or falls back whole.
@@ -368,7 +368,7 @@ failure, and at exit, per driver, the renderables drawn, the binds of
 program, mesh and render state and the uploads of each block per render, and
 the fallbacks by reason.
 
-**`rnr_renderables.C`** draws six static scenes with the renderable draws
+**`rnr_renderables.C`** draws seven static scenes with the renderable draws
 off and on and compares the pictures, which may differ in at most 0.05% of
 the pixels by more than 2 levels in a channel: materials, blending and the
 light model in sibling scopes; lamps turned on in scopes (`GlobalLamps` as a
@@ -376,9 +376,10 @@ node's mod); lamps
 (`LampLink`) and mods that change between consecutive spheres of one list;
 blended spheres among opaque ones, drawn in the transparent pass; spheres
 between `Box`, `Cylinder` and `Text` lenses under mods, the text drawn the
-old way, which fails when the driver does not flush; and spheres of radius 0
+old way, which fails when the driver does not flush; spheres of radius 0
 and under nodes of scale 0, which fall back, in one list with spheres and a
-box that must all be drawn. It switches the renderables through
+box that must all be drawn; and spheres near and far under linear, exp and
+exp2 fog, one of them blended and drawn in the transparent pass. It switches the renderables through
 `UseRenderables` and counts them through `RenderablesDrawn`, declared in the
 macro, as a macro cannot see the driver, and a scene also fails when no
 renderable was drawn in it. It must print `rnr_renderables: all passed`;

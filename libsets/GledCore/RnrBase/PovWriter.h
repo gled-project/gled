@@ -51,6 +51,7 @@ protected:
     Face                 fFace[2];
     std::vector<RnrLamp> fLamps;
     std::vector<std::array<Double_t, 4>> fClipPlanes; // The render state's, global, without the free slots' zeros.
+    TString              fFog;      // A texture layer of the fog over each object's texture; empty for none.
     std::set<TString>    fNotes;    // What the scene file does not draw as GL does.
     std::vector<Int_t>   fObjects;
   };

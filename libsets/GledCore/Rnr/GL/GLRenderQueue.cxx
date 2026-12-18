@@ -317,9 +317,8 @@ GLRenderQueue::RenderState& GLRenderQueue::GetRenderState(Int_t rs)
   L.bUnfilled     = ps.UnfilledFacesShow();
   L.bUnfilledOpen = ps.UnfilledFacesShow(true);
   L.fPS           = ps;
-  if (blend.GetFogOp() == ZRnrModBase::O_On)      L.fFallback = GLRnrDriver::FR_Fog;
   // Only GL holds a frozen colour, and the draws of another render state can change it.
-  else if (HasFrozenColour(mat))                  L.fFallback = GLRnrDriver::FR_FrozenColour;
+  if (HasFrozenColour(mat)) L.fFallback = GLRnrDriver::FR_FrozenColour;
   L.bFlat = limo.GetShadeModel() == GL_FLAT;
   L.bOpaque = ! ps.fBlend && ps.fDepthTest && ps.fDepthWrite && (ps.fDepthFunc == GL_LESS || ps.fDepthFunc == GL_LEQUAL);
   return L;
@@ -763,7 +762,8 @@ void GLRenderQueue::bind_draw(GLuint prog, Int_t rs, const REveRenderData* mesh,
       BlockScope  bs {};
       BlockLights bli {};
       ULong64_t   frozen = 0;
-      ScopeBlock(*static_cast<ZGlLightModel*>(st.Lenses(ZGlLightModel::GlassInfo())[0]),
+      ScopeBlock(*static_cast<ZGlBlending*>(st.Lenses(ZGlBlending::GlassInfo())[0]),
+                 *static_cast<ZGlLightModel*>(st.Lenses(ZGlLightModel::GlassInfo())[0]),
                  st.Lenses(ZGlMaterial::GlassInfo()), bs, frozen);
       // The clip planes in the frame of the draw records, the global one less the camera origin.
       const Double_t *o = fRD.mCameraOrigin;
