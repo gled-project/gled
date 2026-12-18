@@ -824,7 +824,7 @@ void rnr_solids(const char* keep_dir = 0, const char* only = 0, const char* pov_
     sd_lamp(sd_fill, true, 800, -10, 3);
     sd_look(800, -10, 3, 90, -12);
   }, n_markers + 1, n_markers + 1);
-  sd_both("onifoff", [=]() { reset(); sd_show(onoff); sd_look(900, -9, 4, 90, -20); }, 3, 1);
+  sd_both("onifoff", [=]() { reset(); sd_show(onoff); sd_look(900, -9, 4, 90, -20); }, 4, 2);
   // Each ball makes three renderables: the ball, the sphere beside it and its history; the star makes one. A history
   // flushes before it is rebuilt, which ends the open instanced draw.
   sd_both("cosmic", [=]() { reset(); sd_show(cosmic); sd_look(1000, -11, 8, 90, -35); }, 3 * n_balls + 1,
