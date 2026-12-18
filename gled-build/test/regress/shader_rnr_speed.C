@@ -1,4 +1,4 @@
-// Times n spheres drawn in the six ways of Tmp1's provisional ShaderRnrMod and as renderables of the GL driver.
+// Times n spheres drawn the old way, by gluSphere, and as renderables of the GL driver.
 // Not a pass or fail test: it switches the way every secs seconds and the GL driver prints its mean render
 // time. See test/README.md.
 //   gled 'shader_rnr_speed.C(500, 20)'     many small draws: the cost per draw
@@ -23,14 +23,10 @@ namespace gled { void UseRenderables(Bool_t on); }
 
 namespace
 {
-  ShaderRnrMod *ss_mod  = 0;
   int           ss_n    = 0, ss_lod = 0;
   bool          ss_away = false;
-  const int     ss_n_paths = 7;
-  const char   *ss_path_names[ss_n_paths] = { "gluSphere", "fixed function from buffers", "shader",
-                                              "shader, state taken once per render", "shader, state compiled in",
-                                              "shader, state compiled in, kept bound",
-                                              "renderables of the GL driver" };
+  const int     ss_n_paths = 2;
+  const char   *ss_path_names[ss_n_paths] = { "gluSphere", "renderables of the GL driver" };
 
   // The resident memory of the process in MB, from /proc; 0 where there is none.
   double ss_rss_mb()
@@ -56,16 +52,13 @@ void shader_rnr_speed_tick()
   }
   if (k < ss_n_paths)
   {
-    // The last way is the glass's gluSphere with the driver's renderables on, which come first.
-    const bool renderables = k == ss_n_paths - 1;
-    ss_mod->SetPath(renderables ? ShaderRnrMod::P_Off : (ShaderRnrMod::Path_e) k);
-    UseRenderables(renderables);
+    UseRenderables(k == 1);
     printf("shader_rnr_speed: %d spheres at LOD %d, camera %s, resident %.0f MB, from here drawn by: %s\n",
            ss_n, ss_lod, ss_away ? "away" : "in view", ss_rss_mb(), ss_path_names[k]);
   }
   else if (k == ss_n_paths)
   {
-    printf("shader_rnr_speed: done; compare the 'GLRnrDriver stats' means of the seven parts.\n");
+    printf("shader_rnr_speed: done; compare the 'GLRnrDriver stats' means of the two parts.\n");
     // The test's core task ends here; --auto-exit then exits.
     Gled::CoreTaskFinished("shader_rnr_speed.C");
   }
@@ -78,7 +71,6 @@ void shader_rnr_speed(int n = 500, int lod = 20, int secs = 0, bool away = false
 {
   // The demo queen holds 256 k lenses, unless the spheres need more.
   ASSERT_MACRO(sun_demos, std::max(256 * 1024, n + 1024));
-  Gled::theOne->AssertLibSet("Tmp1");
   Gled::AddCoreTask("shader_rnr_speed.C");
   // The driver reads these when the pupil is made; a value set by the user is kept. A render of many
   // thousand spheres can take seconds, so the stats come every 10 renders.
@@ -101,14 +93,9 @@ void shader_rnr_speed(int n = 500, int lod = 20, int secs = 0, bool away = false
   sc->Add(lamp);
   sc->GetGlobLamps()->Add(lamp);
 
-  ss_mod = new ShaderRnrMod("ShaderRnrMod");
-  g_queen->CheckIn(ss_mod);
   ZNode *top = new ZNode("Top");
   g_queen->CheckIn(top);
   sc->Add(top);
-  top->SetRnrMod(ss_mod);
-  top->SetModSelf(false);
-  top->SetModElements(true);
 
   // A cube when n is one of at least 10 on a side, otherwise a square; one unit apart, centred on the origin.
   const int   cube = (int) std::lround(std::cbrt((double) n));

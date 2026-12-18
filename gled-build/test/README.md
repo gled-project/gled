@@ -63,7 +63,7 @@ terminal needs `--noprompt` as well. The messages go to Gled's log, which
 
 ```sh
 cd $GLEDSYS/demos/GledCore
-gled --noprompt --auto-exit $GLEDSYS/test/regress/shader_rnr_mod.C; echo $?
+gled --noprompt --auto-exit $GLEDSYS/test/regress/rnr_renderables.C; echo $?
 gled --noprompt --auto-exit-ttl-max 5 hello_gled.C
 ```
 
@@ -319,56 +319,9 @@ cd $GLEDSYS/demos/Var1
 GLED_RNR_STATE_STATS=20 gled --noprompt --auto-exit-ttl-max 40 tringula.C
 ```
 
-**`shader_rnr_mod.C`** tests `ShaderRnrMod`, a provisional mod glass of Tmp1
-that draws GledCore's `Sphere` from buffers in place of `gluSphere`, with
-fixed function or through a GL 4.5 shader. The shader computes GL 1.x
-lighting from the lenses on top of the state stacks, the lights read back
-from GL and the position stack. The macro builds two static scenes under
-three lamps, one of them positional with attenuation and one a spotlight:
-the spheres of `rnr_state.C` without its antialiasing, and a set with a
-fixed-function plane through a sphere, a scaled node, a colour fader, flat
-shading, filled back faces under two-sided lighting and fog. It dumps each
-scene drawn by `gluSphere`, from buffers with fixed function, and through
-the shader, and prints for each pair the largest difference in a channel and
-the share of pixels with a channel more than 2 levels apart. A pair passes
-with at most 0.05%. It must print `shader_rnr_mod: all passed`; under
-`--auto-exit` it then ends by itself, with status 1 when a comparison
-failed. Given an existing directory, it keeps the images there:
-
-```sh
-cd $GLEDSYS/demos/GledCore
-GLED_RNR_VALIDATION=1 gled --noprompt --auto-exit $GLEDSYS/test/regress/shader_rnr_mod.C
-gled --noprompt --auto-exit "$GLEDSYS/test/regress/shader_rnr_mod.C(\"/tmp/shots\")"
-```
-
-`GLED_RNR_SHADER=1` to `5` loads Tmp1 at start-up and sends every `Sphere`
-outside a `ShaderRnrMod` down that path of the glass, so that the demos test
-the paths unchanged. A sphere is drawn by `gluSphere` when a face drawn
-in line or point mode can show, as the triangles show their diagonals there;
-the shader also leaves to `gluSphere` a draw with a texture, a program or fog
-on, and draws a sphere under a clip plane uncut. Validation prints
-`GL_VERSION`, compares the model-view and projection the shader takes with
-GL's (`ShaderRnrMod_GL_Rnr ... differs from GL at ...`), and prints at exit
-the draws, the fallbacks by reason and the uploads of each uniform block per
-driver.
-
-Paths 3, 4 and 5 of `ShaderRnrMod` are for timing only: they reuse the state
-of an earlier draw, and are wrong when a lamp or a mod changes after it. Path 3
-takes the fallback conditions, the lights and the scope block at the first
-shader draw of each render and uses them for the rest of the render with no GL
-queries. Path 4 compiles them into the program as GLSL constants at the first
-shader draw after the path is entered, and uploads only the per-draw block.
-Path 5 is path 4 with the program, the VAO and the uniform blocks left bound
-from one shader draw to the next, until the scope of the mod ends; a
-fixed-function draw in that scope is made with the shader bound. The driver's
-default glass has no scope, and there path 5 draws as path 4.
-
 **`shader_rnr_speed.C(n, lod, secs, away)`** times `n` spheres of the given
-LOD, drawn in the six ways of the glass in turn for `secs` seconds each:
-`gluSphere`, fixed function from buffers, the shader, the shader with the
-state taken once per render, the shader with the state compiled in, and the
-same kept bound; then as renderables of the GL driver, below. It is not a
-pass or fail test. The spheres form a cube when `n` is the cube of 10 or
+LOD, drawn the old way by `gluSphere` and then as renderables of the GL
+driver, below, for `secs` seconds each. It is not a pass or fail test. The spheres form a cube when `n` is the cube of 10 or
 more, otherwise a square, and the demo queen is made large enough for them.
 With `away` true the camera looks away from them: `Sphere` gives the driver
 no cull box, so every sphere is still traversed, drawn and clipped, but none
@@ -416,9 +369,10 @@ program, mesh and render state and the uploads of each block per render, and
 the fallbacks by reason.
 
 **`rnr_renderables.C`** draws six static scenes with the renderable draws
-off and on and compares the pictures with the tolerance of
-`shader_rnr_mod.C`: materials, blending and the light model in sibling
-scopes; lamps turned on in scopes (`GlobalLamps` as a node's mod); lamps
+off and on and compares the pictures, which may differ in at most 0.05% of
+the pixels by more than 2 levels in a channel: materials, blending and the
+light model in sibling scopes; lamps turned on in scopes (`GlobalLamps` as a
+node's mod); lamps
 (`LampLink`) and mods that change between consecutive spheres of one list;
 blended spheres among opaque ones, drawn in the transparent pass; spheres
 between `Box`, `Cylinder` and `Text` lenses under mods, the text drawn the
@@ -435,8 +389,8 @@ cd $GLEDSYS/demos/GledCore
 GLED_RNR_VALIDATION=1 gled --noprompt --auto-exit $GLEDSYS/test/regress/rnr_renderables.C
 ```
 
-`shader_rnr_speed.C` times the renderable draws as its seventh way, after
-the six of the glass; leave `GLED_RNR_RENDERABLES` unset for it.
+`shader_rnr_speed.C` times the renderable draws as its second way, after
+`gluSphere`; leave `GLED_RNR_RENDERABLES` unset for it.
 
 A second backend can be fed beside the GL driver: a receiver
 (`RnrRenderableReceiver`, `RnrBase/Renderable.h`) set for a render gets

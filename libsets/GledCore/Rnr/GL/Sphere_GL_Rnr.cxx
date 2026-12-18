@@ -25,7 +25,7 @@ void Sphere_GL_Rnr::Draw(RnrDriver* rd)
 {
   glPushAttrib(GL_CURRENT_BIT);
   rd->GL()->Color(mSphere->mColor);
-  if ( ! rd->GL()->DrawByShader(this)) gluSphere(mQuadric, mSphere->mRadius, mSphere->mLOD, mSphere->mLOD);
+  gluSphere(mQuadric, mSphere->mRadius, mSphere->mLOD, mSphere->mLOD);
   glPopAttrib();
 }
 

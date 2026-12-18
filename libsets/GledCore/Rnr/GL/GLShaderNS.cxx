@@ -49,7 +49,6 @@ layout(binding = 1) uniform sampler2D uTexColor;
 #endif
 )glsl";
 
-  // In place of these a program can be built with GlslConstants.
   const char* const s_glsl_state_blocks = R"glsl(// uLmFlags: lighting, two-sided, local viewer, separate specular. uCmFlags: colour material, its faces
 // (bit 0 front, 1 back), the colours it tracks (bit 0 ambient, 1 diffuse, 2 specular, 3 emission). uClipPlane: the
 // clip planes by slot, in the frame of the draw records; zeros clip nothing.
@@ -160,15 +159,10 @@ layout(location = 11) in vec2 aUV;
 layout(location = 4) smooth out vec2 vUV;
 #endif
 
-#if PER_FRAGMENT
-layout(location = 0) INTERP out vec3 vEyePos;
-layout(location = 1) INTERP out vec3 vEyeNrm;
-#else
 layout(location = 0) INTERP out vec4 vFrontPri;
 layout(location = 1) INTERP out vec4 vFrontSec;
 layout(location = 2) INTERP out vec4 vBackPri;
 layout(location = 3) INTERP out vec4 vBackSec;
-#endif
 
 // Written for every slot; a free slot's plane of zeros clips nothing.
 out float gl_ClipDistance[6];
@@ -194,12 +188,7 @@ void emit(vec3 pos, vec3 nrm)
   for (int i = 0; i < 6; ++i) gl_ClipDistance[i] = dot(uClipPlane[i], rec);
   vec3 n   = normalize(mat3(uViewNormal) * (mat3(DRAW_NORMAL) * nrm));
   gl_Position = uProj * eye;
-#if PER_FRAGMENT
-  vEyePos = eye.xyz;
-  vEyeNrm = n;
-#else
   shade(eye.xyz, n, vFrontPri, vFrontSec, vBackPri, vBackSec);
-#endif
 }
 
 #if STROKE
@@ -278,15 +267,10 @@ void main()
 )glsl";
 
   const char* const s_glsl_fragment = R"glsl(
-#if PER_FRAGMENT
-layout(location = 0) INTERP in vec3 vEyePos;
-layout(location = 1) INTERP in vec3 vEyeNrm;
-#else
 layout(location = 0) INTERP in vec4 vFrontPri;
 layout(location = 1) INTERP in vec4 vFrontSec;
 layout(location = 2) INTERP in vec4 vBackPri;
 layout(location = 3) INTERP in vec4 vBackSec;
-#endif
 
 layout(location = 0) out vec4 oColor;
 
@@ -327,13 +311,7 @@ vec4 tex_env(vec4 f)
 
 void main()
 {
-#if PER_FRAGMENT
-  sColor = uColor;
-  vec4 fp, fs, bp, bs;
-  shade(vEyePos, normalize(vEyeNrm), fp, fs, bp, bs);
-#else
   vec4 fp = vFrontPri, fs = vFrontSec, bp = vBackPri, bs = vBackSec;
-#endif
   vec4 pri = gl_FrontFacing ? fp : bp;
   vec4 sec = gl_FrontFacing ? fs : bs;
 #if TEXTURED
@@ -393,9 +371,6 @@ void main()
 // The uniform blocks
 //==============================================================================
 
-const char* const GLShaderNS::BlockNames[B_N] = { "render", "draw", "scope", "lights", "glass" };
-const size_t      GLShaderNS::BlockSizes[B_N] = { sizeof(BlockRender), sizeof(BlockPerDraw), sizeof(BlockScope),
-                                                  sizeof(BlockLights), sizeof(BlockGlass) };
 static_assert(sizeof(GLShaderNS::BlockRender) == 192 && sizeof(GLShaderNS::BlockPerDraw) == 144 &&
               sizeof(GLShaderNS::BlockScope) == 304 && sizeof(GLShaderNS::BlockLights) == 912 &&
               sizeof(GLShaderNS::BlockGlass) == 16 && sizeof(GLShaderNS::BlockTexture) == 48, "std140 block sizes");
@@ -435,11 +410,6 @@ void GLShaderNS::RenderBlock(const ZTrans& proj, const ZTrans& view, BlockRender
     b.fView[i] = view[i];
   }
   normal_matrix(view, b.fViewNormal);
-}
-
-void GLShaderNS::RenderBlock(const ZTrans& proj, BlockRender& b)
-{
-  RenderBlock(proj, ZTrans(), b);
 }
 
 void GLShaderNS::TextureBlock(const RnrTexture& t, const Float_t* uv_scale, const Float_t* uv_offset, BlockTexture& b)
@@ -549,32 +519,9 @@ void GLShaderNS::LightsBlock(const std::vector<RnrLamp>& lamps, BlockLights& b)
   b.fN[0] = n;
 }
 
-void GLShaderNS::ReadLamps(std::vector<RnrLamp>& lamps)
-{
-  lamps.clear();
-  for (int l = 0; l < 8; ++l)
-  {
-    const GLenum L = GL_LIGHT0 + l;
-    if ( ! glIsEnabled(L)) continue;
-    RnrLamp &x = lamps.emplace_back();
-    glGetLightfv(L, GL_POSITION, x.fPosEye);
-    glGetLightfv(L, GL_AMBIENT,  x.fAmbient);
-    glGetLightfv(L, GL_DIFFUSE,  x.fDiffuse);
-    glGetLightfv(L, GL_SPECULAR, x.fSpecular);
-    glGetLightfv(L, GL_SPOT_DIRECTION, x.fSpotDirEye);
-    glGetLightfv(L, GL_SPOT_CUTOFF,    &x.fSpotCutOff);
-    glGetLightfv(L, GL_SPOT_EXPONENT,  &x.fSpotExp);
-    glGetLightfv(L, GL_CONSTANT_ATTENUATION,  &x.fAtten[0]);
-    glGetLightfv(L, GL_LINEAR_ATTENUATION,    &x.fAtten[1]);
-    glGetLightfv(L, GL_QUADRATIC_ATTENUATION, &x.fAtten[2]);
-  }
-}
-
 //==============================================================================
 // What the shader does not do
 //==============================================================================
-
-const char* const GLShaderNS::FallbackNames[F_N] = { "polygon-mode", "texture", "program", "fog" };
 
 bool GLShaderNS::PipelineState::UnfilledFacesShow(bool open) const
 {
@@ -619,12 +566,6 @@ int GLShaderNS::GLFallbackReason(bool* tex_2d)
   return reason;
 }
 
-int GLShaderNS::FallbackReason(const ZGlBlending& blend)
-{
-  const int reason = GLFallbackReason();
-  return reason < 0 && blend.GetFogOp() == ZRnrModBase::O_On ? F_Fog : reason;
-}
-
 bool GLShaderNS::HasGL45(const char* who)
 {
   if (GLEW_VERSION_4_5) return true;
@@ -638,21 +579,20 @@ bool GLShaderNS::HasGL45(const char* who)
 // Programs
 //==============================================================================
 
-GLuint GLShaderNS::BuildProgram(bool flat, bool per_fragment, const std::string& state, Renderable::Kind_e kind,
-                                bool vertex_colour, bool unlit, bool instanced, bool textured)
+GLuint GLShaderNS::BuildProgram(bool flat, Renderable::Kind_e kind, bool vertex_colour, bool unlit, bool instanced,
+                                bool textured)
 {
   const bool        inst   = instanced && kind != Renderable::K_Stroke;
   const std::string common = std::string("#version 450 core\n") +
                              (inst ? "#extension GL_ARB_shader_draw_parameters : require\n" : "") +
                              "#define FLAT " + (flat ? "1" : "0") +
-                             "\n#define PER_FRAGMENT " + (per_fragment ? "1" : "0") +
                              "\n#define STROKE " + (kind == Renderable::K_Stroke ? "1" : "0") +
-                             "\n#define VERTEX_COLOUR " + (vertex_colour && ! per_fragment ? "1" : "0") +
+                             "\n#define VERTEX_COLOUR " + (vertex_colour ? "1" : "0") +
                              "\n#define UNLIT " + (unlit ? "1" : "0") +
                              "\n#define INSTANCED " + (inst ? "1" : "0") +
-                             "\n#define TEXTURED " + (textured && ! per_fragment ? "1" : "0") +
+                             "\n#define TEXTURED " + (textured ? "1" : "0") +
                              GForm("\n#define MAX_HALF_OPENING %.9g\n", StrokePoint::sMaxHalfOpening) + s_glsl_types +
-                             (state.empty() ? std::string(s_glsl_state_blocks) : state) + s_glsl_lighting;
+                             s_glsl_state_blocks + s_glsl_lighting;
   GLuint vs = compile_stage(GL_VERTEX_SHADER,   common + s_glsl_vertex,   "vertex");
   GLuint fs = compile_stage(GL_FRAGMENT_SHADER, common + s_glsl_fragment, "fragment");
   GLuint p  = 0;
@@ -676,28 +616,6 @@ GLuint GLShaderNS::BuildProgram(bool flat, bool per_fragment, const std::string&
   if (vs) glDeleteShader(vs);
   if (fs) glDeleteShader(fs);
   return p;
-}
-
-std::string GLShaderNS::GlslConstants(const BlockScope& s, const BlockLights& l, const BlockGlass& g)
-{
-  auto v4  = [](const Float_t* f) { return std::string(GForm("vec4(%.9g, %.9g, %.9g, %.9g)", f[0], f[1], f[2], f[3])); };
-  auto i4  = [](const Int_t* i)   { return std::string(GForm("ivec4(%d, %d, %d, %d)", i[0], i[1], i[2], i[3])); };
-  auto mat = [&](const Std140Mat& m)
-  { return "Material(" + v4(m.fAmb) + ", " + v4(m.fDif) + ", " + v4(m.fSpe) + ", " + v4(m.fEmi) + ", " + v4(m.fShin) + ")"; };
-  const int n = std::max(l.fN[0], 1);
-  std::string c = "const vec4 uLmAmbient = " + v4(s.fLmAmbient) + ";\nconst ivec4 uLmFlags = " + i4(s.fLmFlags) +
-                  ";\nconst ivec4 uCmFlags = " + i4(s.fCmFlags) + ";\nconst Material uMat[2] = Material[2](" +
-                  mat(s.fMat[0]) + ", " + mat(s.fMat[1]) + ");\nconst vec4 uClipPlane[6] = vec4[6](";
-  for (int i = 0; i < 6; ++i) c += std::string(i ? ", " : "") + v4(s.fClipPlanes[i]);
-  c += std::string(");\nconst ivec4 uNLights = ") + i4(l.fN) + ";\n";
-  c += GForm("const Light uLight[%d] = Light[%d](", n, n);
-  for (int i = 0; i < n; ++i)
-  {
-    const Std140Light &x = l.fLight[i];
-    c += std::string(i ? ", " : "") + "Light(" + v4(x.fPos) + ", " + v4(x.fAmb) + ", " + v4(x.fDif) + ", " +
-         v4(x.fSpe) + ", " + v4(x.fSpot) + ", " + v4(x.fAtten) + ", " + i4(x.fFlags) + ")";
-  }
-  return c + ");\nconst ivec4 uGlass = " + i4(g.fFlags) + ";\n";
 }
 
 //==============================================================================

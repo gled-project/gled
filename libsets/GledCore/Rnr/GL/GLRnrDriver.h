@@ -30,15 +30,6 @@ class GLDrawCensus;
 class GLStateStats;
 class GLValidation;
 
-// Implemented by the renderer of a mod class that can draw an item in place of the item's own GL
-// calls; registered with GLItemDrawerRegistration. False leaves the draw to the item's renderer.
-class GLItemDrawer
-{
-public:
-  virtual ~GLItemDrawer() {}
-  virtual bool DrawItem(GLRnrDriver* rd, A_Rnr* item) = 0;
-};
-
 class GLRnrDriver : public RnrDriver
 {
 protected:
@@ -306,11 +297,6 @@ public:
   // meshes and programs with its last driver. The vertex array goes with the pupil's context.
   void         FreeGLResources();
 
-  // One mod class at most. DrawByShader lets its active mod draw the item, and returns false when
-  // none is registered, in picking and inside a display-list compile.
-  static void RegisterItemDrawer(FID_t fid, GLItemDrawer* (*cast)(A_Rnr*));
-  bool DrawByShader(A_Rnr* item);
-
 #include "GLRnrDriver.h7"
 }; // endclass GLRnrDriver
 
@@ -331,15 +317,6 @@ void      SetRnrCensus(Bool_t on);
 // a census column (draws, taken, ...) or a fallback reason names; of all, also renders, pure and picks. 0 without the
 // instruments.
 ULong64_t RnrCensus(const char* glass, const char* what);
-
-
-// A static object of this in a mod renderer's source registers its class as the item drawer.
-template<class G, class R>
-struct GLItemDrawerRegistration
-{
-  GLItemDrawerRegistration()
-  { GLRnrDriver::RegisterItemDrawer(G::FID(), [](A_Rnr* r) -> GLItemDrawer* { return static_cast<R*>(r); }); }
-};
 
 } // endnamespace gled
 

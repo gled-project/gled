@@ -432,7 +432,8 @@ namespace
     return n;
   }
 
-  // Returns the number of failed comparisons; the tolerance of shader_rnr_mod.C.
+  // Returns the number of failed comparisons. A pair fails when more than max_share of its pixels differ by more than
+  // tol in a channel.
   int rx_analyse()
   {
     const int    tol       = 2;

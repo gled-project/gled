@@ -433,33 +433,6 @@ void GLRnrDriver::UnwindStates()
 }
 
 /**************************************************************************/
-// A mod class whose renderer draws items in their place
-/**************************************************************************/
-
-namespace
-{
-  struct ItemDrawerReg
-  {
-    FID_t          fFid;
-    GLItemDrawer* (*fCast)(A_Rnr*);
-  };
-  // Set at the load of a renderer library while a driver may render.
-  std::atomic<const ItemDrawerReg*> s_item_drawer { 0 };
-}
-
-void GLRnrDriver::RegisterItemDrawer(FID_t fid, GLItemDrawer* (*cast)(A_Rnr*))
-{
-  s_item_drawer.store(new ItemDrawerReg { fid, cast }, std::memory_order_release);
-}
-
-bool GLRnrDriver::DrawByShader(A_Rnr* item)
-{
-  const ItemDrawerReg *r = s_item_drawer.load(std::memory_order_acquire);
-  if ( ! r || bInPicking || bInDLRebuild) return false;
-  return r->fCast(GetRnrMod(r->fFid)->fRnr)->DrawItem(this, item);
-}
-
-/**************************************************************************/
 // Renderable draws: through GLShaderNS's programs, binding only what differs from the draw before
 /**************************************************************************/
 

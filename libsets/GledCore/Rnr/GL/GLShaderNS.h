@@ -18,7 +18,7 @@ class ZGlBlending;
 class ZGlLightModel;
 
 // Lit triangles and strokes by GL 4.5 shaders that compute GL 1.x per-vertex lighting from the lenses on top of the
-// state stacks and the lamps, for the GL driver's renderables and Tmp1's ShaderRnrMod.
+// state stacks and the lamps, for the GL driver's renderables.
 namespace GLShaderNS
 {
   //----------------------------------------------------------------------------
@@ -26,7 +26,6 @@ namespace GLShaderNS
   //----------------------------------------------------------------------------
 
   enum Block_e { B_Render, B_PerDraw, B_Scope, B_Lights, B_Glass, B_N };
-  extern const char* const BlockNames[B_N];
 
   struct BlockRender { Float_t fProj[16], fView[16], fViewNormal[16]; };
   struct BlockPerDraw { Float_t fModel[16], fNormal[16], fColor[4]; };
@@ -37,7 +36,6 @@ namespace GLShaderNS
   struct Std140Light { Float_t fPos[4], fAmb[4], fDif[4], fSpe[4], fSpot[4], fAtten[4]; Int_t fFlags[4]; };
   struct BlockLights { Int_t fN[4]; Std140Light fLight[8]; };
   struct BlockGlass   { Int_t fFlags[4]; };
-  extern const size_t BlockSizes[B_N];
 
   // The colour texture of a textured program, at TextureBinding: the env and the texels as RnrTexture's enums, the
   // env colour, U and V's scale then offset. The texture is sampled from unit TextureUnit.
@@ -47,7 +45,6 @@ namespace GLShaderNS
 
   // A draw's eye position is view times model times its vertex; without a view the model is the model-view.
   void RenderBlock(const ZTrans& proj, const ZTrans& view, BlockRender& b);
-  void RenderBlock(const ZTrans& proj, BlockRender& b);
   // The normal matrix is the inverse transpose of the model; the colour is col times fac. False when the model has
   // no inverse with finite values.
   bool PerDrawBlock(const ZTrans& model, const ZColor& col, const ZColor& fac, BlockPerDraw& b);
@@ -59,9 +56,6 @@ namespace GLShaderNS
   bool HasFrozenColour(ZGlass* const* mat);
   // Per face, the colours of mat that colour material tracks, as RnrRenderState::fTracked has them.
   void TrackedColours(ZGlass* const* mat, UChar_t* tracked);
-  // The enabled lights as GL holds them, in eye coordinates; the global values are left 0. For ShaderRnrMod, which
-  // reads its state back from GL.
-  void ReadLamps(std::vector<RnrLamp>& lamps);
 
   //----------------------------------------------------------------------------
   // What the shader does not do
@@ -88,11 +82,8 @@ namespace GLShaderNS
   void GetPipelineState(const ZGlBlending& b, const ZGlLightModel& l, PipelineState& p);
 
   enum Fallback_e { F_PolygonMode, F_Texture, F_Program, F_Fog, F_N };
-  extern const char* const FallbackNames[F_N];
   // A texture or a program in GL; -1 for none. With tex_2d, GL_TEXTURE_2D is not a reason; it says whether that is on.
   int  GLFallbackReason(bool* tex_2d = 0);
-  // GLFallbackReason, then fog.
-  int  FallbackReason(const ZGlBlending& blend);
   // Says once, as who, when the context has no GL 4.5.
   bool HasGL45(const char* who);
 
@@ -100,16 +91,12 @@ namespace GLShaderNS
   // Programs
   //----------------------------------------------------------------------------
 
-  // Variants by shading, lighting per fragment (no colour per vertex, no texture), kind, colours, unlit, instanced and
-  // textured; state, when given, holds GlslConstants for the scope, lights and glass blocks. 0 when it does not build.
-  GLuint BuildProgram(bool flat, bool per_fragment, const std::string& state = "",
-                      Renderable::Kind_e kind = Renderable::K_LitTriangles, bool vertex_colour = false,
+  // Variants by shading, kind, colours, unlit, instanced and textured. 0 when it does not build.
+  GLuint BuildProgram(bool flat, Renderable::Kind_e kind = Renderable::K_LitTriangles, bool vertex_colour = false,
                       bool unlit = false, bool instanced = false, bool textured = false);
   // An instanced program reads a BlockPerDraw per instance from this storage binding, by base instance and
   // gl_InstanceID (GL_ARB_shader_draw_parameters), and the colour per vertex unless the attribute's alpha is negative.
   const GLuint InstanceBinding = 0;
-  // The scope, lights and glass blocks as GLSL constants, which the compiler can fold into the lighting.
-  std::string GlslConstants(const BlockScope& s, const BlockLights& l, const BlockGlass& g);
 
   //----------------------------------------------------------------------------
   // Meshes in GL buffers
