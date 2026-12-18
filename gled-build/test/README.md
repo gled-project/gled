@@ -449,7 +449,10 @@ runs `povray` on the file and compares: the pixels that are not background
 must agree in all but 0.02% of the picture, and each sphere's mean colour
 may differ by 24 levels. The pupil's back faces are filled for it, as
 POV-Ray draws no lines. A second frame, with one sphere moved, must write no
-mesh file. Three spheres whose transforms have no inverse, one of radius 0,
+mesh file. A third frame is a dump of 2 by 2 tiles: its file comes from the
+first tile, whose frustum lies off the view's axis, and POV-Ray's picture
+must match GL's picture of that tile; the spheres outside it are reported
+so. Three spheres whose transforms have no inverse, one of radius 0,
 one under a node of scale 0 and one out of view flattened under a turned
 node, must be left out of both files, which POV-Ray must render. A second
 argument of 1 or 2 breaks the written files (the camera mirrored, an object

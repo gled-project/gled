@@ -1,5 +1,6 @@
-// Spheres written as POV-Ray scenes by PovWriter, rendered by povray and compared with GL's pictures, in two
-// frames; the second must write no mesh file. Transforms without an inverse are left out. See test/README.md.
+// Spheres written as POV-Ray scenes by PovWriter, rendered by povray and compared with GL's pictures, in three
+// frames; the later ones must write no mesh file, and the third is the first tile of a tiled dump. Transforms
+// without an inverse are left out. See test/README.md.
 #include <Gled/GledNS.h>
 #include <gl_defines.h>
 
@@ -22,7 +23,10 @@ namespace gled { void UseRenderables(Bool_t on); ULong64_t SetRnrPov(const char*
 
 namespace
 {
-  const int  rp_n_frames = 2;
+  const int  rp_n_frames = 3;
+  // The third frame is a dump of 2 by 2 tiles. Its POV-Ray file comes from the first tile, the top left quarter,
+  // whose frustum is off the view's axis.
+  const int  rp_tiled = 2, rp_n_tiles = 2;
   TString    rp_dir;
   bool       rp_keep  = false;
   int        rp_break = 0;  // 1 mirrors the camera, 2 scales an object, in the written file.
@@ -191,6 +195,7 @@ namespace
   }
 
   TString rp_file(int frame, const char* what) { return GForm("%s/frame%d%s", rp_dir.Data(), frame + 1, what); }
+  TString rp_gl_file(int frame) { return rp_file(frame, frame == rp_tiled ? "_gl-0-0.tga" : "_gl.tga"); }
 
   // Pupil::dump_image writes rows bottom up, povray top down; both are read top down, as RGB.
   bool rp_read_tga(const TString& f, int& w, int& h, std::vector<UChar_t>& rgb)
@@ -261,7 +266,8 @@ namespace
   }
 
   // Pixel position and radius of each sphere's centre, by the camera of the pupil at the camera base.
-  void rp_project(int w, int h, std::vector<Double_t>& px)
+  // The spheres' centres and radii in pixels; n tiles a side magnify the picture's top left tile n times.
+  void rp_project(int w, int h, int n, std::vector<Double_t>& px)
   {
     ZTrans *ct = rp_cam->ToMFR();
     const ZPoint pos = ct->GetPos(), up0 = ct->GetBaseVec(3);
@@ -281,9 +287,9 @@ namespace
       for (int i = 1; i <= 3; ++i) scale = std::max(scale, (Double_t) t->GetBaseVec(i).Mag());
       delete t;
       const Double_t xe = d.Dot(s), ye = d.Dot(u), ze = d.Dot(fwd);
-      px.push_back((xe / (ze * th * asp) + 1) / 2 * w);
-      px.push_back((1 - ye / (ze * th)) / 2 * h);
-      px.push_back(sp->GetRadius() * scale / (ze * th) * h / 2);
+      px.push_back((xe / (ze * th * asp) + 1) / 2 * w * n);
+      px.push_back((1 - ye / (ze * th)) / 2 * h * n);
+      px.push_back(sp->GetRadius() * scale / (ze * th) * h / 2 * n);
     }
   }
 
@@ -296,7 +302,7 @@ namespace
 
     int gw, gh, pw, ph;
     std::vector<UChar_t> g, p;
-    if ( ! rp_read_tga(rp_file(frame, "_gl.tga"), gw, gh, g) || ! rp_read_tga(rp_file(frame, "_pov.tga"), pw, ph, p) ||
+    if ( ! rp_read_tga(rp_gl_file(frame), gw, gh, g) || ! rp_read_tga(rp_file(frame, "_pov.tga"), pw, ph, p) ||
          gw != pw || gh != ph)
     {
       printf("rnr_pov: frame %d pictures missing or of another size  FAILED\n", frame + 1);
@@ -309,7 +315,7 @@ namespace
       return false;
     };
     std::vector<Double_t> pj;
-    rp_project(gw, gh, pj);
+    rp_project(gw, gh, frame == rp_tiled ? rp_n_tiles : 1, pj);
     const size_t ns = rp_spheres.size();
     std::vector<size_t>   n_gl(ns), n_pov(ns), n_both(ns);
     std::vector<Double_t> sum_gl(3 * ns), sum_pov(3 * ns);
@@ -351,11 +357,13 @@ namespace
         mp[c] = n_both[k] ? sum_pov[3*k + c] / n_both[k] : 0;
         dmax  = std::max(dmax, std::abs(mp[c] - mg[c]));
       }
-      const bool bad = n_both[k] == 0 || dmax > max_col_diff;
+      // A tile shows part of the picture: a sphere in neither picture of it lies outside.
+      const bool outside = frame == rp_tiled && n_gl[k] == 0 && n_pov[k] == 0;
+      const bool bad     = ! outside && (n_both[k] == 0 || dmax > max_col_diff);
       failed += bad;
       printf("rnr_pov:   %-8s %6zu %6zu %6zu   %4.0f %4.0f %4.0f  %4.0f %4.0f %4.0f  %+4.0f %+4.0f %+4.0f  %s\n",
              rp_spheres[k]->GetName(), n_gl[k], n_pov[k], n_both[k], mg[0], mg[1], mg[2], mp[0], mp[1], mp[2],
-             mp[0] - mg[0], mp[1] - mg[1], mp[2] - mg[2], bad ? "FAILED" : "ok");
+             mp[0] - mg[0], mp[1] - mg[1], mp[2] - mg[2], outside ? "outside the tile" : bad ? "FAILED" : "ok");
     }
     return failed;
   }
@@ -365,6 +373,8 @@ namespace
     if (rp_keep) return;
     for (int f = 0; f < rp_n_frames; ++f)
       for (const char *w : { ".pov", "_gl.tga", "_pov.tga", "_pov.log" }) gSystem->Unlink(rp_file(f, w));
+    for (int y = 0; y < rp_n_tiles; ++y)
+      for (int x = 0; x < rp_n_tiles; ++x) gSystem->Unlink(rp_file(rp_tiled, GForm("_gl-%d-%d.tga", y, x)));
     for (auto &[name, t] : rp_meshes[rp_n_frames - 1]) gSystem->Unlink(rp_dir + "/meshes/" + name.c_str());
     gSystem->Unlink(rp_dir + "/meshes");
     gSystem->Unlink(rp_dir + "/warm.tga");
@@ -415,7 +425,7 @@ void rnr_pov_tick()
   if (k == 2)
   {
     rp_written_before = SetRnrPov(rp_file(frame, ".pov"));
-    g_pupil->EmitDumpImageRay(rp_file(frame, "_gl"), 1, false, false);
+    g_pupil->EmitDumpImageRay(rp_file(frame, "_gl"), frame == rp_tiled ? rp_n_tiles : 1, false, false);
     n_wait = 0;
     k = 3;
     return;
@@ -437,7 +447,7 @@ void rnr_pov_tick()
     if (n_singular != rp_n_singular) ++rp_failed;
     int w, h;
     std::vector<UChar_t> g;
-    if ( ! rp_read_tga(rp_file(frame, "_gl.tga"), w, h, g) || ! rp_povray(frame, w, h))
+    if ( ! rp_read_tga(rp_gl_file(frame), w, h, g) || ! rp_povray(frame, w, h))
     {
       ++rp_failed;
     }
