@@ -12,6 +12,7 @@
 
 #include <GL/glew.h>
 
+#include <array>
 #include <atomic>
 #include <deque>
 #include <unordered_map>
@@ -97,6 +98,15 @@ public:
   void         DrawTransparent();
   // With a context of the pupils' share group current: deletes the buffers, and lets the resource cache go.
   void         FreeGLResources();
+
+  // Picking by ID, after the GL_SELECT pass of a pick render: an item of the render queue with a fragment in the pick
+  // volume, by its slot, its index in the render queue, and the least and greatest window depth of its fragments.
+  struct PickFound { UInt_t fSlot; Float_t fZMin, fZMax; };
+  // The ID pass: draws the items of the pick render into a target of w by h pixels, which the cameras' projections map
+  // the pick volume onto, in instanced draws by mesh, split only by what changes coverage. With list, every fragment
+  // widens its item's depth range, hidden or not; else the depth test leaves the visible item per pixel. False when it
+  // drew nothing.
+  bool         PickItems(Int_t w, Int_t h, bool list, std::vector<PickFound>& found);
 
   // The counts of the renderable draws, by Count_e.
   const ULong64_t* Counts() const { return mCounts; }
@@ -209,6 +219,12 @@ private:
   void         draw_item(const RnrRenderItem& it, const GLDrawCommand& r);
   // Binds what differs from the draw before: the program, the render state's blocks, the mesh or a stroke's patch.
   void         bind_draw(GLuint prog, Int_t rs, const REveRenderData* mesh, TimeStamp_t stamp, bool stroke);
+  void         bind_program(GLuint prog);
+  void         bind_mesh(const REveRenderData* mesh, TimeStamp_t stamp, bool stroke);
+  // A stroke's points, after its patch.
+  void         bind_points(const Renderable& rable);
+  // The bound mesh, whole or its index ranges.
+  void         draw_bound(const UInt_t* ranges, Int_t n_ranges);
   // One lit draw, not a stroke, with its per-draw block; variant as GLResourceCache's programs.
   void         draw_single(int variant, Int_t rs, const REveRenderData* mesh, TimeStamp_t stamp,
                            const GLShaderNS::BlockPerDraw& bd, Float_t line_width, Float_t point_size,
@@ -225,6 +241,47 @@ private:
                               const GLShaderNS::BlockPerDraw* per_draw, const GLDrawTextures* tex);
   // Draws the open instanced draws; during an exception drops them.
   void         flush_instanced();
+
+  // What an item of the ID pass draws with that changes its coverage, and its mesh: the items of one key join an
+  // instanced draw, but for strokes and items with ranges, drawn alone. fPlanes indexes mPickPlanes; fCull is GL_NONE
+  // when no faces are culled; the widths are 0 for faces.
+  struct PickKey
+  {
+    const REveRenderData *fMesh;
+    TimeStamp_t           fStamp;
+    Int_t                 fCamera, fPlanes;
+    GLenum                fCull, fFrontFace;
+    Float_t               fLineWidth, fPointSize;
+    bool                  bAlone;
+  };
+  // The ID pass's target, an R32UI colour and a depth renderbuffer, and its size; the buffers of its records, of the
+  // list's depth ranges and of its Scope and Pick blocks; the framebuffers bound before it.
+  GLuint                mPickFBO, mPickRB[2], mPickRecords, mPickDepths, mPickUBO[2];
+  Int_t                 mPickW, mPickH;
+  GLint                 mPickPrevFB[2];
+  // Per item of the render queue its key; the items drawn, in the order of their keys; the clip planes of the render
+  // states, as the Scope block holds them, each set once, and the set of each render state, -1 before it is known; the
+  // records of the instanced draws.
+  std::vector<PickKey>                  mPickKeys;
+  std::vector<UInt_t>                   mPickOrder;
+  std::vector<std::array<Float_t, 24>>  mPickPlanes;
+  std::vector<Int_t>                    mPickPlaneIds;
+  std::vector<GLShaderNS::BlockPerDraw> mPickRecordData;
+  // The readback: per pixel the item and the depth; the list's depth ranges, two per slot, in mPickIds.
+  std::vector<UInt_t>   mPickIds;
+  std::vector<Float_t>  mPickZ, mPickZRange;
+  // What the draw before set: its key's camera, clip planes, culling and widths.
+  PickKey               mPickLast;
+
+  PickKey      pick_key(UInt_t i);
+  // Binds the target, cleared, and sets the GL state of the ID pass; false when there is no target.
+  bool         begin_pick(Int_t w, Int_t h, UInt_t what);
+  void         end_pick();
+  // The camera, clip planes, culling and widths of k, where they differ from the draw before.
+  void         pick_state(const PickKey& k);
+  // One item without records: its slot in the Pick block, its per-draw block.
+  void         pick_alone(UInt_t slot, UInt_t what);
+  void         read_pick(Int_t w, Int_t h);
 };
 
 } // endnamespace gled

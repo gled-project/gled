@@ -223,7 +223,9 @@ public:
 
  protected:
 
-  Int_t pick_render(bool rnr_self, bool rnr_overlay);
+  Int_t pick_render(bool rnr_self, bool rnr_overlay, Int_t target);
+  // The picks of the test hook RequestPick, when one is asked for.
+  void  serve_pick_request();
   void  fill_pick_lenses(Int_t n, std::list<pick_lens_data>& result,
                          bool sort_z, bool fill_stack);
 

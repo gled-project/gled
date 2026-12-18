@@ -114,6 +114,12 @@ GLRenderQueue::GLRenderQueue(GLRnrDriver& rd) : fRD(rd)
   std::fill(mCounts, mCounts + RC_N, 0);
   bBoundColours        = false;
   mBoundPrim           = GL_TRIANGLES;
+  mPickFBO             = mPickRecords = mPickDepths = 0;
+  std::fill(mPickRB, mPickRB + 2, 0);
+  std::fill(mPickUBO, mPickUBO + 2, 0);
+  mPickW               = mPickH = 0;
+  std::fill(mPickPrevFB, mPickPrevFB + 2, 0);
+  mPickLast            = {};
 }
 
 GLRenderQueue::~GLRenderQueue()
@@ -270,6 +276,17 @@ namespace
 
 namespace
 {
+  // The clip planes of a render state in the frame of the draw records, the global ones less the camera origin.
+  void scope_planes(const RnrRenderState& st, const Double_t* origin, Float_t (*planes)[4])
+  {
+    for (size_t i = 0; i < st.fClipPlanes.size() && i < 6; ++i)
+    {
+      const std::array<Double_t, 4> &c = st.fClipPlanes[i];
+      for (int j = 0; j < 3; ++j) planes[i][j] = c[j];
+      planes[i][3] = c[3] + c[0] * origin[0] + c[1] * origin[1] + c[2] * origin[2];
+    }
+  }
+
   // Two floats for every vertex of pos.
   bool uv_per_vertex(const REveRenderData& rd)
   {
@@ -440,18 +457,22 @@ void GLRenderQueue::ListPart(Renderable& rable, Int_t rs, bool opaque, GLDrawPar
   bd.fColor[2] = rable.fColor.b();
   bd.fColor[3] = rable.fColor.a();
   RNR_INSTRUMENT(if (fRD.mValidation) fRD.mValidation->CheckListed(rable));
-  ++mCounts[RC_Drawn];
+  // A pick render's items are not drawn in it, but by the ID pass after it.
+  if ( ! fRD.bInPicking) ++mCounts[RC_Drawn];
   RNR_INSTRUMENT(if (fRD.bCensus) fRD.mCensus->CountRenderable());
   r.fPart   = p;
   r.bOpaque = opaque && pass == RnrDriver::TP_None;
   RNR_INSTRUMENT(if (fRD.mValidation) r.fHash = GLValidation::ItemHash(*rable.fMesh, rable.fRanges, rable.fNRanges));
-  if (pass != RnrDriver::TP_None)
+  if (pass != RnrDriver::TP_None || fRD.bInPicking)
   {
     // GL's widths as the state stack has them, which validation confirms at each draw.
     const ZGlBlending   &b = fRD.mStateTracker.BlendTop();
     const ZGlColorFader &f = fRD.PeekColorFader();
     r.fLineWidth = b.GetLineWidth() * f.GetLineWidthFac();
     r.fPointSize = b.GetPointSize() * f.GetPointSizeFac();
+  }
+  if (pass != RnrDriver::TP_None)
+  {
     RNR_INSTRUMENT(if (fRD.bMeasureDraws) r.fMeasured = fRD.mStateStats->OpenDraw());
     ++fRD.mTransparentCount;
     RNR_INSTRUMENT(if (fRD.bCensus) fRD.mCensus->CountTransparent());
@@ -510,7 +531,7 @@ void GLRenderQueue::BeginBatch()
       const BlockGlass bg {};
       glNamedBufferSubData(mUBO[2], 0, sizeof(bg), &bg);
     }
-    ++mCounts[RC_Renders];
+    if ( ! fRD.bInPicking) ++mCounts[RC_Renders];
     mBatchRender = fRD.mRnrCount;
     mBlockCamera = mSkyCamera = -1;
     if (mInstancingGL < 0)
@@ -582,6 +603,8 @@ void GLRenderQueue::draw_batch()
 {
   const Int_t first = fRD.mQueueFlushed, n = fRD.mRenderQueue.size();
   fRD.mQueueFlushed = n;
+  // The ID pass after a pick render draws its items.
+  if (fRD.bInPicking) return;
   // A traversal that throws ends with its batch undrawn. An item that fell back was drawn by its renderer and went to
   // a receiver at once; an item of the transparent pass waits for FlushTransparent.
   auto here  = [this](Int_t i)
@@ -689,16 +712,7 @@ void GLRenderQueue::draw_item(const RnrRenderItem& it, const GLDrawCommand& r)
 
   // A stroke's mesh is the unit patch of its steps, shared by all strokes with those; its points come apart.
   bind_draw(store.FindProgram(true, variant), rs, store.StrokePatch(rable.fAlong, rable.fAround), 0, true);
-  if (rable.fMesh != mBoundPoints || rable.fMeshStamp != mBoundPointsStamp)
-  {
-    const GLMesh  &gm = store.Mesh(rable.fMesh, rable.fMeshStamp, mCounts[RC_MeshUploads]);
-    const GLEntry *pe = gm.Instances();
-    BindStrokePoints(mVAO, pe ? pe->fBuffer : 0);
-    mBoundSegments   = pe ? std::max(pe->fNElements / pe->fItemSize - 1, 0) : 0;
-    mBoundPoints     = rable.fMesh;
-    mBoundPointsStamp = rable.fMeshStamp;
-    ++mCounts[RC_PointBinds];
-  }
+  bind_points(rable);
   if (texp) bind_tex(*texp);
   glNamedBufferSubData(mUBO[1], 0, sizeof(bd), &bd);
   ++mCounts[RC_PerDrawUploads];
@@ -739,14 +753,29 @@ void GLRenderQueue::bind_tex(const GLDrawTextures& t)
   RNR_INSTRUMENT(if (fRD.mValidation) fRD.mValidation->CheckUnits("bind_tex", true));
 }
 
+void GLRenderQueue::bind_points(const Renderable& rable)
+{
+  if (rable.fMesh == mBoundPoints && rable.fMeshStamp == mBoundPointsStamp) return;
+  const GLMesh  &gm = mResourceCache->Mesh(rable.fMesh, rable.fMeshStamp, mCounts[RC_MeshUploads]);
+  const GLEntry *pe = gm.Instances();
+  BindStrokePoints(mVAO, pe ? pe->fBuffer : 0);
+  mBoundSegments    = pe ? std::max(pe->fNElements / pe->fItemSize - 1, 0) : 0;
+  mBoundPoints      = rable.fMesh;
+  mBoundPointsStamp = rable.fMeshStamp;
+  ++mCounts[RC_PointBinds];
+}
+
+void GLRenderQueue::bind_program(GLuint prog)
+{
+  if (prog == mBoundProgram) return;
+  glUseProgram(prog);
+  mBoundProgram = prog;
+  ++mCounts[RC_ProgramBinds];
+}
+
 void GLRenderQueue::bind_draw(GLuint prog, Int_t rs, const REveRenderData* mesh, TimeStamp_t stamp, bool stroke)
 {
-  if (prog != mBoundProgram)
-  {
-    glUseProgram(prog);
-    mBoundProgram = prog;
-    ++mCounts[RC_ProgramBinds];
-  }
+  bind_program(prog);
   if (rs != mBoundRenderState)
   {
     RenderState &L = mRenderStates[rs];
@@ -765,14 +794,7 @@ void GLRenderQueue::bind_draw(GLuint prog, Int_t rs, const REveRenderData* mesh,
       ScopeBlock(*static_cast<ZGlBlending*>(st.Lenses(ZGlBlending::GlassInfo())[0]),
                  *static_cast<ZGlLightModel*>(st.Lenses(ZGlLightModel::GlassInfo())[0]),
                  st.Lenses(ZGlMaterial::GlassInfo()), bs, frozen);
-      // The clip planes in the frame of the draw records, the global one less the camera origin.
-      const Double_t *o = fRD.mCameraOrigin;
-      for (size_t i = 0; i < st.fClipPlanes.size() && i < 6; ++i)
-      {
-        const std::array<Double_t, 4> &c = st.fClipPlanes[i];
-        for (int j = 0; j < 3; ++j) bs.fClipPlanes[i][j] = c[j];
-        bs.fClipPlanes[i][3] = c[3] + c[0] * o[0] + c[1] * o[1] + c[2] * o[2];
-      }
+      scope_planes(st, fRD.mCameraOrigin, bs.fClipPlanes);
       LightsBlock(st.fLamps, bli);
       glNamedBufferSubData(L.fUBO[0], 0, sizeof(bs),  &bs);
       glNamedBufferSubData(L.fUBO[1], 0, sizeof(bli), &bli);
@@ -785,6 +807,11 @@ void GLRenderQueue::bind_draw(GLuint prog, Int_t rs, const REveRenderData* mesh,
     mBoundRenderState = rs;
     ++mCounts[RC_RenderStateBinds];
   }
+  bind_mesh(mesh, stamp, stroke);
+}
+
+void GLRenderQueue::bind_mesh(const REveRenderData* mesh, TimeStamp_t stamp, bool stroke)
+{
   if (mesh != mBoundMesh || stamp != mBoundMeshStamp)
   {
     const GLMesh  &gm  = mResourceCache->Mesh(mesh, stamp, mCounts[RC_MeshUploads]);
@@ -850,6 +877,14 @@ void GLRenderQueue::draw_single(int variant, Int_t rs, const REveRenderData* mes
     glVertexAttrib4fv(AttribLocation("col"), bd.fColor);
     bColNegative = false;
   }
+  draw_bound(ranges, n_ranges);
+  if (lw) glLineWidth(mBaseLineWidth);
+  if (ps) glPointSize(mBasePointSize);
+  ++mCounts[RC_DrawCalls];
+}
+
+void GLRenderQueue::draw_bound(const UInt_t* ranges, Int_t n_ranges)
+{
   if (ranges)
   {
     const UInt_t isize = mBoundIndexType == GL_UNSIGNED_SHORT ? 2 : mBoundIndexType == GL_UNSIGNED_BYTE ? 1 : 4;
@@ -874,9 +909,6 @@ void GLRenderQueue::draw_single(int variant, Int_t rs, const REveRenderData* mes
   {
     glDrawArrays(mBoundPrim, 0, mBoundVertexCount);
   }
-  if (lw) glLineWidth(mBaseLineWidth);
-  if (ps) glPointSize(mBasePointSize);
-  ++mCounts[RC_DrawCalls];
 }
 
 void GLRenderQueue::add_instance(const Renderable& rable, Int_t rs, int variant, const BlockPerDraw& bd, bool opaque,
@@ -1251,6 +1283,343 @@ void GLRenderQueue::FreeGLResources()
   mVAO = 0;
   mBoundMesh  = mBoundPoints = 0;
   mVAOAttribs = 0;
+  // The framebuffer, as the vertex array, goes with the pupil's context.
+  if (mPickRB[0])
+  {
+    glDeleteRenderbuffers(2, mPickRB);
+    glDeleteBuffers(1, &mPickRecords);
+    glDeleteBuffers(1, &mPickDepths);
+    glDeleteBuffers(2, mPickUBO);
+  }
+  mPickFBO = mPickRecords = mPickDepths = 0;
+  std::fill(mPickRB, mPickRB + 2, 0);
+  std::fill(mPickUBO, mPickUBO + 2, 0);
+  mPickW = mPickH = 0;
   if (mResourceCache) mResourceCache->Release(true);
   mResourceCache = 0;
+}
+
+//==============================================================================
+// Picking by ID
+//==============================================================================
+
+GLRenderQueue::PickKey GLRenderQueue::pick_key(UInt_t i)
+{
+  const RnrRenderItem &it    = fRD.mRenderQueue[i];
+  const Renderable    &rable = it.fRenderable;
+  const GLDrawCommand &r     = (*mDrawCommands)[i];
+  const bool           stroke = rable.fKind == Renderable::K_Stroke;
+  PickKey k {};
+  k.fMesh   = rable.fMesh;
+  k.fStamp  = rable.fMeshStamp;
+  k.fCamera = rable.fCameraIndex;
+  k.bAlone  = stroke || it.fRangesAt >= 0;
+  const Int_t rs = rable.fRenderState;
+  if ((Int_t) mPickPlaneIds.size() <= rs) mPickPlaneIds.resize(rs + 1, -1);
+  if (mPickPlaneIds[rs] < 0)
+  {
+    std::array<Float_t, 24> p {};
+    scope_planes(mRenderStates[rs].fState, fRD.mCameraOrigin, reinterpret_cast<Float_t (*)[4]>(p.data()));
+    auto at = std::find(mPickPlanes.begin(), mPickPlanes.end(), p);
+    mPickPlaneIds[rs] = at - mPickPlanes.begin();
+    if (at == mPickPlanes.end()) mPickPlanes.push_back(p);
+  }
+  k.fPlanes = mPickPlaneIds[rs];
+  const PipelineState &ps = mPipelineStates[it.fPipelineState];
+  k.fCull      = ps.fCull ? ps.fCullMode : GL_NONE;
+  k.fFrontFace = ps.fCull ? ps.fFrontFace : GL_CCW;
+  // Lines and points cover by their widths, GL's when they have none of their own; faces are filled.
+  typedef REveRenderData::EPrim P;
+  const P prim = stroke ? P::kTriangles : mesh_prim(*rable.fMesh);
+  if (prim == P::kLines || prim == P::kLineStrip || prim == P::kLineLoop)
+    k.fLineWidth = rable.fLineWidth > 0 ? rable.fLineWidth : r.fLineWidth;
+  if (prim == P::kPoints)
+    k.fPointSize = rable.fPointSize > 0 ? rable.fPointSize : r.fPointSize;
+  return k;
+}
+
+bool GLRenderQueue::begin_pick(Int_t w, Int_t h, UInt_t what)
+{
+  if (mPickRB[0] == 0)
+  {
+    glCreateRenderbuffers(2, mPickRB);
+    glCreateBuffers(1, &mPickRecords);
+    glCreateBuffers(1, &mPickDepths);
+    glCreateBuffers(2, mPickUBO);
+    glNamedBufferData(mPickUBO[0], sizeof(BlockScope), 0, GL_DYNAMIC_DRAW);
+    glNamedBufferData(mPickUBO[1], sizeof(BlockPick), 0, GL_DYNAMIC_DRAW);
+    // Bound in every mode, as the program declares them.
+    glNamedBufferData(mPickRecords, sizeof(BlockPerDraw), 0, GL_STREAM_DRAW);
+    glNamedBufferData(mPickDepths, 2 * sizeof(UInt_t), 0, GL_STREAM_READ);
+  }
+  // A framebuffer belongs to one context, and a pupil's context can be made anew.
+  if (mPickFBO == 0 || ! glIsFramebuffer(mPickFBO))
+  {
+    glCreateFramebuffers(1, &mPickFBO);
+    mPickW = mPickH = 0;
+  }
+  if (w != mPickW || h != mPickH)
+  {
+    glNamedRenderbufferStorage(mPickRB[0], GL_R32UI, w, h);
+    glNamedRenderbufferStorage(mPickRB[1], GL_DEPTH_COMPONENT32F, w, h);
+    glNamedFramebufferRenderbuffer(mPickFBO, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, mPickRB[0]);
+    glNamedFramebufferRenderbuffer(mPickFBO, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, mPickRB[1]);
+    glNamedFramebufferReadBuffer(mPickFBO, GL_COLOR_ATTACHMENT0);
+    mPickW = w;
+    mPickH = h;
+  }
+  if (glCheckNamedFramebufferStatus(mPickFBO, GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
+  {
+    static bool s_warned = false;
+    if ( ! s_warned) printf("GLRnrDriver picking by ID: the pick target of %d by %d is not complete.\n", w, h);
+    s_warned = true;
+    return false;
+  }
+  glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &mPickPrevFB[0]);
+  glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &mPickPrevFB[1]);
+  glPushAttrib(GL_ALL_ATTRIB_BITS);
+  glBindFramebuffer(GL_FRAMEBUFFER, mPickFBO);
+  glViewport(0, 0, w, h);
+  // The draws are filled and plain; pick_state sets their culling and widths.
+  for (GLenum c : { GL_SCISSOR_TEST, GL_BLEND, GL_DITHER, GL_STENCIL_TEST, GL_ALPHA_TEST, GL_CULL_FACE, GL_DEPTH_CLAMP,
+                    GL_POLYGON_OFFSET_FILL, GL_POLYGON_OFFSET_LINE, GL_POLYGON_OFFSET_POINT, GL_POLYGON_STIPPLE,
+                    GL_LINE_STIPPLE, GL_LINE_SMOOTH, GL_POINT_SMOOTH, GL_POLYGON_SMOOTH })
+    glDisable(c);
+  for (int i = 0; i < 6; ++i) glEnable(GL_CLIP_DISTANCE0 + i);
+  glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
+  glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+  glDepthMask(GL_TRUE);
+  const GLuint  none = 0xffffffff;
+  const GLfloat far  = 1;
+  glClearBufferuiv(GL_COLOR, 0, &none);
+  glClearBufferfv(GL_DEPTH, 0, &far);
+  if (what == PW_DepthRange)
+  {
+    glDisable(GL_DEPTH_TEST);
+    glDepthMask(GL_FALSE);
+    glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
+  }
+  else
+  {
+    glEnable(GL_DEPTH_TEST);
+    glDepthFunc(GL_LESS);
+  }
+  glBindVertexArray(mVAO);
+  glBindBufferBase(GL_UNIFORM_BUFFER, B_Render,    mUBO[0]);
+  glBindBufferBase(GL_UNIFORM_BUFFER, B_PerDraw,   mUBO[1]);
+  glBindBufferBase(GL_UNIFORM_BUFFER, B_Scope,     mPickUBO[0]);
+  glBindBufferBase(GL_UNIFORM_BUFFER, PickBinding, mPickUBO[1]);
+  glBindBufferBase(GL_SHADER_STORAGE_BUFFER, InstanceBinding,  mPickRecords);
+  glBindBufferBase(GL_SHADER_STORAGE_BUFFER, PickDepthBinding, mPickDepths);
+  const BlockPick bp { { what, 0, 0, 0 } };
+  glNamedBufferSubData(mPickUBO[1], 0, sizeof(bp), &bp);
+  mBoundProgram = 0;
+  mBlockCamera  = -1;
+  mPickLast     = { 0, 0, -1, -1, ~0u, ~0u, -1, -1, false };
+  return true;
+}
+
+void GLRenderQueue::end_pick()
+{
+  // The framebuffers first, so that the pop gives their draw buffers back.
+  glBindFramebuffer(GL_DRAW_FRAMEBUFFER, mPickPrevFB[0]);
+  glBindFramebuffer(GL_READ_FRAMEBUFFER, mPickPrevFB[1]);
+  glPopAttrib();
+  glUseProgram(0);
+  glBindVertexArray(0);
+  mBoundProgram     = 0;
+  mBoundRenderState = -1;
+  mBlockCamera      = -1;
+}
+
+void GLRenderQueue::pick_state(const PickKey& k)
+{
+  PickKey &c = mPickLast;
+  if (k.fCamera != c.fCamera)
+  {
+    mBatchCamera = k.fCamera;
+    render_block();
+    c.fCamera = k.fCamera;
+  }
+  if (k.fPlanes != c.fPlanes)
+  {
+    BlockScope bs {};
+    std::memcpy(bs.fClipPlanes, mPickPlanes[k.fPlanes].data(), sizeof(bs.fClipPlanes));
+    glNamedBufferSubData(mPickUBO[0], 0, sizeof(bs), &bs);
+    c.fPlanes = k.fPlanes;
+  }
+  if (k.fCull != c.fCull)
+  {
+    if (k.fCull == GL_NONE)
+    {
+      glDisable(GL_CULL_FACE);
+    }
+    else
+    {
+      glEnable(GL_CULL_FACE);
+      glCullFace(k.fCull);
+    }
+    c.fCull = k.fCull;
+  }
+  if (k.fFrontFace != c.fFrontFace) glFrontFace(c.fFrontFace = k.fFrontFace);
+  if (k.fLineWidth > 0 && k.fLineWidth != c.fLineWidth) glLineWidth(c.fLineWidth = k.fLineWidth);
+  if (k.fPointSize > 0 && k.fPointSize != c.fPointSize) glPointSize(c.fPointSize = k.fPointSize);
+}
+
+void GLRenderQueue::pick_alone(UInt_t slot, UInt_t what)
+{
+  const RnrRenderItem &it     = fRD.mRenderQueue[slot];
+  const Renderable    &rable  = it.fRenderable;
+  const bool           stroke = rable.fKind == Renderable::K_Stroke;
+  const BlockPick      bp { { what, slot, 0, 0 } };
+  glNamedBufferSubData(mPickUBO[1], 0, sizeof(bp), &bp);
+  glNamedBufferSubData(mUBO[1], 0, sizeof(BlockPerDraw), &(*mDrawCommands)[slot].fPart.fPerDraw);
+  bind_program(mResourceCache->Program(stroke, 32));
+  if (stroke)
+  {
+    bind_mesh(mResourceCache->StrokePatch(rable.fAlong, rable.fAround), 0, true);
+    bind_points(rable);
+    if (mBoundIndexCount > 0 && mBoundSegments > 0)
+      glDrawElementsInstanced(GL_TRIANGLES, mBoundIndexCount, mBoundIndexType, 0, mBoundSegments);
+    return;
+  }
+  bind_mesh(rable.fMesh, rable.fMeshStamp, false);
+  draw_bound(it.fRangesAt >= 0 ? &fRD.mQueueRanges[it.fRangesAt] : 0, rable.fNRanges);
+}
+
+void GLRenderQueue::read_pick(Int_t w, Int_t h)
+{
+  mPickIds.resize((size_t) w * h);
+  mPickZ.resize((size_t) w * h);
+  GLint pack = 0;
+  glGetIntegerv(GL_PIXEL_PACK_BUFFER_BINDING, &pack);
+  glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+  glPushClientAttrib(GL_CLIENT_PIXEL_STORE_BIT);
+  glPixelStorei(GL_PACK_ALIGNMENT, 4);
+  glPixelStorei(GL_PACK_ROW_LENGTH, 0);
+  glPixelStorei(GL_PACK_SKIP_ROWS, 0);
+  glPixelStorei(GL_PACK_SKIP_PIXELS, 0);
+  glPixelStorei(GL_PACK_SWAP_BYTES, GL_FALSE);
+  glReadPixels(0, 0, w, h, GL_RED_INTEGER, GL_UNSIGNED_INT, mPickIds.data());
+  glReadPixels(0, 0, w, h, GL_DEPTH_COMPONENT, GL_FLOAT, mPickZ.data());
+  glPopClientAttrib();
+  glBindBuffer(GL_PIXEL_PACK_BUFFER, pack);
+}
+
+bool GLRenderQueue::PickItems(Int_t w, Int_t h, bool list, std::vector<PickFound>& found)
+{
+  found.clear();
+  const UInt_t n = fRD.mRenderQueue.size();
+  mPickOrder.clear();
+  for (UInt_t i = 0; i < n; ++i)
+  {
+    const RnrRenderItem &it = fRD.mRenderQueue[i];
+    if ( ! it.bFallback && it.fPass == RnrDriver::TP_None && it.fRenderable.fPlace != Renderable::P_Sky)
+      mPickOrder.push_back(i);
+  }
+  if (mPickOrder.empty() || ! mResourceCache || mVAO == 0) return false;
+  const bool   instanced = mInstancingGL > 0;
+  const GLuint prog      = instanced ? mResourceCache->Program(false, 32 | 8) : 0;
+  if ( ! mResourceCache->Program(false, 32) || ! mResourceCache->Program(true, 32) || (instanced && ! prog))
+  {
+    static bool s_warned = false;
+    if ( ! s_warned) printf("GLRnrDriver picking by ID: the pick programs do not build; renderables are not picked.\n");
+    s_warned = true;
+    return false;
+  }
+
+  // The items in the order of their keys; the draws of one key, but for those drawn alone, make one instanced draw.
+  mPickKeys.resize(n);
+  mPickPlanes.clear();
+  mPickPlaneIds.clear();
+  for (UInt_t i : mPickOrder) mPickKeys[i] = pick_key(i);
+  auto key = [this](UInt_t i)
+  {
+    const PickKey &k = mPickKeys[i];
+    return std::make_tuple(k.fCamera, k.fPlanes, k.fCull, k.fFrontFace, k.fLineWidth, k.fPointSize, k.bAlone,
+                           reinterpret_cast<uintptr_t>(k.fMesh), k.fStamp);
+  };
+  std::stable_sort(mPickOrder.begin(), mPickOrder.end(), [&](UInt_t a, UInt_t b) { return key(a) < key(b); });
+  // The records of the instanced draws, in that order: each item's per-draw block, its slot where the colour is.
+  mPickRecordData.clear();
+  for (UInt_t i : mPickOrder)
+  {
+    if ( ! instanced || mPickKeys[i].bAlone) continue;
+    BlockPerDraw b = (*mDrawCommands)[i].fPart.fPerDraw;
+    const UInt_t slot[4] = { i, 0, 0, 0 };
+    std::memcpy(b.fColor, slot, sizeof(slot));
+    mPickRecordData.push_back(b);
+  }
+
+  const UInt_t what = list ? PW_DepthRange : PW_Slot;
+  if ( ! begin_pick(w, h, what)) return false;
+  if ( ! mPickRecordData.empty())
+    glNamedBufferData(mPickRecords, mPickRecordData.size() * sizeof(BlockPerDraw), mPickRecordData.data(),
+                      GL_STREAM_DRAW);
+  if (list)
+  {
+    // Per slot the least depth from the greatest unsigned integer, the greatest from 0.
+    mPickIds.assign(2 * n, 0);
+    for (UInt_t i = 0; i < n; ++i) mPickIds[2*i] = 0xffffffff;
+    glNamedBufferData(mPickDepths, mPickIds.size() * sizeof(UInt_t), mPickIds.data(), GL_STREAM_READ);
+  }
+  Int_t first = 0;
+  for (size_t g = 0, e = 0; g < mPickOrder.size(); g = e)
+  {
+    const UInt_t   i0 = mPickOrder[g];
+    const PickKey &k  = mPickKeys[i0];
+    pick_state(k);
+    e = g + 1;
+    if (k.bAlone || ! instanced)
+    {
+      pick_alone(i0, what);
+      continue;
+    }
+    while (e < mPickOrder.size() && key(mPickOrder[e]) == key(i0)) ++e;
+    bind_program(prog);
+    bind_mesh(k.fMesh, k.fStamp, false);
+    const Int_t m = e - g;
+    if (mBoundIndexCount > 0)
+      glDrawElementsInstancedBaseInstance(mBoundPrim, mBoundIndexCount, mBoundIndexType, 0, m, first);
+    else if (mBoundVertexCount > 0)
+      glDrawArraysInstancedBaseInstance(mBoundPrim, 0, mBoundVertexCount, m, first);
+    first += m;
+  }
+
+  // One readback: the depth ranges of the list, or the visible item and its depth per pixel.
+  if (list)
+  {
+    glMemoryBarrier(GL_BUFFER_UPDATE_BARRIER_BIT);
+    glGetNamedBufferSubData(mPickDepths, 0, mPickIds.size() * sizeof(UInt_t), mPickIds.data());
+    for (UInt_t i : mPickOrder)
+      if (mPickIds[2*i] != 0xffffffff)
+        found.push_back({ i, std::bit_cast<Float_t>(mPickIds[2*i]), std::bit_cast<Float_t>(mPickIds[2*i + 1]) });
+  }
+  else
+  {
+    read_pick(w, h);
+    const size_t nf0 = found.size();
+    mPickZRange.assign(2 * n, -1);
+    for (size_t p = 0; p < mPickIds.size(); ++p)
+    {
+      const UInt_t i = mPickIds[p];
+      if (i >= n) continue;
+      const Float_t z = mPickZ[p];
+      Float_t *r = &mPickZRange[2*i];
+      if (r[1] < 0)
+      {
+        r[0] = r[1] = z;
+        found.push_back({ i, 0, 0 });
+      }
+      r[0] = std::min(r[0], z);
+      r[1] = std::max(r[1], z);
+    }
+    for (size_t f = nf0; f < found.size(); ++f)
+    {
+      found[f].fZMin = mPickZRange[2 * found[f].fSlot];
+      found[f].fZMax = mPickZRange[2 * found[f].fSlot + 1];
+    }
+  }
+  end_pick();
+  return true;
 }

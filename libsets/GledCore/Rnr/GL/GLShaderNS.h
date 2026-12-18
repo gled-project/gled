@@ -93,12 +93,20 @@ namespace GLShaderNS
   // Programs
   //----------------------------------------------------------------------------
 
-  // Variants by shading, kind, colours, unlit, instanced and textured. 0 when it does not build.
+  // Variants by shading, kind, colours, unlit, instanced and textured. 0 when it does not build. The pick variant of
+  // picking by ID writes an item's slot or the depth range of its slot, as the Pick block says; it shades nothing.
   GLuint BuildProgram(bool flat, Renderable::Kind_e kind = Renderable::K_LitTriangles, bool vertex_colour = false,
-                      bool unlit = false, bool instanced = false, bool textured = false);
+                      bool unlit = false, bool instanced = false, bool textured = false, bool pick = false);
   // An instanced program reads a BlockPerDraw per instance from this storage binding, by base instance and
   // gl_InstanceID (GL_ARB_shader_draw_parameters), and the colour per vertex unless the attribute's alpha is negative.
   const GLuint InstanceBinding = 0;
+
+  // The pick variant's uniform block at PickBinding, what a fragment gives (PickWhat_e) and the slot of an item drawn
+  // without records; its instanced records are BlockPerDraw with the slot where the colour is. The list's depth ranges
+  // are at storage binding PickDepthBinding, two unsigned integers per slot.
+  enum PickWhat_e { PW_Slot, PW_DepthRange };
+  struct BlockPick { UInt_t fPick[4]; };
+  const GLuint PickBinding = 6, PickDepthBinding = 1;
 
   //----------------------------------------------------------------------------
   // Meshes in GL buffers

@@ -47,6 +47,12 @@ vec4 sColor;
 layout(std140, binding = 5) uniform Texture { ivec4 uTexFlags; vec4 uTexEnvColor; vec4 uTexUV; };
 layout(binding = 1) uniform sampler2D uTexColor;
 #endif
+
+#if PICK
+// uPick.x: what a fragment gives, 0 its item's slot, 1 the depth range of its item's slot. uPick.y: the slot of an
+// item drawn without records.
+layout(std140, binding = 6) uniform Pick { uvec4 uPick; };
+#endif
 )glsl";
 
   const char* const s_glsl_state_blocks = R"glsl(// uLmFlags: lighting, two-sided, local viewer, separate specular. uCmFlags: colour material, its faces
@@ -149,7 +155,7 @@ layout(location = 6) in vec4 aB[4];
 layout(location = 0) in vec3 aPos;
 layout(location = 1) in vec3 aNrm;
 #endif
-#if VERTEX_COLOUR || INSTANCED
+#if (VERTEX_COLOUR || INSTANCED) && ! PICK
 layout(location = 10) in vec4 aCol;
 #endif
 #if TEXTURED && ! STROKE
@@ -159,6 +165,9 @@ layout(location = 11) in vec2 aUV;
 // Not flat under flat shading, as GL interpolates texture coordinates.
 layout(location = 4) smooth out vec2 vUV;
 #endif
+#if PICK
+layout(location = 0) flat out uint vPick;
+#else
 // The fog coordinate, the distance from the eye's xy plane.
 layout(location = 5) smooth out float vFogC;
 
@@ -166,22 +175,30 @@ layout(location = 0) INTERP out vec4 vFrontPri;
 layout(location = 1) INTERP out vec4 vFrontSec;
 layout(location = 2) INTERP out vec4 vBackPri;
 layout(location = 3) INTERP out vec4 vBackSec;
+#endif
 
 // Written for every slot; a free slot's plane of zeros clips nothing.
 out float gl_ClipDistance[6];
 
 #if INSTANCED
-// The draws of the rows of a let-go, one Draw block an instance; a row starts at its base instance.
+// The draws of the rows of a let-go, one Draw block an instance; a row starts at its base instance. Every record is
+// read through DRAW_INDEX. In the ID pass a record holds its item's slot where the colour is.
+#if PICK
+struct DrawRecord { mat4 model; mat4 nrm; uvec4 slot; };
+#else
 struct DrawRecord { mat4 model; mat4 nrm; vec4 col; };
+#endif
 layout(std430, binding = 0) readonly buffer Instances { DrawRecord uInstance[]; };
 #define DRAW_INDEX      (gl_BaseInstanceARB + gl_InstanceID)
 #define DRAW_MODEL      uInstance[DRAW_INDEX].model
 #define DRAW_NORMAL     uInstance[DRAW_INDEX].nrm
 #define DRAW_COLOR      uInstance[DRAW_INDEX].col
+#define DRAW_SLOT       uInstance[DRAW_INDEX].slot.x
 #else
 #define DRAW_MODEL      uModel
 #define DRAW_NORMAL     uNormalMatrix
 #define DRAW_COLOR      uColor
+#define DRAW_SLOT       uPick.y
 #endif
 
 void emit(vec3 pos, vec3 nrm)
@@ -189,10 +206,14 @@ void emit(vec3 pos, vec3 nrm)
   vec4 rec = DRAW_MODEL * vec4(pos, 1.0);
   vec4 eye = uView * rec;
   for (int i = 0; i < 6; ++i) gl_ClipDistance[i] = dot(uClipPlane[i], rec);
-  vec3 n   = normalize(mat3(uViewNormal) * (mat3(DRAW_NORMAL) * nrm));
   gl_Position = uProj * eye;
+#if PICK
+  vPick = DRAW_SLOT;
+#else
+  vec3 n   = normalize(mat3(uViewNormal) * (mat3(DRAW_NORMAL) * nrm));
   vFogC       = abs(eye.z);
   shade(eye.xyz, n, vFrontPri, vFrontSec, vBackPri, vBackSec);
+#endif
 }
 
 #if STROKE
@@ -254,7 +275,8 @@ void main()
 #else
 void main()
 {
-#if INSTANCED
+#if PICK
+#elif INSTANCED
   // A mesh without colours leaves the attribute's value, which the driver sets negative: the instance's colour.
   sColor = aCol.a < 0.0 ? DRAW_COLOR : aCol;
 #elif VERTEX_COLOUR
@@ -271,6 +293,23 @@ void main()
 )glsl";
 
   const char* const s_glsl_fragment = R"glsl(
+#if PICK
+layout(location = 0) flat in uint vPick;
+layout(location = 0) out uint oPick;
+// Per slot the least and the greatest window depth of its fragments, as floatBitsToUint orders depths in [0, 1].
+layout(std430, binding = 1) buffer PickDepths { uint uPickDepth[]; };
+
+void main()
+{
+  if (uPick.x == 1u)
+  {
+    uint z = floatBitsToUint(gl_FragCoord.z);
+    atomicMin(uPickDepth[2u * vPick], z);
+    atomicMax(uPickDepth[2u * vPick + 1u], z);
+  }
+  oPick = vPick;
+}
+#else
 layout(location = 0) INTERP in vec4 vFrontPri;
 layout(location = 1) INTERP in vec4 vFrontSec;
 layout(location = 2) INTERP in vec4 vBackPri;
@@ -333,6 +372,7 @@ void main()
     oColor.rgb = mix(uFogColor.rgb, oColor.rgb, clamp(f, 0.0, 1.0));
   }
 }
+#endif
 )glsl";
 
   GLuint compile_stage(GLenum type, const std::string& src, const char* name)
@@ -601,17 +641,18 @@ bool GLShaderNS::HasGL45(const char* who)
 //==============================================================================
 
 GLuint GLShaderNS::BuildProgram(bool flat, Renderable::Kind_e kind, bool vertex_colour, bool unlit, bool instanced,
-                                bool textured)
+                                bool textured, bool pick)
 {
   const bool        inst   = instanced && kind != Renderable::K_Stroke;
   const std::string common = std::string("#version 450 core\n") +
                              (inst ? "#extension GL_ARB_shader_draw_parameters : require\n" : "") +
-                             "#define FLAT " + (flat ? "1" : "0") +
+                             "#define FLAT " + (flat && ! pick ? "1" : "0") +
                              "\n#define STROKE " + (kind == Renderable::K_Stroke ? "1" : "0") +
-                             "\n#define VERTEX_COLOUR " + (vertex_colour ? "1" : "0") +
+                             "\n#define VERTEX_COLOUR " + (vertex_colour && ! pick ? "1" : "0") +
                              "\n#define UNLIT " + (unlit ? "1" : "0") +
                              "\n#define INSTANCED " + (inst ? "1" : "0") +
-                             "\n#define TEXTURED " + (textured ? "1" : "0") +
+                             "\n#define TEXTURED " + (textured && ! pick ? "1" : "0") +
+                             "\n#define PICK " + (pick ? "1" : "0") +
                              GForm("\n#define MAX_HALF_OPENING %.9g\n", StrokePoint::sMaxHalfOpening) + s_glsl_types +
                              s_glsl_state_blocks + s_glsl_lighting;
   GLuint vs = compile_stage(GL_VERTEX_SHADER,   common + s_glsl_vertex,   "vertex");

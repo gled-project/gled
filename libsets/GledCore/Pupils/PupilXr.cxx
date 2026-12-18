@@ -768,6 +768,9 @@ ZNode* PupilXr::pick_node(const ZTrans& pose, bool box, ZNode** refused, Double_
   if (box) P.mDriver->SetCamera({ mv, { -n, n, -n, n, -n, n, true } });
   else     P.mDriver->SetCamera({ mv, { -a, a, -a, a, n, f, false } });
 
+  // Every hit, for the rule of 5 cm below; the default mode back after the pick.
+  struct ListMode { GLRnrDriver *d; ~ListMode() { d->SetPickMode(GLRnrDriver::PM_Visible); } } list_mode { P.mDriver };
+  P.mDriver->SetPickMode(GLRnrDriver::PM_List);
   std::list<Pupil::pick_lens_data> picks;
   try { P.PickLensesInView(picks, true, true, true, false); }
   catch (Exc_t& exc) { printf("PupilXr: pick failed: %s.\n", exc.Data()); return 0; }

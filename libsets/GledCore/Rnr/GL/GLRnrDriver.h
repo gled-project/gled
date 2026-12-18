@@ -32,6 +32,11 @@ class GLValidation;
 
 class GLRnrDriver : public RnrDriver
 {
+public:
+  // What a pick gives: PM_Visible the nearest hit in the pick region; PM_List every hit, the renderables with each a
+  // depth range of its fragments in the pick volume, hidden or not, as GL_SELECT's hits.
+  enum PickMode_e { PM_Visible, PM_List };
+
 protected:
   Bool_t                    bInPicking;  // X{G}
   Bool_t                    bDoPickOps;  // X{gs}
@@ -41,8 +46,23 @@ protected:
   A_Rnr::vNSE_t             mPickVector; // X{r}
   std::list<UInt_t>              mStackCopy;
 
+  // Picking by ID. The name stack as GL holds it: ClearNameStack and RestoreNameStack change it, not mStackCopy.
+  // bNamesRecorded: no change since the last record.
+  PickMode_e                mPickMode;
+  std::vector<UInt_t>       mGLNames;
+  bool                      bNamesRecorded;
+  // The render queue holds the items of a pick render, and each its name stack when it was listed, an index into
+  // mPickStacks; a stack is a run of names in mPickNames, outermost first.
+  struct PickStack { UInt_t fFirst, fCount; };
+  bool                      bPickQueue;
+  std::vector<Int_t>        mItemStacks;
+  std::vector<PickStack>    mPickStacks;
+  std::vector<UInt_t>       mPickNames;
+  std::vector<GLRenderQueue::PickFound> mPickFound; // The items the ID pass found.
+
   void push_name(A_Rnr* rnr, void* ud);
   void pop_name();
+  void record_pick_stack();
 
   A_Rnr*                    mBelowMouse; // X{gs}
   A_Rnr*                    mPushed;     // X{gs}
@@ -115,9 +135,8 @@ protected:
 
   // Why a renderable falls back. FR_TexScope: GL 1 applies another texture than the draw's own; FR_Texture: one no
   // renderer told.
-  enum FallbackReason_e { FR_Picking, FR_DisplayList, FR_NoShader, FR_NoStack, FR_FrozenColour, FR_TexScope,
-                          FR_TexNoUV, FR_TexDecal, FR_Singular, FR_NoSteps, FR_PolygonMode, FR_Texture,
-                          FR_Program, FR_N };
+  enum FallbackReason_e { FR_DisplayList, FR_NoShader, FR_NoStack, FR_FrozenColour, FR_TexScope, FR_TexNoUV,
+                          FR_TexDecal, FR_Singular, FR_NoSteps, FR_PolygonMode, FR_Texture, FR_Program, FR_N };
 
   std::atomic<Int_t>    mRenderablesAsked; // -1, or the switch from UseRenderables for the next render.
   bool                  bSceneRender;      // From SetSceneRender.
@@ -223,6 +242,15 @@ public:
   void ClearNameStack();
   void RestoreNameStack();
 
+  // From the next pick; PM_Visible by default.
+  void       SetPickMode(PickMode_e m) { mPickMode = m; }
+  PickMode_e GetPickMode() const       { return mPickMode; }
+  // After the GL_SELECT pass of a pick render, in GL_RENDER again: the ID pass draws the renderables listed in the
+  // render into a target of w by h pixels, onto which the cameras' projections map the pick volume, in the pick mode.
+  // Their hits go to buf after the n records GL_SELECT wrote there, in its layout, and the number of records in buf is
+  // returned.
+  Int_t      PickById(UInt_t* buf, UInt_t size, Int_t n, Int_t w, Int_t h);
+
   // Event handling
   void  PreEventHandling(A_Rnr::Fl_Event& e);
 
@@ -270,8 +298,9 @@ public:
   virtual bool ShadesFlat();
   virtual bool LightingOn();
 
-  // GLED_RNR_RENDERABLES=1 turns the renderables on, UseRenderables from the next render. They fall back in picking,
-  // in a display-list compile, without GL 4.5 and in the states GLShaderNS does not draw.
+  // GLED_RNR_RENDERABLES=1 turns the renderables on, UseRenderables from the next render. They fall back in a
+  // display-list compile, without GL 4.5 and in the states GLShaderNS does not draw. A pick render lists them for
+  // PickById.
   virtual bool SubmitRenderable(Renderable& rable);
   virtual bool SubmitRenderables(Renderable* const* parts, Int_t n);
   void         UseRenderables(bool on) { mRenderablesAsked = on; }
@@ -290,6 +319,10 @@ public:
 #endif
   // The receiver of the next render of a GL driver that is not a pick; it is not owned. From any thread.
   static void  ReceiveNextRender(RnrRenderableReceiver* r);
+  // The request of RequestPick, false for none: n picks at window pixel (x, y), y down, in the list mode with list.
+  // Taken by the first pupil that draws, which hands back the result as PickResult gives it.
+  static bool  TakePickRequest(Int_t& x, Int_t& y, Int_t& n, bool& list);
+  static void  PutPickResult(const TString& result);
   ULong64_t    RenderablesDrawn() const { return mRenderablesDrawn.load(std::memory_order_relaxed); }
   // The values of a render state of this render that a renderable had; 0 for none.
   const RnrRenderState* RenderStateOf(Int_t rs) { return mGLRenderQueue.RenderStateOf(rs); }
@@ -311,6 +344,13 @@ ULong64_t InstancedDrawn();
 // For a test macro: the next render of a GL driver that is not a pick writes this POV-Ray file, its meshes
 // into meshes/ beside it (PovWriter). Returns the files written by then; a null file only asks.
 ULong64_t SetRnrPov(const char* file);
+// For a test macro: the next draw of a pupil picks n times at window pixel (x, y), y down as the pointer has it, as the
+// pick menu does, in the list mode with list. Returns the requests done by then; x < 0 only asks.
+ULong64_t RequestPick(Int_t x, Int_t y, Int_t n = 1, Bool_t list = false);
+// For a test macro: the result of the last request done. The first line holds the seconds its picks took and the
+// window's width and height; then a line per lens the last pick returned, nearest first: its depth in [0, 2] and its
+// name stack, innermost first, each entry as the lens's Saturn ID and the user data.
+TString   PickResult();
 // For a test macro: switches the census of every GL driver from its next render. Nothing without the instruments.
 void      SetRnrCensus(Bool_t on);
 // For a test macro: a count of the census of every GL driver, by its last render, of a glass, or of all with "", what

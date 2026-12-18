@@ -46,8 +46,19 @@ namespace
   // Taken by the first GL driver that begins a render that is not a pick.
   std::atomic<RnrRenderableReceiver*> s_next_receiver { 0 };
 
+  // RequestPick's request and the result of the last one done.
+  struct PickRequest
+  {
+    std::mutex fMutex;
+    bool       bPending = false, bList = false;
+    Int_t      fX = 0, fY = 0, fN = 0;
+    ULong64_t  fDone = 0;
+    TString    fResult;
+  };
+  PickRequest& pick_request() { static PickRequest r; return r; }
+
 #ifdef GLED_RNR_INSTRUMENTS
-  const char* const s_fallback_names[] = { "picking", "display-list", "no-shader", "no-stack", "frozen-colour",
+  const char* const s_fallback_names[] = { "display-list", "no-shader", "no-stack", "frozen-colour",
                                                "texture-in-scope", "texture-without-uv", "decal-undefined",
                                                "singular", "no-steps", "polygon-mode", "texture",
                                                "program" };
@@ -62,6 +73,9 @@ GLRnrDriver::GLRnrDriver(Eye* e, const TString& r) : RnrDriver(e, r), mStateTrac
   mPickCount = 0;
   mPickSize  = 1024;
   mPickVector.resize(mPickSize);
+  mPickMode       = PM_Visible;
+  bNamesRecorded  = false;
+  bPickQueue      = false;
 
   mBelowMouse = mPushed = mFocus = 0;
   bFixedMouseRay = false;
@@ -202,6 +216,7 @@ void GLRnrDriver::BeginRender()
   }
   
   RnrDriver::BeginRender();
+  bPickQueue = bInPicking;
 
   if (mStatsEvery > 0) mStatsStart.SetNow();
 
@@ -454,7 +469,6 @@ bool GLRnrDriver::SubmitRenderables(Renderable* const* parts, Int_t n)
   if (n <= 0) return false;
   GLRenderQueue &q = mGLRenderQueue;
   if ( ! bRenderablesOn) return q.FallBack(parts, n, -1);
-  if (bInPicking)        return q.FallBack(parts, n, FR_Picking);
   if (bInDLRebuild)      return q.FallBack(parts, n, FR_DisplayList);
   if (mGL45 < 0) mGL45 = HasGL45("GLRnrDriver renderable draws");
   if ( ! mGL45) return q.FallBack(parts, n, FR_NoShader);
@@ -493,6 +507,7 @@ bool GLRnrDriver::SubmitRenderables(Renderable* const* parts, Int_t n)
   {
     q.ListPart(*parts[i], rs, L.bOpaque, P[i], pass, depth_off);
     if (mReceiver) q.FeedReceiver(mRenderQueue.back().fRenderable);
+    if (bInPicking) record_pick_stack();
   }
   // Flushes at once, so that the state-change statistics count each op's own draws.
   RNR_INSTRUMENT(if (bMeasureDraws) flush_batch());
@@ -538,6 +553,43 @@ bool    GLRnrDriver::LightingOn()       { return mStateTracker.LightingOn(); }
 void GLRnrDriver::ReceiveNextRender(RnrRenderableReceiver* r)
 {
   s_next_receiver.store(r);
+}
+
+bool GLRnrDriver::TakePickRequest(Int_t& x, Int_t& y, Int_t& n, bool& list)
+{
+  PickRequest &r = pick_request();
+  std::lock_guard<std::mutex> lock(r.fMutex);
+  if ( ! r.bPending) return false;
+  r.bPending = false;
+  x = r.fX; y = r.fY; n = r.fN; list = r.bList;
+  return true;
+}
+
+void GLRnrDriver::PutPickResult(const TString& result)
+{
+  PickRequest &r = pick_request();
+  std::lock_guard<std::mutex> lock(r.fMutex);
+  r.fResult = result;
+  ++r.fDone;
+}
+
+ULong64_t gled::RequestPick(Int_t x, Int_t y, Int_t n, Bool_t list)
+{
+  PickRequest &r = pick_request();
+  std::lock_guard<std::mutex> lock(r.fMutex);
+  if (x >= 0)
+  {
+    r.bPending = true;
+    r.fX = x; r.fY = y; r.fN = std::max(n, 1); r.bList = list;
+  }
+  return r.fDone;
+}
+
+TString gled::PickResult()
+{
+  PickRequest &r = pick_request();
+  std::lock_guard<std::mutex> lock(r.fMutex);
+  return r.fResult;
 }
 
 ULong64_t gled::SetRnrPov(const char* file)
@@ -710,6 +762,11 @@ void GLRnrDriver::BeginPick()
   bDoPickOps = true;
   mPickCount = 0;
   mStackCopy.clear();
+  mGLNames.clear();
+  bNamesRecorded = false;
+  mItemStacks.clear();
+  mPickStacks.clear();
+  mPickNames.clear();
 }
 
 void GLRnrDriver::EndPick()
@@ -725,6 +782,8 @@ void GLRnrDriver::ClearNameStack()
   int m = mStackCopy.size();
   while(m-- > 0)
     glPopName();
+  mGLNames.resize(mGLNames.size() > mStackCopy.size() ? mGLNames.size() - mStackCopy.size() : 0);
+  bNamesRecorded = false;
 }
 
 void GLRnrDriver::RestoreNameStack()
@@ -733,6 +792,8 @@ void GLRnrDriver::RestoreNameStack()
   std::list<UInt_t>::iterator i = mStackCopy.begin();
   while(i != mStackCopy.end())
     glPushName(*(i++));
+  mGLNames.insert(mGLNames.end(), mStackCopy.begin(), mStackCopy.end());
+  bNamesRecorded = false;
 }
 
 /**************************************************************************/
@@ -749,12 +810,89 @@ void GLRnrDriver::push_name(A_Rnr* rnr, void* ud)
   nse.fUserData = ud;
   glPushName(mPickCount);
   mStackCopy.push_back(mPickCount);
+  mGLNames.push_back(mPickCount);
+  bNamesRecorded = false;
 }
 
 void GLRnrDriver::pop_name()
 {
   mStackCopy.pop_back();
   glPopName();
+  if ( ! mGLNames.empty()) mGLNames.pop_back();
+  bNamesRecorded = false;
+}
+
+void GLRnrDriver::record_pick_stack()
+{
+  // The items listed under one name stack share its record, as primitives share a hit in GL_SELECT.
+  if ( ! bNamesRecorded)
+  {
+    mPickStacks.push_back({ (UInt_t) mPickNames.size(), (UInt_t) mGLNames.size() });
+    mPickNames.insert(mPickNames.end(), mGLNames.begin(), mGLNames.end());
+    bNamesRecorded = true;
+  }
+  mItemStacks.resize(mRenderQueue.size(), -1);
+  mItemStacks.back() = mPickStacks.size() - 1;
+}
+
+namespace
+{
+  // A window depth in [0, 1] as GL_SELECT writes it, scaled to the unsigned integers.
+  UInt_t select_depth(Float_t z)
+  {
+    const Double_t d = std::round((Double_t) z * 4294967295.0);
+    return d <= 0 ? 0 : d >= 4294967295.0 ? 0xffffffffu : (UInt_t) d;
+  }
+}
+
+Int_t GLRnrDriver::PickById(UInt_t* buf, UInt_t size, Int_t n, Int_t w, Int_t h)
+{
+  if (n < 0 || ! bPickQueue || mItemStacks.empty() || w <= 0 || h <= 0) return n;
+  // The end of GL_SELECT's records.
+  UInt_t end = 0;
+  for (Int_t i = 0; i < n; ++i) end += 3 + buf[end];
+  std::vector<GLRenderQueue::PickFound> &found = mPickFound;
+  if ( ! mGLRenderQueue.PickItems(w, h, mPickMode == PM_List, found)) return n;
+
+  // A hit per name stack, as in GL_SELECT: the least and the greatest depth of its items, and its nearest item.
+  struct Hit { UInt_t fZMin = 0xffffffff, fZMax = 0; Int_t fNearest = -1; };
+  std::vector<Hit> hits(mPickStacks.size());
+  Int_t top = -1;
+  for (const GLRenderQueue::PickFound &f : found)
+  {
+    const Int_t s = f.fSlot < mItemStacks.size() ? mItemStacks[f.fSlot] : -1;
+    if (s < 0) continue;
+    Hit &x = hits[s];
+    const UInt_t zmin = select_depth(f.fZMin), zmax = select_depth(f.fZMax);
+    if (zmin < x.fZMin)
+    {
+      x.fZMin    = zmin;
+      x.fNearest = f.fSlot;
+    }
+    x.fZMax = std::max(x.fZMax, zmax);
+    if (top < 0 || x.fZMin < hits[top].fZMin) top = s;
+  }
+  if (top < 0) return n;
+
+  // The visible mode gives the nearest hit only, the list every hit.
+  for (Int_t s = 0; s < (Int_t) hits.size(); ++s)
+  {
+    const Hit &x = hits[s];
+    if (x.fNearest < 0 || (mPickMode == PM_Visible && s != top)) continue;
+    const PickStack &ps = mPickStacks[s];
+    if (end + 3 + ps.fCount > size)
+    {
+      printf("GLRnrDriver::PickById overflow of the selection buffer, %d records returned.\n", n);
+      break;
+    }
+    buf[end]     = ps.fCount;
+    buf[end + 1] = x.fZMin;
+    buf[end + 2] = x.fZMax;
+    std::copy(mPickNames.begin() + ps.fFirst, mPickNames.begin() + ps.fFirst + ps.fCount, buf + end + 3);
+    end += 3 + ps.fCount;
+    ++n;
+  }
+  return n;
 }
 
 /**************************************************************************/

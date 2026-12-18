@@ -934,12 +934,13 @@ Int_t Pupil::Pick(int xpick, int ypick, bool rnr_self, bool rnr_overlay)
   SetCameraView();
   mDriver->SetCamera(mRnrCamera);
 
-  return pick_render(rnr_self, rnr_overlay);
+  // The renderables are picked in a target of the pick region's pixels.
+  return pick_render(rnr_self, rnr_overlay, d > 0 ? (Int_t) std::ceil(d) : 32);
 }
 
-Int_t Pupil::pick_render(bool rnr_self, bool rnr_overlay)
+Int_t Pupil::pick_render(bool rnr_self, bool rnr_overlay, Int_t target)
 {
-  // Renders in GL_SELECT mode with the current matrices.
+  // Renders in GL_SELECT mode with the current matrices; the driver then picks the renderables by ID.
 
   if (mPickBuff == 0) mPickBuff = new UInt_t[mPickBuffSize];
   glSelectBuffer((GLsizei)mPickBuffSize, (GLuint*)mPickBuff);
@@ -951,6 +952,8 @@ Int_t Pupil::pick_render(bool rnr_self, bool rnr_overlay)
 
   if (n < 0)
     printf("Pupil::Pick overflow of selection buffer, %d entries returned.\n", (int)n);
+  else
+    n = mDriver->PickById(mPickBuff, mPickBuffSize, n, target, target);
 
   return n;
 }
@@ -1008,10 +1011,11 @@ Int_t Pupil::PickLensesInView(std::list<pick_lens_data>& result,
                               bool sort_z,   bool fill_stack,
                               bool rnr_self, bool rnr_overlay)
 {
-  // As PickLenses(), with the projection and modelview the caller has set.
+  // As PickLenses(), with the projection and modelview the caller has set. The renderables are picked in a target of
+  // 32 by 32 pixels.
 
   make_current();
-  Int_t n = pick_render(rnr_self, rnr_overlay);
+  Int_t n = pick_render(rnr_self, rnr_overlay, 32);
   fill_pick_lenses(n, result, sort_z, fill_stack);
   return n;
 }
@@ -1021,6 +1025,19 @@ void Pupil::fill_pick_lenses(Int_t n, std::list<pick_lens_data>& result,
 {
   static const Exc_t _eh("Pupil::PickLenses ");
 
+  // The driver's visible mode gives the nearest hit alone, with its parents; its list mode every hit.
+  const bool top_only = mDriver->GetPickMode() == GLRnrDriver::PM_Visible;
+  UInt_t    *top      = 0;
+  if (n > 0 && top_only)
+  {
+    UInt_t *x = mPickBuff;
+    for (int i = 0; i < n; ++i)
+    {
+      if (*x > 0 && (UInt_t) (x - mPickBuff) + 3 + *x <= mPickBuffSize && ( ! top || x[1] < top[1])) top = x;
+      x += 3 + *x;
+    }
+  }
+
   if (n > 0)
   {
     UInt_t* x = mPickBuff;
@@ -1028,7 +1045,7 @@ void Pupil::fill_pick_lenses(Int_t n, std::list<pick_lens_data>& result,
     {
       UInt_t m = *x; x++;
 
-      if (m == 0) {
+      if (m == 0 || (top_only && x - 1 != top)) {
         // This is ok ... name-stack ops can be switched off.
         x += 2 + m;
         continue;
@@ -1083,6 +1100,35 @@ OS::ZGlassImg* Pupil::PickTopLens(int xpick, int ypick,
   std::list<pick_lens_data> gdl;
   Int_t n = PickLenses(gdl, true, false, xpick, ypick, rnr_self, rnr_overlay);
   return (n > 0) ? gdl.front().img : 0;
+}
+
+void Pupil::serve_pick_request()
+{
+  // Picks as the pointer does: between frames, with the whole window as the viewport.
+  Int_t x, y, n;
+  bool  list;
+  if ( ! GLRnrDriver::TakePickRequest(x, y, n, list)) return;
+  glViewport(0, 0, w(), h());
+  const GLRnrDriver::PickMode_e mode = mDriver->GetPickMode();
+  mDriver->SetPickMode(list ? GLRnrDriver::PM_List : GLRnrDriver::PM_Visible);
+  std::list<pick_lens_data> gdl;
+  const GTime t0 = GTime::Now();
+  for (Int_t i = 0; i < n; ++i)
+  {
+    gdl.clear();
+    PickLenses(gdl, true, true, x, y);
+  }
+  const Double_t secs = (GTime::Now() - t0).ToDouble();
+  mDriver->SetPickMode(mode);
+  TString res = TString::Format("seconds %.6f size %d %d\n", secs, w(), h());
+  for (pick_lens_data &p : gdl)
+  {
+    res += TString::Format("%.7f", p.z);
+    for (A_Rnr::NSE_t &e : p.name_stack)
+      res += TString::Format(" %u:%ld", (unsigned) e.fRnr->fImg->fLens->GetSaturnID(), (long) e.fUserData);
+    res += "\n";
+  }
+  GLRnrDriver::PutPickResult(res);
 }
 
 /**************************************************************************/
@@ -1319,6 +1365,7 @@ void Pupil::draw()
 
   // Released, so that a headset's renders never see this frame's head and time.
   mDriver->ReleaseFrame();
+  serve_pick_request();
   check_driver_redraw();
 }
 

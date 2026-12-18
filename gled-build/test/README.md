@@ -354,7 +354,7 @@ uploaded once per render. When the renderer hands none, or the renderable
 falls back, the traversal flushes and calls the renderer's `Draw`, which for
 `Sphere` is `gluSphere`. The driver also flushes before the other ops of
 renderers not marked `BatchSafe`, at the end of the traversal and before the
-transparent pass. A renderable falls back in picking, in a display-list
+transparent pass. A renderable falls back in a display-list
 compile, without GL 4.5, and in a state the shader does not draw: a face in
 line or point mode that can show, a texture other than the draw's own
 (below), a program, a colour that colour material froze, and
@@ -856,6 +856,38 @@ XTEST; `rnr_census.C(false)` leaves that scene out:
 ```sh
 cd $GLEDSYS/demos/Geom1
 GLED_RNR_VALIDATION=1 gled --noprompt --auto-exit $GLEDSYS/test/regress/rnr_census.C
+```
+
+A pick (`Pupil::Pick`) renders in `GL_SELECT` and lists the renderables,
+each with the name stack the driver held when it was listed. After it the ID
+pass (`GLRnrDriver::PickById`) draws them with a pick variant of the shaders
+into a small target: the pixels of the pick region, or 32 by 32 for a
+projection without a pick matrix, as the headset's laser has. Items of one
+mesh make one instanced draw, split only by their cameras, clip planes,
+culling and widths; strokes and items with index ranges are drawn alone. By
+default a pick gives the nearest hit only, of both ways merged by depth; in
+the list mode (`GLRnrDriver::SetPickMode`) it gives every hit, a renderable
+with a fragment in the pick volume, hidden or not, with the depth range of
+its fragments. The hits of the renderables follow those of `GL_SELECT` in
+the pupil's selection buffer, in its layout. `RequestPick(x, y, n, list)`,
+declared in a macro as `UseRenderables` is, makes the next draw of a pupil
+pick `n` times at a window pixel, `y` down, and `PickResult` returns the
+seconds the picks took, the window's size, and the lenses of the last pick
+with their depths and name stacks. **`rnr_pick.C`** picks at known pixels
+with the renderables off, where `GL_SELECT` finds every glass, and on, where
+the ID pass finds the renderables: a sphere, a box and a cylinder under
+nested nodes, a sphere drawn the old way under a texture in scope and a
+button, which has no `Fabricate`; on the view's axis a sphere drawn the old
+way before a renderable box, a renderable sphere before a box drawn the old
+way, and a renderable sphere before a renderable box; a box under a
+`ZGlPerspective`, drawn with the camera it pushes, before a wall of the
+scene. Both ways must give the lens expected on top, the same name stacks
+and depths within 0.5% of the distance, and in the list mode the same
+lenses, the ones expected where given:
+
+```sh
+cd $GLEDSYS/demos/GledCore
+GLED_RNR_VALIDATION=1 gled --noprompt --auto-exit $GLEDSYS/test/regress/rnr_pick.C
 ```
 
 A pupil's `ZBigSky` (`docs/glasses.md`) is drawn by `Pupil::Render` after

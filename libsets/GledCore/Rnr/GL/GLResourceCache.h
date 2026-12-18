@@ -33,14 +33,14 @@ public:
   // A stroke's unit patch of these steps, which all strokes with them share.
   const REveRenderData* StrokePatch(Int_t along, Int_t around);
   // The program of lit triangles or of strokes, by the bits flat 1, a colour per vertex 2, unlit 4, instanced 8,
-  // textured 16; an instanced program takes both colours without bit 2. Built at the first call; 0 when it does not
-  // build.
+  // textured 16, pick 32; an instanced program takes both colours without bit 2. The pick variant uses only bit 8.
+  // Built at the first call; 0 when it does not build.
   GLuint Program(bool stroke, int variant);
   // The program if it was built, without building it.
   GLuint FindProgram(bool stroke, int variant) const { return mPrograms[stroke][variant]; }
 #ifdef GLED_RNR_INSTRUMENTS
   // All the programs, for validation.
-  std::span<const GLuint> Programs() const { return { &mPrograms[0][0], 2 * 32 }; }
+  std::span<const GLuint> Programs() const { return { &mPrograms[0][0], 2 * 64 }; }
 #endif
 
 private:
@@ -48,8 +48,8 @@ private:
   Int_t  mDrivers = 0;
   std::unordered_map<const REveRenderData*, GLShaderNS::GLMesh> mMeshes;
   std::map<std::pair<Int_t, Int_t>, REveRenderData>             mPatches; // By the steps along and around.
-  GLuint mPrograms[2][32] = {};
-  bool   mFailed[2][32]   = {};
+  GLuint mPrograms[2][64] = {};
+  bool   mFailed[2][64]   = {};
 };
 
 } // endnamespace gled

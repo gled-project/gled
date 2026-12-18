@@ -342,7 +342,7 @@ void rnr_census(bool pick = true)
     { "Lamp", "draws", 1 }, { "Lamp", "taken", 1 }, { "Lamp", "renderables", 0 }, { "Lamp", "emitting", 0 },
     { "", "fallback", 0 }, { "", "declined", 0 }, { "", "off", 0 }, { "", "listed", 0 }, { "", "mixed", 0 },
     { "", "emitting", 0 }, { "", "prims", 0 }, { "", "other", 0 }, { "", "other-prims", 0 },
-    { "", "picking", 0 }, { "", "pure", 1 }, { "", "items", 3 }, { "", "batches", 2 }
+    { "", "pure", 1 }, { "", "items", 3 }, { "", "batches", 2 }
   };
   rc_shot("pure", [=]() { rc_show(pure, 0); }, pure_expect);
   rc_shot("mixed", [=]() { rc_show(mixed, 100); }, {
@@ -355,7 +355,7 @@ void rnr_census(bool pick = true)
     { "WGlButton", "emitting", 1 }, { "WGlButton", "transparent", 0 },
     { "ZNode", "draws", 6 }, { "ZNode", "taken", 6 }, { "ZNode", "emitting", 0 },
     { "", "fallback", 1 }, { "", "texture-in-scope", 1 }, { "", "declined", 1 }, { "", "emitting", 3 },
-    { "", "mixed", 0 }, { "", "other", 0 }, { "", "picking", 0 }, { "", "pure", 0 }, { "", "items", 3 },
+    { "", "mixed", 0 }, { "", "other", 0 }, { "", "pure", 0 }, { "", "items", 3 },
     { "", "batches", 2 }
   });
   rc_shot("transparent", [=]() { rc_show(blended, 200); }, {
@@ -364,9 +364,9 @@ void rnr_census(bool pick = true)
     { "WGlButton", "emitting", 1 }, { "WGlButton", "transparent", 0 }, { "Sphere", "transparent", 1 },
     { "ZNode", "draws", 5 }, { "ZNode", "transparent", 0 }, { "", "transparent", 1 }, { "", "emitting", 1 },
     { "", "fallback", 0 }, { "", "other", 0 },
-    { "", "picking", 0 }, { "", "pure", 0 }, { "", "items", 2 }, { "", "batches", 2 }
+    { "", "pure", 0 }, { "", "items", 2 }, { "", "batches", 2 }
   });
-  // Pointer moves make pick renders of the overlay, where its sphere falls back: none may be counted.
+  // Pointer moves make pick renders of the overlay, which list its sphere for the ID pass: none may be counted.
   if (rc_pick) rc_shot("pick", [=]() { rc_show(pure, 0); }, pure_expect, true);
 
   eye();

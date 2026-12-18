@@ -61,7 +61,7 @@ GLuint GLResourceCache::Program(bool stroke, int variant)
   if ( ! prog && ! mFailed[stroke][variant])
   {
     prog = BuildProgram(variant & 1, stroke ? Renderable::K_Stroke : Renderable::K_LitTriangles, (variant & 2) != 0,
-                        (variant & 4) != 0, (variant & 8) != 0, (variant & 16) != 0);
+                        (variant & 4) != 0, (variant & 8) != 0, (variant & 16) != 0, (variant & 32) != 0);
     mFailed[stroke][variant] = prog == 0;
   }
   return prog;

@@ -129,12 +129,20 @@ void WGlMarker_GL_Rnr::Draw(RnrDriver* rd)
 bool WGlMarker_GL_Rnr::Fabricate(RnrDriver* rd)
 {
   WGlMarker &M = *mWGlMarker;
+  typedef Renderable R;
+  // Picking takes the sphere alone, as Draw does.
+  if (rd->GL()->GetInPicking())
+  {
+    R sphere(UnitSphereMesh(M.mLOD), R::K_LitTriangles, this);
+    sphere.fLocal.Scale(M.mRadius, M.mRadius, M.mRadius);
+    return rd->SubmitRenderable(sphere);
+  }
+
   bool    inside;
   Float_t s;
   ZColor  c;
   marker_state(rd, inside, s, c);
 
-  typedef Renderable R;
   R sphere(UnitSphereMesh(M.mLOD), R::K_LitTriangles, this);
   const Double_t r = M.mRadius * (1 + 0.15 * s);
   sphere.fLocal.Scale(r, r, r);
