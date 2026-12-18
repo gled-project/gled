@@ -118,8 +118,8 @@ protected:
   // Why a renderable falls back. FR_TexScope: GL 1 applies another texture than the draw's own; FR_Texture: one no
   // renderer told.
   enum FallbackReason_e { FR_Picking, FR_DisplayList, FR_NoShader, FR_NoStack, FR_FrozenColour, FR_TexScope,
-                          FR_TexNoUV, FR_TexDecal, FR_Singular, FR_ModelView, FR_NoSteps, FR_PolygonMode, FR_ClipPlane,
-                          FR_Texture, FR_Program, FR_Fog, FR_N };
+                          FR_TexNoUV, FR_TexDecal, FR_Singular, FR_NoSteps, FR_PolygonMode, FR_ClipPlane, FR_Texture,
+                          FR_Program, FR_Fog, FR_N };
 
   std::atomic<Int_t>    mRenderablesAsked; // -1, or the switch from UseRenderables for the next render.
   bool                  bSceneRender;      // From SetSceneRender.
@@ -127,7 +127,22 @@ protected:
   // Per-draw blocks hold global positions less this point, the frame's head or the render's eye, which keeps floats
   // precise far from the global origin; the render block's view adds it back.
   Double_t              mCameraOrigin[3];
-  ZTrans                mRenderView;    // The render's view with the origin added.
+  // A camera of the render with its matrices as the render block takes them: the projection base times its frustum,
+  // and its view with the camera origin added.
+  struct RenderCamera
+  {
+    RnrCamera fCamera;
+    ZTrans    fProj, fOriginView;
+  };
+  // The render's camera first, then each pushed one in the order pushed. A renderable records its camera by its index.
+  std::vector<RenderCamera> mRenderCameras;
+  std::vector<Int_t>        mCameraStack; // The pushed cameras, as indices into mRenderCameras.
+  Int_t        top_camera() const { return mCameraStack.empty() ? 0 : mCameraStack.back(); }
+  void         add_render_camera(const RnrCamera& c);
+  // Sets the culling planes from the camera on top.
+  void         cull_by_top_camera();
+  // For validation: whether GL's projection is that of the camera on top.
+  bool         projection_is_camera();
   ULong64_t             mFallbacks[FR_N];
   std::atomic<ULong64_t> mInstancedDrawn;   // Published at EndRender for InstancedDrawn.
   std::atomic<ULong64_t> mRenderablesDrawn; // Published at EndRender for RenderablesDrawn.
@@ -172,6 +187,10 @@ public:
   // Loads GL's projection, the projection base times the camera's frustum, and GL's model-view, the camera's view,
   // and leaves the model-view current. The next BeginRender and the render's receiver take the camera.
   void SetCamera(const RnrCamera& c);
+  // For what is below a mod that sets GL's view and projection itself, as ZGlPerspective does: renderables are drawn
+  // and culled by the camera on top. GL is left to the mod.
+  void PushCamera(const RnrCamera& c);
+  void PopCamera();
   virtual void BeginRender();
   virtual void EndRender();
   virtual void FlushTransparent();

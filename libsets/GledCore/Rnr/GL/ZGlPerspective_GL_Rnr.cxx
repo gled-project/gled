@@ -19,9 +19,57 @@ void ZGlPerspective_GL_Rnr::_init()
 
 /**************************************************************************/
 
+namespace
+{
+  // The frustum of the view mode, orthographic, and the offset, as setup_matrices hands them to GL; false for a mode
+  // without a frustum.
+  bool frustum_and_offset(const ZGlPerspective& M, RnrDriver* rd, RnrFrustum& f, Float_t* o)
+  {
+    o[0] = M.GetOx(); o[1] = M.GetOy(); o[2] = M.GetOz();
+    f = RnrFrustum { 0, 0, 0, 0, M.GetOrthoNear(), M.GetOrthoFar(), true };
+    switch (M.GetViewMode())
+    {
+      case ZGlPerspective::VM_OrthoPixel:
+      {
+        if (o[0] < 0) o[0] += rd->GetWidth();
+        if (o[1] < 0) o[1] += rd->GetHeight();
+        f.fRight = rd->GetWidth();
+        f.fTop   = rd->GetHeight();
+        return true;
+      }
+      case ZGlPerspective::VM_OrthoFixed:
+      {
+        f.fRight = M.GetOrthoW();
+        f.fTop   = M.GetOrthoH();
+        return true;
+      }
+      case ZGlPerspective::VM_OrthoTrueAspect:
+      {
+        Int_t w = rd->GetWidth(), h = rd->GetHeight();
+        if (w > h)
+        {
+          Float_t ww = (Float_t) w / h;
+          f.fLeft = -ww; f.fRight = ww; f.fBottom = -1; f.fTop = 1;
+        }
+        else
+        {
+          Float_t hh = (Float_t) h / w;
+          f.fLeft = -1; f.fRight = 1; f.fBottom = -hh; f.fTop = hh;
+        }
+        return true;
+      }
+      default:
+        return false;
+    }
+  }
+}
+
 void ZGlPerspective_GL_Rnr::setup_matrices(RnrDriver* rd, bool push_p)
 {
   ZGlPerspective& M = *mZGlPerspective;
+  RnrFrustum      f;
+  Float_t         o[3];
+  const bool      ortho = frustum_and_offset(M, rd, f, o);
 
   if (M.mViewMode != ZGlPerspective::VM_Nop)
   {
@@ -33,56 +81,31 @@ void ZGlPerspective_GL_Rnr::setup_matrices(RnrDriver* rd, bool push_p)
     if (push_p)
       glPushMatrix();
     glLoadMatrixd(rd->GetProjBase().Array());
-
-    switch(M.mViewMode)
-    {
-      case ZGlPerspective::VM_OrthoPixel:
-      {
-        glOrtho(0, rd->GetWidth(), 0, rd->GetHeight(), M.mOrthoNear, M.mOrthoFar);
-        break;
-      }
-      case ZGlPerspective::VM_OrthoFixed:
-      {
-        glOrtho(0, M.mOrthoW, 0, M.mOrthoH, M.mOrthoNear, M.mOrthoFar);
-        break;
-      }
-      case ZGlPerspective::VM_OrthoTrueAspect:
-      {
-        Int_t w = rd->GetWidth(), h = rd->GetHeight();
-        if (w > h)
-        {
-          Float_t ww = (Float_t) w / h;
-          glOrtho(-ww, ww, -1, 1, M.mOrthoNear, M.mOrthoFar);
-        }
-        else
-        {
-          Float_t hh = (Float_t) h / w;
-          glOrtho(-1, 1, -hh, hh, M.mOrthoNear, M.mOrthoFar);
-        }
-        break;
-      }
-      default:
-        break;
-    }
+    if (ortho)
+      glOrtho(f.fLeft, f.fRight, f.fBottom, f.fTop, f.fNear, f.fFar);
     glMatrixMode(GL_MODELVIEW);
   }
 
-  if (M.mViewMode == ZGlPerspective::VM_OrthoPixel)
-  {
-    Float_t x = M.mOx; if (x < 0) x += rd->GetWidth();
-    Float_t y = M.mOy; if (y < 0) y += rd->GetHeight();
-    glTranslatef(x, y, M.mOz);
-  }
-  else
-  {
-    glTranslatef(M.mOx, M.mOy, M.mOz);
-  }
+  glTranslatef(o[0], o[1], o[2]);
 }
 
 void ZGlPerspective_GL_Rnr::PreDraw(RnrDriver* rd)
 {
   PARENT::PreDraw(rd);
   setup_matrices(rd, true);
+  // The renderables below draw with this camera. Its view is the offset times the inverse of the frame this mod is
+  // in, so that the global transforms below give GL's model-view.
+  ZGlPerspective& M = *mZGlPerspective;
+  if (M.mViewMode != ZGlPerspective::VM_Nop)
+  {
+    RnrCamera c;
+    Float_t   o[3];
+    frustum_and_offset(M, rd, c.fFrustum, o);
+    c.fView = rd->ToGCS();
+    c.fView.Invert();
+    c.fView.Move3PF(o[0], o[1], o[2]);
+    rd->GL()->PushCamera(c);
+  }
 }
 
 void ZGlPerspective_GL_Rnr::Draw(RnrDriver* rd)
@@ -97,6 +120,7 @@ void ZGlPerspective_GL_Rnr::PostDraw(RnrDriver* rd)
   {
     glMatrixMode(GL_PROJECTION); glPopMatrix();
     glMatrixMode(GL_MODELVIEW);  glPopMatrix();
+    rd->GL()->PopCamera();
   }
   PARENT::PostDraw(rd);
 }

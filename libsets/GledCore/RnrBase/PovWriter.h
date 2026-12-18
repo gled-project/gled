@@ -24,7 +24,7 @@ namespace gled {
 class PovWriter : public RnrRenderableReceiver
 {
 public:
-  PovWriter() : bInRender(false), bWriteFailed(false), mFramesWritten(0) {}
+  PovWriter() : bInRender(false), mUnderPushedCamera(0), bWriteFailed(false), mFramesWritten(0) {}
   virtual ~PovWriter() {}
 
   // The scene file of the next render received; from any thread.
@@ -102,6 +102,7 @@ protected:
   std::map<TString, TString> mIncludes; // Mesh file to its comment.
   std::map<TString, bool> mChecked;     // Mesh files of this render, and whether they are there.
   std::vector<TString>   mSkipped;
+  Int_t                  mUnderPushedCamera; // Renderables drawn with a camera pushed in the render, not written.
   bool                   bWriteFailed;  // A file of this render could not be written: the frame is not counted.
   // By address and a stroke's steps; hashed again only when the stamp moves, so a mesh made at a dead one's address
   // with an equal stamp would be taken for it.

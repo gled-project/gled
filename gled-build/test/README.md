@@ -395,12 +395,11 @@ renderers not marked `BatchSafe`, at the end of the traversal and before the
 transparent pass. A renderable falls back in picking, in a display-list
 compile, without GL 4.5, and in a state the shader does not draw: a face in
 line or point mode that can show, a clip plane, a texture other than the
-draw's own (below), a program, fog, a colour that colour material froze, a
-transform without an inverse (a radius or a scale of 0), and a GL model-view
-that the position stack does not give, as under a `ZGlPerspective`, which
-loads its own. A draw of several parts, as a Crawler's body and barrel or a
-surface's faces and points (`RnrDriver::SubmitRenderables`), is drawn whole
-or falls back whole. Validation prints
+draw's own (below), a program, fog, a colour that colour material froze, and
+a transform without an inverse (a radius or a scale of 0). A draw of several
+parts, as a Crawler's body and barrel or a surface's faces and points
+(`RnrDriver::SubmitRenderables`), is drawn whole or falls back whole.
+Validation prints
 `... vertex array bound at the draw of <Glass>` when a `Draw` finds the
 renderable program or vertex array bound, which `run_demos.sh` counts as a
 failure, and at exit, per driver, the renderables drawn, the binds of
@@ -687,7 +686,10 @@ batches drawn per render; `RnrCensus` names them `items` and `batches`.
 boxes between texts drawn the old way, each over the one before on the
 screen under depth `GL_ALWAYS`, where the flush must draw a batch before the
 text that ends it; a small scene near the origin and the same scene 2^14 m
-away along x and y, which must also agree with each other in each way; lit
+away along x and y, which must also agree with each other in each way; the
+small scene near the origin and 2^20 m away, seen by a camera turned,
+pitched and rolled, which must agree as renderables, while the old way, with
+GL's float model-view, is expected to be off there and is not compared; lit
 spheres and boxes seen by a camera turned, pitched and rolled, under a lamp
 close by; and spheres under thirty plain nodes, a batch each. Each scene
 must make its numbers of renderables, items listed, instanced draws and
@@ -708,14 +710,18 @@ under a fader, a box with a child linked three times, boxes and spheres
 under depth `GL_ALWAYS`, boxes at alpha 0.5 in the transparent pass, an
 instanced draw there, a box on each side of a scope with depth `GL_ALWAYS`,
 a scale that is not uniform, changes between renders, a box with a side of 0
-among the ties, and a box under a `ZGlPerspective` between two boxes,
-falling back for its model-view. Back faces are culled, as the pupil draws
-them as lines. Each scene must also make its number of renderables and of
-instanced draws per render. The arguments are those of `rnr_geo.C`; the last
-scene goes to POV-Ray. **`instancing_speed.C(secs, scene, n)`** draws a
-scene the old way, as renderables without instancing and with instancing, in
-six phases of `secs` seconds; its scenes are `boxes`, `cylinders`, `n`
-cylinders of three shapes, drawn the old way from display lists, `spheres`
+among the ties, and a box under a `ZGlPerspective` between two boxes, drawn
+with the camera that the `ZGlPerspective` pushes. With it are a blended box
+of the scene and a blended box under the pushed camera, which covers the
+first on the screen and lies behind it in the world: the transparent pass
+draws the scene's first, as the old way does in the tree's order. Back faces
+are culled, as the pupil draws them as lines. Each scene must also make its
+number of renderables and of instanced draws per render. The arguments are
+those of `rnr_geo.C`; the last scene goes to POV-Ray.
+**`instancing_speed.C(secs, scene, n)`** draws a scene the old way, as
+renderables without instancing and with instancing, in six phases of
+`secs` seconds; its scenes are `boxes`, `cylinders`, `n` cylinders of three
+shapes, drawn the old way from display lists, `spheres`
 at LOD 8, `geo`, `n` copies of `simple_geo.root` filled, `clouds`, `n` puffs
 of the three kinds of `coaster.C` under its mods, all in the transparent
 pass, and `boards`, `n` boards of one shape textured by two images in turn,

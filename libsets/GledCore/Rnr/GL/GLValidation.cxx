@@ -375,9 +375,12 @@ void GLValidation::PostSegment(bool open)
 
 void GLValidation::CheckEntryFrame(A_Rnr* rnr)
 {
-  // The cull test assumes the GL modelview is the view times the PM stack.
+  // The cull test assumes the GL modelview is the view times the PM stack, and GL's projection the camera's.
   if ( ! fRD.modelview_is_pm_stack())
     printf("GLRnrDriver::check_entry_frame GL modelview differs from the PM stack at %s.\n",
+           rnr->fImg->fLens->Identify().Data());
+  if ( ! fRD.projection_is_camera())
+    printf("GLRnrDriver::check_entry_frame the camera's projection differs from GL at %s.\n",
            rnr->fImg->fLens->Identify().Data());
 }
 
@@ -432,7 +435,8 @@ void GLValidation::CheckClipPlanes()
 void GLValidation::CheckPerDrawView(const Renderable& rable, const ZTrans& model)
 {
   // Compares the view with the origin times the model with the model-view computed as one product.
-  const ZTrans a = fRD.mRenderView * model, b = fRD.mCamera.fView * rable.fGlobal;
+  GLRnrDriver::RenderCamera &c = fRD.mRenderCameras[fRD.top_camera()];
+  const ZTrans a = c.fOriginView * model, b = c.fCamera.fView * rable.fGlobal;
   Double_t d = 0, m = 0;
   for (int i = 0; i < 16; ++i)
   {
@@ -458,6 +462,12 @@ void GLValidation::CheckListed(const Renderable& rable)
   if ( ! fRD.modelview_is_pm_stack())
   {
     const TString msg = TString::Format("GLRnrDriver::SubmitRenderable model-view differs from GL at %s.",
+                                        rable.fRnr->fImg->fLens->Identify().Data());
+    if (mWarned.insert(msg).second) printf("%s\n", msg.Data());
+  }
+  if ( ! fRD.projection_is_camera())
+  {
+    const TString msg = TString::Format("GLRnrDriver::SubmitRenderable projection differs from GL at %s.",
                                         rable.fRnr->fImg->fLens->Identify().Data());
     if (mWarned.insert(msg).second) printf("%s\n", msg.Data());
   }

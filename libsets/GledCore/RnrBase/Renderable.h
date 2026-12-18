@@ -93,13 +93,15 @@ struct Renderable
   // times the fader, the render state. A receiver gets a point size of 0 as the size the backend draws with.
   ZTrans                fGlobal;
   Int_t                 fRenderState;
+  // Set by the driver: the camera it is drawn with, 0 for the render's, else a camera pushed in the render.
+  Int_t                 fCameraIndex;
 
   Renderable(const REveRenderData* mesh, Kind_e kind, A_Rnr* rnr, void* ud = 0) :
     fMesh(mesh), fMeshStamp(0), fKind(kind), fShade(S_RenderState), bUnlit(false), bOpen(false), fPlace(P_Lens),
     fCull(C_RenderState), fBlend(B_RenderState), fDepthWrite(D_RenderState), bFilled(false), fStippleFactor(0),
     fStipplePattern(0xffff), fAlong(0), fAround(0), fRanges(0),
     fNRanges(0), fLineWidth(0), fPointSize(0), fTex{}, fUVScale{1, 1}, fUVOffset{0, 0}, fRnr(rnr), fUserData(ud),
-    fRenderState(-1) {}
+    fRenderState(-1), fCameraIndex(0) {}
 
   bool OwnState() const
   {

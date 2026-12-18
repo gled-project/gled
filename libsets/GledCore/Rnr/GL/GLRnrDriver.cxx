@@ -49,8 +49,8 @@ namespace
 #ifdef GLED_RNR_INSTRUMENTS
   const char* const s_fallback_names[] = { "picking", "display-list", "no-shader", "no-stack", "frozen-colour",
                                                "texture-in-scope", "texture-without-uv", "decal-undefined",
-                                               "singular", "model-view", "no-steps", "polygon-mode", "clip-plane",
-                                               "texture", "program", "fog" };
+                                               "singular", "no-steps", "polygon-mode", "clip-plane", "texture",
+                                               "program", "fog" };
 #endif
 }
 
@@ -153,6 +153,40 @@ void GLRnrDriver::SetCamera(const RnrCamera& c)
   glLoadMatrixd(c.fView.Array());
 }
 
+void GLRnrDriver::PushCamera(const RnrCamera& c)
+{
+  // A batch is drawn with one camera.
+  FlushBatch();
+  mCameraStack.push_back(mRenderCameras.size());
+  add_render_camera(c);
+  cull_by_top_camera();
+}
+
+void GLRnrDriver::PopCamera()
+{
+  FlushBatch();
+  if (mCameraStack.empty()) return;
+  mCameraStack.pop_back();
+  cull_by_top_camera();
+}
+
+void GLRnrDriver::add_render_camera(const RnrCamera& c)
+{
+  RenderCamera &r = mRenderCameras.emplace_back();
+  r.fCamera     = c;
+  r.fProj       = mProjBase * c.fFrustum.ProjectionMatrix();
+  r.fOriginView = c.fView;
+  for (int i = 0; i < 3; ++i)
+    r.fOriginView.CM(i,3) = c.fView.CM(i,0) * mCameraOrigin[0] + c.fView.CM(i,1) * mCameraOrigin[1] +
+                            c.fView.CM(i,2) * mCameraOrigin[2] + c.fView.CM(i,3);
+}
+
+void GLRnrDriver::cull_by_top_camera()
+{
+  RenderCamera &r = mRenderCameras[top_camera()];
+  SetFrustum(r.fProj * r.fCamera.fView);
+}
+
 void GLRnrDriver::BeginRender()
 {
   if (mQuadricStd == 0)
@@ -171,12 +205,8 @@ void GLRnrDriver::BeginRender()
   if (mStatsEvery > 0) mStatsStart.SetNow();
 
   {
-    const ZTrans &view = mCamera.fView;
-    ZTrans        proj = mProjBase * mCamera.fFrustum.ProjectionMatrix();
-    SetFrustum(proj * view);
-
     // The eye at the origin of eye coordinates, or along +z for orthographic.
-    ZTrans inv(view);
+    ZTrans inv(mCamera.fView);
     inv.Invert();
     bool   ortho = mCamera.fFrustum.bOrtho;
     Double_t e[4];
@@ -185,10 +215,10 @@ void GLRnrDriver::BeginRender()
     e[3] = ortho ? 0 : 1;
     SetEyePos(e);
     for (int i = 0; i < 3; ++i) mCameraOrigin[i] = bHeadSet ? mHeadPos[i] : ortho ? 0 : e[i];
-    mRenderView = view;
-    for (int i = 0; i < 3; ++i)
-      mRenderView.CM(i,3) = view.CM(i,0) * mCameraOrigin[0] + view.CM(i,1) * mCameraOrigin[1] +
-                            view.CM(i,2) * mCameraOrigin[2] + view.CM(i,3);
+    mRenderCameras.clear();
+    mCameraStack.clear();
+    add_render_camera(mCamera);
+    cull_by_top_camera();
   }
 
   if(mFaderStack == 0) {
@@ -237,6 +267,14 @@ void GLRnrDriver::BeginRender()
 void GLRnrDriver::EndRender()
 {
   FlushBatch();
+  if ( ! mCameraStack.empty())
+  {
+    static bool s_warned = false;
+    if ( ! s_warned)
+      printf("GLRnrDriver::EndRender %zu cameras were pushed and not popped.\n", mCameraStack.size());
+    s_warned = true;
+    mCameraStack.clear();
+  }
   mGLRenderQueue.EndRender();
   if (mReceiver)
   {
@@ -389,6 +427,12 @@ void GLRnrDriver::pop_to_base()
 void GLRnrDriver::UnwindStates()
 {
   FlushBatch();
+  // The rest of the render, as an overlay, draws with the render's camera.
+  if ( ! mCameraStack.empty())
+  {
+    mCameraStack.clear();
+    cull_by_top_camera();
+  }
   // The pops of the images' GL_TEXTURE_BIT can give the units of the roles a texture back; unit 0 is read when a
   // batch begins.
   mGLRenderQueue.UnbindUnits();
@@ -487,8 +531,6 @@ bool GLRnrDriver::SubmitRenderables(Renderable* const* parts, Int_t n)
     const int reason = GLFallbackReason(clip_planes_used(), &tex_2d);
     static_assert(FR_PolygonMode + (int) F_N == FR_N, "fallback reasons");
     if (reason >= 0) return q.FallBack(parts, n, FR_PolygonMode + reason);
-    // A mod that loads the model-view, as ZGlPerspective does, places what is below it apart from the position stack.
-    if ( ! modelview_is_pm_stack()) return q.FallBack(parts, n, FR_ModelView);
     begin_batch_unit0(tex_2d);
   }
   // GL 1 must apply the draw's own texture, or none: a texture in scope over a subtree stays the old way's.
@@ -659,17 +701,53 @@ ULong64_t gled::RenderablesDrawn()
 
 /**************************************************************************/
 
+namespace
+{
+  // Equal within the precision of GL's floats.
+  bool near_matrix(const ZTrans& gl, const ZTrans& exp)
+  {
+    Double_t d = 0, s = 0;
+    for (int i = 0; i < 16; ++i)
+    {
+      d = TMath::Max(d, TMath::Abs(gl[i] - exp[i]));
+      s = TMath::Max(s, TMath::Abs(exp[i]));
+    }
+    return d <= 1e-4 * TMath::Max(s, 1.0);
+  }
+}
+
 bool GLRnrDriver::modelview_is_pm_stack()
 {
-  ZTrans mv, exp = mCamera.fView * ToGCS();
+  const ZTrans &view = mRenderCameras[top_camera()].fCamera.fView, &m = ToGCS();
+  ZTrans mv;
   glGetDoublev(GL_MODELVIEW_MATRIX, mv.Array());
-  Double_t d = 0, s = 0;
-  for (int i = 0; i < 16; ++i)
+  // GL multiplies the view and the position stack in floats: far from the origin an entry of the product loses the
+  // precision of its largest terms.
+  ZTrans exp, terms;
+  Double_t s = 0;
+  for (int i = 0; i < 4; ++i)
   {
-    d = TMath::Max(d, TMath::Abs(mv[i] - exp[i]));
-    s = TMath::Max(s, TMath::Abs(exp[i]));
+    for (int j = 0; j < 4; ++j)
+    {
+      exp.CM(i,j) = terms.CM(i,j) = 0;
+      for (int k = 0; k < 4; ++k)
+      {
+        exp.CM(i,j)   += view.CM(i,k) * m.CM(k,j);
+        terms.CM(i,j) += TMath::Abs(view.CM(i,k) * m.CM(k,j));
+      }
+      s = TMath::Max(s, TMath::Abs(exp.CM(i,j)));
+    }
   }
-  return d <= 1e-4 * TMath::Max(s, 1.0);
+  for (int i = 0; i < 16; ++i)
+    if (TMath::Abs(mv[i] - exp[i]) > 1e-4 * TMath::Max(s, 1.0) + 1e-6 * terms[i]) return false;
+  return true;
+}
+
+bool GLRnrDriver::projection_is_camera()
+{
+  ZTrans proj;
+  glGetDoublev(GL_PROJECTION_MATRIX, proj.Array());
+  return near_matrix(proj, mRenderCameras[top_camera()].fProj);
 }
 
 /**************************************************************************/

@@ -1,7 +1,8 @@
 // The render queue of the GL driver (GLED_RNR_RENDERABLES): the renderables of a render collected and drawn at each
 // flush, with per-draw blocks in the global frame less the camera-relative origin. Compares the two ways in still
 // scenes, counts the items listed and the batches drawn per render through the census, compares a scene 2^14 m from the
-// origin with the same scene near it, and counts the objects a POV-Ray receiver wrote. See test/README.md.
+// origin, and one 2^20 m from it seen from a turned camera, with the same scene near it, and counts the objects a
+// POV-Ray receiver wrote. See test/README.md.
 #include <Gled/GledNS.h>
 #include <gl_defines.h>
 
@@ -39,6 +40,7 @@ namespace
     std::function<void()> fSetup;  // Run in the tick before the picture.
     // Renderables, instanced draws and batches of a render; batches -1 for any.
     Int_t                 fExpect, fInstanced, fBatches;
+    bool                  bOffChecked = true; // The old way's picture must match.
     ULong64_t             fDrawn = 0, fInstancedDrawn = 0, fBatchesDrawn = 0, fItems = 0;
   };
 
@@ -47,9 +49,9 @@ namespace
   const double rf_max_share = 0.0005;
   // POV-Ray against GL: pixels covered in one picture only, as in rnr_pov.C.
   const double rf_pov_max_share = 0.0002;
-  // A place far from the origin, a power of two, so that GL's view stays exact. Farther out GL's model-view, which the
-  // driver compares with the position stack, loses precision, and the driver draws the old way.
-  const double rf_far = 16384;
+  // Places far from the origin. At 2^14 m GL's float model-view still draws the old way as near the origin. At 2^20 m
+  // a float rounds by up to 6 cm and the old way is off; the renderables, placed relative to the camera, are not.
+  const double rf_far = 16384, rf_farther = 1048576;
 
   std::vector<RfShot> rf_shots;
   TString        rf_stem, rf_only, rf_pov_dir;
@@ -146,8 +148,9 @@ namespace
   }
 
   // A scene drawn the renderables way first, then the old way; setup runs before the first. Taken only when rf_only is
-  // empty or names it among its words.
-  void rf_both(const TString& name, std::function<void()> setup, Int_t expect, Int_t instanced, Int_t batches)
+  // empty or names it among its words. Without off_checked the old way's picture is not compared.
+  void rf_both(const TString& name, std::function<void()> setup, Int_t expect, Int_t instanced, Int_t batches,
+               bool off_checked = true)
   {
     if ( ! rf_only.IsNull() && ! (" " + rf_only + " ").Contains(" " + name + " ")) return;
     RfShot s;
@@ -157,6 +160,7 @@ namespace
     s.fExpect      = expect;
     s.fInstanced   = instanced;
     s.fBatches     = batches;
+    s.bOffChecked  = off_checked;
     rf_shots.push_back(s);
     s.fName        = name + "_off";
     s.bRenderables = false;
@@ -226,23 +230,27 @@ namespace
       if (census && s.fBatches >= 0) pass = pass && s.fBatchesDrawn == renders * s.fBatches;
       size_t over = 0, npx = 1;
       int    dmax = 0;
-      if ( ! off || ! rf_diff(off->fName, s.fName, over, dmax, npx, rf_tol)) pass = false;
+      const bool   read  = off && rf_diff(off->fName, s.fName, over, dmax, npx, rf_tol);
       const double share = (double) over / npx;
-      if (share > rf_max_share) pass = false;
+      if (s.bOffChecked && ( ! read || share > rf_max_share)) pass = false;
       if ( ! pass) ++failed;
-      printf("rnr_frame: %-9s off - renderables max %3d, over %d %5zu of %zu (%.4f%%, max %.2f%%); drawn %llu, %d a "
-             "render; listed %llu; instanced draws %llu, %d a render; batches %llu, %d a render  %s\n",
+      printf("rnr_frame: %-11s off - renderables max %3d, over %d %5zu of %zu (%.4f%%, max %.2f%%); drawn %llu, %d a "
+             "render; listed %llu; instanced draws %llu, %d a render; batches %llu, %d a render%s  %s\n",
              base.Data(), dmax, rf_tol, over,
              npx, 100 * share, 100 * rf_max_share, (unsigned long long) s.fDrawn, s.fExpect,
              (unsigned long long) s.fItems, (unsigned long long) s.fInstancedDrawn, s.fInstanced,
-             (unsigned long long) s.fBatchesDrawn, s.fBatches, pass ? "ok" : "FAILED");
+             (unsigned long long) s.fBatchesDrawn, s.fBatches,
+             s.bOffChecked ? "" : "; the old way is expected to differ, not compared", pass ? "ok" : "FAILED");
     }
 
-    // Pictures that must agree: the same scene near the origin and far from it, both ways.
-    struct Pair { const char *fA, *fB, *fWhy; };
+    // Pictures that must agree: the same scene near the origin and far from it. The old way 2^20 m out is expected to
+    // differ, and is only printed.
+    struct Pair { const char *fA, *fB, *fWhy; bool bChecked; };
     const Pair same[] = {
-      { "near_renderables", "far_renderables", "the scene far from the origin, as renderables" },
-      { "near_off", "far_off", "the scene far from the origin, the old way" },
+      { "near_renderables", "far_renderables", "the scene far from the origin, as renderables", true },
+      { "near_off", "far_off", "the scene far from the origin, the old way", true },
+      { "near_turned_renderables", "farther_renderables", "the scene 2^20 m out, turned, as renderables", true },
+      { "near_turned_off", "farther_off", "the scene 2^20 m out, turned, the old way", false },
     };
     for (const Pair &p : same)
     {
@@ -252,9 +260,9 @@ namespace
       const bool   read  = rf_diff(p.fA, p.fB, over, dmax, npx, rf_tol);
       const double share = (double) over / npx;
       const bool   pass  = read && share <= rf_max_share;
-      if ( ! pass) ++failed;
+      if (p.bChecked && ! pass) ++failed;
       printf("rnr_frame: %-9s == %-9s max %3d, over %d %5zu (%.4f%%): %s  %s\n", p.fA, p.fB, dmax, rf_tol, over,
-             100 * share, p.fWhy, pass ? "ok" : "FAILED");
+             100 * share, p.fWhy, ! p.bChecked ? "expected to differ, not checked" : pass ? "ok" : "FAILED");
     }
     printf("rnr_frame: %s\n", failed ? "FAILED" : "all passed");
     return failed;
@@ -518,6 +526,9 @@ void rnr_frame(const char* keep_dir = 0, const char* only = 0, const char* pov_d
   ZNode *far = rf_group("Far");
   far->SetPos(rf_far, rf_far, 0);
   small_scene(far);
+  ZNode *farther = rf_group("Farther");
+  farther->SetPos(rf_farther, rf_farther, 0);
+  small_scene(farther);
 
   // Lit spheres and boxes seen from a camera that is turned, pitched and rolled, under a lamp close by.
   ZNode *turned = rf_group("Turned");
@@ -545,10 +556,19 @@ void rnr_frame(const char* keep_dir = 0, const char* only = 0, const char* pov_d
   rf_scene->Add(rf_cam);
 
   auto reset = [=]() { rf_near_lamp(false); };
-  // Axis-aligned views, so that the far view is exact in GL's floats.
+  // The far view's rotation is not exactly axis-aligned, with entries of about 4.4e-8, so its translation in GL's
+  // floats is off by 0.7 mm; that moves no pixel of the old way.
   rf_both("between", [=]() { reset(); rf_show({ between }); rf_look(0, -9, 0, 90, 0); }, 5, 0, 3);
   rf_both("near", [=]() { reset(); rf_show({ near }); rf_look(0, -9, 0, 90, 0); }, 8, 2, 1);
   rf_both("far", [=]() { reset(); rf_show({ far }); rf_look(rf_far, rf_far - 9, 0, 90, 0); }, 8, 2, 1);
+  // The scene near and 2^20 m out, seen from a camera turned, pitched and rolled.
+  rf_both("near_turned", [=]() { reset(); rf_show({ near }); rf_look(1.5, -8, 3.5, 100, -23, 12); }, 8, 2, 1);
+  rf_both("farther", [=]()
+  {
+    reset();
+    rf_show({ farther });
+    rf_look(rf_farther + 1.5, rf_farther - 8, 3.5, 100, -23, 12);
+  }, 8, 2, 1, false);
   rf_both("turned", [=]()
   {
     reset();

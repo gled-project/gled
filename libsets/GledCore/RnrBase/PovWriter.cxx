@@ -130,6 +130,7 @@ void PovWriter::BeginRender(const RnrView& view)
   mIncludes.clear();
   mChecked.clear();
   mSkipped.clear();
+  mUnderPushedCamera = 0;
   bWriteFailed = false;
   bInRender    = ! mFile.IsNull();
 }
@@ -137,6 +138,12 @@ void PovWriter::BeginRender(const RnrView& view)
 void PovWriter::ReceiveRenderable(const Renderable& rable, const RnrRenderState& st)
 {
   if ( ! bInRender) return;
+  // POV-Ray has the render's camera only.
+  if (rable.fCameraIndex != 0)
+  {
+    ++mUnderPushedCamera;
+    return;
+  }
   ZGlass *lens = rable.fRnr ? rable.fRnr->fImg->fLens : 0;
   TString who  = lens ? one_line(TString::Format("%s %s", lens->VGlassInfo()->fName.Data(), lens->Identify().Data()))
                       : TString("an unknown lens");
@@ -1164,6 +1171,8 @@ bool PovWriter::write_scene(const TString& path)
 
   for (auto &[id, L] : mRenderStates) write_render_state(f, id, L);
   for (const TString &s : mSkipped) fprintf(f, "\n// Not written: %s.", s.Data());
+  if (mUnderPushedCamera > 0)
+    fprintf(f, "\n// Not written: %d renderables drawn with a camera pushed in the render.", mUnderPushedCamera);
   fprintf(f, "\n");
 
   const bool ok = fclose(f) == 0;

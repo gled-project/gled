@@ -98,6 +98,8 @@ GLRenderQueue::GLRenderQueue(GLRnrDriver& rd) : fRD(rd)
   std::fill(mTexBlockLast, mTexBlockLast + 12, 0);
   bTexBlockLast        = false;
   mBatchRender         = 0;
+  mBatchCamera         = 0;
+  mBlockCamera         = mSkyCamera = -1;
   mBoundProgram        = 0;
   mBoundMesh           = mBoundPoints = 0;
   mBoundMeshStamp      = mBoundPointsStamp = 0;
@@ -326,6 +328,7 @@ GLRenderQueue::RenderState& GLRenderQueue::GetRenderState(Int_t rs)
 void GLRenderQueue::set_world_transform(Renderable& rable, Int_t rs, bool fade, bool global_set)
 {
   rable.fRenderState = rs;
+  rable.fCameraIndex = fRD.top_camera();
   if ( ! global_set) rable.fGlobal = rable.fPlace == Renderable::P_Sky ? rable.fLocal : fRD.ToGCS() * rable.fLocal;
   if ( ! fade) return;
   const ZGlColorFader &fader = fRD.ColorFader();
@@ -510,8 +513,7 @@ void GLRenderQueue::BeginBatch()
     }
     ++mCounts[RC_Renders];
     mBatchRender = fRD.mRnrCount;
-    std::fill(mRenderProj.Array(), mRenderProj.Array() + 16, 0.0);
-    std::fill(mSkyProj.Array(), mSkyProj.Array() + 16, 0.0);
+    mBlockCamera = mSkyCamera = -1;
     if (mInstancingGL < 0)
     {
       GLint n = 0;
@@ -523,21 +525,25 @@ void GLRenderQueue::BeginBatch()
                "GL_ARB_shader_draw_parameters; not here.\n");
     }
   }
-  // A mod can set the projection, as ZGlPerspective does; it is not BatchSafe, so a batch follows it.
-  glGetDoublev(GL_PROJECTION_MATRIX, mBatchProj.Array());
+  // The driver flushes at a push and a pop of a camera.
+  mBatchCamera   = fRD.top_camera();
   fRD.bBatchOpen = true;
+}
+
+void GLRenderQueue::render_block()
+{
+  if (mBatchCamera == mBlockCamera) return;
+  const GLRnrDriver::RenderCamera &c = fRD.mRenderCameras[mBatchCamera];
+  BlockRender br {};
+  RenderBlock(c.fProj, c.fOriginView, br);
+  glNamedBufferSubData(mUBO[0], 0, sizeof(br), &br);
+  mBlockCamera = mBatchCamera;
+  ++mCounts[RC_RenderUploads];
 }
 
 void GLRenderQueue::bind_batch()
 {
-  if (std::memcmp(mBatchProj.Array(), mRenderProj.Array(), 16 * sizeof(Double_t)) != 0)
-  {
-    BlockRender br {};
-    RenderBlock(mBatchProj, fRD.mRenderView, br);
-    glNamedBufferSubData(mUBO[0], 0, sizeof(br), &br);
-    mRenderProj = mBatchProj;
-    ++mCounts[RC_RenderUploads];
-  }
+  render_block();
   glBindVertexArray(mVAO);
   glBindBufferBase(GL_UNIFORM_BUFFER, B_Render, mUBO[0]);
   glBindBufferBase(GL_UNIFORM_BUFFER, B_PerDraw, mUBO[1]);
@@ -653,12 +659,12 @@ void GLRenderQueue::draw_item(const RnrRenderItem& it, const GLDrawCommand& r)
     SkyBlock(GLRenderQueue* q, bool on) : fQ(q), bOn(on)
     {
       if ( ! bOn) return;
-      if (std::memcmp(fQ->mBatchProj.Array(), fQ->mSkyProj.Array(), 16 * sizeof(Double_t)) != 0)
+      if (fQ->mBatchCamera != fQ->mSkyCamera)
       {
         BlockRender br {};
-        RenderBlock(fQ->mBatchProj, ViewRotation(fQ->fRD.mCamera.fView), br);
+        RenderBlock(fQ->fRD.mRenderCameras[fQ->mBatchCamera].fProj, ViewRotation(fQ->fRD.mCamera.fView), br);
         glNamedBufferSubData(fQ->mUBO[4], 0, sizeof(br), &br);
-        fQ->mSkyProj = fQ->mBatchProj;
+        fQ->mSkyCamera = fQ->mBatchCamera;
         ++fQ->mCounts[RC_RenderUploads];
       }
       glBindBufferBase(GL_UNIFORM_BUFFER, B_Render, fQ->mUBO[4]);
@@ -1056,39 +1062,56 @@ void GLRenderQueue::free_uniform_ring()
 
 void GLRenderQueue::DrawTransparent()
 {
+  // The items of the render's camera first, then those of each pushed camera as a group, in the order the cameras were
+  // pushed. In a group, the in-order items in tree order, then the rest back to front in the group's camera's view.
   const UInt_t n = fRD.mRenderQueue.size();
+  auto camera = [this](UInt_t i) { return fRD.mRenderQueue[i].fRenderable.fCameraIndex; };
+  mTransparentByCamera.clear();
+  for (UInt_t i = 0; i < n; ++i)
+    if (fRD.mRenderQueue[i].fPass != RnrDriver::TP_None) mTransparentByCamera.push_back(i);
+  if (fRD.mRenderCameras.size() > 1)
+    std::stable_sort(mTransparentByCamera.begin(), mTransparentByCamera.end(),
+                     [&](UInt_t a, UInt_t b) { return camera(a) < camera(b); });
   mTransparentOrder.clear();
-  mTransparentKeys.clear();
-  mTransparentIdx.clear();
-  for (UInt_t i = 0; i < n; ++i)
-    if (fRD.mRenderQueue[i].fPass == RnrDriver::TP_Ordered) mTransparentOrder.push_back(i);
-  for (UInt_t i = 0; i < n; ++i)
+  const UInt_t nt = mTransparentByCamera.size();
+  for (UInt_t g = 0, e = 0; g < nt; g = e)
   {
-    const RnrRenderItem &it = fRD.mRenderQueue[i];
-    if (it.fPass != RnrDriver::TP_Sorted) continue;
-    const ZTrans &v = fRD.mCamera.fView;
-    const Float_t z = v.CM(2,0)*it.fPoint[0] + v.CM(2,1)*it.fPoint[1] + v.CM(2,2)*it.fPoint[2] + v.CM(2,3);
-    // Distance along the view is -z; map the float to a monotone key, inverted for descending.
-    const UInt_t u   = std::bit_cast<UInt_t>(-z);
-    const UInt_t key = (u & 0x80000000u) ? ~u : (u | 0x80000000u);
-    mTransparentKeys.push_back(~key);
-    mTransparentIdx.push_back(i);
+    const Int_t   c = camera(mTransparentByCamera[g]);
+    const ZTrans &v = fRD.mRenderCameras[c].fCamera.fView;
+    mTransparentKeys.clear();
+    mTransparentIdx.clear();
+    for (e = g; e < nt && camera(mTransparentByCamera[e]) == c; ++e)
+    {
+      const UInt_t         i  = mTransparentByCamera[e];
+      const RnrRenderItem &it = fRD.mRenderQueue[i];
+      if (it.fPass == RnrDriver::TP_Ordered)
+      {
+        mTransparentOrder.push_back(i);
+        continue;
+      }
+      const Float_t z = v.CM(2,0)*it.fPoint[0] + v.CM(2,1)*it.fPoint[1] + v.CM(2,2)*it.fPoint[2] + v.CM(2,3);
+      // Distance along the view is -z; map the float to a monotone key, inverted for descending.
+      const UInt_t u   = std::bit_cast<UInt_t>(-z);
+      const UInt_t key = (u & 0x80000000u) ? ~u : (u | 0x80000000u);
+      mTransparentKeys.push_back(~key);
+      mTransparentIdx.push_back(i);
+    }
+    // Both sorts are stable, so the parts of an op, which share its point, stay in their order. The radix sort's fixed
+    // cost of its histograms made std::stable_sort faster below about 256 keys (measured, g++ -O2).
+    const UInt_t ns = mTransparentKeys.size();
+    if (ns >= 256)
+    {
+      mTransparentRadix.Sort(mTransparentKeys, mTransparentRanks);
+    }
+    else
+    {
+      mTransparentRanks.resize(ns);
+      for (UInt_t i = 0; i < ns; ++i) mTransparentRanks[i] = i;
+      std::stable_sort(mTransparentRanks.begin(), mTransparentRanks.end(),
+                       [this](UInt_t a, UInt_t b) { return mTransparentKeys[a] < mTransparentKeys[b]; });
+    }
+    for (UInt_t r : mTransparentRanks) mTransparentOrder.push_back(mTransparentIdx[r]);
   }
-  // Both sorts are stable, so the parts of an op, which share its point, stay in their order. The radix sort's fixed
-  // cost of its histograms made std::stable_sort faster below about 256 keys (measured, g++ -O2).
-  const UInt_t ns = mTransparentKeys.size();
-  if (ns >= 256)
-  {
-    mTransparentRadix.Sort(mTransparentKeys, mTransparentRanks);
-  }
-  else
-  {
-    mTransparentRanks.resize(ns);
-    for (UInt_t i = 0; i < ns; ++i) mTransparentRanks[i] = i;
-    std::stable_sort(mTransparentRanks.begin(), mTransparentRanks.end(),
-                     [this](UInt_t a, UInt_t b) { return mTransparentKeys[a] < mTransparentKeys[b]; });
-  }
-  for (UInt_t r : mTransparentRanks) mTransparentOrder.push_back(mTransparentIdx[r]);
 
   // The items draw from their render states and pipeline states; one push keeps GL as the scene left it for the
   // overlay. The census does not count them as draws of the old way.
@@ -1109,6 +1132,7 @@ void GLRenderQueue::DrawTransparent()
     }
   } _flush { this };
   BeginBatch();
+  if ( ! mTransparentOrder.empty()) mBatchCamera = camera(mTransparentOrder.front());
   bind_batch();
   RNR_INSTRUMENT(if (fRD.mValidation) fRD.mValidation->BeginBatch());
   RNR_INSTRUMENT(if (fRD.bCensus) fRD.mCensus->CountBatch());
@@ -1119,6 +1143,13 @@ void GLRenderQueue::DrawTransparent()
     const RnrRenderItem &it = fRD.mRenderQueue[o];
     const GLDrawCommand &r = (*mDrawCommands)[o];
     if (fRD.mTraceFile) fRD.trace_op(it.fRenderable.fRnr, "transparent");
+    if (it.fRenderable.fCameraIndex != mBatchCamera)
+    {
+      // The open instanced draws were made with the camera before.
+      flush_instanced();
+      mBatchCamera = it.fRenderable.fCameraIndex;
+      render_block();
+    }
     transparent_state(it, r, cache);
     RNR_INSTRUMENT(if (fRD.bMeasureDraws) fRD.mStateStats->TransparentItem(r.fMeasured, measured));
     draw_item(it, r);

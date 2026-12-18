@@ -88,11 +88,12 @@ public:
   // A draw falls back, -1 for no count; a receiver still gets its parts, which go to the render queue as fallbacks.
   bool         FallBack(Renderable* const* parts, Int_t n, Int_t reason);
   void         FeedReceiver(const Renderable& rable);
-  // Opens a batch at its first item: sets up what a render needs once, and reads the projection.
+  // Opens a batch at its first item: sets up what a render needs once, and takes the camera on top.
   void         BeginBatch();
   // The flush: draws the batch and gives the bindings back.
   void         Flush();
-  // Sorts the items listed for the transparent pass and draws them.
+  // Sorts the items listed for the transparent pass and draws them: the render camera's first, then each pushed
+  // camera's.
   void         DrawTransparent();
   // With a context of the pupils' share group current: deletes the buffers, and lets the resource cache go.
   void         FreeGLResources();
@@ -113,6 +114,7 @@ private:
 
   RadixSort<UInt_t, UInt_t> mTransparentRadix;
   std::vector<UInt_t>       mTransparentKeys, mTransparentRanks, mTransparentIdx, mTransparentOrder;
+  std::vector<UInt_t>       mTransparentByCamera; // The items of the transparent pass, grouped by camera.
 
   // The GL state of the transparent pass as set for the item before: its pipeline state; its render state, and by
   // value the render state's blend colour, smoothing and hints, which render states of other content share; GL's
@@ -133,9 +135,9 @@ private:
   GLResourceCache     *mResourceCache;
   GLuint                mVAO, mUBO[5]; // The render, draw, glass and texture blocks, and the sky's render block.
   UInt_t                mBatchRender;   // mRnrCount at the last render's first renderable.
-  ZTrans                mRenderProj;    // In the render block.
-
-  ZTrans                mSkyProj;       // The projection in the sky's render block.
+  // Cameras by their index in the driver's render cameras: of the batch, and of the matrices in the render block and
+  // in the sky's render block, -1 for none.
+  Int_t                 mBatchCamera, mBlockCamera, mSkyCamera;
   GLuint                mBoundProgram;
   const REveRenderData *mBoundMesh, *mBoundPoints; // The mesh or a stroke's patch; a stroke's points.
   TimeStamp_t           mBoundMeshStamp, mBoundPointsStamp;
@@ -162,7 +164,7 @@ private:
   bool                  bTexBlockLast;
   std::deque<RenderState> mRenderStates; // Indexed by render state; kept over renders as storage.
   // Per item of the render queue, how GL draws it. A batch is the items between two flushes: they share the render
-  // state and the projection read at the batch's first item, and they are drawn at the flush that ends it.
+  // state and the camera, and they are drawn at the flush that ends it.
   std::vector<GLDrawCommand> *mDrawCommands;
   // The pipeline states of a render: a render state with a draw's own state, as GL draws it.
   std::vector<GLShaderNS::PipelineState> mPipelineStates;
@@ -170,7 +172,6 @@ private:
   // numbered it. The map is kept across renders, so that a render allocates no entries for keys seen before.
   struct PipelineStateId { UInt_t fRender; Int_t fId; };
   std::unordered_map<ULong64_t, PipelineStateId> mPipelineStateIds;
-  ZTrans                mBatchProj;
   bool                  bBatchBound;   // From bind_batch to unbind_batch.
   // Instanced draws: equal renderables of an opaque render state, drawn at the flush as one instanced call each;
   // under any other render state, only adjacent ones, drawn before the next draw.
@@ -201,6 +202,8 @@ private:
   void         bind_tex(const GLDrawTextures& t);
 
   void         draw_batch();
+  // Uploads the matrices of the batch's camera to the render block when it holds another camera's.
+  void         render_block();
   void         bind_batch();
   void         unbind_batch();
   void         draw_item(const RnrRenderItem& it, const GLDrawCommand& r);
