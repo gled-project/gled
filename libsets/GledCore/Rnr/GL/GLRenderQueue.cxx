@@ -341,9 +341,8 @@ void GLRenderQueue::BeginReceiver(RnrRenderableReceiver* r)
   fRD.mReceiver = r;
   if ( ! fRD.mReceiver) return;
   RnrView v;
-  v.fView    = fRD.mViewAtBegin;
-  v.fFrustum = fRD.mProjFrustum;
-  v.fWidth   = fRD.mWidth;
+  v.fCamera = fRD.mCamera;
+  v.fWidth  = fRD.mWidth;
   v.fHeight = fRD.mHeight;
   GLfloat c[4];
   glGetFloatv(GL_COLOR_CLEAR_VALUE, c);
@@ -657,7 +656,7 @@ void GLRenderQueue::draw_item(const RnrRenderItem& it, const GLDrawCommand& r)
       if (std::memcmp(fQ->mBatchProj.Array(), fQ->mSkyProj.Array(), 16 * sizeof(Double_t)) != 0)
       {
         BlockRender br {};
-        RenderBlock(fQ->mBatchProj, ViewRotation(fQ->fRD.mViewAtBegin), br);
+        RenderBlock(fQ->mBatchProj, ViewRotation(fQ->fRD.mCamera.fView), br);
         glNamedBufferSubData(fQ->mUBO[4], 0, sizeof(br), &br);
         fQ->mSkyProj = fQ->mBatchProj;
         ++fQ->mCounts[RC_RenderUploads];
@@ -1067,7 +1066,7 @@ void GLRenderQueue::DrawTransparent()
   {
     const RnrRenderItem &it = fRD.mRenderQueue[i];
     if (it.fPass != RnrDriver::TP_Sorted) continue;
-    const ZTrans &v = fRD.mViewAtBegin;
+    const ZTrans &v = fRD.mCamera.fView;
     const Float_t z = v.CM(2,0)*it.fPoint[0] + v.CM(2,1)*it.fPoint[1] + v.CM(2,2)*it.fPoint[2] + v.CM(2,3);
     // Distance along the view is -z; map the float to a monotone key, inverted for descending.
     const UInt_t u   = std::bit_cast<UInt_t>(-z);

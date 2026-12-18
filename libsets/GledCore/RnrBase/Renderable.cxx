@@ -22,6 +22,30 @@ TimeStamp_t gled::NewMeshStamp()
 }
 
 //==============================================================================
+// RnrFrustum
+//==============================================================================
+
+ZTrans RnrFrustum::ProjectionMatrix() const
+{
+  const Double_t w = fRight - fLeft, h = fTop - fBottom, d = fFar - fNear;
+  ZTrans m;
+  if (bOrtho)
+  {
+    m.CM(0,0) =  2 / w; m.CM(0,3) = -(fRight + fLeft) / w;
+    m.CM(1,1) =  2 / h; m.CM(1,3) = -(fTop + fBottom) / h;
+    m.CM(2,2) = -2 / d; m.CM(2,3) = -(fFar + fNear) / d;
+  }
+  else
+  {
+    m.CM(0,0) = 2 * fNear / w; m.CM(0,2) = (fRight + fLeft) / w;
+    m.CM(1,1) = 2 * fNear / h; m.CM(1,2) = (fTop + fBottom) / h;
+    m.CM(2,2) = -(fFar + fNear) / d; m.CM(2,3) = -2 * fFar * fNear / d;
+    m.CM(3,2) = -1;                  m.CM(3,3) = 0;
+  }
+  return m;
+}
+
+//==============================================================================
 // RnrRenderState
 //==============================================================================
 

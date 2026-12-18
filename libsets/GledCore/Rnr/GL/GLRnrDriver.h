@@ -169,9 +169,9 @@ public:
   GLRnrDriver(Eye* e, const TString& r);
   virtual ~GLRnrDriver();
 
-  // Loads GL's projection, the projection base times the frustum, and leaves the model-view current; a receiver of
-  // the next render gets the frustum.
-  void SetProjection(const RnrFrustum& f);
+  // Loads GL's projection, the projection base times the camera's frustum, and GL's model-view, the camera's view,
+  // and leaves the model-view current. The next BeginRender and the render's receiver take the camera.
+  void SetCamera(const RnrCamera& c);
   virtual void BeginRender();
   virtual void EndRender();
   virtual void FlushTransparent();
@@ -183,9 +183,7 @@ public:
   { mMouseRayPos = pos; mMouseRayDir = dir; bFixedMouseRay = true; }
   void ReleaseFixedMouseRay() { bFixedMouseRay = false; }
 
-  ZTrans        mViewAtBegin;
-  ZTrans        mProjAtBegin;
-  RnrFrustum    mProjFrustum; // The last frustum given to SetProjection.
+  RnrCamera     mCamera; // The last camera given to SetCamera.
 
   // Render times, printed every mStatsEvery renders when GLED_RNR_STATS gives it.
   Int_t         mStatsEvery, mStatsN;

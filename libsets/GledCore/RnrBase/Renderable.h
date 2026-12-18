@@ -183,19 +183,28 @@ struct RnrRenderState
   ZGlass* const* Lenses(GledNS::ClassInfo* ci) const;
 };
 
-// The render as a whole, for a backend that receives its renderables.
 // A view volume as glFrustum and glOrtho take it: the window on the near plane in the eye's frame, near and far.
 // A tile of a tiled picture or a stereo eye has its window off the view's axis.
 struct RnrFrustum
 {
   Double_t fLeft = 0, fRight = 0, fBottom = 0, fTop = 0, fNear = 0, fFar = 0;
   bool     bOrtho = false;
+
+  // The projection matrix, as glFrustum or glOrtho makes it, in doubles.
+  ZTrans ProjectionMatrix() const;
 };
 
-struct RnrView
+// The view and the frustum that a render is drawn with.
+struct RnrCamera
 {
   ZTrans     fView;           // From the global frame to the eye's: the eye at its origin, looking along -z, y up.
   RnrFrustum fFrustum;
+};
+
+// The render as a whole, for a backend that receives its renderables.
+struct RnrView
+{
+  RnrCamera  fCamera;
   Int_t      fWidth, fHeight; // Of the picture, in pixels.
   ZColor     fBackground;
 };

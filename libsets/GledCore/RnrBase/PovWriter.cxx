@@ -812,16 +812,17 @@ void PovWriter::write_lamp(FILE* f, const RnrLamp& l, const Double_t* centre, Re
 void PovWriter::write_points(FILE* f, const RenderState& L, const Object& o)
 {
   // A pixel's size at distance 1 in front of the eye, or anywhere in an orthographic view.
-  const RnrView  &v     = mView;
-  const bool      persp = ! v.fFrustum.bOrtho;
-  const Double_t  px    = (v.fFrustum.fTop - v.fFrustum.fBottom) / (persp ? v.fFrustum.fNear : 1) / v.fHeight;
-  TString         spheres;
-  Int_t           n = 0;
+  const RnrView    &v     = mView;
+  const ZTrans     &V     = v.fCamera.fView;
+  const RnrFrustum &F     = v.fCamera.fFrustum;
+  const bool        persp = ! F.bOrtho;
+  const Double_t    px    = (F.fTop - F.fBottom) / (persp ? F.fNear : 1) / v.fHeight;
+  TString           spheres;
+  Int_t             n = 0;
   for (size_t i = 0; i + 2 < o.fPoints.size(); i += 3)
   {
     const Double_t *p = &o.fPoints[i];
-    const Double_t  d = persp ? -(v.fView.CM(2,0) * p[0] + v.fView.CM(2,1) * p[1] + v.fView.CM(2,2) * p[2] +
-                                  v.fView.CM(2,3)) : 1;
+    const Double_t  d = persp ? -(V.CM(2,0) * p[0] + V.CM(2,1) * p[1] + V.CM(2,2) * p[2] + V.CM(2,3)) : 1;
     if (d <= 0) continue;
     spheres += TString::Format("    sphere { %s, %.6g }\n", vec(p).Data(), 0.5 * o.fPointSize * px * d);
     ++n;
@@ -905,12 +906,14 @@ bool PovWriter::receive_lines(const Renderable& rable, const RnrRenderState& st,
 void PovWriter::write_lines(FILE* f, const RenderState& L, const Object& o)
 {
   // px is the size of a pixel at distance 1 from the eye, or at any distance in an orthographic view.
-  const RnrView  &v     = mView;
-  const bool      persp = ! v.fFrustum.bOrtho;
-  const Double_t  px    = (v.fFrustum.fTop - v.fFrustum.fBottom) / (persp ? v.fFrustum.fNear : 1) / v.fHeight;
+  const RnrView    &v     = mView;
+  const ZTrans     &V     = v.fCamera.fView;
+  const RnrFrustum &F     = v.fCamera.fFrustum;
+  const bool        persp = ! F.bOrtho;
+  const Double_t    px    = (F.fTop - F.fBottom) / (persp ? F.fNear : 1) / v.fHeight;
   auto eye = [&](const Double_t* p, Double_t* e)
   {
-    for (int j = 0; j < 3; ++j) e[j] = v.fView.CM(j,0) * p[0] + v.fView.CM(j,1) * p[1] + v.fView.CM(j,2) * p[2] + v.fView.CM(j,3);
+    for (int j = 0; j < 3; ++j) e[j] = V.CM(j,0) * p[0] + V.CM(j,1) * p[1] + V.CM(j,2) * p[2] + V.CM(j,3);
   };
   TString cones;
   Int_t   n = 0;
@@ -1133,14 +1136,14 @@ bool PovWriter::write_scene(const TString& path)
   fprintf(f, "#version 3.7;\nglobal_settings { assumed_gamma 1.0 ambient_light rgb 1 max_trace_level 10 }\n\n");
   for (auto &[name, comment] : mIncludes) fprintf(f, "#include \"%s\" // %s\n", name.Data(), comment.Data());
 
-  ZTrans inv(v.fView);
+  ZTrans inv(v.fCamera.fView);
   inv.Invert();
   Double_t loc[3], ex[3], ey[3], ez[3];
   for (int i = 0; i < 3; ++i) { loc[i] = inv.CM(i,3); ex[i] = inv.CM(i,0); ey[i] = inv.CM(i,1); ez[i] = -inv.CM(i,2); }
   normalize(ex); normalize(ey); normalize(ez);
   // The window, at distance 1 in a perspective view: direction goes to its centre, right and up span it. A window
   // off the view's axis makes POV-Ray warn that the vectors are not perpendicular; it renders them as given.
-  const RnrFrustum &F = v.fFrustum;
+  const RnrFrustum &F = v.fCamera.fFrustum;
   const Double_t    s = F.bOrtho ? 1 : 1 / F.fNear;
   const Double_t    cx = 0.5 * (F.fLeft + F.fRight) * s, cy = 0.5 * (F.fBottom + F.fTop) * s;
   const Double_t    w  = (F.fRight - F.fLeft) * s,      h  = (F.fTop - F.fBottom) * s;

@@ -274,6 +274,12 @@ namespace
     di->second.fKept = false;
   }
 
+  // The render's projection: the projection base times the camera's frustum.
+  ZTrans projection(GLRnrDriver* rd)
+  {
+    return rd->GetProjBase() * rd->mCamera.fFrustum.ProjectionMatrix();
+  }
+
   //============================================================================
   // Validation
   //============================================================================
@@ -329,7 +335,7 @@ namespace
     ZTrans gl_mv, gl_proj;
     glGetDoublev(GL_MODELVIEW_MATRIX,  gl_mv.Array());
     glGetDoublev(GL_PROJECTION_MATRIX, gl_proj.Array());
-    const bool mv_ok = same_matrix(mv, gl_mv), proj_ok = same_matrix(rd->mProjAtBegin, gl_proj);
+    const bool mv_ok = same_matrix(mv, gl_mv), proj_ok = same_matrix(projection(rd), gl_proj);
     if ( ! mv_ok || ! proj_ok)
     {
       static std::set<TString> s_reported;
@@ -439,7 +445,7 @@ bool ShaderRnrMod_GL_Rnr::DrawItem(GLRnrDriver* rd, A_Rnr* item)
   const GLuint prog = program(flat, mShaderRnrMod->GetLighting() == ShaderRnrMod::L_Fragment);
   if ( ! prog) return false;
 
-  const ZTrans mv = rd->mViewAtBegin * rd->ToGCS();
+  const ZTrans mv = rd->mCamera.fView * rd->ToGCS();
   if (check) check_matrices(rd, mv, sphere);
 
   // The state the draw is made under, by how often it changes.
@@ -449,7 +455,7 @@ bool ShaderRnrMod_GL_Rnr::DrawItem(GLRnrDriver* rd, A_Rnr* item)
   BlockScope   bs {};
   BlockLights  bli {};
   BlockGlass   bg {};
-  RenderBlock(rd->mProjAtBegin, br);
+  RenderBlock(projection(rd), br);
   // A sphere of radius 0, or under a scale of 0, has no normal matrix.
   if ( ! PerDrawBlock(mv, sphere->RefColor(), rd->ColorFader().RefColorFac(), bd)) return false;
   ScopeBlock(limo, mat, bs, s_counts.fFrozen);
@@ -525,7 +531,7 @@ bool ShaderRnrMod_GL_Rnr::draw_from_state(GLRnrDriver* rd, Sphere* sphere, Shade
   }
   if ( ! s.fProgram) return false;
 
-  const ZTrans mv = rd->mViewAtBegin * rd->ToGCS();
+  const ZTrans mv = rd->mCamera.fView * rd->ToGCS();
   if (rd->ValidationOn()) check_matrices(rd, mv, sphere);
   BlockPerDraw bd {};
   if ( ! PerDrawBlock(mv, sphere->RefColor(), rd->ColorFader().RefColorFac(), bd)) return false;
@@ -535,7 +541,7 @@ bool ShaderRnrMod_GL_Rnr::draw_from_state(GLRnrDriver* rd, Sphere* sphere, Shade
     if (new_render)
     {
       BlockRender br {};
-      RenderBlock(rd->mProjAtBegin, br);
+      RenderBlock(projection(rd), br);
       upload_block(d, B_Render, &br, sizeof(br));
     }
     draw_kept(d, s.fProgram, sphere_mesh(sphere->GetRadius(), sphere->GetLOD()));
@@ -547,7 +553,7 @@ bool ShaderRnrMod_GL_Rnr::draw_from_state(GLRnrDriver* rd, Sphere* sphere, Shade
   if (new_render)
   {
     BlockRender br {};
-    RenderBlock(rd->mProjAtBegin, br);
+    RenderBlock(projection(rd), br);
     bind_block(d, B_Render, &br, sizeof(br));
   }
   else

@@ -53,7 +53,8 @@ protected:
   ZNode*        mCamBase;
   ZTrans        mCamBaseTrans; // Transforamtion of camera-base in absolute space
   ZTrans        mCamAbsTrans;  // Camera transforamtion in absolute space
-  ZTrans        mProjMatrix;
+  // The camera the pupil hands the driver: SetProjection sets its frustum, SetCameraView its view.
+  RnrCamera     mRnrCamera;
 
   OptoStructs::ZGlassImgHandle mOverlayImg;
   OptoStructs::ZGlassImgHandle mEventHandlerImg;

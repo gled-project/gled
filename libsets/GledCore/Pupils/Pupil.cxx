@@ -164,7 +164,6 @@ void Pupil::_build()
   mDriver->SetCamFixTrans(&mCamera->ref_trans());
   mDriver->SetCamBaseTrans(&mCamBaseTrans);
   mDriver->SetCamAbsTrans(&mCamAbsTrans);
-  mDriver->SetProjMatrix(&mProjMatrix);
 
   mCamBase = mInfo->GetCameraBase();
   if(mCamBase == 0) {
@@ -430,9 +429,7 @@ void Pupil::SetProjection(Int_t n_tiles, Int_t x_i, Int_t y_i)
     double xs = 2*mFRgt/n_tiles; mFLft += x_i * xs; mFRgt = mFLft + xs;
     double ys = 2*mFTop/n_tiles; mFTop -= y_i * ys; mFBot = mFTop - ys;
   }
-  mDriver->SetProjection({ mFLft, mFRgt, mFBot, mFTop, mFNear, mFFar, ortho });
-
-  glGetDoublev(GL_PROJECTION_MATRIX, mProjMatrix.Array());
+  mRnrCamera.fFrustum = { mFLft, mFRgt, mFBot, mFTop, mFNear, mFFar, ortho };
 }
 
 void Pupil::SetAbsRelCamera()
@@ -603,13 +600,23 @@ void Pupil::SetAbsRelCamera()
 
 void Pupil::SetCameraView()
 {
-  const Double_t *Pos = mCamAbsTrans.ArrT();
-  const Double_t *Fwd = mCamAbsTrans.ArrX();
-  const Double_t *Up  = mCamAbsTrans.ArrZ();
+  // As gluLookAt makes it, in doubles: the camera looks along its x axis with its z axis up.
+  ZPoint fwd(mCamAbsTrans.ArrX()), up(mCamAbsTrans.ArrZ()), pos(mCamAbsTrans.ArrT());
+  fwd.Normalize();
+  ZPoint side = fwd.Cross(up);
+  side.Normalize();
+  up = side.Cross(fwd);
 
-  gluLookAt(Pos[0],        Pos[1],        Pos[2],
-            Pos[0]+Fwd[0], Pos[1]+Fwd[1], Pos[2]+Fwd[2],
-            Up [0],        Up [1],        Up [2]);
+  ZTrans &v = mRnrCamera.fView;
+  v.UnitTrans();
+  for (int j = 0; j < 3; ++j)
+  {
+    v.CM(0,j) = side[j];
+    v.CM(1,j) = up[j];
+    v.CM(2,j) = -fwd[j];
+  }
+  for (int i = 0; i < 3; ++i)
+    v.CM(i,3) = -(v.CM(i,0) * pos[0] + v.CM(i,1) * pos[1] + v.CM(i,2) * pos[2]);
 }
 
 ZTrans Pupil::RideFrame()
@@ -846,7 +853,7 @@ void Pupil::Render(bool rnr_self, bool rnr_overlay)
 void Pupil::RenderBigSky()
 {
   // An orthographic view looks along parallel rays and sees one colour of a sky at infinity: none is drawn.
-  if ( ! mBigSkyImg || mDriver->GetInPicking() || mDriver->mProjAtBegin.CM(3,2) == 0) return;
+  if ( ! mBigSkyImg || mDriver->GetInPicking() || mDriver->mCamera.fFrustum.bOrtho) return;
   mDriver->SetSkyPass(true);
   try
   {
@@ -924,10 +931,8 @@ Int_t Pupil::Pick(int xpick, int ypick, bool rnr_self, bool rnr_overlay)
   }
   mDriver->SetProjBase(pick);
   SetProjection();
-
-  glMatrixMode(GL_MODELVIEW);
-  glLoadIdentity();
   SetCameraView();
+  mDriver->SetCamera(mRnrCamera);
 
   return pick_render(rnr_self, rnr_overlay);
 }
@@ -1327,8 +1332,6 @@ void Pupil::rnr_standard(bool rnr_overlay_p, Int_t n_tiles, Int_t x_i, Int_t y_i
   mDriver->SetProjBase(ZTrans());
   SetProjection(n_tiles, x_i, y_i);
 
-  glMatrixMode(GL_MODELVIEW);
-  glLoadIdentity();
   try
   {
     SetAbsRelCamera();
@@ -1338,6 +1341,7 @@ void Pupil::rnr_standard(bool rnr_overlay_p, Int_t n_tiles, Int_t x_i, Int_t y_i
   catch(Exc_t& exc) {
     std::cerr << _eh << "exception during camera setup: " << exc << std::endl;
   }
+  mDriver->SetCamera(mRnrCamera);
 
   rnr_default_init();
 
@@ -1360,8 +1364,6 @@ void Pupil::rnr_stereo(bool rnr_overlay_p)
   mDriver->SetProjBase(ZTrans());
   SetProjection();
 
-  glMatrixMode(GL_MODELVIEW);
-  glLoadIdentity();
   try
   {
     SetAbsRelCamera();
@@ -1386,29 +1388,25 @@ void Pupil::rnr_stereo(bool rnr_overlay_p)
 
   glDrawBuffer(GL_BACK_LEFT);
 
-  glPushMatrix();
-  glTranslated(stereo_offset*left_vec[0], stereo_offset*left_vec[1], stereo_offset*left_vec[2]);
-
-  mDriver->SetProjection({ mFLft + frustum_asym, mFRgt + frustum_asym, mFBot, mFTop, mFNear, mFFar, false });
+  RnrCamera eye = mRnrCamera;
+  eye.fView.Move3LF(stereo_offset*left_vec[0], stereo_offset*left_vec[1], stereo_offset*left_vec[2]);
+  eye.fFrustum = { mFLft + frustum_asym, mFRgt + frustum_asym, mFBot, mFTop, mFNear, mFFar, false };
+  mDriver->SetCamera(eye);
 
   rnr_default_init();
   Render();
-
-  glPopMatrix();
 
   // --- Right ---
 
   glDrawBuffer(GL_BACK_RIGHT);
 
-  glPushMatrix();
-  glTranslated(-stereo_offset*left_vec[0], -stereo_offset*left_vec[1], -stereo_offset*left_vec[2]);
-
-  mDriver->SetProjection({ mFLft - frustum_asym, mFRgt - frustum_asym, mFBot, mFTop, mFNear, mFFar, false });
+  eye = mRnrCamera;
+  eye.fView.Move3LF(-stereo_offset*left_vec[0], -stereo_offset*left_vec[1], -stereo_offset*left_vec[2]);
+  eye.fFrustum = { mFLft - frustum_asym, mFRgt - frustum_asym, mFBot, mFTop, mFNear, mFFar, false };
+  mDriver->SetCamera(eye);
 
   rnr_default_init();
   Render();
-
-  glPopMatrix();
 
   // --- End stuff
 

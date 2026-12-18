@@ -141,14 +141,16 @@ GLRnrDriver::~GLRnrDriver()
 // Rendering
 /**************************************************************************/
 
-void GLRnrDriver::SetProjection(const RnrFrustum& f)
+void GLRnrDriver::SetCamera(const RnrCamera& c)
 {
-  mProjFrustum = f;
+  mCamera = c;
+  const RnrFrustum &f = c.fFrustum;
   glMatrixMode(GL_PROJECTION);
   glLoadMatrixd(mProjBase.Array());
   if (f.bOrtho) glOrtho  (f.fLeft, f.fRight, f.fBottom, f.fTop, f.fNear, f.fFar);
   else          glFrustum(f.fLeft, f.fRight, f.fBottom, f.fTop, f.fNear, f.fFar);
   glMatrixMode(GL_MODELVIEW);
+  glLoadMatrixd(c.fView.Array());
 }
 
 void GLRnrDriver::BeginRender()
@@ -169,24 +171,24 @@ void GLRnrDriver::BeginRender()
   if (mStatsEvery > 0) mStatsStart.SetNow();
 
   {
-    glGetDoublev(GL_PROJECTION_MATRIX, mProjAtBegin.Array());
-    glGetDoublev(GL_MODELVIEW_MATRIX,  mViewAtBegin.Array());
-    SetFrustum(mProjAtBegin * mViewAtBegin);
+    const ZTrans &view = mCamera.fView;
+    ZTrans        proj = mProjBase * mCamera.fFrustum.ProjectionMatrix();
+    SetFrustum(proj * view);
 
     // The eye at the origin of eye coordinates, or along +z for orthographic.
-    ZTrans inv(mViewAtBegin);
+    ZTrans inv(view);
     inv.Invert();
-    bool   ortho = mProjAtBegin.CM(3,2) == 0;
+    bool   ortho = mCamera.fFrustum.bOrtho;
     Double_t e[4];
     for (int i = 0; i < 3; ++i)
       e[i] = ortho ? inv.CM(i,2) : inv.CM(i,3);
     e[3] = ortho ? 0 : 1;
     SetEyePos(e);
     for (int i = 0; i < 3; ++i) mCameraOrigin[i] = bHeadSet ? mHeadPos[i] : ortho ? 0 : e[i];
-    mRenderView = mViewAtBegin;
+    mRenderView = view;
     for (int i = 0; i < 3; ++i)
-      mRenderView.CM(i,3) = mViewAtBegin.CM(i,0) * mCameraOrigin[0] + mViewAtBegin.CM(i,1) * mCameraOrigin[1] +
-                         mViewAtBegin.CM(i,2) * mCameraOrigin[2] + mViewAtBegin.CM(i,3);
+      mRenderView.CM(i,3) = view.CM(i,0) * mCameraOrigin[0] + view.CM(i,1) * mCameraOrigin[1] +
+                            view.CM(i,2) * mCameraOrigin[2] + view.CM(i,3);
   }
 
   if(mFaderStack == 0) {
@@ -659,7 +661,7 @@ ULong64_t gled::RenderablesDrawn()
 
 bool GLRnrDriver::modelview_is_pm_stack()
 {
-  ZTrans mv, exp = mViewAtBegin * ToGCS();
+  ZTrans mv, exp = mCamera.fView * ToGCS();
   glGetDoublev(GL_MODELVIEW_MATRIX, mv.Array());
   Double_t d = 0, s = 0;
   for (int i = 0; i < 16; ++i)

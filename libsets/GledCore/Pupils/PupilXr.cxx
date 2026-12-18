@@ -761,14 +761,12 @@ ZNode* PupilXr::pick_node(const ZTrans& pose, bool box, ZNode** refused, Double_
   struct Timer { Double_t &s; const GTime &t0; ~Timer() { s += (GTime::Now() - t0).ToDouble(); } } timer { M.fPickSum, t0 };
 
   const Double_t n = 0.05, f = 100, a = n * std::tan(0.5 * TMath::DegToRad());
-  P.mDriver->SetProjBase(ZTrans());
-  if (box) P.mDriver->SetProjection({ -n, n, -n, n, -n, n, true });
-  else     P.mDriver->SetProjection({ -a, a, -a, a, n, f, false });
   ZTrans mv = pose;
   mv.Invert();
   mv *= M.fCortex.fRig.RefFromWorld();
-  glMatrixMode(GL_MODELVIEW);
-  glLoadMatrixd(mv.Array());
+  P.mDriver->SetProjBase(ZTrans());
+  if (box) P.mDriver->SetCamera({ mv, { -n, n, -n, n, -n, n, true } });
+  else     P.mDriver->SetCamera({ mv, { -a, a, -a, a, n, f, false } });
 
   std::list<Pupil::pick_lens_data> picks;
   try { P.PickLensesInView(picks, true, true, true, false); }
@@ -884,7 +882,7 @@ void PupilXr::render_panel()
   glViewport(0, 0, P.w(), P.h());
   P.mDriver->SetProjBase(ZTrans());
   P.SetProjection();
-  glMatrixMode(GL_MODELVIEW);  glLoadIdentity();
+  P.mDriver->SetCamera({ ZTrans(), P.mRnrCamera.fFrustum });
   P.rnr_default_init();
   glClearColor(0, 0, 0, 0);
   glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
@@ -961,20 +959,18 @@ void PupilXr::render_eye(int e)
   }
   glViewport(0, 0, E.fW, E.fH);
 
-  // Near and far in metres, as the scene can be scaled by hand.
-  const XrFovf  &fov = M.fViews[e].fov;
-  const Double_t n = 0.05, f = 1000;
-  P.mDriver->SetProjBase(ZTrans());
-  P.mDriver->SetProjection({ n*std::tan(fov.angleLeft), n*std::tan(fov.angleRight),
-                             n*std::tan(fov.angleDown), n*std::tan(fov.angleUp), n, f, false });
-
   // OpenXR's view space has GL's eye axes: the inverse eye pose, then the
   // scene's placement and the ridden frame's view.
   ZTrans view = pose_to_trans(M.fViews[e].pose);
   view.Invert();
   ZTrans mv = view * M.fCortex.fRig.RefFromWorld();
-  glMatrixMode(GL_MODELVIEW);
-  glLoadMatrixd(mv.Array());
+
+  // Near and far in metres, as the scene can be scaled by hand.
+  const XrFovf  &fov = M.fViews[e].fov;
+  const Double_t n = 0.05, f = 1000;
+  P.mDriver->SetProjBase(ZTrans());
+  P.mDriver->SetCamera({ mv, { n*std::tan(fov.angleLeft), n*std::tan(fov.angleRight),
+                               n*std::tan(fov.angleDown), n*std::tan(fov.angleUp), n, f, false } });
 
   P.rnr_default_init();
   // The placement scales, so normals need renormalising for lighting.

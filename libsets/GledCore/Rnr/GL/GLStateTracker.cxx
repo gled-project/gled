@@ -289,7 +289,7 @@ Int_t GLStateTracker::CurrentRenderState()
   {
     // By content: a lamp turned on again in another scope is the same lamp.
     mRenderStateLightsAt = mLightsSerial;
-    GLShaderNS::ReadLamps(mRenderStateLamps, &fRD.mViewAtBegin, fRD.lamp_candidates());
+    GLShaderNS::ReadLamps(mRenderStateLamps, &fRD.mCamera.fView, fRD.lamp_candidates());
     mRenderStateBytes.clear();
     for (const RnrLamp &l : mRenderStateLamps) AppendBytes(mRenderStateBytes, l);
     for (Int_t i = 0; i < fRD.mMaxClipPlanes && fRD.clip_planes_used(); ++i)

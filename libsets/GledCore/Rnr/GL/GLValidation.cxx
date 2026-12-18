@@ -432,7 +432,7 @@ void GLValidation::CheckClipPlanes()
 void GLValidation::CheckPerDrawView(const Renderable& rable, const ZTrans& model)
 {
   // Compares the view with the origin times the model with the model-view computed as one product.
-  const ZTrans a = fRD.mRenderView * model, b = fRD.mViewAtBegin * rable.fGlobal;
+  const ZTrans a = fRD.mRenderView * model, b = fRD.mCamera.fView * rable.fGlobal;
   Double_t d = 0, m = 0;
   for (int i = 0; i < 16; ++i)
   {
