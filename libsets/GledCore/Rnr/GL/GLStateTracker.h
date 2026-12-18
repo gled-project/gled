@@ -66,7 +66,8 @@ public:
   // Equal within a render exactly when the stack tops have equal content and equal lamps and clip planes
   // are on; -1 outside a render. Not the colour fader.
   Int_t CurrentRenderState();
-  // The values of the current render state: copies of the stack tops and the lamps as read for its number.
+  // The values of the current render state: copies of the stack tops, and the lamps and clip planes as read for its
+  // number.
   void  RenderStateValues(RnrRenderState& st);
   // What GL 1 applies on unit 0 as the renderers told it; 0 for nothing or not known.
   const RnrTexture* Unit0Texture() const { return bUnit0Known ? mUnit0 : 0; }
@@ -128,8 +129,7 @@ private:
   void       reset_stacks_to_base();
 
   // The render state: per render, numbers for the content of the stack tops, for the lamps and clip planes on, and
-  // for the tuple of these. When the serial says one was turned on or off, the lamps are taken from the driver's table
-  // and the clip planes read back from GL.
+  // for the tuple of these. The lamps and clip planes are taken from the driver's tables when the serial moves.
   UInt_t                                 mLightsSerial;  // Counts the Get and Return calls of both.
   UInt_t                                 mRenderStateLightsAt; // mLightsSerial when the lights' number was made.
   std::vector<Int_t>                     mRenderStateKey; // The number of each stack's top, then the lights'.
@@ -138,6 +138,7 @@ private:
   std::unordered_map<std::string, Int_t> mLightsIds, mRenderStateIds;
   std::string                            mRenderStateBytes;
   std::vector<RnrLamp>                   mRenderStateLamps; // As read for the lights' number.
+  std::vector<std::array<Double_t, 4>>   mRenderStateClipPlanes; // So too, as RnrRenderState::fClipPlanes has them.
 
   // GL 1's texture on unit 0 as the images tell it, each entry with what was applied before, known only in a batch;
   // and the driver's units of the roles at the push, given back at the pop.

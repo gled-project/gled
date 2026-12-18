@@ -765,6 +765,14 @@ void GLRenderQueue::bind_draw(GLuint prog, Int_t rs, const REveRenderData* mesh,
       ULong64_t   frozen = 0;
       ScopeBlock(*static_cast<ZGlLightModel*>(st.Lenses(ZGlLightModel::GlassInfo())[0]),
                  st.Lenses(ZGlMaterial::GlassInfo()), bs, frozen);
+      // The clip planes in the frame of the draw records, the global one less the camera origin.
+      const Double_t *o = fRD.mCameraOrigin;
+      for (size_t i = 0; i < st.fClipPlanes.size() && i < 6; ++i)
+      {
+        const std::array<Double_t, 4> &c = st.fClipPlanes[i];
+        for (int j = 0; j < 3; ++j) bs.fClipPlanes[i][j] = c[j];
+        bs.fClipPlanes[i][3] = c[3] + c[0] * o[0] + c[1] * o[1] + c[2] * o[2];
+      }
       LightsBlock(st.fLamps, bli);
       glNamedBufferSubData(L.fUBO[0], 0, sizeof(bs),  &bs);
       glNamedBufferSubData(L.fUBO[1], 0, sizeof(bli), &bli);
@@ -1131,6 +1139,9 @@ void GLRenderQueue::DrawTransparent()
       RNR_INSTRUMENT(if (fQ->fRD.bCensus) fQ->fRD.mCensus->Resume());
     }
   } _flush { this };
+  // Each item clips by the planes of its render state, whatever GL has on after the scene; a render state without
+  // planes has zeros, which clip nothing.
+  for (int i = 0; i < 6; ++i) glEnable(GL_CLIP_DISTANCE0 + i);
   BeginBatch();
   if ( ! mTransparentOrder.empty()) mBatchCamera = camera(mTransparentOrder.front());
   bind_batch();

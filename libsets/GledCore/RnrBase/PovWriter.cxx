@@ -90,6 +90,27 @@ namespace
     return o;
   }
 
+  // GL keeps where a x + b y + c z + d >= 0 for each plane; POV-Ray keeps what is inside, opposite the plane's normal.
+  TString clipped_by(const std::vector<std::array<Double_t, 4>>& planes)
+  {
+    if (planes.empty()) return "";
+    TString b;
+    for (const std::array<Double_t, 4> &c : planes)
+    {
+      const Double_t n = std::sqrt(c[0] * c[0] + c[1] * c[1] + c[2] * c[2]);
+      const Double_t nrm[3] = { -c[0] / n, -c[1] / n, -c[2] / n };
+      b += TString::Format(" plane { %s, %.9g }", vec(nrm).Data(), c[3] / n);
+    }
+    return planes.size() > 1 ? "    clipped_by { intersection {" + b + " } }\n" : "    clipped_by {" + b + " }\n";
+  }
+
+  bool clips(const std::vector<std::array<Double_t, 4>>& planes, const Double_t* p)
+  {
+    for (const std::array<Double_t, 4> &c : planes)
+      if (c[0] * p[0] + c[1] * p[1] + c[2] * p[2] + c[3] < 0) return true;
+    return false;
+  }
+
   // POV-Ray's matrix, a row vector times it: its rows are GL's columns, the translation last. False when POV-Ray,
   // which refuses the whole scene for one matrix it cannot invert, could find it singular as written.
   bool pov_matrix(const ZTrans& t, TString& m)
@@ -331,6 +352,8 @@ PovWriter::RenderState& PovWriter::base_render_state(Int_t id, const RnrRenderSt
   L.bLit = L.bTwoSide = L.bFlat = L.bBlend = L.bCW = false;
   L.bShow[0] = L.bShow[1] = true;
   L.fLamps = st.fLamps;
+  for (const std::array<Double_t, 4> &c : st.fClipPlanes)
+    if (c[0] != 0 || c[1] != 0 || c[2] != 0) L.fClipPlanes.push_back(c);
 
   if (lm)
   {
@@ -830,7 +853,8 @@ void PovWriter::write_points(FILE* f, const RenderState& L, const Object& o)
   {
     const Double_t *p = &o.fPoints[i];
     const Double_t  d = persp ? -(V.CM(2,0) * p[0] + V.CM(2,1) * p[1] + V.CM(2,2) * p[2] + V.CM(2,3)) : 1;
-    if (d <= 0) continue;
+    // GL clips a point by its centre.
+    if (d <= 0 || clips(L.fClipPlanes, p)) continue;
     spheres += TString::Format("    sphere { %s, %.6g }\n", vec(p).Data(), 0.5 * o.fPointSize * px * d);
     ++n;
   }
@@ -991,6 +1015,7 @@ void PovWriter::write_lines(FILE* f, const RenderState& L, const Object& o)
   fprintf(f, "  // %d cones of lines of %g pixels%s.\n  %s\n  {\n%s", n, o.fLineWidth,
           o.fStippleFactor > 0 ? TString::Format(", stippled %d 0x%04x", o.fStippleFactor, o.fStipplePattern).Data() : "",
           n > 1 ? "union" : "object", cones.Data());
+  fprintf(f, "%s", clipped_by(L.fClipPlanes).Data());
   fprintf(f, "    no_shadow\n    texture { pigment { rgbt <%.6g, %.6g, %.6g, %.6g> } "
              "finish { ambient 0 diffuse 0 specular 0 emission 1 } }\n  }\n",
           clamp01(c.r()), clamp01(c.g()), clamp01(c.b()), t);
@@ -1004,10 +1029,10 @@ void PovWriter::write_render_state(FILE* f, std::pair<Int_t, Int_t> id, RenderSt
   for (Int_t oi : L.fObjects)
     for (int i = 0; i < 3; ++i) centre[i] += mObjects[oi].fGlobal.CM(i, 3) / L.fObjects.size();
 
-  fprintf(f, "\n// Render state %d%s: %s%s, %zu lamp%s, %zu object%s.\n", id.first,
+  fprintf(f, "\n// Render state %d%s: %s%s, %zu lamp%s, %zu clip plane%s, %zu object%s.\n", id.first,
           id.second ? TString::Format(", the draw's own state %d", id.second).Data() : "", L.bLit ? "lit" : "unlit",
-          L.bBlend ? ", blended" : "", L.fLamps.size(), L.fLamps.size() == 1 ? "" : "s",
-          L.fObjects.size(), L.fObjects.size() == 1 ? "" : "s");
+          L.bBlend ? ", blended" : "", L.fLamps.size(), L.fLamps.size() == 1 ? "" : "s", L.fClipPlanes.size(),
+          L.fClipPlanes.size() == 1 ? "" : "s", L.fObjects.size(), L.fObjects.size() == 1 ? "" : "s");
   if (L.bLit)
   {
     static const char* const s_names[4] = { "ambient", "diffuse", "specular", "emission" };
@@ -1075,6 +1100,8 @@ void PovWriter::write_render_state(FILE* f, std::pair<Int_t, Int_t> id, RenderSt
     if ( ! notes.IsNull()) fprintf(f, "  //%s\n", notes.Data());
     fprintf(f, "  object\n  {\n    %s\n", o.fMesh.Data());
     fprintf(f, "    matrix <%s>\n", matrix.Data());
+    // After the matrix, so the planes are global.
+    fprintf(f, "%s", clipped_by(L.fClipPlanes).Data());
     if (o.bColours)
     {
       fprintf(f, "    no_shadow\n  }\n  #undef GledTex\n");

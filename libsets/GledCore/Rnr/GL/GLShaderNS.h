@@ -31,7 +31,9 @@ namespace GLShaderNS
   struct BlockRender { Float_t fProj[16], fView[16], fViewNormal[16]; };
   struct BlockPerDraw { Float_t fModel[16], fNormal[16], fColor[4]; };
   struct Std140Mat    { Float_t fAmb[4], fDif[4], fSpe[4], fEmi[4], fShin[4]; };
-  struct BlockScope   { Float_t fLmAmbient[4]; Int_t fLmFlags[4], fCmFlags[4]; Std140Mat fMat[2]; };
+  // fClipPlanes: by slot, a draw record's position dotted with the plane is its clip distance; zeros clip nothing.
+  struct BlockScope   { Float_t fLmAmbient[4]; Int_t fLmFlags[4], fCmFlags[4]; Std140Mat fMat[2];
+                        Float_t fClipPlanes[6][4]; };
   struct Std140Light { Float_t fPos[4], fAmb[4], fDif[4], fSpe[4], fSpot[4], fAtten[4]; Int_t fFlags[4]; };
   struct BlockLights { Int_t fN[4]; Std140Light fLight[8]; };
   struct BlockGlass   { Int_t fFlags[4]; };
@@ -85,11 +87,10 @@ namespace GLShaderNS
   };
   void GetPipelineState(const ZGlBlending& b, const ZGlLightModel& l, PipelineState& p);
 
-  enum Fallback_e { F_PolygonMode, F_ClipPlane, F_Texture, F_Program, F_Fog, F_N };
+  enum Fallback_e { F_PolygonMode, F_Texture, F_Program, F_Fog, F_N };
   extern const char* const FallbackNames[F_N];
-  // A clip plane, a texture or a program in GL; -1 for none. Without clip_planes the planes are not asked for.
-  // With tex_2d, GL_TEXTURE_2D is not a reason; it says whether that is on.
-  int  GLFallbackReason(bool clip_planes = true, bool* tex_2d = 0);
+  // A texture or a program in GL; -1 for none. With tex_2d, GL_TEXTURE_2D is not a reason; it says whether that is on.
+  int  GLFallbackReason(bool* tex_2d = 0);
   // GLFallbackReason, then fog.
   int  FallbackReason(const ZGlBlending& blend);
   // Says once, as who, when the context has no GL 4.5.

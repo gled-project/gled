@@ -821,7 +821,8 @@ void rnr_smorph(const char* keep_dir = 0, const char* only = 0, const char* pov_
     d->SetTexture(sky_img);
   }
 
-  // Morphs of one shape under a clip plane, which fall back: drawn the old way, cut in both pictures.
+  // Morphs of one shape under a clip plane, cut in both pictures. The blended one is drawn in the transparent pass,
+  // after the plane's scope has ended.
   ZGlClipPlane *clip = rm_lens<ZGlClipPlane>("Clip");
   clip->SetX(0.4);
   clip->SetRnrSelf(false);
@@ -833,6 +834,10 @@ void rnr_smorph(const char* keep_dir = 0, const char* only = 0, const char* pov_
     m->SetScales(1.3, 1.1, 1.1);
     m->SetPos(-3 + 3 * i, 0, 0);
   }
+  ZNode  *clipped_blend = rm_node(clipped, "ClipBlendScope", rm_blending("ClipBlend", ZGlBlending::RA_Sorted, false));
+  SMorph *cb = rm_morph(clipped_blend, "Clipped blended", 10, 14, 0.3, 0.6, 0.9, 0.6);
+  cb->SetScales(1.3, 1.1, 1.1);
+  cb->SetPos(0, -3, -1);
 
   // For POV-Ray: lakes and the closed deformed shapes, nothing culled. PovWriter makes culled faces an invisible
   // interior texture, which POV-Ray applies at silhouettes of coarse morphs, whose normals lean off their faces.
@@ -918,7 +923,8 @@ void rnr_smorph(const char* keep_dir = 0, const char* only = 0, const char* pov_
   rm_both("kinds", [=]() { reset(); rm_show(kinds); rm_look(1000, -2, 0, 90, 88); }, n_puffs, 3, RM_NoInstancing);
   rm_both("sorted", [=]() { reset(); rm_show(sorted_group); rm_look(1100, -16, 1, 90, -2); }, 12, 4, RM_NoInstancing);
   rm_both("inplace", [=]() { reset(); rm_show(inplace_group); rm_look(1200, -9, 3, 90, -15); }, 5, 2, RM_NoInstancing);
-  rm_both("clipped", [=]() { reset(); rm_show(clipped_group); rm_look(1400, -9, 3, 90, -15); }, 0, 0);
+  rm_both("clipped", [=]() { reset(); rm_show(clipped_group); rm_look(1400, -9, 3, 90, -15); }, 4, 1, RM_NoInstancing,
+          4);
   // Each textured morph in a batch of its own; the sky's in the transparent pass is a draw, not an instanced draw.
   rm_both("texmorphs", [=]() { reset(); rm_show(texmorphs); rm_look(1500, -12, 4, 90, -15); }, 6, 5);
   // The last scene goes to POV-Ray.

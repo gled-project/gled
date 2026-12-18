@@ -155,6 +155,7 @@ void GLValidation::CheckStacks(A_Rnr* rnr, bool after)
   // The mods of backend.uses check after their own calls.
   if ( ! fRD.mStateTracker.find_state_stack(rnr->fImg->GetCI())) CompareStacks(rnr, after ? CW_AfterDraw : CW_AtDraw);
   CheckLamps(rnr, after);
+  CheckClipPlanes(rnr, after);
 }
 
 void GLValidation::print_stack_checks()
@@ -229,6 +230,20 @@ void GLValidation::CheckPipelineState(const Renderable& rable, Int_t key)
                                     get(GL_LINE_STIPPLE_PATTERN) != (GLint) k.fStipplePattern))
     d += " stipple pattern";
   if (on(GL_DEPTH_CLAMP) != k.fDepthClamp) d += " depth clamp";
+  // GL has the planes of the render state on, and no others except in the transparent pass, which turns every one on.
+  if (const RnrRenderState *st = fRD.RenderStateOf(rable.fRenderState))
+  {
+    for (int i = 0; i < 6; ++i)
+    {
+      const bool want = i < (int) st->fClipPlanes.size() && st->fClipPlanes[i] != std::array<Double_t, 4> {};
+      const bool gl   = on(GL_CLIP_DISTANCE0 + i);
+      if (want ? ! gl : gl && ! fRD.mGLRenderQueue.bInTransparentPass)
+      {
+        d += " clip planes";
+        break;
+      }
+    }
+  }
   if (d.IsNull()) return;
   const TString msg = TString::Format("GLRnrDriver::check_pipeline_state the pipeline state of %s differs from GL "
                                       "in:%s.",
@@ -478,14 +493,43 @@ void GLValidation::CheckLamps(A_Rnr* rnr, bool after)
   }
 }
 
-void GLValidation::CheckClipPlanes()
+void GLValidation::CheckClipPlanes(A_Rnr* rnr, bool after)
 {
-  for (Int_t i = 0; i < 8; ++i)
+  const char *when = s_compare_when[after ? CW_AfterDraw : CW_AtDraw];
+  auto report = [&](Int_t i, const char* member, const Double_t* table, const Double_t* gl, int n)
   {
-    if ( ! glIsEnabled(GL_CLIP_PLANE0 + i)) continue;
-    const TString msg = TString::Format("GLRnrDriver::clip_planes_used GL_CLIP_PLANE%d is on without "
-                                        "GetClipPlane; the set of clip planes differs from GL.", i);
-    if (mWarned.insert(msg).second) printf("%s\n", msg.Data());
+    if (++mStateDiffs[TString::Format("clip.GL_CLIP_PLANE%d %s %s %s", i, when, glass_name(rnr), member)] > 1) return;
+    TString t, g;
+    for (int k = 0; k < n; ++k)
+    {
+      t += TString::Format(k ? " %g" : "%g", table[k]);
+      g += TString::Format(k ? " %g" : "%g", gl[k]);
+    }
+    printf("RnrDriver clip table differs from GL %s %s %s: GL_CLIP_PLANE%d %s table %s GL %s\n",
+           after ? "after" : "at", glass_name(rnr), lens_id(rnr).Data(), i, member, t.Data(), g.Data());
+  };
+
+  const GLRnrDriver::ClipTable &c = fRD.mClipTable;
+  ZTrans inv(fRD.mCamera.fView);
+  inv.Invert();
+  for (Int_t i = 0; i < fRD.mMaxClipPlanes; ++i)
+  {
+    const Double_t on = (c.fOn >> i) & 1, gl_on = glIsEnabled(GL_CLIP_PLANE0 + i);
+    if (on != gl_on) report(i, "on", &on, &gl_on, 1);
+    if ( ! on || ! gl_on) continue;
+    GLdouble eq[4];
+    glGetClipPlane(GL_CLIP_PLANE0 + i, eq);
+    // Each term within 1e-4 of its size and GL's float rounding of the global plane times the inverse view.
+    for (int k = 0; k < 4; ++k)
+    {
+      Double_t terms = 0;
+      for (int j = 0; j < 4; ++j) terms += std::abs(c.fGlobal[i][j] * inv.CM(j,k));
+      if (std::abs(eq[k] - c.fEye[i][k]) > 1e-4 * std::max(1.0, std::abs(c.fEye[i][k])) + 1e-6 * terms)
+      {
+        report(i, "equation", c.fEye[i], eq, 4);
+        break;
+      }
+    }
   }
 }
 

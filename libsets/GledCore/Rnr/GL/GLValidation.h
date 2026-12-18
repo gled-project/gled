@@ -41,8 +41,8 @@ public:
 
   // GL's lights against the driver's table of lamps, before or after a draw: which are on, and their values.
   void CheckLamps(A_Rnr* rnr, bool after);
-  // The clip planes on in GL against those the driver gave out.
-  void CheckClipPlanes();
+  // GL's clip planes against the driver's table, before or after a draw: which are on, and their equations.
+  void CheckClipPlanes(A_Rnr* rnr, bool after);
 
   // Renderables: a part's per-draw block, a listed part against GL, an item at its draw against when it was listed.
   void             CheckPerDrawView(const Renderable& rable, const ZTrans& model);

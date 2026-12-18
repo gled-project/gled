@@ -79,6 +79,10 @@ protected:
 
   Int_t         mMaxClipPlanes;  // X{g}
   A_Rnr**       mClipPlanes;
+  // The clip planes on by slot, global and as GL holds them in the eye's frame, with a bit per slot that is on.
+  // pop_to_base gives every slot back its values at BeginRender's push, as the pop does GL's.
+  struct ClipTable { Double_t fGlobal[6][4] = {}, fEye[6][4] = {}; UInt_t fOn = 0; };
+  ClipTable     mClipTable, mBaseClipTable;
 
   Bool_t        bInDLRebuild;    // X{gs}
   Bool_t        bMarkupNodes;    // X{gs}
@@ -117,12 +121,11 @@ protected:
   friend class GLRenderQueue;
   GLRenderQueue           mGLRenderQueue;
   std::vector<GLDrawPart> mDrawParts;
-  UInt_t         mClipRender;    // mRnrCount at the last GetClipPlane.
 
   // Why a renderable falls back. FR_TexScope: GL 1 applies another texture than the draw's own; FR_Texture: one no
   // renderer told.
   enum FallbackReason_e { FR_Picking, FR_DisplayList, FR_NoShader, FR_NoStack, FR_FrozenColour, FR_TexScope,
-                          FR_TexNoUV, FR_TexDecal, FR_Singular, FR_NoSteps, FR_PolygonMode, FR_ClipPlane, FR_Texture,
+                          FR_TexNoUV, FR_TexDecal, FR_Singular, FR_NoSteps, FR_PolygonMode, FR_Texture,
                           FR_Program, FR_Fog, FR_N };
 
   std::atomic<Int_t>    mRenderablesAsked; // -1, or the switch from UseRenderables for the next render.
@@ -155,8 +158,6 @@ protected:
   bool         count_fallback(Int_t reason);
   // What GL 1 applies on unit 0 when a batch begins, from GL_TEXTURE_2D and the top of the stack.
   void         begin_batch_unit0(bool tex_2d);
-  // Clip planes are turned on by GetClipPlane only; validation confirms it against GL.
-  bool         clip_planes_used();
   // The flush of the render queue's batch.
   virtual void flush_batch();
 
@@ -243,10 +244,10 @@ public:
   Int_t   GetLamp(A_Rnr* rnr, const RnrLamp& lamp);
   void    ReturnLamp(Int_t lamp);
 
-  // Clipping planes
+  // Clipping planes. GetClipPlane gives the first free slot, or -1, to a plane that is on, in the global frame.
   A_Rnr** GetClipPlanes() { return mClipPlanes; }
-  Int_t   GetClipPlane(A_Rnr* rnr);
-  void    ReturnClipPlane(Int_t lamp);
+  Int_t   GetClipPlane(A_Rnr* rnr, const Double_t plane[4]);
+  void    ReturnClipPlane(Int_t clip);
 
   // Color, PointSize and LineWidth scaling
   Float_t Color(Float_t r, Float_t g, Float_t b, Float_t a=1);

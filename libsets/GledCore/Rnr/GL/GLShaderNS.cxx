@@ -51,8 +51,10 @@ layout(binding = 1) uniform sampler2D uTexColor;
 
   // In place of these a program can be built with GlslConstants.
   const char* const s_glsl_state_blocks = R"glsl(// uLmFlags: lighting, two-sided, local viewer, separate specular. uCmFlags: colour material, its faces
-// (bit 0 front, 1 back), the colours it tracks (bit 0 ambient, 1 diffuse, 2 specular, 3 emission).
-layout(std140, binding = 2) uniform Scope  { vec4 uLmAmbient; ivec4 uLmFlags; ivec4 uCmFlags; Material uMat[2]; };
+// (bit 0 front, 1 back), the colours it tracks (bit 0 ambient, 1 diffuse, 2 specular, 3 emission). uClipPlane: the
+// clip planes by slot, in the frame of the draw records; zeros clip nothing.
+layout(std140, binding = 2) uniform Scope  { vec4 uLmAmbient; ivec4 uLmFlags; ivec4 uCmFlags; Material uMat[2];
+                                             vec4 uClipPlane[6]; };
 layout(std140, binding = 3) uniform Lights { ivec4 uNLights; Light uLight[8]; };
 // uGlass.x: the debug view.
 layout(std140, binding = 4) uniform Glass  { ivec4 uGlass; };
@@ -168,6 +170,9 @@ layout(location = 2) INTERP out vec4 vBackPri;
 layout(location = 3) INTERP out vec4 vBackSec;
 #endif
 
+// Written for every slot; a free slot's plane of zeros clips nothing.
+out float gl_ClipDistance[6];
+
 #if INSTANCED
 // The draws of the rows of a let-go, one Draw block an instance; a row starts at its base instance.
 struct DrawRecord { mat4 model; mat4 nrm; vec4 col; };
@@ -184,7 +189,9 @@ layout(std430, binding = 0) readonly buffer Instances { DrawRecord uInstance[]; 
 
 void emit(vec3 pos, vec3 nrm)
 {
-  vec4 eye = uView * (DRAW_MODEL * vec4(pos, 1.0));
+  vec4 rec = DRAW_MODEL * vec4(pos, 1.0);
+  vec4 eye = uView * rec;
+  for (int i = 0; i < 6; ++i) gl_ClipDistance[i] = dot(uClipPlane[i], rec);
   vec3 n   = normalize(mat3(uViewNormal) * (mat3(DRAW_NORMAL) * nrm));
   gl_Position = uProj * eye;
 #if PER_FRAGMENT
@@ -390,7 +397,7 @@ const char* const GLShaderNS::BlockNames[B_N] = { "render", "draw", "scope", "li
 const size_t      GLShaderNS::BlockSizes[B_N] = { sizeof(BlockRender), sizeof(BlockPerDraw), sizeof(BlockScope),
                                                   sizeof(BlockLights), sizeof(BlockGlass) };
 static_assert(sizeof(GLShaderNS::BlockRender) == 192 && sizeof(GLShaderNS::BlockPerDraw) == 144 &&
-              sizeof(GLShaderNS::BlockScope) == 208 && sizeof(GLShaderNS::BlockLights) == 912 &&
+              sizeof(GLShaderNS::BlockScope) == 304 && sizeof(GLShaderNS::BlockLights) == 912 &&
               sizeof(GLShaderNS::BlockGlass) == 16 && sizeof(GLShaderNS::BlockTexture) == 48, "std140 block sizes");
 
 namespace
@@ -567,7 +574,7 @@ void GLShaderNS::ReadLamps(std::vector<RnrLamp>& lamps)
 // What the shader does not do
 //==============================================================================
 
-const char* const GLShaderNS::FallbackNames[F_N] = { "polygon-mode", "clip-plane", "texture", "program", "fog" };
+const char* const GLShaderNS::FallbackNames[F_N] = { "polygon-mode", "texture", "program", "fog" };
 
 bool GLShaderNS::PipelineState::UnfilledFacesShow(bool open) const
 {
@@ -598,21 +605,16 @@ void GLShaderNS::GetPipelineState(const ZGlBlending& b, const ZGlLightModel& l, 
   p.fStipplePattern = 0xffff;
 }
 
-int GLShaderNS::GLFallbackReason(bool clip_planes, bool* tex_2d)
+int GLShaderNS::GLFallbackReason(bool* tex_2d)
 {
   int   reason = -1;
   GLint prog;
   glGetIntegerv(GL_CURRENT_PROGRAM, &prog);
-  for (int i = 0; i < 8 && reason < 0 && clip_planes; ++i)
-    if (glIsEnabled(GL_CLIP_PLANE0 + i)) reason = F_ClipPlane;
-  if (reason < 0)
-  {
-    const bool on_2d = glIsEnabled(GL_TEXTURE_2D);
-    if (tex_2d) *tex_2d = on_2d;
-    if (glIsEnabled(GL_TEXTURE_1D) || (on_2d && ! tex_2d) || glIsEnabled(GL_TEXTURE_3D) ||
-        glIsEnabled(GL_TEXTURE_CUBE_MAP))
-      reason = F_Texture;
-  }
+  const bool on_2d = glIsEnabled(GL_TEXTURE_2D);
+  if (tex_2d) *tex_2d = on_2d;
+  if (glIsEnabled(GL_TEXTURE_1D) || (on_2d && ! tex_2d) || glIsEnabled(GL_TEXTURE_3D) ||
+      glIsEnabled(GL_TEXTURE_CUBE_MAP))
+    reason = F_Texture;
   if (reason < 0 && prog != 0) reason = F_Program;
   return reason;
 }
@@ -685,8 +687,10 @@ std::string GLShaderNS::GlslConstants(const BlockScope& s, const BlockLights& l,
   const int n = std::max(l.fN[0], 1);
   std::string c = "const vec4 uLmAmbient = " + v4(s.fLmAmbient) + ";\nconst ivec4 uLmFlags = " + i4(s.fLmFlags) +
                   ";\nconst ivec4 uCmFlags = " + i4(s.fCmFlags) + ";\nconst Material uMat[2] = Material[2](" +
-                  mat(s.fMat[0]) + ", " + mat(s.fMat[1]) + ");\nconst ivec4 uNLights = " + i4(l.fN) + ";\n" +
-                  GForm("const Light uLight[%d] = Light[%d](", n, n);
+                  mat(s.fMat[0]) + ", " + mat(s.fMat[1]) + ");\nconst vec4 uClipPlane[6] = vec4[6](";
+  for (int i = 0; i < 6; ++i) c += std::string(i ? ", " : "") + v4(s.fClipPlanes[i]);
+  c += std::string(");\nconst ivec4 uNLights = ") + i4(l.fN) + ";\n";
+  c += GForm("const Light uLight[%d] = Light[%d](", n, n);
   for (int i = 0; i < n; ++i)
   {
     const Std140Light &x = l.fLight[i];

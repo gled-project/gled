@@ -66,20 +66,37 @@ void ZGlClipPlane_GL_Rnr::CleanUp(RnrDriver* rd)
 void ZGlClipPlane_GL_Rnr::TurnOn(RnrDriver* rd)
 {
   if(mClipId >= 0) return;
-  mClipId = rd->GL()->GetClipPlane(this);
+  ZGlClipPlane& cp = *mZGlClipPlane;
+  GLdouble plane[4];
+  const Double_t
+    theta = cp.mTheta * TMath::DegToRad(),
+    phi   = cp.mPhi   * TMath::DegToRad(),
+    cth   = TMath::Cos(theta);
+  plane[0] = cth * TMath::Cos(phi);
+  plane[1] = cth * TMath::Sin(phi);
+  plane[2] = TMath::Sin(theta);
+  plane[3] = cp.mDist;
+
+  // GL takes the plane in the frame of its model-view, the view times the position stack's top moved to the plane's
+  // point. The driver gets it global: the plane times the inverse of that frame's global transform.
+  ZTrans   t(rd->ToGCS());
+  Double_t global[4] = { 0, 0, 0, 0 };
+  t.Move3LF(cp.mX, cp.mY, cp.mZ);
+  try
+  {
+    t.Invert();
+    for (int k = 0; k < 4; ++k)
+      global[k] = plane[0] * t.CM(0,k) + plane[1] * t.CM(1,k) + plane[2] * t.CM(2,k) + plane[3] * t.CM(3,k);
+  }
+  catch (Exc_t&)
+  {
+    // A frame without an inverse leaves the plane of zeros, which clips nothing.
+  }
+
+  mClipId = rd->GL()->GetClipPlane(this, global);
   if(mClipId >= 0) {
-    ZGlClipPlane& cp = *mZGlClipPlane;
     glPushMatrix();
     glTranslatef(cp.mX, cp.mY, cp.mZ);
-    GLdouble plane[4];
-    const Double_t
-      theta = cp.mTheta * TMath::DegToRad(),
-      phi   = cp.mPhi   * TMath::DegToRad(),
-      cth   = TMath::Cos(theta);
-    plane[0] = cth * TMath::Cos(phi);
-    plane[1] = cth * TMath::Sin(phi);
-    plane[2] = TMath::Sin(theta);
-    plane[3] = cp.mDist;
     glClipPlane(GL_CLIP_PLANE0 + mClipId, plane);
     glEnable(GL_CLIP_PLANE0 + mClipId);
     glPopMatrix();

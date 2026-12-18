@@ -262,11 +262,13 @@ difference, as `RnrDriver state-diff <Mod>.<group> <at|pre|draw|post|bottom>
 <Glass> <member> <count>`, and the calls of the mods, by where they came from,
 the depth of their stack and the number of other classes in a scope, as
 `RnrDriver state-call <Mod> <push|draw|pop> via <op|Glass> ...`.
-Before and after each draw validation also compares GL's lights with the
-driver's table of the lamps that are on, and prints a difference once per
-light, place, glass and member, as `RnrDriver lamp table differs from GL at
-<Glass> '<lens>'[<id>]: GL_LIGHT<n> <member> table <values> GL <values>`; the
-counts at exit name it `lamp.GL_LIGHT<n>`.
+Before and after each draw validation also compares GL's lights and clip
+planes with the driver's tables of the lamps and clip planes that are on, and
+prints a difference once per light or plane, place, glass and member, as
+`RnrDriver lamp table differs from GL at <Glass> '<lens>'[<id>]: GL_LIGHT<n>
+<member> table <values> GL <values>` and `RnrDriver clip table differs from
+GL ...: GL_CLIP_PLANE<n> ...`; the counts at exit name them `lamp.GL_LIGHT<n>`
+and `clip.GL_CLIP_PLANE<n>`.
 In every mode the driver also warns once about a state stack left unbalanced
 (`state stack of <Mod> ...`), and about a class that `backend.uses` names
 without a `GLStateRegistration`, or the reverse. `run_demos.sh` fails on
@@ -291,9 +293,9 @@ culling of every demo it runs.
 changes, for a render vector that would sort the draws by state. The GL
 driver gives each draw a render state, equal for two draws of a render
 exactly when the lenses on top of the state stacks have equal content and
-the lamps and clip planes that are on are equal: the lamps as the driver's
-table holds them, the clip planes as GL holds them, read back when one is
-turned on or off. A lamp turned on again in another scope is the same lamp.
+the lamps and clip planes that are on are equal, as the driver's tables hold
+them when one is turned on or off. A lamp turned on again in another scope is
+the same lamp.
 A `GL_PRIMITIVES_GENERATED` query around each draw of a renderer
 that is not a mod, and around the parts of each draw in the transparent
 pass, tells whether the draw emitted anything. Every n renders the driver
@@ -343,11 +345,12 @@ gled --noprompt --auto-exit "$GLEDSYS/test/regress/shader_rnr_mod.C(\"/tmp/shots
 outside a `ShaderRnrMod` down that path of the glass, so that the demos test
 the paths unchanged. A sphere is drawn by `gluSphere` when a face drawn
 in line or point mode can show, as the triangles show their diagonals there;
-the shader also leaves to `gluSphere` a draw with a clip plane, a texture, a
-program or fog on. Validation prints `GL_VERSION`, compares the model-view and
-projection the shader takes with GL's (`ShaderRnrMod_GL_Rnr ... differs from
-GL at ...`), and prints at exit the draws, the fallbacks by reason and the
-uploads of each uniform block per driver.
+the shader also leaves to `gluSphere` a draw with a texture, a program or fog
+on, and draws a sphere under a clip plane uncut. Validation prints
+`GL_VERSION`, compares the model-view and projection the shader takes with
+GL's (`ShaderRnrMod_GL_Rnr ... differs from GL at ...`), and prints at exit
+the draws, the fallbacks by reason and the uploads of each uniform block per
+driver.
 
 Paths 3, 4 and 5 of `ShaderRnrMod` are for timing only: they reuse the state
 of an earlier draw, and are wrong when a lamp or a mod changes after it. Path 3
@@ -400,8 +403,8 @@ falls back, the traversal flushes and calls the renderer's `Draw`, which for
 renderers not marked `BatchSafe`, at the end of the traversal and before the
 transparent pass. A renderable falls back in picking, in a display-list
 compile, without GL 4.5, and in a state the shader does not draw: a face in
-line or point mode that can show, a clip plane, a texture other than the
-draw's own (below), a program, fog, a colour that colour material froze, and
+line or point mode that can show, a texture other than the draw's own
+(below), a program, fog, a colour that colour material froze, and
 a transform without an inverse (a radius or a scale of 0). A draw of several
 parts, as a Crawler's body and barrel or a surface's faces and points
 (`RnrDriver::SubmitRenderables`), is drawn whole or falls back whole.
@@ -773,10 +776,11 @@ one sorted scope, and adjacent equal morphs blended in place, and textured
 morphs: `images.C`'s Earth and checker morphs and `coaster.C`'s cart shell
 and sky. The scenes with instanced draws in order are also drawn without
 instancing, by the same program, and the two pictures must be equal. Morphs
-under a clip plane, which fall back, are drawn the old way and cut in both
-pictures. Each scene must make its number of renderables and of instanced
-draws per render. The arguments are those of `rnr_box.C`; the last scene
-goes to POV-Ray:
+under a clip plane are cut in both pictures, one of them blended and drawn in
+the transparent pass after the plane's scope; their render writes a POV-Ray
+file that must hold the four. Each scene must make its number of renderables
+and of instanced draws per render. The arguments are those of `rnr_box.C`; the
+last scene goes to POV-Ray:
 
 ```sh
 cd $GLEDSYS/demos/Geom1

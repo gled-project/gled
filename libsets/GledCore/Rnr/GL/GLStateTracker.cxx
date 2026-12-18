@@ -293,12 +293,13 @@ Int_t GLStateTracker::CurrentRenderState()
       if (fRD.mLampsOn & (1u << l)) mRenderStateLamps.push_back(fRD.mLampTable[l]);
     mRenderStateBytes.clear();
     for (const RnrLamp &l : mRenderStateLamps) AppendBytes(mRenderStateBytes, l);
-    for (Int_t i = 0; i < fRD.mMaxClipPlanes && fRD.clip_planes_used(); ++i)
+    mRenderStateClipPlanes.clear();
+    for (Int_t i = 0; i < fRD.mMaxClipPlanes; ++i)
     {
-      if ( ! glIsEnabled(GL_CLIP_PLANE0 + i)) continue;
-      GLdouble eq[4];
-      glGetClipPlane(GL_CLIP_PLANE0 + i, eq);
-      AppendBytes(mRenderStateBytes, i, eq);
+      if ( ! (fRD.mClipTable.fOn & (1u << i))) continue;
+      mRenderStateClipPlanes.resize(i + 1, { 0, 0, 0, 0 });
+      std::copy_n(fRD.mClipTable.fGlobal[i], 4, mRenderStateClipPlanes[i].begin());
+      AppendBytes(mRenderStateBytes, i, mRenderStateClipPlanes[i]);
     }
     const Int_t id = mLightsIds.emplace(mRenderStateBytes, mLightsIds.size()).first->second;
     if (mRenderStateKey[ns] != id) { mRenderStateKey[ns] = id; changed = true; }
@@ -380,7 +381,8 @@ void GLStateTracker::RenderStateValues(RnrRenderState& st)
     StateStack &f = mStateStacks[k];
     f.fFuncs.fCopy(st.fStackTops[k].fLenses.data(), f.entry(f.fTop));
   }
-  st.fLamps = mRenderStateLamps;
+  st.fLamps      = mRenderStateLamps;
+  st.fClipPlanes = mRenderStateClipPlanes;
 }
 
 const ZGlBlending& GLStateTracker::BlendTop()

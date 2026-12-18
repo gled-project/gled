@@ -10,6 +10,7 @@
 #include <Stones/ZTrans.h>
 #include <Stones/ZColor.h>
 
+#include <array>
 #include <vector>
 
 namespace gled {
@@ -173,6 +174,9 @@ struct RnrRenderState
   };
   std::vector<StackTop> fStackTops;
   std::vector<RnrLamp>  fLamps;
+  // The clip planes on, by slot, in the global frame: GL keeps a point where a x + b y + c z + d >= 0. A free slot
+  // below the last one on has a plane of zeros, which clips nothing.
+  std::vector<std::array<Double_t, 4>> fClipPlanes;
   // Per face, front and back, the material's colours that take the renderable's colour: bit 0 ambient,
   // 1 diffuse, 2 specular, 3 emission. They are NaN in the stack's lens, as is a colour GL froze.
   UChar_t               fTracked[2];

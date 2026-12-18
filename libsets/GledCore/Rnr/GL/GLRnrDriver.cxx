@@ -49,7 +49,7 @@ namespace
 #ifdef GLED_RNR_INSTRUMENTS
   const char* const s_fallback_names[] = { "picking", "display-list", "no-shader", "no-stack", "frozen-colour",
                                                "texture-in-scope", "texture-without-uv", "decal-undefined",
-                                               "singular", "no-steps", "polygon-mode", "clip-plane", "texture",
+                                               "singular", "no-steps", "polygon-mode", "texture",
                                                "program", "fog" };
 #endif
 }
@@ -89,8 +89,6 @@ GLRnrDriver::GLRnrDriver(Eye* e, const TString& r) : RnrDriver(e, r), mStateTrac
 
   mMaxClipPlanes = 6;
   mClipPlanes = new A_Rnr* [mMaxClipPlanes];
-
-  mClipRender = 0;
 
   bRenderablesOn    = RnrEnvFlag("GLED_RNR_RENDERABLES", false);
   bSceneRender      = true;
@@ -260,6 +258,7 @@ void GLRnrDriver::BeginRender()
     glPushAttrib(GL_ALL_ATTRIB_BITS);
     mBaseLampTable = mLampTable;
     mBaseLampsOn   = mLampsOn;
+    mBaseClipTable = mClipTable;
   }
 
   mStateTracker.BeginStacks();
@@ -373,7 +372,8 @@ void GLRnrDriver::FlushTransparent()
 void GLRnrDriver::pop_to_base()
 {
   // Back to the state pushed in BeginRender, keeping the lamps the scene turned on: they are specified again from the
-  // table, in eye coordinates. The free slots return to their state at the push, in GL and in the table.
+  // table, in eye coordinates. The free slots return to their state at the push, in GL and in the table, and so do all
+  // the clip planes.
   if ( ! bBasePushed) return;
   bBasePushed = false;
 
@@ -412,6 +412,7 @@ void GLRnrDriver::pop_to_base()
     glEnable(L);
   }
   glPopMatrix();
+  mClipTable = mBaseClipTable;
   // The pop also restored the lights; the render state takes them again.
   mStateTracker.LightsChanged();
 }
@@ -469,13 +470,6 @@ bool GLRnrDriver::count_fallback(Int_t reason)
   return false;
 }
 
-bool GLRnrDriver::clip_planes_used()
-{
-  const bool used = mClipRender == mRnrCount;
-  RNR_INSTRUMENT(if (mValidation && ! used) mValidation->CheckClipPlanes());
-  return used;
-}
-
 bool GLRnrDriver::SubmitRenderable(Renderable& rable)
 {
   Renderable *p = &rable;
@@ -511,7 +505,7 @@ bool GLRnrDriver::SubmitRenderables(Renderable* const* parts, Int_t n)
   if ( ! bBatchOpen)
   {
     bool tex_2d = false;
-    const int reason = GLFallbackReason(clip_planes_used(), &tex_2d);
+    const int reason = GLFallbackReason(&tex_2d);
     static_assert(FR_PolygonMode + (int) F_N == FR_N, "fallback reasons");
     if (reason >= 0) return q.FallBack(parts, n, FR_PolygonMode + reason);
     begin_batch_unit0(tex_2d);
@@ -872,11 +866,24 @@ void GLRnrDriver::ReturnLamp(Int_t lamp)
 
 /**************************************************************************/
 
-Int_t GLRnrDriver::GetClipPlane(A_Rnr* rnr)
+Int_t GLRnrDriver::GetClipPlane(A_Rnr* rnr, const Double_t plane[4])
 {
-  mClipRender = mRnrCount;
-  for(Int_t i=0; i<mMaxClipPlanes; ++i) {
-    if(mClipPlanes[i] == 0) { mClipPlanes[i] = rnr; mStateTracker.LightsChanged(); return i; }
+  for (Int_t i = 0; i < mMaxClipPlanes; ++i)
+  {
+    if (mClipPlanes[i]) continue;
+    mClipPlanes[i] = rnr;
+    // GL holds the plane in the eye's frame of the camera on top: the global plane times the inverse of its view.
+    ZTrans inv(mCameraStack.empty() ? mCamera.fView : mRenderCameras[mCameraStack.back()].fCamera.fView);
+    inv.Invert();
+    for (int k = 0; k < 4; ++k)
+    {
+      mClipTable.fGlobal[i][k] = plane[k];
+      mClipTable.fEye[i][k]    = plane[0] * inv.CM(0,k) + plane[1] * inv.CM(1,k) + plane[2] * inv.CM(2,k) +
+                                 plane[3] * inv.CM(3,k);
+    }
+    mClipTable.fOn |= 1u << i;
+    mStateTracker.LightsChanged();
+    return i;
   }
   return -1;
 }
@@ -884,6 +891,7 @@ Int_t GLRnrDriver::GetClipPlane(A_Rnr* rnr)
 void GLRnrDriver::ReturnClipPlane(Int_t clip)
 {
   mClipPlanes[clip] = 0;
+  mClipTable.fOn   &= ~(1u << clip);
   mStateTracker.LightsChanged();
 }
 
