@@ -645,7 +645,7 @@ void rnr_stroke(const char* keep_dir = 0, const char* only = 0)
   rs_keep = keep_dir != 0;
   rs_stem = GForm("%s/rnr_stroke_%d", keep_dir ? keep_dir : gSystem->TempDirectory(), gSystem->GetPid());
 
-  eye();
+  eye(true, false); // Without the renders per second, which change from run to run.
   TTimer *t = new TTimer("rnr_stroke_tick()", 1000, kTRUE);
   t->TurnOn();
 }

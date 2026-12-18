@@ -395,7 +395,7 @@ void shader_rnr_mod(const char* keep_dir = 0)
   sm_keep = keep_dir != 0;
   sm_stem = GForm("%s/shader_rnr_mod_%d", keep_dir ? keep_dir : gSystem->TempDirectory(), gSystem->GetPid());
 
-  eye();
+  eye(true, false); // Without the renders per second, which change from run to run.
   TTimer *t = new TTimer("shader_rnr_mod_tick()", 1000, kTRUE);
   t->TurnOn();
 }

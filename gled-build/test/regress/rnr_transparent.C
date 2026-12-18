@@ -502,7 +502,7 @@ void rnr_transparent(const char* keep_dir = 0)
   bl_keep = keep_dir != 0;
   bl_stem = GForm("%s/rnr_transparent_%d", keep_dir ? keep_dir : gSystem->TempDirectory(), gSystem->GetPid());
 
-  eye();
+  eye(true, false); // Without the renders per second, which change from run to run.
   g_pupil->SetClearColor(0, 0, 0);
   g_pupil->SetZFov(60);
   TTimer *t = new TTimer("rnr_transparent_tick()", 1000, kTRUE);

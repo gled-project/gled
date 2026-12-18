@@ -734,7 +734,7 @@ void rnr_sky(const char* keep_dir = 0, const char* only = 0, const char* pov_dir
   rs_povs.push_back({ "image", [=]() { rs_reset(); image_sky(); UseRenderables(false);
                                        GLensWriteHolder wlck(rs_img); rs_img->SetRotByDegrees(30, 15, 0); } });
 
-  eye();
+  eye(true, false); // Without the renders per second, which change from run to run.
   g_pupil->SetZFov(rs_zfov);
   g_pupil->SetFarClip(200);
   TTimer *t = new TTimer("rnr_sky_tick()", 1000, kTRUE);

@@ -412,7 +412,7 @@ void rnr_pov_stroke(const char* keep_dir = 0, bool breakage = false, bool scales
   t.SetPos(pos);
   ps_cam->SetTrans(t);
 
-  eye();
+  eye(true, false); // Without the renders per second, which change from run to run.
   g_pupil->SetZFov(50);
   g_pupil->SetClearColor(0.12, 0.16, 0.22);
   // Filled, as POV-Ray has no lines: the pupil draws back faces as lines, which show through open ends.

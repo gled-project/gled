@@ -927,7 +927,7 @@ void rnr_smorph(const char* keep_dir = 0, const char* only = 0, const char* pov_
   rm_keep = keep_dir != 0;
   rm_stem = GForm("%s/rnr_smorph_%d", keep_dir ? keep_dir : gSystem->TempDirectory(), gSystem->GetPid());
 
-  eye();
+  eye(true, false); // Without the renders per second, which change from run to run.
   g_pupil->SetZFov(60);
   g_pupil->SetFarClip(200);
   TTimer *t = new TTimer("rnr_smorph_tick()", 1000, kTRUE);

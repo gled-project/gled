@@ -566,7 +566,7 @@ void rnr_renderables(const char* keep_dir = 0)
   rx_keep = keep_dir != 0;
   rx_stem = GForm("%s/rnr_renderables_%d", keep_dir ? keep_dir : gSystem->TempDirectory(), gSystem->GetPid());
 
-  eye();
+  eye(true, false); // Without the renders per second, which change from run to run.
   TTimer *t = new TTimer("rnr_renderables_tick()", 1000, kTRUE);
   t->TurnOn();
 }

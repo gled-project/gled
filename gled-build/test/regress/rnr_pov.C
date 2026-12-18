@@ -511,7 +511,7 @@ void rnr_pov(const char* keep_dir = 0, int breakage = 0)
   t.SetPos(pos);
   rp_cam->SetTrans(t);
 
-  eye();
+  eye(true, false); // Without the renders per second, which change from run to run.
   g_pupil->SetZFov(50);
   g_pupil->SetClearColor(0.12, 0.16, 0.22);
   // Filled, as POV-Ray has no lines: the pupil draws back faces as lines, which show at the outlines.

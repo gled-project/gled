@@ -1257,7 +1257,7 @@ void rnr_tex(const char* keep_dir = 0, const char* only = 0, const char* pov_dir
   tx_keep = keep_dir != 0;
   tx_stem = GForm("%s/rnr_tex_%d", keep_dir ? keep_dir : gSystem->TempDirectory(), gSystem->GetPid());
 
-  eye();
+  eye(true, false); // Without the renders per second, which change from run to run.
   g_pupil->SetZFov(60);
   g_pupil->SetFarClip(200);
   TTimer *t = new TTimer("rnr_tex_tick()", 1000, kTRUE);

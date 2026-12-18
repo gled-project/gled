@@ -31,7 +31,8 @@ gled::NestInfo* new_nest(const Text_t* name="Nest", const Text_t* layout = 0)
   return ni;
 }
 
-gled::PupilInfo* new_pupil(const Text_t* name="Pupil")
+// show_rps false leaves out the renders per second, as the proofs do, since the number changes from run to run.
+gled::PupilInfo* new_pupil(const Text_t* name="Pupil", Bool_t show_rps=true)
 {
   using namespace gled;
 
@@ -43,6 +44,7 @@ gled::PupilInfo* new_pupil(const Text_t* name="Pupil")
   }
 
   PupilInfo* pi = new PupilInfo(name);
+  pi->SetShowRPS(show_rps);
   g_fire_queen->CheckIn(pi);
   g_shell->AddSubShell(pi);
 
@@ -101,7 +103,7 @@ gled::ZList* register_GledCore_layouts(gled::ZList* top=0)
 /**************************************************************************/
 /**************************************************************************/
 
-void eye(Bool_t spawn_pupil=true)
+void eye(Bool_t spawn_pupil=true, Bool_t show_rps=true)
 {
   using namespace gled;
 
@@ -124,7 +126,7 @@ void eye(Bool_t spawn_pupil=true)
   }
 
   if(spawn_pupil)
-    g_pupil = new_pupil();
+    g_pupil = new_pupil("Pupil", show_rps);
 
   if(g_scene != 0) {
     if(g_nest)  g_nest->Add(g_scene);
