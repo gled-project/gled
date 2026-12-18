@@ -419,24 +419,11 @@ void Pupil::SetProjection(Int_t n_tiles, Int_t x_i, Int_t y_i)
   mFNear   = TMath::Max(mInfo->GetNearClip(), 1e-5f);
   mFFar    = mInfo->GetFarClip();
 
-  void (*set_foo)(GLdouble, GLdouble, GLdouble, GLdouble, GLdouble, GLdouble);
-
-  switch(mInfo->GetProjMode())
-  {
-    default:
-    case PupilInfo::P_Perspective:
-    {
-      mFTop   = mFNear * TMath::Tan(0.5*TMath::DegToRad()*mInfo->GetZFov());
-      set_foo = glFrustum;
-      break;
-    }
-    case PupilInfo::P_Orthographic:
-    {
-      mFTop   = 0.5 * mInfo->GetZSize();
-      set_foo = glOrtho;
-      break;
-    }
-  }
+  const bool ortho = mInfo->GetProjMode() == PupilInfo::P_Orthographic;
+  if (ortho)
+    mFTop = 0.5 * mInfo->GetZSize();
+  else
+    mFTop = mFNear * TMath::Tan(0.5*TMath::DegToRad()*mInfo->GetZFov());
 
   mFBot = -mFTop;
   mFRgt =  mFTop * mFAspect;
@@ -446,7 +433,7 @@ void Pupil::SetProjection(Int_t n_tiles, Int_t x_i, Int_t y_i)
     double xs = 2*mFRgt/n_tiles; mFLft += x_i * xs; mFRgt = mFLft + xs;
     double ys = 2*mFTop/n_tiles; mFTop -= y_i * ys; mFBot = mFTop - ys;
   }
-  set_foo(mFLft, mFRgt, mFBot, mFTop, mFNear, mFFar);
+  mDriver->SetProjection({ mFLft, mFRgt, mFBot, mFTop, mFNear, mFFar, ortho });
 
   glGetDoublev(GL_PROJECTION_MATRIX, mProjMatrix.Array());
 }
@@ -1401,8 +1388,7 @@ void Pupil::rnr_stereo(bool rnr_overlay_p)
 
   glMatrixMode(GL_PROJECTION);
   glLoadMatrixd(mProjBase.Array());
-  glFrustum(mFLft + frustum_asym, mFRgt + frustum_asym,
-            mFBot, mFTop, mFNear, mFFar);
+  mDriver->SetProjection({ mFLft + frustum_asym, mFRgt + frustum_asym, mFBot, mFTop, mFNear, mFFar, false });
   glMatrixMode(GL_MODELVIEW);
 
   rnr_default_init();
@@ -1419,8 +1405,7 @@ void Pupil::rnr_stereo(bool rnr_overlay_p)
 
   glMatrixMode(GL_PROJECTION);
   glLoadMatrixd(mProjBase.Array());
-  glFrustum(mFLft - frustum_asym, mFRgt - frustum_asym,
-            mFBot, mFTop, mFNear, mFFar);
+  mDriver->SetProjection({ mFLft - frustum_asym, mFRgt - frustum_asym, mFBot, mFTop, mFNear, mFFar, false });
   glMatrixMode(GL_MODELVIEW);
 
   rnr_default_init();

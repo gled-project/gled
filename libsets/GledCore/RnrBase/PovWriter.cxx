@@ -813,8 +813,8 @@ void PovWriter::write_points(FILE* f, const RenderState& L, const Object& o)
 {
   // A pixel's size at distance 1 in front of the eye, or anywhere in an orthographic view.
   const RnrView  &v     = mView;
-  const bool      persp = v.fZFov > 0;
-  const Double_t  px    = (persp ? 2 * std::tan(0.5 * v.fZFov * TMath::DegToRad()) : v.fZSize) / v.fHeight;
+  const bool      persp = ! v.fFrustum.bOrtho;
+  const Double_t  px    = (v.fFrustum.fTop - v.fFrustum.fBottom) / (persp ? v.fFrustum.fNear : 1) / v.fHeight;
   TString         spheres;
   Int_t           n = 0;
   for (size_t i = 0; i + 2 < o.fPoints.size(); i += 3)
@@ -906,8 +906,8 @@ void PovWriter::write_lines(FILE* f, const RenderState& L, const Object& o)
 {
   // px is the size of a pixel at distance 1 from the eye, or at any distance in an orthographic view.
   const RnrView  &v     = mView;
-  const bool      persp = v.fZFov > 0;
-  const Double_t  px    = (persp ? 2 * std::tan(0.5 * v.fZFov * TMath::DegToRad()) : v.fZSize) / v.fHeight;
+  const bool      persp = ! v.fFrustum.bOrtho;
+  const Double_t  px    = (v.fFrustum.fTop - v.fFrustum.fBottom) / (persp ? v.fFrustum.fNear : 1) / v.fHeight;
   auto eye = [&](const Double_t* p, Double_t* e)
   {
     for (int j = 0; j < 3; ++j) e[j] = v.fView.CM(j,0) * p[0] + v.fView.CM(j,1) * p[1] + v.fView.CM(j,2) * p[2] + v.fView.CM(j,3);
@@ -1138,12 +1138,23 @@ bool PovWriter::write_scene(const TString& path)
   Double_t loc[3], ex[3], ey[3], ez[3];
   for (int i = 0; i < 3; ++i) { loc[i] = inv.CM(i,3); ex[i] = inv.CM(i,0); ey[i] = inv.CM(i,1); ez[i] = -inv.CM(i,2); }
   normalize(ex); normalize(ey); normalize(ez);
-  const Double_t h = v.fZFov > 0 ? 2 * std::tan(0.5 * v.fZFov * TMath::DegToRad()) : v.fZSize;
-  for (int i = 0; i < 3; ++i) { ey[i] *= h; ex[i] *= h * v.fAspect; }
+  // The window, at distance 1 in a perspective view: direction goes to its centre, right and up span it. A window
+  // off the view's axis makes POV-Ray warn that the vectors are not perpendicular; it renders them as given.
+  const RnrFrustum &F = v.fFrustum;
+  const Double_t    s = F.bOrtho ? 1 : 1 / F.fNear;
+  const Double_t    cx = 0.5 * (F.fLeft + F.fRight) * s, cy = 0.5 * (F.fBottom + F.fTop) * s;
+  const Double_t    w  = (F.fRight - F.fLeft) * s,      h  = (F.fTop - F.fBottom) * s;
+  Double_t dir[3];
+  for (int i = 0; i < 3; ++i)
+  {
+    if (F.bOrtho) { loc[i] += cx * ex[i] + cy * ey[i]; dir[i] = ez[i]; }
+    else          dir[i] = ez[i] + cx * ex[i] + cy * ey[i];
+    ey[i] *= h; ex[i] *= w;
+  }
   fprintf(f, "\n// The eye's frame as GL has it; right is given, so POV-Ray's picture is not mirrored. GL clips at"
-             " %g and %g, POV-Ray does not.\n", v.fNear, v.fFar);
+             " %g and %g, POV-Ray does not.\n", F.fNear, F.fFar);
   fprintf(f, "camera\n{\n  %s\n  location  %s\n  direction %s\n  up        %s\n  right     %s\n}\n",
-          v.fZFov > 0 ? "perspective" : "orthographic", vec(loc).Data(), vec(ez).Data(), vec(ey).Data(),
+          F.bOrtho ? "orthographic" : "perspective", vec(loc).Data(), vec(dir).Data(), vec(ey).Data(),
           vec(ex).Data());
   fprintf(f, "background { rgb %s }\n", col(v.fBackground).Data());
   if (mSky.bOn) write_sky(f);

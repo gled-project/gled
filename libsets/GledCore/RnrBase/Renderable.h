@@ -184,15 +184,20 @@ struct RnrRenderState
 };
 
 // The render as a whole, for a backend that receives its renderables.
+// A view volume as glFrustum and glOrtho take it: the window on the near plane in the eye's frame, near and far.
+// A tile of a tiled picture or a stereo eye has its window off the view's axis.
+struct RnrFrustum
+{
+  Double_t fLeft = 0, fRight = 0, fBottom = 0, fTop = 0, fNear = 0, fFar = 0;
+  bool     bOrtho = false;
+};
+
 struct RnrView
 {
-  ZTrans  fView;           // From the global frame to the eye's: the eye at its origin, looking along -z, y up.
-  Float_t fZFov;           // Vertical, in degrees; 0 for an orthographic view.
-  Float_t fZSize;          // Height of an orthographic view; 0 for a perspective one.
-  Float_t fAspect;         // Width over height of the view.
-  Float_t fNear, fFar;
-  Int_t   fWidth, fHeight; // Of the picture, in pixels.
-  ZColor  fBackground;
+  ZTrans     fView;           // From the global frame to the eye's: the eye at its origin, looking along -z, y up.
+  RnrFrustum fFrustum;
+  Int_t      fWidth, fHeight; // Of the picture, in pixels.
+  ZColor     fBackground;
 };
 
 // A backend fed beside the driver that traverses: between BeginRender and EndRender, every renderable that a

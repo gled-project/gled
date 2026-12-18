@@ -969,8 +969,8 @@ void PupilXr::render_eye(int e)
   const Double_t n = 0.05, f = 1000;
   glMatrixMode(GL_PROJECTION);
   glLoadIdentity();
-  glFrustum(n*std::tan(fov.angleLeft), n*std::tan(fov.angleRight),
-            n*std::tan(fov.angleDown), n*std::tan(fov.angleUp), n, f);
+  P.mDriver->SetProjection({ n*std::tan(fov.angleLeft), n*std::tan(fov.angleRight),
+                             n*std::tan(fov.angleDown), n*std::tan(fov.angleUp), n, f, false });
 
   // OpenXR's view space has GL's eye axes: the inverse eye pose, then the
   // scene's placement and the ridden frame's view.

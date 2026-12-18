@@ -340,26 +340,10 @@ void GLRenderQueue::BeginReceiver(RnrRenderableReceiver* r)
 {
   fRD.mReceiver = r;
   if ( ! fRD.mReceiver) return;
-  // The frustum's axis is taken as the view's: the offset frustum of a tile or of a stereo eye is not kept.
-  const ZTrans &P = fRD.mProjAtBegin;
   RnrView v;
-  v.fView   = fRD.mViewAtBegin;
-  v.fAspect = P.CM(1,1) / P.CM(0,0);
-  if (P.CM(3,2) != 0)
-  {
-    v.fZFov  = 2 * TMath::RadToDeg() * std::atan(1 / P.CM(1,1));
-    v.fZSize = 0;
-    v.fNear  = P.CM(2,3) / (P.CM(2,2) - 1);
-    v.fFar   = P.CM(2,3) / (P.CM(2,2) + 1);
-  }
-  else
-  {
-    v.fZFov  = 0;
-    v.fZSize = 2 / P.CM(1,1);
-    v.fNear  = (P.CM(2,3) + 1) / P.CM(2,2);
-    v.fFar   = (P.CM(2,3) - 1) / P.CM(2,2);
-  }
-  v.fWidth  = fRD.mWidth;
+  v.fView    = fRD.mViewAtBegin;
+  v.fFrustum = fRD.mProjFrustum;
+  v.fWidth   = fRD.mWidth;
   v.fHeight = fRD.mHeight;
   GLfloat c[4];
   glGetFloatv(GL_COLOR_CLEAR_VALUE, c);

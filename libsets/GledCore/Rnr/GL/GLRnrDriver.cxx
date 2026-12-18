@@ -141,6 +141,13 @@ GLRnrDriver::~GLRnrDriver()
 // Rendering
 /**************************************************************************/
 
+void GLRnrDriver::SetProjection(const RnrFrustum& f)
+{
+  mProjFrustum = f;
+  if (f.bOrtho) glOrtho  (f.fLeft, f.fRight, f.fBottom, f.fTop, f.fNear, f.fFar);
+  else          glFrustum(f.fLeft, f.fRight, f.fBottom, f.fTop, f.fNear, f.fFar);
+}
+
 void GLRnrDriver::BeginRender()
 {
   if (mQuadricStd == 0)

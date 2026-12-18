@@ -169,6 +169,9 @@ public:
   GLRnrDriver(Eye* e, const TString& r);
   virtual ~GLRnrDriver();
 
+  // Multiplies the current matrix, the projection, by the frustum, as glFrustum or glOrtho does; a receiver of the
+  // next render gets the frustum.
+  void SetProjection(const RnrFrustum& f);
   virtual void BeginRender();
   virtual void EndRender();
   virtual void FlushTransparent();
@@ -182,6 +185,7 @@ public:
 
   ZTrans        mViewAtBegin;
   ZTrans        mProjAtBegin;
+  RnrFrustum    mProjFrustum; // The last frustum given to SetProjection.
 
   // Render times, printed every mStatsEvery renders when GLED_RNR_STATS gives it.
   Int_t         mStatsEvery, mStatsN;
