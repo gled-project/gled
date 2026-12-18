@@ -869,7 +869,11 @@ default a pick gives the nearest hit only, of both ways merged by depth; in
 the list mode (`GLRnrDriver::SetPickMode`) it gives every hit, a renderable
 with a fragment in the pick volume, hidden or not, with the depth range of
 its fragments. The hits of the renderables follow those of `GL_SELECT` in
-the pupil's selection buffer, in its layout. `RequestPick(x, y, n, list)`,
+the pupil's selection buffer, in its layout. For the nearest renderable
+with parts (`bPickParts`), a second pass gives the instance and the triangle
+in its mesh under the pick, in its innermost name-stack entry
+(`fPartInstance`, `fPartTriangle`): a seed's segment is an instance, a
+terrain's cell two triangles. `RequestPick(x, y, n, list)`,
 declared in a macro as `UseRenderables` is, makes the next draw of a pupil
 pick `n` times at a window pixel, `y` down, and `PickResult` returns the
 seconds the picks took, the window's size, and the lenses of the last pick
@@ -881,9 +885,12 @@ button, which has no `Fabricate`; on the view's axis a sphere drawn the old
 way before a renderable box, a renderable sphere before a box drawn the old
 way, and a renderable sphere before a renderable box; a box under a
 `ZGlPerspective`, drawn with the camera it pushes, before a wall of the
-scene. Both ways must give the lens expected on top, the same name stacks
+scene; a seed picked at two of its segments; and a terrain at two of its
+cells. Both ways must give the lens expected on top, the same name stacks
 and depths within 0.5% of the distance, and in the list mode the same
-lenses, the ones expected where given:
+lenses, the ones expected where given. With the renderables on, the seed's
+innermost name must carry the segment, and the terrain's a triangle of the
+cell (`RectTerrain::TriangleCell`):
 
 ```sh
 cd $GLEDSYS/demos/GledCore

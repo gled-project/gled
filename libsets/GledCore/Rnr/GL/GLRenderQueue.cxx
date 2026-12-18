@@ -115,7 +115,7 @@ GLRenderQueue::GLRenderQueue(GLRnrDriver& rd) : fRD(rd)
   bBoundColours        = false;
   mBoundPrim           = GL_TRIANGLES;
   mPickFBO             = mPickRecords = mPickDepths = 0;
-  std::fill(mPickRB, mPickRB + 2, 0);
+  std::fill(mPickRB, mPickRB + 3, 0);
   std::fill(mPickUBO, mPickUBO + 2, 0);
   mPickW               = mPickH = 0;
   std::fill(mPickPrevFB, mPickPrevFB + 2, 0);
@@ -1286,13 +1286,13 @@ void GLRenderQueue::FreeGLResources()
   // The framebuffer, as the vertex array, goes with the pupil's context.
   if (mPickRB[0])
   {
-    glDeleteRenderbuffers(2, mPickRB);
+    glDeleteRenderbuffers(3, mPickRB);
     glDeleteBuffers(1, &mPickRecords);
     glDeleteBuffers(1, &mPickDepths);
     glDeleteBuffers(2, mPickUBO);
   }
   mPickFBO = mPickRecords = mPickDepths = 0;
-  std::fill(mPickRB, mPickRB + 2, 0);
+  std::fill(mPickRB, mPickRB + 3, 0);
   std::fill(mPickUBO, mPickUBO + 2, 0);
   mPickW = mPickH = 0;
   if (mResourceCache) mResourceCache->Release(true);
@@ -1342,7 +1342,7 @@ bool GLRenderQueue::begin_pick(Int_t w, Int_t h, UInt_t what)
 {
   if (mPickRB[0] == 0)
   {
-    glCreateRenderbuffers(2, mPickRB);
+    glCreateRenderbuffers(3, mPickRB);
     glCreateBuffers(1, &mPickRecords);
     glCreateBuffers(1, &mPickDepths);
     glCreateBuffers(2, mPickUBO);
@@ -1362,9 +1362,10 @@ bool GLRenderQueue::begin_pick(Int_t w, Int_t h, UInt_t what)
   {
     glNamedRenderbufferStorage(mPickRB[0], GL_R32UI, w, h);
     glNamedRenderbufferStorage(mPickRB[1], GL_DEPTH_COMPONENT32F, w, h);
+    glNamedRenderbufferStorage(mPickRB[2], GL_R32UI, w, h);
     glNamedFramebufferRenderbuffer(mPickFBO, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, mPickRB[0]);
     glNamedFramebufferRenderbuffer(mPickFBO, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, mPickRB[1]);
-    glNamedFramebufferReadBuffer(mPickFBO, GL_COLOR_ATTACHMENT0);
+    glNamedFramebufferRenderbuffer(mPickFBO, GL_COLOR_ATTACHMENT1, GL_RENDERBUFFER, mPickRB[2]);
     mPickW = w;
     mPickH = h;
   }
@@ -1379,6 +1380,10 @@ bool GLRenderQueue::begin_pick(Int_t w, Int_t h, UInt_t what)
   glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &mPickPrevFB[1]);
   glPushAttrib(GL_ALL_ATTRIB_BITS);
   glBindFramebuffer(GL_FRAMEBUFFER, mPickFBO);
+  // The triangles only in pass 2.
+  const GLenum bufs[2] = { GL_COLOR_ATTACHMENT0, what == PW_Part ? (GLenum) GL_COLOR_ATTACHMENT1 : (GLenum) GL_NONE };
+  glNamedFramebufferDrawBuffers(mPickFBO, 2, bufs);
+  glNamedFramebufferReadBuffer(mPickFBO, GL_COLOR_ATTACHMENT0);
   glViewport(0, 0, w, h);
   // The draws are filled and plain; pick_state sets their culling and widths.
   for (GLenum c : { GL_SCISSOR_TEST, GL_BLEND, GL_DITHER, GL_STENCIL_TEST, GL_ALPHA_TEST, GL_CULL_FACE, GL_DEPTH_CLAMP,
@@ -1392,6 +1397,7 @@ bool GLRenderQueue::begin_pick(Int_t w, Int_t h, UInt_t what)
   const GLuint  none = 0xffffffff;
   const GLfloat far  = 1;
   glClearBufferuiv(GL_COLOR, 0, &none);
+  if (what == PW_Part) glClearBufferuiv(GL_COLOR, 1, &none);
   glClearBufferfv(GL_DEPTH, 0, &far);
   if (what == PW_DepthRange)
   {
@@ -1484,13 +1490,28 @@ void GLRenderQueue::pick_alone(UInt_t slot, UInt_t what)
     return;
   }
   bind_mesh(rable.fMesh, rable.fMeshStamp, false);
-  draw_bound(it.fRangesAt >= 0 ? &fRD.mQueueRanges[it.fRangesAt] : 0, rable.fNRanges);
+  const UInt_t *ranges = it.fRangesAt >= 0 ? &fRD.mQueueRanges[it.fRangesAt] : 0;
+  if (what != PW_Part || ! ranges)
+  {
+    draw_bound(ranges, rable.fNRanges);
+    return;
+  }
+  // gl_PrimitiveID counts from each draw's first primitive: pass 2 draws the ranges one by one, each with its first
+  // triangle in the Pick block.
+  const UInt_t per_prim = mBoundPrim == GL_TRIANGLES ? 3 : mBoundPrim == GL_LINES ? 2 : 1;
+  for (Int_t r = 0; r < rable.fNRanges; ++r)
+  {
+    const BlockPick br { { what, slot, ranges[2*r] / per_prim, 0 } };
+    glNamedBufferSubData(mPickUBO[1], 0, sizeof(br), &br);
+    draw_bound(ranges + 2*r, 1);
+  }
 }
 
-void GLRenderQueue::read_pick(Int_t w, Int_t h)
+void GLRenderQueue::read_pick(Int_t w, Int_t h, bool triangles)
 {
   mPickIds.resize((size_t) w * h);
   mPickZ.resize((size_t) w * h);
+  mPickTriangles.resize(triangles ? (size_t) w * h : 0);
   GLint pack = 0;
   glGetIntegerv(GL_PIXEL_PACK_BUFFER_BINDING, &pack);
   glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
@@ -1502,6 +1523,12 @@ void GLRenderQueue::read_pick(Int_t w, Int_t h)
   glPixelStorei(GL_PACK_SWAP_BYTES, GL_FALSE);
   glReadPixels(0, 0, w, h, GL_RED_INTEGER, GL_UNSIGNED_INT, mPickIds.data());
   glReadPixels(0, 0, w, h, GL_DEPTH_COMPONENT, GL_FLOAT, mPickZ.data());
+  if (triangles)
+  {
+    glNamedFramebufferReadBuffer(mPickFBO, GL_COLOR_ATTACHMENT1);
+    glReadPixels(0, 0, w, h, GL_RED_INTEGER, GL_UNSIGNED_INT, mPickTriangles.data());
+    glNamedFramebufferReadBuffer(mPickFBO, GL_COLOR_ATTACHMENT0);
+  }
   glPopClientAttrib();
   glBindBuffer(GL_PIXEL_PACK_BUFFER, pack);
 }
@@ -1622,4 +1649,23 @@ bool GLRenderQueue::PickItems(Int_t w, Int_t h, bool list, std::vector<PickFound
   }
   end_pick();
   return true;
+}
+
+bool GLRenderQueue::PickPart(UInt_t slot, Int_t w, Int_t h, Int_t& instance, Int_t& triangle)
+{
+  if (slot >= mPickKeys.size() || ! begin_pick(w, h, PW_Part)) return false;
+  pick_state(mPickKeys[slot]);
+  pick_alone(slot, PW_Part);
+  read_pick(w, h, true);
+  end_pick();
+  // The instance and the triangle of its nearest fragment.
+  Float_t zmin = 2;
+  for (size_t p = 0; p < mPickIds.size(); ++p)
+  {
+    if (mPickIds[p] == 0xffffffff || mPickZ[p] >= zmin) continue;
+    zmin     = mPickZ[p];
+    instance = mPickIds[p];
+    triangle = mPickTriangles[p];
+  }
+  return zmin < 2;
 }

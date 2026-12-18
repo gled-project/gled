@@ -1125,7 +1125,8 @@ void Pupil::serve_pick_request()
   {
     res += TString::Format("%.7f", p.z);
     for (A_Rnr::NSE_t &e : p.name_stack)
-      res += TString::Format(" %u:%ld", (unsigned) e.fRnr->fImg->fLens->GetSaturnID(), (long) e.fUserData);
+      res += TString::Format(" %u:%ld:%d:%d", (unsigned) e.fRnr->fImg->fLens->GetSaturnID(), (long) e.fUserData,
+                             e.fPartInstance, e.fPartTriangle);
     res += "\n";
   }
   GLRnrDriver::PutPickResult(res);

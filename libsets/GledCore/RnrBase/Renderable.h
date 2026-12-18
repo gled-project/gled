@@ -90,6 +90,9 @@ struct Renderable
   Float_t               fUVScale[2], fUVOffset[2];
   A_Rnr                *fRnr;      // Who it is, for picking, as the name stack holds it.
   void                 *fUserData;
+  // Its instances and triangles are parts: a pick that finds it nearest gives its renderer the instance and the
+  // triangle under the pick in the name-stack entry, as fPartInstance and fPartTriangle.
+  bool                  bPickParts;
   // Set by the driver: fLocal in the global frame (a sky's is fLocal), the colour, the line width and the point size
   // times the fader, the render state. A receiver gets a point size of 0 as the size the backend draws with.
   ZTrans                fGlobal;
@@ -102,7 +105,7 @@ struct Renderable
     fCull(C_RenderState), fBlend(B_RenderState), fDepthWrite(D_RenderState), bFilled(false), fStippleFactor(0),
     fStipplePattern(0xffff), fAlong(0), fAround(0), fRanges(0),
     fNRanges(0), fLineWidth(0), fPointSize(0), fTex{}, fUVScale{1, 1}, fUVOffset{0, 0}, fRnr(rnr), fUserData(ud),
-    fRenderState(-1), fCameraIndex(0) {}
+    bPickParts(false), fRenderState(-1), fCameraIndex(0) {}
 
   bool OwnState() const
   {

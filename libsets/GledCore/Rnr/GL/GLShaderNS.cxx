@@ -49,8 +49,8 @@ layout(binding = 1) uniform sampler2D uTexColor;
 #endif
 
 #if PICK
-// uPick.x: what a fragment gives, 0 its item's slot, 1 the depth range of its item's slot. uPick.y: the slot of an
-// item drawn without records.
+// uPick.x: what a fragment gives, 0 its item's slot, 1 the depth range of its item's slot, 2 its instance and its
+// triangle. uPick.y: the slot of an item drawn without records. uPick.z: the first triangle of the index range drawn.
 layout(std140, binding = 6) uniform Pick { uvec4 uPick; };
 #endif
 )glsl";
@@ -208,7 +208,7 @@ void emit(vec3 pos, vec3 nrm)
   for (int i = 0; i < 6; ++i) gl_ClipDistance[i] = dot(uClipPlane[i], rec);
   gl_Position = uProj * eye;
 #if PICK
-  vPick = DRAW_SLOT;
+  vPick = uPick.x == 2u ? uint(gl_InstanceID) : DRAW_SLOT;
 #else
   vec3 n   = normalize(mat3(uViewNormal) * (mat3(DRAW_NORMAL) * nrm));
   vFogC       = abs(eye.z);
@@ -296,6 +296,8 @@ void main()
 #if PICK
 layout(location = 0) flat in uint vPick;
 layout(location = 0) out uint oPick;
+// The triangle in the mesh, of the instance in oPick, for uPick.x 2.
+layout(location = 1) out uint oTriangle;
 // Per slot the least and the greatest window depth of its fragments, as floatBitsToUint orders depths in [0, 1].
 layout(std430, binding = 1) buffer PickDepths { uint uPickDepth[]; };
 
@@ -307,7 +309,8 @@ void main()
     atomicMin(uPickDepth[2u * vPick], z);
     atomicMax(uPickDepth[2u * vPick + 1u], z);
   }
-  oPick = vPick;
+  oPick     = vPick;
+  oTriangle = uPick.z + uint(gl_PrimitiveID);
 }
 #else
 layout(location = 0) INTERP in vec4 vFrontPri;

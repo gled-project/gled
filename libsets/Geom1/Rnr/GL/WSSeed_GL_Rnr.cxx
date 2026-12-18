@@ -299,6 +299,8 @@ bool WSSeed_GL_Rnr::Fabricate(RnrDriver* rd)
   rable.fMeshStamp = mStrokeSerial;
   rable.fAlong   = s.mTLevel;
   rable.fAround  = s.mPLevel;
+  // A pick gives the segment from point k to point k + 1 as instance k.
+  rable.bPickParts = true;
   rable.fColor   = s.mColor;
   // The old draw sets it for its faces drawn in line mode, as the pupil draws back faces.
   rable.fLineWidth = s.mLineW;

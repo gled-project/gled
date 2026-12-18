@@ -85,6 +85,8 @@ class RectTerrain : public ZNode
   void Edenify(); // X{ED} 7 MButt()
 
   TringTvor* SpawnTringTvor(Bool_t smoothp, Bool_t flatp, Bool_t colp, Bool_t texp);
+  // The cell (i, j) of triangle t of SpawnTringTvor's mesh, indexed as the heights are; false for no such triangle.
+  Bool_t     TriangleCell(Int_t t, Int_t& i, Int_t& j) const;
 
   void MakeTringTvor();
 

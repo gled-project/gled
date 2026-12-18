@@ -60,9 +60,10 @@ protected:
   std::vector<UInt_t>       mPickNames;
   std::vector<GLRenderQueue::PickFound> mPickFound; // The items the ID pass found.
 
-  void push_name(A_Rnr* rnr, void* ud);
-  void pop_name();
-  void record_pick_stack();
+  UInt_t new_name(A_Rnr* rnr, void* ud);
+  void   push_name(A_Rnr* rnr, void* ud);
+  void   pop_name();
+  void   record_pick_stack();
 
   A_Rnr*                    mBelowMouse; // X{gs}
   A_Rnr*                    mPushed;     // X{gs}
@@ -248,7 +249,8 @@ public:
   // After the GL_SELECT pass of a pick render, in GL_RENDER again: the ID pass draws the renderables listed in the
   // render into a target of w by h pixels, onto which the cameras' projections map the pick volume, in the pick mode.
   // Their hits go to buf after the n records GL_SELECT wrote there, in its layout, and the number of records in buf is
-  // returned.
+  // returned. When the nearest hit of all is a renderable's with bPickParts, pass 2 replaces its innermost name, the
+  // renderable's own, by a copy that holds the instance and the triangle under the pick as its part.
   Int_t      PickById(UInt_t* buf, UInt_t size, Int_t n, Int_t w, Int_t h);
 
   // Event handling
@@ -349,7 +351,8 @@ ULong64_t SetRnrPov(const char* file);
 ULong64_t RequestPick(Int_t x, Int_t y, Int_t n = 1, Bool_t list = false);
 // For a test macro: the result of the last request done. The first line holds the seconds its picks took and the
 // window's width and height; then a line per lens the last pick returned, nearest first: its depth in [0, 2] and its
-// name stack, innermost first, each entry as the lens's Saturn ID and the user data.
+// name stack, innermost first, each entry as the lens's Saturn ID, the user data, and the part's instance and
+// triangle, -1 for none, separated by colons.
 TString   PickResult();
 // For a test macro: switches the census of every GL driver from its next render. Nothing without the instruments.
 void      SetRnrCensus(Bool_t on);

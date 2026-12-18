@@ -48,6 +48,9 @@ public:
   // Draw draws.
   virtual bool Fabricate(RnrDriver* rd);
 
+  // Prints the cell of the triangle that a pick by ID found.
+  virtual void HandlePick(RnrDriver* rd, lNSE_t& ns, lNSE_i nsi);
+
 }; // endclass RectTerrain_GL_Rnr
 
 /**************************************************************************/

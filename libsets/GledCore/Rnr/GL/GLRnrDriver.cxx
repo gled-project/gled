@@ -798,19 +798,24 @@ void GLRnrDriver::RestoreNameStack()
 
 /**************************************************************************/
 
-void GLRnrDriver::push_name(A_Rnr* rnr, void* ud)
+UInt_t GLRnrDriver::new_name(A_Rnr* rnr, void* ud)
 {
   ++mPickCount;
   if(mPickCount >= mPickSize) {
     mPickSize *= 2;
     mPickVector.resize(mPickSize);
   }
-  A_Rnr::NSE_t& nse(mPickVector[mPickCount]);
-  nse.fRnr      = rnr;
-  nse.fUserData = ud;
-  glPushName(mPickCount);
-  mStackCopy.push_back(mPickCount);
-  mGLNames.push_back(mPickCount);
+  // An entry used again loses the part of an earlier pick.
+  mPickVector[mPickCount] = { rnr, ud };
+  return mPickCount;
+}
+
+void GLRnrDriver::push_name(A_Rnr* rnr, void* ud)
+{
+  const UInt_t name = new_name(rnr, ud);
+  glPushName(name);
+  mStackCopy.push_back(name);
+  mGLNames.push_back(name);
   bNamesRecorded = false;
 }
 
@@ -848,9 +853,13 @@ namespace
 Int_t GLRnrDriver::PickById(UInt_t* buf, UInt_t size, Int_t n, Int_t w, Int_t h)
 {
   if (n < 0 || ! bPickQueue || mItemStacks.empty() || w <= 0 || h <= 0) return n;
-  // The end of GL_SELECT's records.
-  UInt_t end = 0;
-  for (Int_t i = 0; i < n; ++i) end += 3 + buf[end];
+  // The end of GL_SELECT's records and their least depth.
+  UInt_t end = 0, select_min = 0xffffffff;
+  for (Int_t i = 0; i < n; ++i)
+  {
+    select_min = std::min(select_min, buf[end + 1]);
+    end += 3 + buf[end];
+  }
   std::vector<GLRenderQueue::PickFound> &found = mPickFound;
   if ( ! mGLRenderQueue.PickItems(w, h, mPickMode == PM_List, found)) return n;
 
@@ -874,6 +883,24 @@ Int_t GLRnrDriver::PickById(UInt_t* buf, UInt_t size, Int_t n, Int_t w, Int_t h)
   }
   if (top < 0) return n;
 
+  // Pass 2, when the nearest hit of all is an item with parts whose renderer pushed the innermost name. The new name
+  // keeps that name's user data.
+  Int_t part_name = -1;
+  {
+    const Hit        &x  = hits[top];
+    const PickStack  &ps = mPickStacks[top];
+    const Renderable &r  = mRenderQueue[x.fNearest].fRenderable;
+    Int_t instance, triangle;
+    if (r.bPickParts && x.fZMin <= select_min && ps.fCount > 0 &&
+        NameStack(mPickNames[ps.fFirst + ps.fCount - 1]).fRnr == r.fRnr &&
+        mGLRenderQueue.PickPart(x.fNearest, w, h, instance, triangle))
+    {
+      part_name = new_name(r.fRnr, NameStack(mPickNames[ps.fFirst + ps.fCount - 1]).fUserData);
+      mPickVector[part_name].fPartInstance = instance;
+      mPickVector[part_name].fPartTriangle = triangle;
+    }
+  }
+
   // The visible mode gives the nearest hit only, the list every hit.
   for (Int_t s = 0; s < (Int_t) hits.size(); ++s)
   {
@@ -889,6 +916,7 @@ Int_t GLRnrDriver::PickById(UInt_t* buf, UInt_t size, Int_t n, Int_t w, Int_t h)
     buf[end + 1] = x.fZMin;
     buf[end + 2] = x.fZMax;
     std::copy(mPickNames.begin() + ps.fFirst, mPickNames.begin() + ps.fFirst + ps.fCount, buf + end + 3);
+    if (s == top && part_name >= 0) buf[end + 2 + ps.fCount] = part_name;
     end += 3 + ps.fCount;
     ++n;
   }

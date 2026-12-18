@@ -422,6 +422,20 @@ TringTvor* RectTerrain::SpawnTringTvor(Bool_t smoothp, Bool_t flatp,
   return &TT;
 }
 
+Bool_t RectTerrain::TriangleCell(Int_t t, Int_t& i, Int_t& j) const
+{
+  // Two triangles a cell, the cells row by row in y, as SpawnTringTvor makes them.
+  Int_t minX = 1, maxX = mNx, minY = 1, maxY = mNy;
+  if(bBorder) {
+    --minX; ++maxX; --minY; ++maxY;
+  }
+  const Int_t row = maxX - minX, cell = t / 2;
+  if (t < 0 || row <= 0 || cell >= row * (maxY - minY)) return false;
+  i = minX + cell % row;
+  j = minY + cell / row;
+  return true;
+}
+
 void RectTerrain::MakeTringTvor()
 {
   // Creates TringTvor appropriate for current data-member settings.

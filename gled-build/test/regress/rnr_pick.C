@@ -26,11 +26,18 @@ namespace gled
 
 namespace
 {
-  // A lens a pick returned: its depth in [0, 2] and its name stack, innermost first, as Saturn ID and user data.
+  // An entry of a name stack: the lens's Saturn ID, the user data, and the part's instance and triangle, -1 for none.
+  struct RpEntry
+  {
+    UInt_t fId;
+    Long_t fUd;
+    Int_t  fInstance, fTriangle;
+  };
+  // A lens a pick returned: its depth in [0, 2] and its name stack, innermost first.
   struct RpLens
   {
-    Double_t                              fZ;
-    std::vector<std::pair<UInt_t, Long_t>> fStack;
+    Double_t             fZ;
+    std::vector<RpEntry> fStack;
   };
 
   // A pick at a point of a scene, taken with the renderables off and on, each in the default and in the list mode.
@@ -44,6 +51,10 @@ namespace
     Double_t             fYaw = 90, fPitch = 0;
     ZGlass              *fTop;        // The lens expected on top.
     std::vector<ZGlass*> fList;       // The lenses expected in the list mode; empty for the old way's.
+    // The part expected on top with the renderables on: its instance, -1 for no part, and with a terrain its cell.
+    Int_t                fInstance = -1;
+    RectTerrain         *fTerrain = 0;
+    Int_t                fCell[2] = { -1, -1 };
     std::vector<RpLens>  fRes[4];     // Off, off in the list mode, on, on in the list mode.
     Int_t                fX = 0, fY = 0;
   };
@@ -177,10 +188,12 @@ namespace
       l.fZ = ((TObjString*) tok->At(0))->GetString().Atof();
       for (Int_t j = 1; j < tok->GetEntriesFast(); ++j)
       {
-        UInt_t id;
-        long   ud;
-        sscanf(((TObjString*) tok->At(j))->GetString().Data(), "%u:%ld", &id, &ud);
-        l.fStack.push_back({ id, ud });
+        RpEntry e = { 0, 0, -1, -1 };
+        long    ud = 0;
+        sscanf(((TObjString*) tok->At(j))->GetString().Data(), "%u:%ld:%d:%d", &e.fId, &ud, &e.fInstance,
+               &e.fTriangle);
+        e.fUd = ud;
+        l.fStack.push_back(e);
       }
       delete tok;
       lenses.push_back(l);
@@ -195,15 +208,23 @@ namespace
     return rp_near * rp_far / (rp_far - 0.5 * z * (rp_far - rp_near));
   }
 
+  // The part on top as expected: the instance, and the cell its triangle lies in.
+  bool rp_part_ok(const RpPick& p, const RpEntry& e)
+  {
+    if (e.fInstance != p.fInstance || e.fTriangle < 0) return false;
+    Int_t i, j;
+    return ! p.fTerrain || (p.fTerrain->TriangleCell(e.fTriangle, i, j) && i == p.fCell[0] && j == p.fCell[1]);
+  }
+
   // The two lists hold the same lenses, by the innermost names, with equal name stacks and depths within the
-  // tolerance.
+  // tolerance; a part only on the top of the second, when one is expected.
   int rp_compare(const RpPick& p, const std::vector<RpLens>& a, const std::vector<RpLens>& b, const char* what,
                  Double_t& worst)
   {
     int failed = 0;
     std::map<UInt_t, const RpLens*> ma, mb;
-    for (const RpLens &l : a) if ( ! l.fStack.empty() && ! ma.count(l.fStack[0].first)) ma[l.fStack[0].first] = &l;
-    for (const RpLens &l : b) if ( ! l.fStack.empty() && ! mb.count(l.fStack[0].first)) mb[l.fStack[0].first] = &l;
+    for (const RpLens &l : a) if ( ! l.fStack.empty() && ! ma.count(l.fStack[0].fId)) ma[l.fStack[0].fId] = &l;
+    for (const RpLens &l : b) if ( ! l.fStack.empty() && ! mb.count(l.fStack[0].fId)) mb[l.fStack[0].fId] = &l;
     if (ma.size() != mb.size()) ++failed;
     for (auto &[id, la] : ma)
     {
@@ -216,7 +237,15 @@ namespace
       const RpLens &lb = *ib->second;
       bool same = la->fStack.size() == lb.fStack.size();
       for (size_t k = 0; same && k < la->fStack.size(); ++k)
-        same = la->fStack[k] == lb.fStack[k];
+      {
+        const RpEntry &ea = la->fStack[k], &eb = lb.fStack[k];
+        same = ea.fId == eb.fId && ea.fUd == eb.fUd && ea.fInstance < 0 && ea.fTriangle < 0;
+        // The old way gives no part; with the renderables on, the top lens's innermost name carries it.
+        if (k == 0 && p.fInstance >= 0 && id == p.fTop->GetSaturnID())
+          same = same && rp_part_ok(p, eb);
+        else
+          same = same && eb.fInstance < 0 && eb.fTriangle < 0;
+      }
       if ( ! same) ++failed;
       const Double_t da = rp_dist(la->fZ, p.bOrtho), db = rp_dist(lb.fZ, p.bOrtho);
       const Double_t d  = std::abs(da - db) / std::max(da, 1e-9);
@@ -231,7 +260,7 @@ namespace
         for (const RpLens &l : k ? b : a)
         {
           printf("rnr_pick:   %s %.7f", k ? "on " : "off", l.fZ);
-          for (auto &e : l.fStack) printf(" %u:%ld", e.first, e.second);
+          for (auto &e : l.fStack) printf(" %u:%ld:%d:%d", e.fId, e.fUd, e.fInstance, e.fTriangle);
           printf("\n");
         }
       }
@@ -250,13 +279,13 @@ namespace
       for (int r : { 0, 2 })
       {
         const std::vector<RpLens> &x = p.fRes[r];
-        if (x.size() != 1 || x[0].fStack.empty() || x[0].fStack[0].first != p.fTop->GetSaturnID()) ++f;
+        if (x.size() != 1 || x[0].fStack.empty() || x[0].fStack[0].fId != p.fTop->GetSaturnID()) ++f;
       }
       f += rp_compare(p, p.fRes[0], p.fRes[2], "top", worst);
       f += rp_compare(p, p.fRes[1], p.fRes[3], "list", worst);
       // The list holds the lenses expected, the top among them.
       std::vector<UInt_t> got, exp;
-      for (const RpLens &l : p.fRes[1]) if ( ! l.fStack.empty()) got.push_back(l.fStack[0].first);
+      for (const RpLens &l : p.fRes[1]) if ( ! l.fStack.empty()) got.push_back(l.fStack[0].fId);
       for (ZGlass *g : p.fList) exp.push_back(g->GetSaturnID());
       std::sort(got.begin(), got.end());
       std::sort(exp.begin(), exp.end());
@@ -264,9 +293,20 @@ namespace
       if ( ! exp.empty() && got != exp) ++f;
       if (std::find(got.begin(), got.end(), p.fTop->GetSaturnID()) == got.end()) ++f;
       failed += f > 0;
-      printf("rnr_pick: %-14s at %4d %4d top %-12s off %.7f on %.7f; list off %zu, on %zu lenses  %s\n",
+      TString part;
+      if (p.fInstance >= 0 && ! p.fRes[2].empty() && ! p.fRes[2][0].fStack.empty())
+      {
+        const RpEntry &e = p.fRes[2][0].fStack[0];
+        Int_t i = -1, j = -1;
+        if (p.fTerrain) p.fTerrain->TriangleCell(e.fTriangle, i, j);
+        part = p.fTerrain ? GForm("; triangle %d, cell (%d, %d), expected (%d, %d)", e.fTriangle, i, j, p.fCell[0],
+                                  p.fCell[1])
+                          : GForm("; instance %d, expected %d", e.fInstance, p.fInstance);
+      }
+      printf("rnr_pick: %-14s at %4d %4d top %-12s off %.7f on %.7f; list off %zu, on %zu lenses%s  %s\n",
              p.fName.Data(), p.fX, p.fY, p.fTop->GetName(), p.fRes[0].empty() ? 0 : p.fRes[0][0].fZ,
-             p.fRes[2].empty() ? 0 : p.fRes[2][0].fZ, p.fRes[1].size(), p.fRes[3].size(), f ? "FAILED" : "ok");
+             p.fRes[2].empty() ? 0 : p.fRes[2][0].fZ, p.fRes[1].size(), p.fRes[3].size(), part.Data(),
+             f ? "FAILED" : "ok");
     }
     printf("rnr_pick: the largest depth difference %.5f%% of the distance, at most %.3f%%\n", 100 * worst,
            100 * rp_tol);
@@ -366,6 +406,7 @@ void rnr_pick_tick()
 void rnr_pick()
 {
   ASSERT_MACRO(sun_demos);
+  Gled::theOne->AssertLibSet("Geom1");
   Gled::AddCoreTask("rnr_pick.C");
 
   rp_scene = new Scene("RnrPick");
@@ -453,6 +494,52 @@ void rnr_pick()
   ph.bOrtho = true;
   ph.fList  = { hud, wall };
   rp_pick("wall", persp, ZPoint(197, 4.5, 3), wall, persp_cam, 0).fList = { wall };
+
+  // A seed of four segments: the part is the segment under the pick.
+  ZNode  *tubes = rp_group("Tubes");
+  tubes->SetPos(300, 0, 0);
+  WSSeed *seed  = rp_lens<WSSeed>("Seed");
+  seed->SetFat(true);
+  seed->SetTLevel(8);
+  seed->SetPLevel(12);
+  seed->SetColor(0.4, 0.7, 0.9);
+  tubes->Add(seed);
+  for (int i = 0; i < 5; ++i)
+  {
+    WSPoint *p = rp_lens<WSPoint>(GForm("Seed P%d", i));
+    p->SetPos(-4 + 2 * i, 0, 1);
+    p->SetW(0.4);
+    seed->Add(p);
+  }
+  const ZPoint tubes_cam(300, -10, 3);
+  rp_pick("segment1", tubes, ZPoint(299, 0, 1), seed, tubes_cam, -10).fInstance = 1;
+  rp_pick("segment3", tubes, ZPoint(303, 0, 1), seed, tubes_cam, -10).fInstance = 3;
+
+  // A terrain of 7 by 5 cells of 1 m, nearly flat: the part is the triangle under the pick, in its cell. Cell (i, j)
+  // spans i - 1 to i in x and j - 1 to j in y.
+  ZNode       *fields  = rp_group("Fields");
+  fields->SetPos(400, 0, 0);
+  RectTerrain *terrain = rp_lens<RectTerrain>("Ground");
+  std::vector<Float_t> heights(8 * 6);
+  for (int k = 0; k < 8 * 6; ++k) heights[k] = 0.05 * std::sin(1.7 * k);
+  terrain->SetFromArray(8, 6, heights.data());
+  terrain->SetDx(1);
+  terrain->SetDy(1);
+  terrain->SetRnrMode(RectTerrain::RM_FlatTring);
+  terrain->SetMinCol(0.5, 0.7, 0.4);
+  fields->Add(terrain);
+  const ZPoint fields_cam(403.5, -5, 8);
+  const Int_t  cells[2][2] = { { 3, 2 }, { 6, 4 } };
+  for (int c = 0; c < 2; ++c)
+  {
+    const Int_t i = cells[c][0], j = cells[c][1];
+    RpPick &p = rp_pick(GForm("cell%d%d", i, j), fields, ZPoint(400 + i - 0.5, j - 0.5, 0), terrain, fields_cam, -45);
+    p.fList     = { terrain };
+    p.fInstance = 0;
+    p.fTerrain  = terrain;
+    p.fCell[0]  = i;
+    p.fCell[1]  = j;
+  }
 
   eye(true, false); // Without the renders per second, which change from run to run.
   g_pupil->SetZFov(rp_fov);

@@ -107,6 +107,9 @@ public:
   // widens its item's depth range, hidden or not; else the depth test leaves the visible item per pixel. False when it
   // drew nothing.
   bool         PickItems(Int_t w, Int_t h, bool list, std::vector<PickFound>& found);
+  // Pass 2: the item of slot alone, under the depth test; the instance and the triangle in the mesh at its nearest
+  // pixel. False for none.
+  bool         PickPart(UInt_t slot, Int_t w, Int_t h, Int_t& instance, Int_t& triangle);
 
   // The counts of the renderable draws, by Count_e.
   const ULong64_t* Counts() const { return mCounts; }
@@ -254,9 +257,9 @@ private:
     Float_t               fLineWidth, fPointSize;
     bool                  bAlone;
   };
-  // The ID pass's target, an R32UI colour and a depth renderbuffer, and its size; the buffers of its records, of the
-  // list's depth ranges and of its Scope and Pick blocks; the framebuffers bound before it.
-  GLuint                mPickFBO, mPickRB[2], mPickRecords, mPickDepths, mPickUBO[2];
+  // The ID pass's target, an R32UI colour, a depth and pass 2's R32UI colour of triangles, and its size; the buffers of
+  // its records, of the list's depth ranges and of its Scope and Pick blocks; the framebuffers bound before it.
+  GLuint                mPickFBO, mPickRB[3], mPickRecords, mPickDepths, mPickUBO[2];
   Int_t                 mPickW, mPickH;
   GLint                 mPickPrevFB[2];
   // Per item of the render queue its key; the items drawn, in the order of their keys; the clip planes of the render
@@ -267,8 +270,9 @@ private:
   std::vector<std::array<Float_t, 24>>  mPickPlanes;
   std::vector<Int_t>                    mPickPlaneIds;
   std::vector<GLShaderNS::BlockPerDraw> mPickRecordData;
-  // The readback: per pixel the item and the depth; the list's depth ranges, two per slot, in mPickIds.
-  std::vector<UInt_t>   mPickIds;
+  // The readback: per pixel the item or the instance, the depth, and in pass 2 the triangle; the list's depth ranges,
+  // two per slot, in mPickIds.
+  std::vector<UInt_t>   mPickIds, mPickTriangles;
   std::vector<Float_t>  mPickZ, mPickZRange;
   // What the draw before set: its key's camera, clip planes, culling and widths.
   PickKey               mPickLast;
@@ -281,7 +285,7 @@ private:
   void         pick_state(const PickKey& k);
   // One item without records: its slot in the Pick block, its per-draw block.
   void         pick_alone(UInt_t slot, UInt_t what);
-  void         read_pick(Int_t w, Int_t h);
+  void         read_pick(Int_t w, Int_t h, bool triangles = false);
 };
 
 } // endnamespace gled
