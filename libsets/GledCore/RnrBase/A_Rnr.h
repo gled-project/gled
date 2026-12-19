@@ -25,9 +25,9 @@ public:
   {
     A_Rnr *fRnr;
     void  *fUserData;
-    // The part of a renderable with parts that a pick by ID found: its instance and its triangle in the mesh; -1 for
-    // none.
-    Int_t  fPartInstance = -1, fPartTriangle = -1;
+    // The SubIds that a pick by ID found in a renderable that asks for them: its instance and its triangle in the
+    // mesh; -1 for none.
+    Int_t  fSubIdInstance = -1, fSubIdTriangle = -1;
   };
   typedef NameStackEntry                 NSE_t;
   typedef std::list<NameStackEntry>           lNSE_t;

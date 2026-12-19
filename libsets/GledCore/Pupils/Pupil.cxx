@@ -1026,7 +1026,7 @@ void Pupil::fill_pick_lenses(Int_t n, std::list<pick_lens_data>& result,
   static const Exc_t _eh("Pupil::PickLenses ");
 
   // The driver's visible mode gives the nearest hit alone, with its parents; its list mode every hit.
-  const bool top_only = mDriver->GetPickMode() == GLRnrDriver::PM_Visible;
+  const bool top_only = mDriver->GetPickMode() == GLRnrDriver::PM_Top;
   UInt_t    *top      = 0;
   if (n > 0 && top_only)
   {
@@ -1110,7 +1110,7 @@ void Pupil::serve_pick_request()
   if ( ! GLRnrDriver::TakePickRequest(x, y, n, list)) return;
   glViewport(0, 0, w(), h());
   const GLRnrDriver::PickMode_e mode = mDriver->GetPickMode();
-  mDriver->SetPickMode(list ? GLRnrDriver::PM_List : GLRnrDriver::PM_Visible);
+  mDriver->SetPickMode(list ? GLRnrDriver::PM_List : GLRnrDriver::PM_Top);
   std::list<pick_lens_data> gdl;
   const GTime t0 = GTime::Now();
   for (Int_t i = 0; i < n; ++i)
@@ -1126,7 +1126,7 @@ void Pupil::serve_pick_request()
     res += TString::Format("%.7f", p.z);
     for (A_Rnr::NSE_t &e : p.name_stack)
       res += TString::Format(" %u:%ld:%d:%d", (unsigned) e.fRnr->fImg->fLens->GetSaturnID(), (long) e.fUserData,
-                             e.fPartInstance, e.fPartTriangle);
+                             e.fSubIdInstance, e.fSubIdTriangle);
     res += "\n";
   }
   GLRnrDriver::PutPickResult(res);

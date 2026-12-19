@@ -73,7 +73,7 @@ GLRnrDriver::GLRnrDriver(Eye* e, const TString& r) : RnrDriver(e, r), mStateTrac
   mPickCount = 0;
   mPickSize  = 1024;
   mPickVector.resize(mPickSize);
-  mPickMode       = PM_Visible;
+  mPickMode       = PM_Top;
   bNamesRecorded  = false;
   bPickQueue      = false;
 
@@ -805,7 +805,7 @@ UInt_t GLRnrDriver::new_name(A_Rnr* rnr, void* ud)
     mPickSize *= 2;
     mPickVector.resize(mPickSize);
   }
-  // An entry used again loses the part of an earlier pick.
+  // An entry used again loses the SubIds of an earlier pick.
   mPickVector[mPickCount] = { rnr, ud };
   return mPickCount;
 }
@@ -883,21 +883,21 @@ Int_t GLRnrDriver::PickById(UInt_t* buf, UInt_t size, Int_t n, Int_t w, Int_t h)
   }
   if (top < 0) return n;
 
-  // Pass 2, when the nearest hit of all is an item with parts whose renderer pushed the innermost name. The new name
-  // keeps that name's user data.
-  Int_t part_name = -1;
+  // Pass 2, when the nearest hit of all is an item that asks for SubIds and whose renderer pushed the innermost name.
+  // The new name keeps that name's user data.
+  Int_t subid_name = -1;
   {
     const Hit        &x  = hits[top];
     const PickStack  &ps = mPickStacks[top];
     const Renderable &r  = mRenderQueue[x.fNearest].fRenderable;
     Int_t instance, triangle;
-    if (r.bPickParts && x.fZMin <= select_min && ps.fCount > 0 &&
+    if (r.bPickSubIds && x.fZMin <= select_min && ps.fCount > 0 &&
         NameStack(mPickNames[ps.fFirst + ps.fCount - 1]).fRnr == r.fRnr &&
-        mGLRenderQueue.PickPart(x.fNearest, w, h, instance, triangle))
+        mGLRenderQueue.PickSubIds(x.fNearest, w, h, instance, triangle))
     {
-      part_name = new_name(r.fRnr, NameStack(mPickNames[ps.fFirst + ps.fCount - 1]).fUserData);
-      mPickVector[part_name].fPartInstance = instance;
-      mPickVector[part_name].fPartTriangle = triangle;
+      subid_name = new_name(r.fRnr, NameStack(mPickNames[ps.fFirst + ps.fCount - 1]).fUserData);
+      mPickVector[subid_name].fSubIdInstance = instance;
+      mPickVector[subid_name].fSubIdTriangle = triangle;
     }
   }
 
@@ -905,7 +905,7 @@ Int_t GLRnrDriver::PickById(UInt_t* buf, UInt_t size, Int_t n, Int_t w, Int_t h)
   for (Int_t s = 0; s < (Int_t) hits.size(); ++s)
   {
     const Hit &x = hits[s];
-    if (x.fNearest < 0 || (mPickMode == PM_Visible && s != top)) continue;
+    if (x.fNearest < 0 || (mPickMode == PM_Top && s != top)) continue;
     const PickStack &ps = mPickStacks[s];
     if (end + 3 + ps.fCount > size)
     {
@@ -916,7 +916,7 @@ Int_t GLRnrDriver::PickById(UInt_t* buf, UInt_t size, Int_t n, Int_t w, Int_t h)
     buf[end + 1] = x.fZMin;
     buf[end + 2] = x.fZMax;
     std::copy(mPickNames.begin() + ps.fFirst, mPickNames.begin() + ps.fFirst + ps.fCount, buf + end + 3);
-    if (s == top && part_name >= 0) buf[end + 2 + ps.fCount] = part_name;
+    if (s == top && subid_name >= 0) buf[end + 2 + ps.fCount] = subid_name;
     end += 3 + ps.fCount;
     ++n;
   }

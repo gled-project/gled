@@ -30,10 +30,11 @@ namespace GLShaderNS
   struct BlockRender { Float_t fProj[16], fView[16], fViewNormal[16]; };
   struct BlockPerDraw { Float_t fModel[16], fNormal[16], fColor[4]; };
   struct Std140Mat    { Float_t fAmb[4], fDif[4], fSpe[4], fEmi[4], fShin[4]; };
+  // fFlags: fog on, its mode (0 linear, 1 exp, 2 exp2). fParams: density, end, 1 / (end - start).
+  struct Std140Fog    { Int_t fFlags[4]; Float_t fParams[4], fColor[4]; };
   // fClipPlanes: by slot, a draw record's position dotted with the plane is its clip distance; zeros clip nothing.
-  // fFogFlags: fog on, its mode (0 linear, 1 exp, 2 exp2). fFogParams: density, end, 1 / (end - start).
   struct BlockScope   { Float_t fLmAmbient[4]; Int_t fLmFlags[4], fCmFlags[4]; Std140Mat fMat[2];
-                        Float_t fClipPlanes[6][4]; Int_t fFogFlags[4]; Float_t fFogParams[4], fFogColor[4]; };
+                        Float_t fClipPlanes[6][4]; Std140Fog fFog; };
   struct Std140Light { Float_t fPos[4], fAmb[4], fDif[4], fSpe[4], fSpot[4], fAtten[4]; Int_t fFlags[4]; };
   struct BlockLights { Int_t fN[4]; Std140Light fLight[8]; };
   struct BlockGlass   { Int_t fFlags[4]; };
@@ -105,8 +106,8 @@ namespace GLShaderNS
   // The pick variant's uniform block at PickBinding: what a fragment gives (PickWhat_e), the slot of an item drawn
   // without records, and the first triangle of the index range drawn. Its instanced records are BlockPerDraw with the
   // slot where the colour is. The list's depth ranges are at storage binding PickDepthBinding, two unsigned integers
-  // per slot. PW_Part writes the instance to colour 0 and the triangle in the mesh to colour 1.
-  enum PickWhat_e { PW_Slot, PW_DepthRange, PW_Part };
+  // per slot. PW_SubIds writes the SubIds: the instance to colour 0 and the triangle in the mesh to colour 1.
+  enum PickWhat_e { PW_Slot, PW_DepthRange, PW_SubIds };
   struct BlockPick { UInt_t fPick[4]; };
   const GLuint PickBinding = 6, PickDepthBinding = 1;
 

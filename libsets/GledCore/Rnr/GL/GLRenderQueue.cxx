@@ -1381,7 +1381,7 @@ bool GLRenderQueue::begin_pick(Int_t w, Int_t h, UInt_t what)
   glPushAttrib(GL_ALL_ATTRIB_BITS);
   glBindFramebuffer(GL_FRAMEBUFFER, mPickFBO);
   // The triangles only in pass 2.
-  const GLenum bufs[2] = { GL_COLOR_ATTACHMENT0, what == PW_Part ? (GLenum) GL_COLOR_ATTACHMENT1 : (GLenum) GL_NONE };
+  const GLenum bufs[2] = { GL_COLOR_ATTACHMENT0, what == PW_SubIds ? (GLenum) GL_COLOR_ATTACHMENT1 : (GLenum) GL_NONE };
   glNamedFramebufferDrawBuffers(mPickFBO, 2, bufs);
   glNamedFramebufferReadBuffer(mPickFBO, GL_COLOR_ATTACHMENT0);
   glViewport(0, 0, w, h);
@@ -1397,7 +1397,7 @@ bool GLRenderQueue::begin_pick(Int_t w, Int_t h, UInt_t what)
   const GLuint  none = 0xffffffff;
   const GLfloat far  = 1;
   glClearBufferuiv(GL_COLOR, 0, &none);
-  if (what == PW_Part) glClearBufferuiv(GL_COLOR, 1, &none);
+  if (what == PW_SubIds) glClearBufferuiv(GL_COLOR, 1, &none);
   glClearBufferfv(GL_DEPTH, 0, &far);
   if (what == PW_DepthRange)
   {
@@ -1491,7 +1491,7 @@ void GLRenderQueue::pick_alone(UInt_t slot, UInt_t what)
   }
   bind_mesh(rable.fMesh, rable.fMeshStamp, false);
   const UInt_t *ranges = it.fRangesAt >= 0 ? &fRD.mQueueRanges[it.fRangesAt] : 0;
-  if (what != PW_Part || ! ranges)
+  if (what != PW_SubIds || ! ranges)
   {
     draw_bound(ranges, rable.fNRanges);
     return;
@@ -1651,11 +1651,11 @@ bool GLRenderQueue::PickItems(Int_t w, Int_t h, bool list, std::vector<PickFound
   return true;
 }
 
-bool GLRenderQueue::PickPart(UInt_t slot, Int_t w, Int_t h, Int_t& instance, Int_t& triangle)
+bool GLRenderQueue::PickSubIds(UInt_t slot, Int_t w, Int_t h, Int_t& instance, Int_t& triangle)
 {
-  if (slot >= mPickKeys.size() || ! begin_pick(w, h, PW_Part)) return false;
+  if (slot >= mPickKeys.size() || ! begin_pick(w, h, PW_SubIds)) return false;
   pick_state(mPickKeys[slot]);
-  pick_alone(slot, PW_Part);
+  pick_alone(slot, PW_SubIds);
   read_pick(w, h, true);
   end_pick();
   // The instance and the triangle of its nearest fragment.

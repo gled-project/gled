@@ -871,9 +871,9 @@ the list mode (`GLRnrDriver::SetPickMode`) it gives every hit, a renderable
 with a fragment in the pick volume, hidden or not, with the depth range of
 its fragments. The hits of the renderables follow those of `GL_SELECT` in
 the pupil's selection buffer, in its layout. For the nearest renderable
-with parts (`bPickParts`), a second pass gives the instance and the triangle
-in its mesh under the pick, in its innermost name-stack entry
-(`fPartInstance`, `fPartTriangle`): a seed's segment is an instance, a
+that asks for SubIds (`bPickSubIds`), a second pass gives the instance and
+the triangle in its mesh under the pick, in its innermost name-stack entry
+(`fSubIdInstance`, `fSubIdTriangle`): a seed's segment is an instance, a
 terrain's cell two triangles. `RequestPick(x, y, n, list)`,
 declared in a macro as `UseRenderables` is, makes the next draw of a pupil
 pick `n` times at a window pixel, `y` down, and `PickResult` returns the

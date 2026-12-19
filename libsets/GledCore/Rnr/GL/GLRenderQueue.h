@@ -109,7 +109,7 @@ public:
   bool         PickItems(Int_t w, Int_t h, bool list, std::vector<PickFound>& found);
   // Pass 2: the item of slot alone, under the depth test; the instance and the triangle in the mesh at its nearest
   // pixel. False for none.
-  bool         PickPart(UInt_t slot, Int_t w, Int_t h, Int_t& instance, Int_t& triangle);
+  bool         PickSubIds(UInt_t slot, Int_t w, Int_t h, Int_t& instance, Int_t& triangle);
 
   // The counts of the renderable draws, by Count_e.
   const ULong64_t* Counts() const { return mCounts; }

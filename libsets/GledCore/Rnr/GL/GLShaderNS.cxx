@@ -496,13 +496,13 @@ bool GLShaderNS::PerDrawBlock(const ZTrans& model, const ZColor& col, const ZCol
 void GLShaderNS::ScopeBlock(const ZGlBlending& bl, const ZGlLightModel& l, ZGlass* const* mat, BlockScope& b,
                             ULong64_t& n_frozen)
 {
-  b.fFogFlags[0] = bl.GetFogOp() == ZRnrModBase::O_On;
-  b.fFogFlags[1] = bl.GetFogMode() == GL_LINEAR ? 0 : bl.GetFogMode() == GL_EXP ? 1 : 2;
-  b.fFogParams[0] = bl.GetFogDensity();
-  b.fFogParams[1] = bl.GetFogEnd();
+  b.fFog.fFlags[0] = bl.GetFogOp() == ZRnrModBase::O_On;
+  b.fFog.fFlags[1] = bl.GetFogMode() == GL_LINEAR ? 0 : bl.GetFogMode() == GL_EXP ? 1 : 2;
+  b.fFog.fParams[0] = bl.GetFogDensity();
+  b.fFog.fParams[1] = bl.GetFogEnd();
   // A start equal to the end gives a scale of 1.
-  b.fFogParams[2] = bl.GetFogEnd() != bl.GetFogBeg() ? 1 / (bl.GetFogEnd() - bl.GetFogBeg()) : 1;
-  copy4(b.fFogColor, bl.GetFogColor()());
+  b.fFog.fParams[2] = bl.GetFogEnd() != bl.GetFogBeg() ? 1 / (bl.GetFogEnd() - bl.GetFogBeg()) : 1;
+  copy4(b.fFog.fColor, bl.GetFogColor()());
   copy4(b.fLmAmbient, l.GetLiMoAmbient()());
   b.fLmFlags[0] = l.GetLightModelOp() == ZRnrModBase::O_On;
   b.fLmFlags[1] = l.GetLiMoTwoSide();

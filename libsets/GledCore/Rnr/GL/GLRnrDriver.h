@@ -33,9 +33,9 @@ class GLValidation;
 class GLRnrDriver : public RnrDriver
 {
 public:
-  // What a pick gives: PM_Visible the nearest hit in the pick region; PM_List every hit, the renderables with each a
+  // What a pick gives: PM_Top the nearest hit in the pick region; PM_List every hit, the renderables with each a
   // depth range of its fragments in the pick volume, hidden or not, as GL_SELECT's hits.
-  enum PickMode_e { PM_Visible, PM_List };
+  enum PickMode_e { PM_Top, PM_List };
 
 protected:
   Bool_t                    bInPicking;  // X{G}
@@ -243,14 +243,14 @@ public:
   void ClearNameStack();
   void RestoreNameStack();
 
-  // From the next pick; PM_Visible by default.
+  // From the next pick; PM_Top by default.
   void       SetPickMode(PickMode_e m) { mPickMode = m; }
   PickMode_e GetPickMode() const       { return mPickMode; }
   // After the GL_SELECT pass of a pick render, in GL_RENDER again: the ID pass draws the renderables listed in the
   // render into a target of w by h pixels, onto which the cameras' projections map the pick volume, in the pick mode.
   // Their hits go to buf after the n records GL_SELECT wrote there, in its layout, and the number of records in buf is
-  // returned. When the nearest hit of all is a renderable's with bPickParts, pass 2 replaces its innermost name, the
-  // renderable's own, by a copy that holds the instance and the triangle under the pick as its part.
+  // returned. When the nearest hit of all is a renderable's with bPickSubIds, pass 2 replaces its innermost name, the
+  // renderable's own, by a copy that holds the instance and the triangle under the pick as its SubIds.
   Int_t      PickById(UInt_t* buf, UInt_t size, Int_t n, Int_t w, Int_t h);
 
   // Event handling

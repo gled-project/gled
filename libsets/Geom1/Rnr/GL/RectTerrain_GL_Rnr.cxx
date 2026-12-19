@@ -122,7 +122,7 @@ bool RectTerrain_GL_Rnr::Fabricate(RnrDriver* rd)
   Renderable rable(mMesh.get(), Renderable::K_LitTriangles, this);
   rable.fMeshStamp = mMeshStamp;
   // A pick gives the triangle, which TriangleCell maps to its cell.
-  rable.bPickParts = true;
+  rable.bPickSubIds = true;
   rable.fShade   = smooth ? Renderable::S_Smooth : Renderable::S_Flat;
   rable.fColor   = T.mMinCol;
   if (T.mTexture.is_set()) rable.fTex[Renderable::TR_Color] = ZImage_GL_Rnr::TextureOf(rd, T.mTexture.get());
@@ -137,9 +137,9 @@ bool RectTerrain_GL_Rnr::Fabricate(RnrDriver* rd)
 void RectTerrain_GL_Rnr::HandlePick(RnrDriver* rd, lNSE_t& ns, lNSE_i nsi)
 {
   Int_t i, j;
-  if (nsi->fPartTriangle >= 0 && mTerrain->TriangleCell(nsi->fPartTriangle, i, j))
+  if (nsi->fSubIdTriangle >= 0 && mTerrain->TriangleCell(nsi->fSubIdTriangle, i, j))
     printf("RectTerrain_GL_Rnr::HandlePick %s: cell (%d, %d), triangle %d.\n", mTerrain->GetName(), i, j,
-           nsi->fPartTriangle);
+           nsi->fSubIdTriangle);
 }
 
 /**************************************************************************/
