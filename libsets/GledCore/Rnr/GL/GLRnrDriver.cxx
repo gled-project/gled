@@ -104,7 +104,7 @@ GLRnrDriver::GLRnrDriver(Eye* e, const TString& r) : RnrDriver(e, r), mStateTrac
   mMaxClipPlanes = 6;
   mClipPlanes = new A_Rnr* [mMaxClipPlanes];
 
-  bRenderablesOn    = RnrEnvFlag("GLED_RNR_RENDERABLES", false);
+  bRenderablesOn    = RnrEnvFlag("GLED_RNR_RENDERABLES", true);
   bSceneRender      = true;
   mInstancedDrawn   = 0;
   mRenderablesAsked = -1;

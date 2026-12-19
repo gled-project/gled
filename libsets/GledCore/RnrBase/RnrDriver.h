@@ -186,7 +186,7 @@ protected:
   //----------------------------------------------------------------
   // renderable: a backend may keep its bindings from one renderable to the next, until it flushes.
 
-  bool                   bRenderablesOn; // Set by the backend; GLED_RNR_RENDERABLES=1 for GL.
+  bool                   bRenderablesOn; // Set by the backend; the GL driver turns it on unless GLED_RNR_RENDERABLES=0.
   // bRenderablesOn, or a receiver set: the traversal asks the renderers to Fabricate.
   bool                   bFabricate;
   RnrRenderableReceiver *mReceiver;      // Set by the backend for a render; gets its renderables.

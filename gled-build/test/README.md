@@ -287,7 +287,8 @@ GLED_RNR_VALIDATION=1 timeout 22 gled --noprompt $GLEDSYS/test/regress/rnr_state
 `run_demos.sh` counts validation's reports as failures, so
 `GLED_RNR_VALIDATION=1 demos/run_demos.sh <outdir>` checks the render
 programs, the mod reads, the state stacks of the GL-state mods and the
-culling of every demo it runs.
+culling of every demo it runs. With `GLED_RNR_RENDERABLES=0`,
+`run_demos.sh` runs the demos the old way.
 
 `GLED_RNR_STATE_STATS=<n>` measures how often the GL state of the draws
 changes, for a render vector that would sort the draws by state. The GL
@@ -342,8 +343,8 @@ gled --noprompt --auto-exit "$GLEDSYS/test/regress/shader_rnr_speed.C(500, 20)"
 GLED_RNR_STATS=1 gled --noprompt --auto-exit "$GLEDSYS/test/regress/shader_rnr_speed.C(32768, 20, 100)"
 ```
 
-`GLED_RNR_RENDERABLES=1` turns on the renderable draws of the GL driver,
-read once per driver. At the draw of a lens the traversal then asks its
+The GL driver draws renderables unless `GLED_RNR_RENDERABLES=0`, which
+each driver reads once. At the draw of a lens the traversal asks its
 renderer to `Fabricate`, which hands the driver the `Renderable` of the lens
 (`RnrBase/Renderable.h`: a shared mesh, the kind of drawing, a transform and
 a colour); `Sphere`'s renderer does. The driver draws it with the shaders of
@@ -839,7 +840,7 @@ glass or of all with `""`:
 
 ```sh
 cd $GLEDSYS/demos/Geom1
-GLED_RNR_RENDERABLES=1 GLED_RNR_CENSUS=5 timeout 22 gled --noprompt coaster.C
+GLED_RNR_CENSUS=5 timeout 22 gled --noprompt coaster.C
 ```
 
 **`rnr_census.C`** checks the census in still scenes, each count exactly per

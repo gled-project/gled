@@ -300,9 +300,9 @@ public:
   virtual bool ShadesFlat();
   virtual bool LightingOn();
 
-  // GLED_RNR_RENDERABLES=1 turns the renderables on, UseRenderables from the next render. They fall back in a
-  // display-list compile, without GL 4.5 and in the states GLShaderNS does not draw. A pick render lists them for
-  // PickById.
+  // GLED_RNR_RENDERABLES=0 turns the renderables off; UseRenderables switches them from the next render. They fall
+  // back in a display-list compile, without GL 4.5 and in the states GLShaderNS does not draw. A pick render lists
+  // them for PickById.
   virtual bool SubmitRenderable(Renderable& rable);
   virtual bool SubmitRenderables(Renderable* const* parts, Int_t n);
   void         UseRenderables(bool on) { mRenderablesAsked = on; }

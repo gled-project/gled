@@ -44,19 +44,18 @@ Says where the draws under a blending go:
   a sky dome, a distant sun, flat panels in the scene.
 
 The innermost `ZGlBlending` whose `BlendOp` is not Nop decides. Only the
-draws that the GL driver takes as renderables (`GLED_RNR_RENDERABLES=1`) are
-held back, as their state is known as data: the traversal lists them with
-the state of their place in the scene, lamps included, and the point they
-are sorted by. Held-back draws are made with depth writes off, unless a
-blending among their mods sets `DepthMaskOp`, as the coaster's cumuli do;
-`ZGlBlending` is the only mod that sets the depth mask.
+draws that the GL driver takes as renderables are held back, as their state
+is known as data: the traversal lists them with the state of their place in
+the scene, lamps included, and the point they are sorted by. Held-back
+draws are made with depth writes off, unless a blending among their mods
+sets `DepthMaskOp`, as the coaster's cumuli do; `ZGlBlending` is the only
+mod that sets the depth mask.
 
 Draws are always made in place when they are drawn the old way: with the
-renderables off, for a renderer without a `Fabricate`, where the renderable
-falls back (as under a `ZGlPerspective`, or in picking and in display
-lists), in the pupil's overlay, and for lamps. `GLED_RNR_TRANSPARENT=0`
-turns the pass off. `Geom1/demos/coaster.C` uses both kinds for its sun and
-clouds.
+renderables off (`GLED_RNR_RENDERABLES=0`), for a renderer without a
+`Fabricate`, where the renderable falls back (as in display lists), in the
+pupil's overlay, and for lamps. `GLED_RNR_TRANSPARENT=0` turns the pass
+off. `Geom1/demos/coaster.C` uses both kinds for its sun and clouds.
 
 ### ZRlHandleStyle
 
