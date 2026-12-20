@@ -216,6 +216,7 @@ void Pupil::_build()
   bCopyToScreen     = false;
   bSignalDumpFinish = false;
   mTarget           = new GLFrameTarget;
+  bFrameTarget      = RnrEnvFlag("GLED_PUPIL_FRAMEBUFFER", true);
   mXr               = 0;
   bXrStartPending   = false;
 
@@ -1263,6 +1264,10 @@ void Pupil::draw()
     glew_init_needed = false;
   }
 
+  // FLTK's flush calls glDrawBuffer(GL_BACK) before draw(), which fails while a framebuffer object is bound.
+  if (GLenum gl_err = glGetError())
+    printf("%sGL error before the frame: %s.\n", _eh.Data(), gluErrorString(gl_err));
+
   // FLTK turns context_valid() off when it gives the window a new context. A framebuffer object belongs to one
   // context, so in the new one a target's names can mean nothing or another object.
   if ( ! context_valid())
@@ -1311,16 +1316,32 @@ void Pupil::draw()
   // All renders of this frame, both stereo eyes and every tile, share one time and one head.
   mDriver->SetFrameTime(GTime::Now().ToDouble());
 
-  if (bDumpImage)
+  // Mono frames go through the frame target unless GLED_PUPIL_FRAMEBUFFER=0, and dumps always do. Without the target,
+  // as in a context without GL 4.5, everything goes to the window.
+  const bool frames = bFrameTarget && ! bStereo;
+  bool       target = false;
+  if (frames || bDumpImage)
   {
-    // Dumps render into the frame target, or into the window when the target cannot be made.
     const GLenum                  rgba8  = GL_RGBA8;
     const GLFrameTarget::Status_e status = mTarget->Setup(w(), h(), 1, &rgba8, 1);
-    const bool                    target = status == GLFrameTarget::S_Ok;
-    if ( ! target)
-      printf("%sthe frame target is %s; the dump reads the window.\n", _eh.Data(), GLFrameTarget::StatusName(status));
-    const GLuint fb = target ? mTarget->Framebuffer() : 0;
+    target = status == GLFrameTarget::S_Ok;
+    static bool s_said = false;
+    if ( ! target && ! s_said)
+    {
+      printf("%sthe frame target is %s; the pupils draw into their windows.\n", _eh.Data(),
+             GLFrameTarget::StatusName(status));
+      s_said = true;
+    }
+  }
+  const GLuint fb = target ? mTarget->Framebuffer() : 0;
+  auto copy_to_window = [&]()
+  {
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    mDriver->FullWindowPass(mTarget->ResultColor(), w(), h());
+  };
 
+  if (bDumpImage)
+  {
     if (mImgNTiles > 1)
     {
       for (Int_t xi=0; xi<mImgNTiles; ++xi)
@@ -1341,26 +1362,28 @@ void Pupil::draw()
       glBindFramebuffer(GL_FRAMEBUFFER, fb);
       rnr_standard(mInfo->bRnrFakeOverlayInCapture);
       dump_image(mImageName + ".tga", fb);
-
-      if (bCopyToScreen && target)
-        glBlitNamedFramebuffer(fb, 0, 0, 0, w(), h(), 0, 0, w(), h(), GL_COLOR_BUFFER_BIT, GL_NEAREST);
-      bCopyToScreen = false;
     }
-    glBindFramebuffer(GL_FRAMEBUFFER, 0);
-
-    bDumpImage = false;
+    // With frames in the target, the window shows the dump, or the last tile of a tiled dump.
+    if (target && (frames || bCopyToScreen)) copy_to_window();
+    bCopyToScreen = false;
+    bDumpImage    = false;
+  }
+  else if (frames && target)
+  {
+    mTarget->Bind();
+    rnr_standard(true);
+    copy_to_window();
+  }
+  else if (bStereo)
+  {
+    rnr_stereo(true);
   }
   else
   {
-    if (bStereo)
-    {
-      rnr_stereo(true);
-    }
-    else
-    {
-      rnr_standard(true);
-    }
+    rnr_standard(true);
   }
+  // FLTK's flush calls glDrawBuffer(GL_BACK) on whatever is bound, so draw() must return with framebuffer 0 bound.
+  glBindFramebuffer(GL_FRAMEBUFFER, 0);
 
   if (bSignalDumpFinish)
   {

@@ -168,6 +168,8 @@ protected:
   ULong64_t             mFallbacks[FR_N];
   std::atomic<ULong64_t> mInstancedDrawn;   // Published at EndRender for InstancedDrawn.
   std::atomic<ULong64_t> mRenderablesDrawn; // Published at EndRender for RenderablesDrawn.
+  GLuint                mFullWindowProgram; // 0 before the first full-window pass, and when it does not build.
+  bool                  bFullWindowTried;
   ULong64_t             mStatsCounts[GLRenderQueue::RC_N]; // The queue's counts at the last GLED_RNR_STATS line.
 
   bool         count_fallback(Int_t reason);
@@ -332,9 +334,12 @@ public:
   ULong64_t    RenderablesDrawn() const { return mRenderablesDrawn.load(std::memory_order_relaxed); }
   // The values of a render state of this render that a renderable had; 0 for none.
   const RnrRenderState* RenderStateOf(Int_t rs) { return mGLRenderQueue.RenderStateOf(rs); }
-  // With a context of the pupils' share group current: deletes the driver's buffers, and the Eye's
-  // meshes and programs with its last driver. The vertex array goes with the pupil's context.
+  // With a context of the pupils' share group current: deletes the driver's buffers and full-window program, and the
+  // Eye's meshes and programs with its last driver. The vertex array goes with the pupil's context.
   void         FreeGLResources();
+  // Draws texture into the bound framebuffer, one texel to each pixel of w by h, with its channels clamped to [0, 1].
+  // Leaves the program, the vertex array and the GL state as it found them, and needs GL 4.5.
+  void         FullWindowPass(GLuint texture, Int_t w, Int_t h);
 
 #include "GLRnrDriver.h7"
 }; // endclass GLRnrDriver

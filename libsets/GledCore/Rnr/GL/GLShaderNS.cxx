@@ -480,6 +480,23 @@ void main()
 #endif
 )glsl";
 
+  // The vertices are those of a triangle twice the viewport's size, which clipping cuts to the viewport.
+  const char* const s_glsl_full_window_vertex = R"glsl(#version 450 core
+void main()
+{
+  gl_Position = vec4(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0, 0.0, 1.0);
+}
+)glsl";
+
+  const char* const s_glsl_full_window_fragment = R"glsl(#version 450 core
+layout(binding = 0) uniform sampler2D uFrame;
+layout(location = 0) out vec4 oColor;
+void main()
+{
+  oColor = clamp(texelFetch(uFrame, ivec2(gl_FragCoord.xy), 0), 0.0, 1.0);
+}
+)glsl";
+
   GLuint compile_stage(GLenum type, const std::string& src, const char* name)
   {
     GLuint s = glCreateShader(type);
@@ -797,6 +814,33 @@ GLuint GLShaderNS::BuildProgram(bool flat, Renderable::Kind_e kind, bool vertex_
       char log[4096];
       glGetProgramInfoLog(p, sizeof(log), 0, log);
       printf("GLShaderNS program does not link:\n%s\n", log);
+      glDeleteProgram(p);
+      p = 0;
+    }
+  }
+  if (vs) glDeleteShader(vs);
+  if (fs) glDeleteShader(fs);
+  return p;
+}
+
+GLuint GLShaderNS::BuildFullWindowProgram()
+{
+  GLuint vs = compile_stage(GL_VERTEX_SHADER,   s_glsl_full_window_vertex,   "full-window vertex");
+  GLuint fs = compile_stage(GL_FRAGMENT_SHADER, s_glsl_full_window_fragment, "full-window fragment");
+  GLuint p  = 0;
+  if (vs && fs)
+  {
+    p = glCreateProgram();
+    glAttachShader(p, vs);
+    glAttachShader(p, fs);
+    glLinkProgram(p);
+    GLint ok;
+    glGetProgramiv(p, GL_LINK_STATUS, &ok);
+    if ( ! ok)
+    {
+      char log[4096];
+      glGetProgramInfoLog(p, sizeof(log), 0, log);
+      printf("GLShaderNS full-window program does not link:\n%s\n", log);
       glDeleteProgram(p);
       p = 0;
     }

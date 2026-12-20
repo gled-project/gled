@@ -106,6 +106,10 @@ namespace GLShaderNS
   // says; it shades nothing.
   GLuint BuildProgram(bool flat, Renderable::Kind_e kind = Renderable::K_LitTriangles, bool vertex_colour = false,
                       bool unlit = false, bool instanced = false, bool textured = false, bool pick = false);
+  // Builds the program of the full-window pass, which draws one triangle over the viewport without vertex buffers and
+  // gives each pixel the texel under it on unit FullWindowUnit, clamped to [0, 1]. Returns 0 when it does not build.
+  GLuint BuildFullWindowProgram();
+  const GLuint FullWindowUnit = 0;
   // An instanced program reads a BlockPerDraw per instance from this storage binding, by base instance and
   // gl_InstanceID (GL_ARB_shader_draw_parameters), and the colour per vertex unless the attribute's alpha is negative.
   const GLuint InstanceBinding = 0;

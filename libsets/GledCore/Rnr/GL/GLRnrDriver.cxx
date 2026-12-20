@@ -113,6 +113,8 @@ GLRnrDriver::GLRnrDriver(Eye* e, const TString& r) : RnrDriver(e, r), mStateTrac
   std::fill(mFallbacks, mFallbacks + FR_N, 0);
   std::fill(mStatsCounts, mStatsCounts + GLRenderQueue::RC_N, 0);
   mRenderablesDrawn = 0;
+  mFullWindowProgram = 0;
+  bFullWindowTried   = false;
   {
     std::lock_guard<std::mutex> lock(gl_drivers_mutex());
     gl_drivers().insert(this);
@@ -560,6 +562,46 @@ void GLRnrDriver::FreeGLResources()
 {
   FlushBatch();
   mGLRenderQueue.FreeGLResources();
+  if (mFullWindowProgram) glDeleteProgram(mFullWindowProgram);
+  mFullWindowProgram = 0;
+  bFullWindowTried   = false;
+}
+
+void GLRnrDriver::FullWindowPass(GLuint texture, Int_t w, Int_t h)
+{
+  if ( ! bFullWindowTried)
+  {
+    mFullWindowProgram = BuildFullWindowProgram();
+    bFullWindowTried   = true;
+  }
+  if (mFullWindowProgram == 0) return;
+  static GLint s_clip_distances = -1;
+  if (s_clip_distances < 0) glGetIntegerv(GL_MAX_CLIP_DISTANCES, &s_clip_distances);
+
+  GLint program, vao;
+  glGetIntegerv(GL_CURRENT_PROGRAM, &program);
+  glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &vao);
+  glPushAttrib(GL_ENABLE_BIT | GL_COLOR_BUFFER_BIT | GL_POLYGON_BIT | GL_VIEWPORT_BIT | GL_TEXTURE_BIT |
+               GL_TRANSFORM_BIT);
+  // The alpha test applies to a program's fragments too, and the texels can have any alpha.
+  for (GLenum c : { GL_DEPTH_TEST, GL_STENCIL_TEST, GL_SCISSOR_TEST, GL_BLEND, GL_CULL_FACE, GL_ALPHA_TEST, GL_DITHER,
+                    GL_COLOR_LOGIC_OP, GL_POLYGON_STIPPLE, GL_POLYGON_SMOOTH, GL_FRAMEBUFFER_SRGB })
+    glDisable(c);
+  for (GLint i = 0; i < s_clip_distances; ++i) glDisable(GL_CLIP_DISTANCE0 + i);
+  glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
+  glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+  glViewport(0, 0, w, h);
+  // Makes an empty vertex array for this draw alone, as one kept between passes could belong to an older context.
+  GLuint empty;
+  glCreateVertexArrays(1, &empty);
+  glBindVertexArray(empty);
+  glUseProgram(mFullWindowProgram);
+  glBindTextureUnit(FullWindowUnit, texture);
+  glDrawArrays(GL_TRIANGLES, 0, 3);
+  glBindVertexArray(vao);
+  glDeleteVertexArrays(1, &empty);
+  glUseProgram(program);
+  glPopAttrib();
 }
 
 void GLRnrDriver::flush_batch() { mGLRenderQueue.Flush(); }

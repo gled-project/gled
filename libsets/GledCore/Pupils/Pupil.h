@@ -79,8 +79,9 @@ protected:
   bool          bSignalDumpFinish;
   TString       mImageName;
   Int_t         mImgNTiles;
-  // Dumps render into it.
+  // Mono frames render into it unless GLED_PUPIL_FRAMEBUFFER=0 clears bFrameTarget, and dumps do either way.
   GLFrameTarget* mTarget;
+  bool          bFrameTarget;
   PupilXr*      mXr;
   bool          bXrStartPending;
 
