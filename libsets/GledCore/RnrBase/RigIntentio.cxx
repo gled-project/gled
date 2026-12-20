@@ -6,18 +6,48 @@
 #include "Cortex.h"
 #include <Glasses/PupilInfo.h>
 
+#include <vector>
+
 using namespace gled;
+
+namespace
+{
+  // The frame of the marker that holding A returns to, if it is still among
+  // the pupil's markers and the camera base is the one it was entered under.
+  // Otherwise it drops the marker.
+  bool jump_back(Cortex& cx, ZTrans& frame)
+  {
+    if ( ! cx.fJumpBack) return false;
+    PupilInfo *PI = cx.Fx().Info();
+    ZNode     *base;
+    {
+      GLensReadHolder _lck(PI);
+      base = PI->GetCameraBase();
+    }
+    if (base == cx.fJumpBackBase)
+    {
+      std::vector<Intentio::Effector::Marker> markers;
+      cx.Fx().Markers(markers);
+      for (auto &m : markers)
+        if (m.fID == cx.fJumpBack) { frame = m.fFrame; return true; }
+    }
+    cx.fJumpBack = 0;
+    return false;
+  }
+}
 
 void RigIntentio::Intend(Impressio& imp, Cortex& cx)
 {
   if ( ! imp.bFocused) return;
-  // A held A recenters. A short press recenters when a spirit moves the
-  // camera, and otherwise only realigns, keeping where flying and grabbing
-  // put the scene.
+  // A held A recenters, at the last marker entered if there is one. A short
+  // press recenters when a spirit moves the camera, and otherwise only
+  // realigns, keeping where flying and grabbing put the scene.
   const Impressio::Press &a = imp.fHand[1].fLower;
   cx.fRig.SetLevel(cx.Fx().Info()->GetXrTilt() == PupilInfo::XT_Level);
-  if (a.bLong || (a.bShort && cx.Fx().Spirit())) cx.fRig.Recenter();
-  else if (a.bShort)                              cx.fRig.Realign();
+  ZTrans at;
+  if      (a.bLong && jump_back(cx, at))              cx.fRig.RecenterAt(at);
+  else if (a.bLong || (a.bShort && cx.Fx().Spirit())) cx.fRig.Recenter();
+  else if (a.bShort)                                  cx.fRig.Realign();
 }
 
 void RigIntentio::Act(Impressio& imp, Cortex& cx)

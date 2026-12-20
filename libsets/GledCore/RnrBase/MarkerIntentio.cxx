@@ -5,6 +5,7 @@
 #include "MarkerIntentio.h"
 #include "Cortex.h"
 #include <Glasses/WGlMarker.h>
+#include <Glasses/PupilInfo.h>
 #include <Stones/ZMIR.h>
 
 #include <cstdio>
@@ -29,6 +30,13 @@ void MarkerIntentio::Act(Impressio& imp, Cortex& cx)
       printf("PupilXr: %s %s%s.\n", enter ? "entered" : "left", m->Identify().Data(),
              mir ? "" : enter ? ", which has no callback" : ", which has no leave method");
       if (mir) cx.Fx().Send(*mir);
+      if (enter)
+      {
+        PupilInfo *PI = cx.Fx().Info();
+        GLensReadHolder _lck(PI);
+        cx.fJumpBack     = id;
+        cx.fJumpBackBase = PI->GetCameraBase();
+      }
       for (int h = 0; h < 2; ++h) cx.Fx().Buzz(h, enter ? 0.2f : 0.1f, enter ? 20000000 : 12000000);
     }
 }

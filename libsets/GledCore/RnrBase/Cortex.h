@@ -34,6 +34,11 @@ public:
   YrRig  fRig;     // The scene's placement about the headset.
   Tabula fTabula;  // Which intentio possesses which part of a hand.
 
+  // The marker that holding A returns to, the last one the head entered, and
+  // the camera base then. Holding A under another base drops the marker.
+  ID_t   fJumpBack     = 0;
+  ZNode *fJumpBackBase = 0;
+
   Cortex();     // With the perceptos and intentios of a headset's two hands.
   ~Cortex();
   Cortex(const Cortex&) = delete;

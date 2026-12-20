@@ -484,6 +484,26 @@ void cortex()
   hs.Step();
   check("place: focus back outside, left", ! in() && left() && fx.nSend == sends + 1);
 
+  // Holding A returns to the last marker entered: its place under the head,
+  // its x along the gaze.
+  check("place: the last marker entered is where A returns", hs.fCx.fJumpBack == mid);
+  hs.fHead = at(1.5, 1.6, 2);
+  hs.fButtons[R] = Datum::B_Lower;
+  hs.Step(60);
+  hs.fButtons[R] = 0;
+  hs.Step();
+  {
+    const ZTrans &mf  = fx.fMarkers[0].fFrame;
+    const ZTrans  rfw = hs.fCx.fRig.RefFromWorld();
+    ZPoint p(mf.CM(0, 3), mf.CM(1, 3), mf.CM(2, 3)), x(mf.CM(0, 0), mf.CM(1, 0), mf.CM(2, 0));
+    rfw.MultiplyIP(p);
+    rfw.RotateIP(x);
+    x.y = 0;
+    x.Normalize();
+    check("place: A held, the marker's place under the head", std::hypot(p.x - 1.5, p.z - 2) < 1e-6);
+    check("place: A held, the marker's x along the gaze", x.Distance(ZPoint(0, 0, -1)) < 1e-6);
+  }
+
   // Losing focus lets go of everything.
   hs.fSqueeze[R] = 1;
   hs.Step();

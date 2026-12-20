@@ -59,7 +59,7 @@ Double_t YrRig::YawOf(const ZTrans& t)
 //==============================================================================
 
 YrRig::YrRig(Double_t metres_per_unit) :
-  bRecenter(true), bRealign(false), bLevel(false), bKeepUp(false),
+  bRecenter(true), bAt(false), bRealign(false), bLevel(false), bKeepUp(false),
   fGrabMask(0), fDist0(1), fYaw0(0),
   fSpeed(0), bPlaced(false), fFlyAccel(3), fTurnRate(1.6), fSlideRate(2), fClimbRate(1)
 {
@@ -80,6 +80,14 @@ Double_t YrRig::Scale() const
 void YrRig::Recenter()
 {
   bRecenter = true;
+  bAt       = false;
+  fSpeed    = 0;
+}
+
+void YrRig::RecenterAt(const ZTrans& frame)
+{
+  fAt       = frame;
+  bRecenter = bAt = true;
   fSpeed    = 0;
 }
 
@@ -113,6 +121,15 @@ void YrRig::Follow(const ZTrans& look, const ZTrans& head)
   if (bRecenter)
   {
     fW        = Translation(h.x, h.y, h.z) * Yaw(YawOf(head)) * fWStart;
+    if (bAt)
+    {
+      // fAt's place and x in the ridden frame's eye coordinates, where -z is forward.
+      ZPoint p = pos_of(fAt), x(fAt.CM(0, 0), fAt.CM(1, 0), fAt.CM(2, 0));
+      fLook.MultiplyIP(p);
+      fLook.RotateIP(x);
+      fW  = fW * Yaw(-std::atan2(-x.x, -x.z)) * Translation(-p.x, 0, -p.z);
+      bAt = false;
+    }
     fGrabMask = -1;
     bRecenter = bRealign = false;
   }

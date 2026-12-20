@@ -18,7 +18,8 @@ class YrRig
 {
   ZTrans    fW, fWStart;   // Ridden frame's GL eye coordinates, gled units, to metres.
   ZTrans    fLook;
-  bool      bRecenter, bRealign, bLevel, bKeepUp;
+  ZTrans    fAt;           // Where a recentering puts the head, in gled's world, with bAt.
+  bool      bRecenter, bAt, bRealign, bLevel, bKeepUp;
   ZPoint    fUp;           // The world's up kept in level mode, in world coordinates.
 
   Int_t     fGrabMask;     // Hands holding: 1 left, 2 right; -1 to re-anchor.
@@ -42,6 +43,9 @@ public:
 
   // At the next Follow: the ridden frame at the head, facing the gaze.
   void Recenter();
+  // At the next Follow: the head at the frame's place, at the ridden frame's
+  // height, facing along the frame's x, at the starting scale.
+  void RecenterAt(const ZTrans& frame);
   // At the next Follow: turn the scene about the head so the ridden frame
   // faces the gaze; keeps the place and the scale.
   void Realign();

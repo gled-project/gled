@@ -2,7 +2,8 @@
 // whose texture drifts all the time, above a floor. Along its centre line 24
 // Lissajou symbols stand to the right and left in turn, each with a marker
 // before it. In a headset, flying into a marker's region starts its symbol's
-// flow, and leaving it stops the flow.
+// flow, and leaving it stops the flow. Holding A returns to the last marker
+// entered, facing along the tunnel.
 //
 // The centre line is the level loop p(t) = (B cos t, A sin t, 0), 56 units
 // along y and 42 along x, moved so that p(0) is the default camera at
@@ -179,10 +180,17 @@ void WS_gallery_tunnel(const char* tex="stars-muted.png")
     seed->SetAnimSleepMS(anim_ms);
 
     // The marker one unit before the symbol, its sphere below the eyes and
-    // its region reaching down to the floor.
-    const ZPoint m = centre(t - 1 / d.Mag());
+    // its region reaching down to the floor. Its x along the tunnel is the
+    // heading that holding A returns to.
+    const Double_t tm = t - 1 / d.Mag();
+    ZPoint mx = heading(tm); mx.Normalize();
+    ZTrans mframe;
+    mframe.SetBaseVec(1, mx);
+    mframe.SetBaseVec(2, ZPoint(-mx.y, mx.x, 0));
+    mframe.SetBaseVec(3, ZPoint(0, 0, 1));
+    mframe.SetBaseVec(4, centre(tm) + ZPoint(0, 0, -1.1));
     CREATE_ADD_GLASS(marker, WGlMarker, loop, GForm("Station %d", k + 1), 0);
-    marker->SetPos(m.x, m.y, m.z - 1.1);
+    marker->SetTrans(mframe);
     marker->SetColor(c[0], c[1], c[2]);
     marker->SetRegion(2.6);
     marker->SetRegionBelow(H - 1.1);

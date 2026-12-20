@@ -246,5 +246,34 @@ void yr_rig()
   up.Normalize();
   check("level: the world's up stays up", dist(up, ZPoint(0, 1, 0)));
 
+  // Recentering at a frame, after flying away: its place at the head, at the
+  // ridden frame's height, its x along the gaze, at the starting scale.
+  {
+    YrRig rig_at(0.2);
+    ZTrans cam;
+    cam.SetBaseVec(4, ZPoint(1, 2, 3));
+    head = pose(0.4, 1.7, -0.3, 0.8);
+    rig_at.Follow(look_of(cam), head);
+    const Float_t away[4] = { 0.5f, 1, 0.4f, 0 };
+    rig_at.Fly(head, away, 1);
+    rig_at.Follow(look_of(cam), head);
+    ZTrans mk;
+    mk.RotateLF(1, 2, 1.2);
+    mk.SetBaseVec(4, ZPoint(6, -4, 1.5));
+    rig_at.RecenterAt(mk);
+    rig_at.Follow(look_of(cam), head);
+    check("recenter at: its place at the head, at the ridden height",
+          dist(apply(rig_at.RefFromWorld(), ZPoint(6, -4, 3)), ZPoint(0.4, 1.7, -0.3)));
+    fwd = rotate(rig_at.RefFromWorld(), ZPoint(mk.CM(0, 0), mk.CM(1, 0), mk.CM(2, 0)));
+    fwd.y = 0;
+    fwd.Normalize();
+    check("recenter at: its x along the gaze", dist(fwd, ZPoint(-std::sin(0.8), 0, -std::cos(0.8))));
+    check("recenter at: the scale", std::abs(rig_at.Scale() - 0.2));
+    rig_at.Recenter();
+    rig_at.Follow(look_of(cam), head);
+    check("recenter after it: the ridden frame at the head",
+          dist(apply(rig_at.RefFromWorld(), ZPoint(1, 2, 3)), ZPoint(0.4, 1.7, -0.3)));
+  }
+
   printf("yr_rig: %s\n", n_failed ? "FAILED" : "all passed");
 }

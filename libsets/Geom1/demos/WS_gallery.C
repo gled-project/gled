@@ -1,6 +1,7 @@
 // A gallery of Weaver Symbols along a corridor, a marker before each.
 // In a headset, walking or flying into a marker's region starts its
-// symbol's flow, and leaving it stops the flow.
+// symbol's flow, and leaving it stops the flow. Holding A returns to the
+// last marker entered, facing along the corridor.
 //
 // The corridor runs along +y from the default camera at (0, -5, 2); the
 // markers are 5 units apart, 1 m at the headset's 0.2 m per unit, their
@@ -81,8 +82,14 @@ void WS_gallery()
     seed->SetRenormLen(true);
     seed->SetDtexU(0.5);
 
+    // The marker's x along the corridor is the heading that holding A returns to.
+    ZTrans mframe;
+    mframe.SetBaseVec(1, ZPoint(0, 1, 0));
+    mframe.SetBaseVec(2, ZPoint(-1, 0, 0));
+    mframe.SetBaseVec(3, ZPoint(0, 0, 1));
+    mframe.SetBaseVec(4, ZPoint(0, y, 0.9));
     CREATE_ADD_GLASS(marker, WGlMarker, gallery, GForm("Station %d", k + 1), 0);
-    marker->SetPos(0, y, 0.9);
+    marker->SetTrans(mframe);
     marker->SetColor(s.c[0], s.c[1], s.c[2]);
     marker->SetRegion(2.3);
     marker->SetRegionBelow(0.9);

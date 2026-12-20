@@ -107,7 +107,7 @@ For Oculus Touch controllers:
 | grips, both hands | also turn and scale the scene by the hands' distance |
 | left trigger | held, it grabs what the left laser points at |
 | A, short press | with a spirit: recenter; without one: realign, turning the scene about the head so the camera base faces the gaze |
-| A, held 0.6 s | recenter: the camera point at the head, facing the gaze, at the starting scale |
+| A, held 0.6 s | recenter: the camera point at the head, facing the gaze, at the starting scale; after entering a marker, the marker's place at the head instead (see Markers) |
 | right trigger | the right laser picks, as mouse button 1; held, it grabs |
 | grip and trigger of a hand that holds | adjust the held node by the hand's motion |
 | B, Y while their hand holds | short: carry the node or leave it; held 0.6 s: undo one step |
@@ -196,8 +196,11 @@ faint wall with a ring on its floor. Walking or flying the head into the
 region pushes it: it sends its callback, both hands feel a light pulse, and
 the log says `PupilXr: entered` and the marker. Leaving the region calls the
 marker's `LeaveMethodName` on the same target, with a lighter pulse and
-`PupilXr: left`; it takes 5 % of the radius beyond the edge. Inside the
-region the sphere pulses twice as fast and paler, and the ring is brighter.
+`PupilXr: left`; it takes 5 % of the radius beyond the edge. The last
+marker entered is where holding A returns to: its place at the head, at the
+height of the camera point, its x along the gaze. Holding A under another
+camera base than the one it was entered under drops it. Inside the region
+the sphere pulses twice as fast and paler, and the ring is brighter.
 `Radius` is the sphere's; `Region` is the column's radius, `RegionBelow`
 and `RegionAbove` how far it reaches below and above the marker, all in the
 marker's frame; `Pulse` is the period in seconds and `RegionAlpha` the

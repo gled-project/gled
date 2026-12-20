@@ -1024,10 +1024,12 @@ gled --noprompt --auto-exit "$GLEDSYS/test/regress/rnr_lines.C(\"/tmp/rl\", \"\"
 
 **`yr_rig.C`** checks `YrRig`, the placement of a scene in a headset's space,
 without a headset: recentering puts the ridden frame at the head, facing the
-gaze; the head keeps its place in a ridden frame that turns and moves; one
-hand carries the scene rigidly and keeps it level; two hands scale it by their
-distance; flying keeps the height; the left stick drives and slides, the
-right one turns, at the turn rate, and climbs, as the push squared past
+gaze, and recentering at a frame puts that frame's place there, at the
+ridden frame's height, its x along the gaze; the head keeps its place in a
+ridden frame that turns and moves; one hand carries the scene rigidly and
+keeps it level; two hands scale it by their distance; flying keeps the
+height; the left stick drives and slides, the right one turns, at the turn
+rate, and climbs, as the push squared past
 its dead zone, near sideways or up and down working that axis only;
 realigning keeps the place and the scale
 and turns the ridden frame to the gaze; a ridden frame that pitches and rolls
@@ -1077,7 +1079,8 @@ with its callback and a pulse on both hands, and leaving it calls the leave
 method, 5 % of the radius beyond the edge; the column's height counts, not
 the head's height in it; what the head is in is kept while the place
 percepto is suppressed or focus is lost, and what changed meanwhile is
-entered or left when it runs again.
+entered or left when it runs again; holding A returns to the last marker
+entered, its place under the head, its x along the gaze.
 It must print `cortex: all passed`:
 
 ```sh

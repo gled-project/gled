@@ -11,7 +11,8 @@ namespace gled {
 
 // Pushes the markers the head entered and left: sends each one's callback
 // or leave method, and gives both hands a light pulse, lighter for leaving.
-// It possesses no part of a hand.
+// It records in the Cortex the last marker entered, where holding A returns
+// to. It possesses no part of a hand.
 class MarkerIntentio : public Intentio
 {
 public:

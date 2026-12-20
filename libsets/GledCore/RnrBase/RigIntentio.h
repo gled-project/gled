@@ -11,7 +11,8 @@ namespace gled {
 
 // The scene's placement about the headset (YrRig): A recenters, the grips
 // that hold nothing carry the scene, the sticks fly, or go to the pupil's
-// spirit, and the headset follows the ridden frame.
+// spirit, and the headset follows the ridden frame. A held A recenters at
+// the last marker entered.
 class RigIntentio : public Intentio
 {
   bool bCarry[2] = { false, false };   // The grip possesses the squeeze and carries the scene.
