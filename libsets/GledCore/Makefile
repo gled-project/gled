@@ -81,11 +81,12 @@ distclean::
 
 #===============================================================================
 
-# FTGL is compiled into the GL renderer library (Rnr/GL/FTGL.{h,cxx}).
-ABOVE_RNR_GL_LIBS += $(shell pkg-config --libs freetype2)
+# FTGL is compiled into the GL renderer library (Rnr/GL/FTGL.{h,cxx}); its distance fields are cached as PNG.
+ABOVE_RNR_GL_LIBS += $(shell pkg-config --libs freetype2 libpng)
+Rnr/GL/FTGL.o : CPPFLAGS += $(shell pkg-config --cflags libpng)
 
-Rnr/GL/FTGL.o Rnr/GL/GLTextNS.o Rnr/GL/Text_GL_Rnr.o Rnr/GL/WGlFrameStyle_GL_Rnr.o \
-Rnr/GL/ZRlFont_GL_Rnr.o : CPPFLAGS += $(shell pkg-config --cflags freetype2)
+Rnr/GL/FTGL.o Rnr/GL/GLTextNS.o Rnr/GL/Text_GL_Rnr.o Rnr/GL/WGlFrameStyle_GL_Rnr.o Rnr/GL/ZRlFont_GL_Rnr.o \
+Rnr/GL/ScreenText_GL_Rnr.o Rnr/GL/ZNode_GL_Rnr.o Pupils/Pupil.o : CPPFLAGS += $(shell pkg-config --cflags freetype2)
 
 # OpenXR for the headset pupil (Pupils/PupilXr.cxx).
 PUPILS_XR_LIBS := $(shell pkg-config --libs openxr 2>/dev/null)

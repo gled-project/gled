@@ -7,6 +7,9 @@
 // FTGL that ROOT's libRGL exports. The original files are in
 // ftgl-2.1.2-gled.tar.gz in the cache of rsync://rsync.gled.org.
 //
+// In this copy a const char* string is UTF-8, which FTUtf8Next decodes. The
+// wide-character versions of FTFont's BBox, Advance and Render were removed.
+//
 // FTGL's license, from its COPYING:
 //
 // FTGL
@@ -36,6 +39,32 @@
 // SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #include "FTGL.h"
+
+#include FT_MODULE_H
+#include <TMD5.h>
+#include <TSystem.h>
+#include <png.h>
+
+#include <algorithm>
+#include <atomic>
+#include <cerrno>
+#include <condition_variable>
+#include <cstdio>
+#include <cstring>
+#include <deque>
+#include <filesystem>
+#include <fstream>
+#include <memory>
+#include <mutex>
+#include <set>
+#include <sstream>
+#include <thread>
+
+#include <pthread.h>
+#include <pwd.h>
+#include <signal.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 namespace gled {
 
@@ -599,6 +628,35 @@ FT_GlyphSlot FTFace::Glyph( unsigned int index, FT_Int load_flags)
 }
 
 // ---- FTFont.cxx
+unsigned int FTUtf8Next( const char*& p)
+{
+    const unsigned char* s = reinterpret_cast<const unsigned char*>( p);
+    const unsigned char c = *s;
+    if( 0 == c)
+    {
+        return 0;
+    }
+
+    // n is the number of continuation bytes after the lead byte c, and min the least code point that needs that many.
+    const int n = c < 0x80 ? 0 : (c & 0xE0) == 0xC0 ? 1 : (c & 0xF0) == 0xE0 ? 2 : (c & 0xF8) == 0xF0 ? 3 : -1;
+    const unsigned int min = n == 1 ? 0x80 : n == 2 ? 0x800 : 0x10000;
+    unsigned int cp = n == 1 ? c & 0x1F : n == 2 ? c & 0x0F : c & 0x07;
+    bool ok = n > 0;
+    for( int k = 1; ok && k <= n; ++k)
+    {
+        ok = (s[k] & 0xC0) == 0x80;
+        cp = cp << 6 | (s[k] & 0x3F);
+    }
+    if( ok && cp >= min && cp <= 0x10FFFF && (cp < 0xD800 || cp > 0xDFFF))
+    {
+        p += n + 1;
+        return cp;
+    }
+    ++p;
+    return c;
+}
+
+
 FTFont::FTFont( const char* fontFilePath)
 :   face( fontFilePath),
     useDisplayLists(true),
@@ -735,23 +793,27 @@ void FTFont::BBox( const char* string,
 
     if((NULL != string) && ('\0' != *string))
     {
-        const unsigned char* c = (unsigned char*)string;
+        const char* c = string;
+        unsigned int chr = FTUtf8Next( c);
+        unsigned int next = FTUtf8Next( c);
         float advance = 0;
 
-        if(CheckGlyph( *c))
+        if(CheckGlyph( chr))
         {
-            totalBBox = glyphList->BBox( *c);
-            advance = glyphList->Advance( *c, *(c + 1));
+            totalBBox = glyphList->BBox( chr);
+            advance = glyphList->Advance( chr, next);
         }
 
-        while( *++c)
+        while( next)
         {
-            if(CheckGlyph( *c))
+            chr = next;
+            next = FTUtf8Next( c);
+            if(CheckGlyph( chr))
             {
-                FTBBox tempBBox = glyphList->BBox( *c);
+                FTBBox tempBBox = glyphList->BBox( chr);
                 tempBBox.Move( FTPoint( advance, 0.0f, 0.0f));
                 totalBBox += tempBBox;
-                advance += glyphList->Advance( *c, *(c + 1));
+                advance += glyphList->Advance( chr, next);
             }
         }
     }
@@ -762,76 +824,23 @@ void FTFont::BBox( const char* string,
     urx = totalBBox.upperX;
     ury = totalBBox.upperY;
     urz = totalBBox.upperZ;
-}
-
-
-void FTFont::BBox( const wchar_t* string,
-                   float& llx, float& lly, float& llz, float& urx, float& ury, float& urz)
-{
-    FTBBox totalBBox;
-
-    if((NULL != string) && ('\0' != *string))
-    {
-        const wchar_t* c = string;
-        float advance = 0;
-
-        if(CheckGlyph( *c))
-        {
-            totalBBox = glyphList->BBox( *c);
-            advance = glyphList->Advance( *c, *(c + 1));
-        }
-
-        while( *++c)
-        {
-            if(CheckGlyph( *c))
-            {
-                FTBBox tempBBox = glyphList->BBox( *c);
-                tempBBox.Move( FTPoint( advance, 0.0f, 0.0f));
-                totalBBox += tempBBox;
-                advance += glyphList->Advance( *c, *(c + 1));
-            }
-        }
-    }
-
-    llx = totalBBox.lowerX;
-    lly = totalBBox.lowerY;
-    llz = totalBBox.lowerZ;
-    urx = totalBBox.upperX;
-    ury = totalBBox.upperY;
-    urz = totalBBox.upperZ;
-}
-
-
-float FTFont::Advance( const wchar_t* string)
-{
-    const wchar_t* c = string;
-    float width = 0.0f;
-
-    while( *c)
-    {
-        if(CheckGlyph( *c))
-        {
-            width += glyphList->Advance( *c, *(c + 1));
-        }
-        ++c;
-    }
-
-    return width;
 }
 
 
 float FTFont::Advance( const char* string)
 {
-    const unsigned char* c = (unsigned char*)string;
+    const char* c = string;
+    unsigned int next = FTUtf8Next( c);
     float width = 0.0f;
 
-    while( *c)
+    while( next)
     {
-        if(CheckGlyph( *c))
+        const unsigned int chr = next;
+        next = FTUtf8Next( c);
+        if(CheckGlyph( chr))
         {
-            width += glyphList->Advance( *c, *(c + 1));
+            width += glyphList->Advance( chr, next);
         }
-        ++c;
     }
 
     return width;
@@ -843,16 +852,18 @@ void FTFont::Render( const char* string )
     bool pre_post = ! preRenderCalled;
     if (pre_post) PreRender();
 
-    const unsigned char* c = (unsigned char*)string;
+    const char* c = string;
+    unsigned int next = FTUtf8Next( c);
     pen.X(0); pen.Y(0);
 
-    while( *c)
+    while( next)
     {
-        if(CheckGlyph( *c))
+        const unsigned int chr = next;
+        next = FTUtf8Next( c);
+        if(CheckGlyph( chr))
         {
-            pen = glyphList->Render( *c, *(c + 1), pen);
+            pen = glyphList->Render( chr, next, pen);
         }
-        ++c;
     }
 
     if (pre_post) PostRender();
@@ -869,45 +880,26 @@ void FTFont::Render( const char* string, float w_max, float w_fade )
     float alpha_fac = col[3] / (w_max - w_fade);
     float w = 0;
 
-    const unsigned char* c = (unsigned char*)string;
+    const char* c = string;
+    unsigned int next = FTUtf8Next( c);
     pen.X(0); pen.Y(0);
 
-   while( *c)
-   {
-      if(CheckGlyph( *c))
-      {
-         pen = glyphList->Render( *c, *(c + 1), pen);
-         w += pen.X();
-         if(w > w_max)
-            break;
-         if(w > w_fade)
-         {
-            col[3] = alpha_fac * (w_max - w);
-            glColor4fv(col);
-         }
-      }
-      ++c;
-   }
-
-    if (pre_post) PostRender();
-}
-
-
-void FTFont::Render( const wchar_t* string )
-{
-    bool pre_post = ! preRenderCalled;
-    if (pre_post) PreRender();
-
-    const wchar_t* c = string;
-    pen.X(0); pen.Y(0);
-
-    while( *c)
+    while( next)
     {
-        if(CheckGlyph( *c))
+        const unsigned int chr = next;
+        next = FTUtf8Next( c);
+        if(CheckGlyph( chr))
         {
-            pen = glyphList->Render( *c, *(c + 1), pen);
+            pen = glyphList->Render( chr, next, pen);
+            w += pen.X();
+            if(w > w_max)
+                break;
+            if(w > w_fade)
+            {
+                col[3] = alpha_fac * (w_max - w);
+                glColor4fv(col);
+            }
         }
-        ++c;
     }
 
     if (pre_post) PostRender();
@@ -2115,6 +2107,666 @@ void FTVectoriser::MakeMesh( FTGL_DOUBLE zNormal)
     gluTessEndPolygon( tobj);
 
     gluDeleteTess( tobj);
+}
+
+// ---- FTGLSdfFont.cxx, Gled's own
+namespace
+{
+    // The atlases, the producer's queues and the generator of new atlases, under fMutex, which also guards every atlas.
+    // It is never freed, as the producer's thread can run while the process exits.
+    struct AtlasState
+    {
+        std::mutex                                       fMutex;
+        std::condition_variable                          fWake;
+        std::map<std::string, FTSdfAtlas*>               fAtlases;
+        FTSdfGenerator                                   fGenerator     = FTSdfFromOutline;
+        std::string                                      fGeneratorName = "sdf";
+        void                                           (*fNotify)()     = 0;
+        bool                                             bRunning       = false;
+        std::vector<FTSdfAtlas*>                         fToSetUp;
+        // The glyphs that a text asks for, made first, and the glyphs of the starter sets.
+        std::deque<std::pair<FTSdfAtlas*, unsigned int>> fUrgent, fStarter;
+    };
+    AtlasState& state() { static AtlasState *s = new AtlasState; return *s; }
+
+    // True on the producer's thread.
+    thread_local bool t_producer = false;
+
+    // The cache's directory, found once; empty for no cache. GLED_SDF_CACHE names it, or is "none". The string is
+    // never freed, as the producer can write the cache while the process exits.
+    const std::string& cache_dir()
+    {
+        static const std::string &dir = *new std::string([]() -> std::string
+        {
+            const char *env = getenv("GLED_SDF_CACHE");
+            std::error_code ec;
+            if (env && env[0])
+            {
+                if (std::string(env) == "none") return "";
+                std::filesystem::create_directories(env, ec);
+                if (std::filesystem::is_directory(env, ec)) return env;
+                printf("FTSdfAtlas: GLED_SDF_CACHE '%s' is not a directory; the atlases are not cached.\n", env);
+                return "";
+            }
+            // Other users share ROOT's temp directory, so both directories are made with mode 0700 and used only when
+            // they are this user's own and not links.
+            const struct passwd *pw = getpwuid(getuid());
+            const std::string user = pw ? pw->pw_name : std::to_string(getuid());
+            const std::string top  = std::string(gSystem->TempDirectory()) + "/gled-" + user, sdf = top + "/sdf";
+            for (const std::string &d : { top, sdf })
+            {
+                mkdir(d.c_str(), 0700);
+                struct stat st;
+                if (lstat(d.c_str(), &st) || ! S_ISDIR(st.st_mode) || st.st_uid != getuid())
+                {
+                    printf("FTSdfAtlas: '%s' is not a directory of this user's; the atlases are not cached.\n",
+                           d.c_str());
+                    return "";
+                }
+            }
+            return sdf;
+        }());
+        return dir;
+    }
+
+    // Written to a file of its own first and renamed, so that another process never reads half of it.
+    bool write_png(const std::string& path, const unsigned char* texels, int w, int h)
+    {
+        png_image img;
+        memset(&img, 0, sizeof(img));
+        img.version = PNG_IMAGE_VERSION;
+        img.width   = w;
+        img.height  = h;
+        img.format  = PNG_FORMAT_GRAY;
+        const std::string tmp = path + ".tmp." + std::to_string(getpid());
+        if ( ! png_image_write_to_file(&img, tmp.c_str(), 0, texels, w, 0)) return false;
+        std::error_code ec;
+        std::filesystem::rename(tmp, path, ec);
+        return ! ec;
+    }
+
+    bool read_png(const std::string& path, std::vector<unsigned char>& texels, int w, int h)
+    {
+        png_image img;
+        memset(&img, 0, sizeof(img));
+        img.version = PNG_IMAGE_VERSION;
+        if ( ! png_image_begin_read_from_file(&img, path.c_str())) return false;
+        if ((int) img.width != w || (int) img.height != h)
+        {
+            png_image_free(&img);
+            return false;
+        }
+        img.format = PNG_FORMAT_GRAY;
+        texels.resize((size_t) w * h);
+        return png_image_finish_read(&img, 0, texels.data(), w, 0) != 0;
+    }
+}
+
+namespace
+{
+    void copy_field(FT_GlyphSlot slot, FTSdfField& field)
+    {
+        const FT_Bitmap &b = slot->bitmap;
+        field.fWidth  = b.width;
+        field.fHeight = b.rows;
+        field.fLeft   = slot->bitmap_left;
+        field.fTop    = slot->bitmap_top;
+        field.fTexels.resize((size_t) b.width * b.rows);
+        for (unsigned int r = 0; r < b.rows; ++r)
+            memcpy(&field.fTexels[(size_t) r * b.width], b.buffer + (ptrdiff_t) r * b.pitch, b.width);
+    }
+}
+
+bool FTSdfFromBitmap(FT_GlyphSlot slot, int spread, bool, FTSdfField& field)
+{
+    field = FTSdfField();
+    FT_Int s = spread;
+    if (FT_Property_Set(slot->library, "bsdf", "spread", &s)) return false;
+    if (FT_Render_Glyph(slot, FT_RENDER_MODE_NORMAL)) return false;
+    if (slot->bitmap.width == 0 || slot->bitmap.rows == 0) return true;
+    if (FT_Render_Glyph(slot, FT_RENDER_MODE_SDF)) return false;
+    copy_field(slot, field);
+    return true;
+}
+
+bool FTSdfFromOutline(FT_GlyphSlot slot, int spread, bool gl_current, FTSdfField& field)
+{
+    field = FTSdfField();
+    if (slot->format == FT_GLYPH_FORMAT_OUTLINE && slot->outline.n_points == 0) return true;
+    FT_Int s = spread;
+    if (slot->format == FT_GLYPH_FORMAT_OUTLINE && ! FT_Property_Set(slot->library, "sdf", "spread", &s) &&
+        ! FT_Render_Glyph(slot, FT_RENDER_MODE_SDF) && slot->bitmap.width > 0 && slot->bitmap.rows > 0)
+    {
+        copy_field(slot, field);
+        return true;
+    }
+    // The sdf renderer failed or made an empty field, or the glyph is not an outline. FreeType documents that the sdf
+    // renderer cannot handle contours that intersect themselves.
+    static std::atomic<int> s_fallbacks { 0 };
+    if (s_fallbacks++ < 10) printf("FTSdfFromOutline glyph %u falls back to the coverage bitmap.\n", slot->glyph_index);
+    if (slot->format != FT_GLYPH_FORMAT_OUTLINE &&
+        FT_Load_Glyph(slot->face, slot->glyph_index, FT_LOAD_NO_HINTING | FT_LOAD_NO_BITMAP))
+        return false;
+    return FTSdfFromBitmap(slot, spread, gl_current, field);
+}
+
+FTSdfAtlas* FTSdfAtlas::Get(const char* file, int texels_per_em, int spread)
+{
+    AtlasState &S = state();
+    std::lock_guard<std::mutex> lock(S.fMutex);
+    const std::string key = std::string(file) + "\n" + std::to_string(texels_per_em) + "\n" + std::to_string(spread) +
+                            "\n" + S.fGeneratorName;
+    auto i = S.fAtlases.find(key);
+    if (i != S.fAtlases.end()) return i->second;
+    // Kept for the process, as the renderables name its pages.
+    FTSdfAtlas *a = new FTSdfAtlas(file, texels_per_em, spread);
+    S.fAtlases[key] = a;
+    S.fToSetUp.push_back(a);
+    if ( ! S.bRunning)
+    {
+        S.bRunning = true;
+        std::thread(produce).detach();
+    }
+    S.fWake.notify_one();
+    return a;
+}
+
+void FTSdfAtlas::SetGenerator(FTSdfGenerator g, const char* name)
+{
+    std::lock_guard<std::mutex> lock(state().fMutex);
+    state().fGenerator     = g;
+    state().fGeneratorName = name;
+}
+
+void FTSdfAtlas::SetNotify(void (*f)())
+{
+    std::lock_guard<std::mutex> lock(state().fMutex);
+    state().fNotify = f;
+}
+
+std::string FTSdfAtlas::Status()
+{
+    AtlasState &S = state();
+    std::lock_guard<std::mutex> lock(S.fMutex);
+    std::ostringstream o;
+    for (const auto &[key, a] : S.fAtlases)
+    {
+        size_t made = 0, waiting = a->early.size() + ! a->bReady;
+        for (size_t i = 0; i < a->glyphs.size(); ++i)
+        {
+            made    += a->glyphs[i].fPage != -1;
+            waiting += a->queued[i] != 0;
+        }
+        o << "atlas " << a->file << " made " << made << " waiting " << waiting << " writes " << a->cacheWrites[0]
+          << " " << a->cacheWrites[1] << " pages";
+        for (const Page &p : a->pages) o << " " << p.fHeight;
+        o << "\n";
+    }
+    return o.str();
+}
+
+FTSdfAtlas::FTSdfAtlas(const std::string& f, int texels_per_em, int s)
+:   file(f),
+    generatorName(state().fGeneratorName),
+    texelsPerEm(texels_per_em),
+    spread(s),
+    generator(state().fGenerator),
+    face(0),
+    bReady(false),
+    bFailed(false),
+    bChanged(false),
+    cacheWrites{ 0, 0 }
+{}
+
+FTSdfAtlas::Page::Page(int rows)
+{
+    fBytes.assign((size_t) PageSize * rows, 0);
+    fRowVersion.assign(rows, 1);
+    fTexels     = T_Alpha;
+    fEnv        = E_Modulate;
+    fWidth      = PageSize;
+    fHeight     = rows;
+    bShaderOnly = true;
+}
+
+void FTSdfAtlas::Page::Grow(int rows)
+{
+    rows = std::min((rows + PageStep - 1) / PageStep * PageStep, PageSize);
+    if (rows <= fHeight) return;
+    fBytes.resize((size_t) PageSize * rows, 0);
+    fRowVersion.resize(rows, fVersion.load() + 1);
+    fHeight = rows;
+}
+
+UInt_t FTSdfAtlas::Page::RowsChangedSince(UInt_t since, Int_t height, const Rows_f& f) const
+{
+    std::lock_guard<std::mutex> lock(state().fMutex);
+    int y0 = 0, y1 = fHeight;
+    if (height == fHeight)
+    {
+        y0 = fHeight;
+        y1 = 0;
+        for (int y = 0; y < fHeight; ++y)
+        {
+            if (fRowVersion[y] <= since) continue;
+            y0 = std::min(y0, y);
+            y1 = y + 1;
+        }
+    }
+    if (y0 < y1) f(fHeight, y0, y1, &fBytes[(size_t) y0 * PageSize]);
+    return fVersion.load();
+}
+
+void FTSdfAtlas::set_up(FT_Library lib)
+{
+    // Loads the face, the file's MD5 and the cache outside the lock.
+    FT_Face f = 0;
+    if ( ! lib || FT_New_Face(lib, file.c_str(), 0, &f) ||
+         FT_Set_Char_Size(f, 0, (FT_F26Dot6) texelsPerEm * 64, 72, 72))
+    {
+        if (f) FT_Done_Face(f);
+        f = 0;
+        printf("FTSdfAtlas can not load '%s'; its text draws the old way.\n", file.c_str());
+    }
+    std::unique_ptr<TMD5> sum(f ? TMD5::FileChecksum(file.c_str()) : 0);
+    md5 = sum ? sum->AsString() : "";
+    std::deque<Page>   ps;
+    std::vector<Glyph> gs(f ? f->num_glyphs : 0);
+    if (f && ! read_cache(ps, gs))
+    {
+        ps.clear();
+        gs.assign(f->num_glyphs, Glyph());
+    }
+    // ROOT's ranges of TGLSdfFontMaker: ASCII from 31, accented Latin, Greek.
+    static const unsigned int ranges[][2] = { { 31, 126 }, { 0xE0, 0xFC }, { 0x10C, 0x10D }, { 0x160, 0x161 },
+                                              { 0x17D, 0x17E }, { 0x391, 0x3A9 }, { 0x3B1, 0x3C9 } };
+    std::vector<unsigned int> starter;
+    for (const auto &r : ranges)
+        for (unsigned int c = r[0]; f && c <= r[1]; ++c) starter.push_back(FT_Get_Char_Index(f, c));
+
+    AtlasState &S = state();
+    std::lock_guard<std::mutex> lock(S.fMutex);
+    face    = f;
+    bFailed = ! f;
+    glyphs.swap(gs);
+    pages.swap(ps);
+    queued.assign(glyphs.size(), 0);
+    bReady  = true;
+    // Queues the glyphs asked for before, then the starter set; queued lets a glyph into each queue at most once.
+    for (unsigned int gi : early)
+    {
+        if (gi >= glyphs.size() || glyphs[gi].fPage != -1 || queued[gi] == 2) continue;
+        queued[gi] = 2;
+        S.fUrgent.push_back({ this, gi });
+    }
+    early.clear();
+    for (unsigned int gi : starter)
+    {
+        if (gi >= glyphs.size() || glyphs[gi].fPage != -1 || queued[gi]) continue;
+        queued[gi] = 1;
+        S.fStarter.push_back({ this, gi });
+    }
+}
+
+bool FTSdfAtlas::Find(unsigned int glyph_index, Glyph& g)
+{
+    AtlasState &S = state();
+    std::lock_guard<std::mutex> lock(S.fMutex);
+    if ( ! bReady)
+    {
+        if (std::find(early.begin(), early.end(), glyph_index) == early.end()) early.push_back(glyph_index);
+        return false;
+    }
+    if (glyph_index >= glyphs.size()) return false;
+    const Glyph &x = glyphs[glyph_index];
+    if (x.fPage >= 0)
+    {
+        g = x;
+        return true;
+    }
+    // A glyph whose field could not be made draws without ink.
+    if (x.fPage == -2)
+    {
+        g = Glyph();
+        return true;
+    }
+    if (queued[glyph_index] < 2)
+    {
+        queued[glyph_index] = 2;
+        S.fUrgent.push_back({ this, glyph_index });
+        S.fWake.notify_one();
+    }
+    return false;
+}
+
+const RnrTexture* FTSdfAtlas::Texture(int page)
+{
+    std::lock_guard<std::mutex> lock(state().fMutex);
+    return page >= 0 && page < (int) pages.size() ? &pages[page] : 0;
+}
+
+bool FTSdfAtlas::make_glyph(unsigned int glyph_index)
+{
+    // Makes the field outside the lock, with gl_current false, as the producer has no GL context.
+    FTSdfField f;
+    const bool made = ! FT_Load_Glyph(face, glyph_index, FT_LOAD_NO_HINTING | FT_LOAD_NO_BITMAP) &&
+                      generator(face->glyph, spread, false, f);
+    std::lock_guard<std::mutex> lock(state().fMutex);
+    queued[glyph_index] = 0;
+    Glyph &g = glyphs[glyph_index];
+    if (g.fPage != -1) return false;
+    Glyph x;
+    x.fLeft = f.fLeft;
+    x.fTop  = f.fTop;
+    if ( ! made || (f.fWidth > 0 && f.fHeight > 0 && ! place(f.fWidth, f.fHeight, x)))
+    {
+        g.fPage = -2;
+        return true;
+    }
+    if (f.fWidth > 0 && f.fHeight > 0)
+    {
+        Page &p = pages[x.fPage];
+        const UInt_t v = p.fVersion.load() + 1;
+        for (int r = 0; r < f.fHeight; ++r)
+        {
+            memcpy(&p.fBytes[(size_t) (x.fY + r) * PageSize + x.fX], &f.fTexels[(size_t) r * f.fWidth], f.fWidth);
+            p.fRowVersion[x.fY + r] = v;
+        }
+        p.fVersion = v;
+    }
+    else
+    {
+        x.fPage = 0;
+    }
+    g = x;
+    bChanged = true;
+    return true;
+}
+
+bool FTSdfAtlas::place(int w, int h, Glyph& g)
+{
+    // Fills shelves left to right, top down, with a texel between fields, and grows the page to cover the shelf.
+    const int W = w + 1, H = h + 1;
+    if (W > PageSize || H > PageSize) return false;
+    if (pages.empty()) pages.emplace_back();
+    Page *p = &pages.back();
+    if (p->fX + W > PageSize)
+    {
+        p->fShelfY += p->fShelfH;
+        p->fShelfH  = 0;
+        p->fX       = 0;
+    }
+    if (p->fShelfY + H > PageSize)
+    {
+        pages.emplace_back();
+        p = &pages.back();
+    }
+    g.fPage   = pages.size() - 1;
+    g.fX      = p->fX;
+    g.fY      = p->fShelfY;
+    g.fWidth  = w;
+    g.fHeight = h;
+    p->fX     += W;
+    p->fShelfH = std::max(p->fShelfH, H);
+    p->Grow(p->fShelfY + p->fShelfH);
+    return true;
+}
+
+void FTSdfAtlas::produce()
+{
+    // Gled's signals go to Gled's threads, never to this one.
+    sigset_t all;
+    sigfillset(&all);
+    pthread_sigmask(SIG_BLOCK, &all, 0);
+    t_producer = true;
+    FT_Library lib = 0;
+    if (FT_Init_FreeType(&lib))
+    {
+        printf("FTSdfAtlas: the producer has no FreeType library; text draws the old way.\n");
+        lib = 0;
+    }
+    AtlasState &S = state();
+    std::set<FTSdfAtlas*> changed;
+    int made = 0, unsaved = 0; // Since the last notice, since the last write of the caches.
+    std::unique_lock<std::mutex> lock(S.fMutex);
+    for (;;)
+    {
+        if ( ! S.fToSetUp.empty())
+        {
+            FTSdfAtlas *a = S.fToSetUp.front();
+            S.fToSetUp.erase(S.fToSetUp.begin());
+            lock.unlock();
+            a->set_up(lib);
+            lock.lock();
+            // Counts the set-up as a glyph made, as the atlas's cache may hold every glyph that a waiting text needs.
+            ++made;
+            continue;
+        }
+        const bool urgent = ! S.fUrgent.empty();
+        if (urgent || ! S.fStarter.empty())
+        {
+            auto &q = urgent ? S.fUrgent : S.fStarter;
+            const auto [a, gi] = q.front();
+            q.pop_front();
+            if (a->bFailed || gi >= a->glyphs.size() || a->glyphs[gi].fPage != -1) continue;
+            lock.unlock();
+            if (a->make_glyph(gi))
+            {
+                ++made;
+                ++unsaved;
+                changed.insert(a);
+            }
+            lock.lock();
+            // The text that asked for glyphs may draw when the last of them is made. The caches are written then and
+            // every 64 glyphs, so that a short run leaves its glyphs to the next run.
+            const bool drained = urgent && S.fUrgent.empty();
+            if (drained || unsaved >= 64)
+            {
+                void (*notify)() = drained ? S.fNotify : 0;
+                lock.unlock();
+                if (notify) notify();
+                for (FTSdfAtlas *a : changed) a->write_cache();
+                changed.clear();
+                unsaved = 0;
+                lock.lock();
+                if (notify) made = 0;
+            }
+            continue;
+        }
+        // At the end of a batch, notifies and writes the caches outside the lock.
+        if (made > 0 || ! changed.empty())
+        {
+            void (*notify)() = S.fNotify;
+            lock.unlock();
+            if (notify && made > 0) notify();
+            for (FTSdfAtlas *a : changed) a->write_cache();
+            changed.clear();
+            made = unsaved = 0;
+            lock.lock();
+            continue;
+        }
+        S.fWake.wait(lock);
+    }
+}
+
+std::string FTSdfAtlas::cache_stem() const
+{
+    return cache_dir() + "/" + md5 + "-" + generatorName + "-ft" + std::to_string(FREETYPE_MAJOR) + "." +
+           std::to_string(FREETYPE_MINOR) + "." + std::to_string(FREETYPE_PATCH) + "-" + std::to_string(texelsPerEm) +
+           "-" + std::to_string(spread);
+}
+
+void FTSdfAtlas::write_cache()
+{
+    // Copies the pages and the table under the lock and writes them outside it. The pages' names carry this write's
+    // tag, which the table records, so that a reader never pairs a table with another process's pages.
+    std::vector<std::vector<unsigned char>> bytes;
+    std::vector<int> rows;
+    std::ostringstream o;
+    std::string tag;
+    {
+        std::lock_guard<std::mutex> lock(state().fMutex);
+        if ( ! bChanged || md5.empty() || cache_dir().empty()) return;
+        bChanged = false;
+        ++cacheWrites[t_producer ? 0 : 1];
+        tag = std::to_string(getpid()) + "." + std::to_string(cacheWrites[0] + cacheWrites[1]);
+        o << "gled-sdf 3\nfont " << file << "\nmd5 " << md5 << "\ngenerator " << generatorName << "\ntexels-per-em "
+          << texelsPerEm << "\nspread " << spread << "\npage-size " << PageSize << "\ntag " << tag << "\npages "
+          << pages.size() << "\n";
+        for (const Page &p : pages)
+        {
+            bytes.push_back(p.fBytes);
+            rows.push_back(p.fHeight);
+            o << p.fHeight << " " << p.fShelfY << " " << p.fShelfH << " " << p.fX << "\n";
+        }
+        size_t n = 0;
+        for (const Glyph &g : glyphs) n += g.fPage >= 0;
+        o << "glyphs " << n << "\n";
+        for (size_t i = 0; i < glyphs.size(); ++i)
+        {
+            const Glyph &g = glyphs[i];
+            if (g.fPage < 0) continue;
+            o << i << " " << g.fPage << " " << g.fX << " " << g.fY << " " << g.fWidth << " " << g.fHeight << " "
+              << g.fLeft << " " << g.fTop << "\n";
+        }
+    }
+    const std::string stem = cache_stem();
+    for (size_t i = 0; i < bytes.size(); ++i)
+    {
+        if ( ! write_png(stem + "-" + tag + "-" + std::to_string(i) + ".png", bytes[i].data(), PageSize, rows[i]))
+        {
+            printf("FTSdfAtlas can not write the cache '%s'.\n", stem.c_str());
+            return;
+        }
+    }
+    // The table last, so that a reader finds the pages it names.
+    const std::string table = stem + ".txt", tmp = table + ".tmp." + std::to_string(getpid());
+    {
+        std::ofstream f(tmp);
+        f << o.str();
+        if ( ! f) return;
+    }
+    std::error_code ec;
+    std::filesystem::rename(tmp, table, ec);
+    if (ec) return;
+    // Removes the pages of this process's older tags and of processes that are gone. A reader that read their table
+    // a moment ago fails and makes its glyphs itself.
+    const std::string base = std::filesystem::path(stem).filename().string() + "-", own = base + tag + "-";
+    std::vector<std::filesystem::path> old;
+    for (const auto &e : std::filesystem::directory_iterator(cache_dir(), ec))
+    {
+        const std::string n = e.path().filename().string();
+        if ( ! n.starts_with(base) || ! n.ends_with(".png") || n.starts_with(own)) continue;
+        const pid_t pid = atoi(n.c_str() + base.size());
+        if (pid > 0 && (pid == getpid() || (kill(pid, 0) == -1 && errno == ESRCH))) old.push_back(e.path());
+    }
+    for (const auto &f : old) std::filesystem::remove(f, ec);
+}
+
+bool FTSdfAtlas::read_cache(std::deque<Page>& ps, std::vector<Glyph>& gs)
+{
+    if (md5.empty() || cache_dir().empty()) return false;
+    const std::string stem = cache_stem();
+    std::ifstream f(stem + ".txt");
+    std::string magic, key, s_md5, s_gen, font_line, tag;
+    int version = 0, tpe = 0, spr = 0, psize = 0;
+    size_t n_pages = 0, n_glyphs = 0;
+    if ( ! (f >> magic >> version) || magic != "gled-sdf" || version != 3) return false;
+    f >> key;
+    std::getline(f, font_line);
+    if ( ! (f >> key >> s_md5 >> key >> s_gen >> key >> tpe >> key >> spr >> key >> psize >> key >> tag >> key >>
+            n_pages))
+        return false;
+    if (s_md5 != md5 || s_gen != generatorName || tpe != texelsPerEm || spr != spread || psize != PageSize)
+        return false;
+    std::error_code ec;
+    const auto now = std::filesystem::file_time_type::clock::now();
+    for (size_t i = 0; i < n_pages; ++i)
+    {
+        int rows = 0, shelf_y = 0, shelf_h = 0, x = 0;
+        if ( ! (f >> rows >> shelf_y >> shelf_h >> x) || rows < 1 || rows > PageSize || shelf_y + shelf_h > rows)
+            return false;
+        Page &p = ps.emplace_back(rows);
+        p.fShelfY = shelf_y;
+        p.fShelfH = shelf_h;
+        p.fX      = x;
+        const std::string png = stem + "-" + tag + "-" + std::to_string(i) + ".png";
+        if ( ! read_png(png, p.fBytes, PageSize, rows)) return false;
+        // Touches the pages and the table, so that a cleaning of the temp directory keeps the caches in use.
+        std::filesystem::last_write_time(png, now, ec);
+    }
+    std::filesystem::last_write_time(stem + ".txt", now, ec);
+    if ( ! (f >> key >> n_glyphs) || key != "glyphs") return false;
+    for (size_t k = 0; k < n_glyphs; ++k)
+    {
+        size_t i;
+        Glyph  g;
+        if ( ! (f >> i >> g.fPage >> g.fX >> g.fY >> g.fWidth >> g.fHeight >> g.fLeft >> g.fTop)) return false;
+        if (i >= gs.size() || g.fPage < 0 || (g.fWidth > 0 && g.fPage >= (int) n_pages)) return false;
+        gs[i] = g;
+    }
+    return true;
+}
+
+FTGLSdfFont::FTGLSdfFont( const char* fontFilePath, FTSdfAtlas* a)
+:   FTFont( fontFilePath),
+    atlas( a)
+{}
+
+FTGLSdfFont::~FTGLSdfFont()
+{}
+
+FTGlyph* FTGLSdfFont::MakeGlyph( unsigned int glyphIndex)
+{
+    // Loaded as FTGLTextureFont loads its glyphs, for the same advance and box; Layout finds the field in the atlas.
+    FT_GlyphSlot ftGlyph = face.Glyph( glyphIndex, FT_LOAD_NO_HINTING);
+    if ( ! ftGlyph)
+    {
+        err = face.Error();
+        return NULL;
+    }
+    return new FTSdfGlyph( ftGlyph, glyphIndex);
+}
+
+bool FTGLSdfFont::Layout( const char* string, std::vector<Quad>& quads, float& advance)
+{
+    // The face size is in pixels per em, as FTFont takes points at 72 dpi.
+    const float k = (float) FaceSize() / atlas->TexelsPerEm();
+    bool complete = true;
+    float pen = 0;
+    const char* c = string;
+    unsigned int next = FTUtf8Next( c);
+    while (next)
+    {
+        const unsigned int chr = next;
+        next = FTUtf8Next( c);
+        if ( ! CheckGlyph( chr)) continue;
+        FTSdfAtlas::Glyph f;
+        if ( ! atlas->Find( static_cast<const FTSdfGlyph*>( glyphList->Glyph( chr))->Index(), f))
+        {
+            complete = false;
+        }
+        else if (f.fWidth > 0 && f.fPage >= 0)
+        {
+            Quad q;
+            q.fChar = chr;
+            q.fPenX = pen;
+            q.fPenY = 0;
+            q.fX0   = pen + k * f.fLeft;
+            q.fX1   = q.fX0 + k * f.fWidth;
+            q.fY1   = k * f.fTop;
+            q.fY0   = q.fY1 - k * f.fHeight;
+            q.fU0   = f.fX;
+            q.fV0   = f.fY;
+            q.fU1   = f.fX + f.fWidth;
+            q.fV1   = f.fY + f.fHeight;
+            q.fPage = f.fPage;
+            quads.push_back(q);
+        }
+        pen += glyphList->Advance( chr, next);
+    }
+    advance = pen;
+    return complete;
 }
 
 } // namespace gled

@@ -7,6 +7,9 @@
 // FTGL that ROOT's libRGL exports. The original files are in
 // ftgl-2.1.2-gled.tar.gz in the cache of rsync://rsync.gled.org.
 //
+// In this copy a const char* string is UTF-8, which FTUtf8Next decodes. The
+// wide-character versions of FTFont's BBox, Advance and Render were removed.
+//
 // FTGL's license, from its COPYING:
 //
 // FTGL
@@ -44,12 +47,16 @@
 #include FT_OUTLINE_H
 #include FT_TRUETYPE_TABLES_H
 #include <GL/glew.h>
+#include <RnrBase/Renderable.h>
+#include <atomic>
 #include <cassert>
 #include <cstdlib>
+#include <deque>
 #include <iostream>
 #include <map>
 #include <math.h>
 #include <string>
+#include <vector>
 
 namespace gled {
 
@@ -1455,6 +1462,10 @@ class FTGL_EXPORT FTFace
 class FTGlyphContainer;
 class FTGlyph;
 
+// Returns the code point that the UTF-8 string p starts with and moves p past it, or returns 0 at the terminating zero
+// and leaves p there. A byte that starts no valid sequence is taken as its Latin-1 code point.
+FTGL_EXPORT unsigned int FTUtf8Next( const char*& p);
+
 
 /**
  * FTFont is the public interface for the FTGL library.
@@ -1601,7 +1612,7 @@ class FTGL_EXPORT FTFont
         /**
          * Get the bounding box for a string.
          *
-         * @param string    a char string
+         * @param string    a UTF-8 string
          * @param llx       lower left near x coord
          * @param lly       lower left near y coord
          * @param llz       lower left near z coord
@@ -1612,30 +1623,9 @@ class FTGL_EXPORT FTFont
         void BBox( const char* string, float& llx, float& lly, float& llz, float& urx, float& ury, float& urz);
 
         /**
-         * Get the bounding box for a string.
-         *
-         * @param string    a wchar_t string
-         * @param llx       lower left near x coord
-         * @param lly       lower left near y coord
-         * @param llz       lower left near z coord
-         * @param urx       upper right far x coord
-         * @param ury       upper right far y coord
-         * @param urz       upper right far z coord
-         */
-        void BBox( const wchar_t* string, float& llx, float& lly, float& llz, float& urx, float& ury, float& urz);
-
-        /**
          * Get the advance width for a string.
          *
-         * @param string    a wchar_t string
-         * @return      advance width
-         */
-        float Advance( const wchar_t* string);
-
-        /**
-         * Get the advance width for a string.
-         *
-         * @param string    a char string
+         * @param string    a UTF-8 string
          * @return      advance width
          */
         float Advance( const char* string);
@@ -1653,25 +1643,18 @@ class FTGL_EXPORT FTFont
         /**
          * Render a string of characters
          *
-         * @param string    'C' style string to be output.
+         * @param string    UTF-8 string to be output.
          */
         virtual void Render( const char* string );
 
         /**
          * Render a string of characters
          *
-         * @param string    'C' style string to be output.
+         * @param string    UTF-8 string to be output.
          * @param w_max     maximum width of text
          * @param w_fade    width at which text starts to fade
          */
         virtual void Render( const char* string, float w_max, float w_fade );
-
-        /**
-         * Render a string of characters
-         *
-         * @param string    wchar_t string to be output.
-         */
-        virtual void Render( const wchar_t* string );
 
         /**
          * Queries the Font for errors.
@@ -1716,25 +1699,28 @@ class FTGL_EXPORT FTFont
 
     private:
         /**
-         * Check that the glyph at <code>chr</code> exist. If not load it.
-         *
-         * @param chr  character index
-         * @return <code>true</code> if the glyph can be created.
-         */
-        inline bool CheckGlyph( const unsigned int chr);
-
-        /**
          * PreRender() was called from outside. Do not call it again
          * from Render(), nor call PostRender().
          * User has to call it themselves.
          */
         bool preRenderCalled;
 
+    // Protected in Gled's copy, for FTGLSdfFont's layout.
+    protected:
+        /**
+         * Check that the glyph at <code>chr</code> exist. If not load it.
+         *
+         * @param chr  character index
+         * @return <code>true</code> if the glyph can be created.
+         */
+        bool CheckGlyph( const unsigned int chr);
+
         /**
          * An object that holds a list of glyphs
          */
         FTGlyphContainer* glyphList;
 
+    private:
         /**
          * Current pen or cursor position;
          */
@@ -3047,6 +3033,152 @@ class FTGL_EXPORT FTVectoriser
 
 
 #endif  //  __FTVectoriser__
+
+// ---- FTGLSdfFont.h, Gled's own: text drawn from distance fields
+#ifndef     __FTGLSdfFont__
+#define     __FTGLSdfFont__
+
+// A glyph's field in R8 texels over its coverage box padded by the spread, rows from the top: 128 on the outline, 128 /
+// spread more per texel inwards and less outwards. fLeft and fTop place its top left corner from the pen, y up.
+struct FTSdfField
+{
+    std::vector<unsigned char> fTexels;
+    int fWidth = 0, fHeight = 0, fLeft = 0, fTop = 0;
+};
+
+// Makes the field of the glyph whose outline is loaded in slot, none for a glyph without ink; false when it cannot.
+// gl_current says that a GL context is current, for a generator on the GPU; the atlases' producer passes false.
+typedef bool (*FTSdfGenerator)(FT_GlyphSlot slot, int spread, bool gl_current, FTSdfField& field);
+
+// FreeType's field made from the glyph's coverage bitmap (its bsdf renderer).
+bool FTSdfFromBitmap(FT_GlyphSlot slot, int spread, bool gl_current, FTSdfField& field);
+
+// FreeType's field made from the glyph's outline (its sdf renderer), the generator by default; a glyph it cannot make
+// is made by FTSdfFromBitmap.
+bool FTSdfFromOutline(FT_GlyphSlot slot, int spread, bool gl_current, FTSdfField& field);
+
+// The fields of a font file's glyphs at texels_per_em in pages of R8 texels, kept for the process. One producer thread
+// reads and writes the caches and makes the fields that a text asks for before those of ROOT's starter set.
+class FTSdfAtlas
+{
+    public:
+        // A glyph's field in its page: fX and fY its top left texel, fWidth 0 for a glyph without ink; fLeft and fTop
+        // as FTSdfField's.
+        struct Glyph { int fPage = -1, fX = 0, fY = 0, fWidth = 0, fHeight = 0, fLeft = 0, fTop = 0; };
+
+        // A page is PageSize texels wide. Its height grows in steps of PageStep rows, up to PageSize, to cover the
+        // shelves filled.
+        static const int PageSize = 2048;
+        static const int PageStep = 256;
+
+        // The atlas, made at the first call and handed to the producer.
+        static FTSdfAtlas* Get(const char* file, int texels_per_em, int spread);
+        // The generator of the atlases made after the call; its name keys the cache.
+        static void SetGenerator(FTSdfGenerator g, const char* name);
+        // The producer calls f on its thread when it made the glyphs asked for and after each batch, for example to
+        // redraw the pupils.
+        static void SetNotify(void (*f)());
+        // Returns a line per atlas, for a test: its file, the glyphs made and those waiting for the producer, the
+        // cache's writes on the producer's thread and on others, and the rows of each page.
+        static std::string Status();
+
+        // Returns true with the glyph's field in g once it is made, or with an empty g when it cannot be; otherwise
+        // asks the producer for the glyph and returns false.
+        bool Find(unsigned int glyph_index, Glyph& g);
+        // A page as a texture whose texels a driver uploads by their version.
+        const RnrTexture* Texture(int page);
+
+        const std::string& File() const   { return file; }
+        int  TexelsPerEm() const          { return texelsPerEm; }
+        int  Spread() const               { return spread; }
+
+    private:
+        // A page's texels and the version of each row; the page's version moves when a glyph is placed in it. Its
+        // fHeight changes under the atlases' lock.
+        struct Page : public RnrTexture
+        {
+            std::vector<unsigned char> fBytes;
+            std::vector<UInt_t>        fRowVersion;
+            std::atomic<UInt_t>        fVersion { 1 };
+            int fShelfY = 0, fShelfH = 0, fX = 0; // The shelf being filled and the next free texel in it.
+
+            explicit Page(int rows = PageStep);
+            // Makes the page rows tall, rounded up to a step and at most PageSize, when it is shorter; the new rows
+            // take the next version.
+            void Grow(int rows);
+            virtual UInt_t Version() const override { return fVersion.load(); }
+            virtual UInt_t RowsChangedSince(UInt_t since, Int_t height, const Rows_f& f) const override;
+        };
+
+        FTSdfAtlas(const std::string& file, int texels_per_em, int spread);
+        // Run by the producer: loads the face, the MD5 and the cache, and queues the early glyphs and the starter set.
+        void set_up(FT_Library lib);
+        bool make_glyph(unsigned int glyph_index);
+        bool place(int w, int h, Glyph& g);
+        std::string cache_stem() const;
+        bool read_cache(std::deque<Page>& ps, std::vector<Glyph>& gs);
+        void write_cache();
+        static void produce();
+
+        std::string             file, md5, generatorName;
+        int                     texelsPerEm, spread;
+        FTSdfGenerator          generator;
+        FT_Face                 face;        // Used by the producer only.
+        bool                    bReady, bFailed; // Set up by the producer; its face did not load.
+        // By glyph index: fPage -1 before the glyph is made, -2 when it could not be.
+        std::vector<Glyph>      glyphs;
+        std::vector<char>       queued;      // By glyph index: 2 when asked for, 1 when queued as a starter only.
+        std::vector<unsigned int> early;     // Asked for before the producer set the atlas up.
+        std::deque<Page>        pages;       // A deque, as renderables name a page's texture by its address.
+        bool                    bChanged;    // Glyphs added since the cache was read or written.
+        int                     cacheWrites[2]; // On the producer's thread, on another.
+};
+
+// A glyph of FTGLSdfFont: its advance and box at the font's face size, and its glyph index in the atlas.
+class FTSdfGlyph : public FTGlyph
+{
+    public:
+        FTSdfGlyph( FT_GlyphSlot glyph, unsigned int index) : FTGlyph( glyph, false), glyphIndex( index) {}
+
+        // Draws nothing: the driver draws the quads of FTGLSdfFont::Layout.
+        virtual const FTPoint& Render( const FTPoint&) override { return advance; }
+
+        unsigned int Index() const { return glyphIndex; }
+
+    private:
+        unsigned int glyphIndex;
+};
+
+// The flat font of distance fields: FTFont's layout at its face size, each glyph's field in an atlas that fonts of any
+// size share.
+class FTGL_EXPORT FTGLSdfFont : public FTFont
+{
+    public:
+        // A glyph with ink as Layout places it: its field's box from (fX0, fY0) to (fX1, fY1) in the units of the face
+        // size, y up, and its texture coordinates in texels, top left (fU0, fV0) and bottom right (fU1, fV1).
+        struct Quad
+        {
+            unsigned int fChar;
+            float        fPenX, fPenY, fX0, fY0, fX1, fY1, fU0, fV0, fU1, fV1;
+            int          fPage;
+        };
+
+        FTGLSdfFont( const char* fontFilePath, FTSdfAtlas* atlas);
+        virtual ~FTGLSdfFont();
+
+        // Appends the glyphs with ink of a UTF-8 string, placed as FTFont::Render places them from a pen at the
+        // origin, and sets advance to the pen's x after the string; returns false when a field is not made yet.
+        bool Layout( const char* string, std::vector<Quad>& quads, float& advance);
+
+        FTSdfAtlas* Atlas() const { return atlas; }
+
+    private:
+        inline virtual FTGlyph* MakeGlyph( unsigned int glyphIndex) override;
+
+        FTSdfAtlas* atlas;
+};
+
+#endif  //  __FTGLSdfFont__
 
 } // namespace gled
 

@@ -19,6 +19,8 @@ void ZRlFont_GL_Rnr::_init()
 {
   mFont = 0;
   bFillGlyphs = false;
+  mSdfFont = 0;
+  bSdfTried = false;
   LoadFont();
 }
 
@@ -44,9 +46,34 @@ FTFont* ZRlFont_GL_Rnr::GetFont()
   return mFont;
 }
 
+FTGLSdfFont* ZRlFont_GL_Rnr::GetSdfFont()
+{
+  const ZRlFont &x = *mZRlFont;
+  if (x.mMode != ZRlFont::FM_Sdf) return 0;
+  if ( ! mSdfFont && ! bSdfTried && mFont)
+  {
+    bSdfTried = true;
+    mSdfFont = new FTGLSdfFont(x.mFontFile, FTSdfAtlas::Get(x.mFontFile, x.mTexelsPerEm, x.mSpread));
+    if (mSdfFont->Error())
+    {
+      delete mSdfFont;
+      mSdfFont = 0;
+    }
+    else
+    {
+      mSdfFont->UseDisplayList(false);
+      mSdfFont->FaceSize(x.mSize);
+    }
+    if ( ! mSdfFont)
+      printf("ZRlFont_GL_Rnr no distance fields of '%s'; text draws the old way.\n", x.mFontFile.Data());
+  }
+  return mSdfFont;
+}
+
 ZRlFont_GL_Rnr::~ZRlFont_GL_Rnr()
 {
   delete mFont;
+  delete mSdfFont;
 }
 
 /**************************************************************************/
@@ -69,6 +96,7 @@ void ZRlFont_GL_Rnr::AbsorbRay(Ray& ray)
           mFont->FaceSize(mZRlFont->mSize);
           bFillGlyphs = true;
         }
+        if (mSdfFont) mSdfFont->FaceSize(mZRlFont->mSize);
         break;
       case ZRlFont::PRQN_depth_change:
         if (mFont)
@@ -116,6 +144,9 @@ bool ZRlFont_GL_Rnr::LoadFont()
     delete mFont;
     mFont = 0;
   }
+  delete mSdfFont;
+  mSdfFont  = 0;
+  bSdfTried = false;
 
   ZRlFont& x = *mZRlFont;
   if (x.mFontFile.IsNull())
@@ -123,12 +154,8 @@ bool ZRlFont_GL_Rnr::LoadFont()
 
   switch (x.mMode)
   {
-    case ZRlFont::FM_Bitmap:
-      mFont = new FTGLBitmapFont(x.mFontFile);
-      break;
-    case ZRlFont::FM_Pixmap:
-      mFont = new FTGLPixmapFont(x.mFontFile);
-      break;
+    // FM_Sdf also gets FTGL's texture font, for the widgets and for text that draws the old way.
+    case ZRlFont::FM_Sdf:
     case ZRlFont::FM_Texture:
       mFont = new FTGLTextureFont(x.mFontFile);
       break;

@@ -139,7 +139,7 @@ gled::ZNameMap ver=1 cksum=2007050028
 gled::ZNode ver=1 cksum=2518479112
 gled::ZNodeLink ver=1 cksum=2474311019
 gled::ZQueen ver=1 cksum=1884515816
-gled::ZRlFont ver=1 cksum=2597735385
+gled::ZRlFont ver=1 cksum=1825649147
 gled::ZRlHandleStyle ver=1 cksum=1150767935
 gled::ZRlNameStack ver=1 cksum=840713478
 gled::ZRlNodeMarkup ver=1 cksum=2524030465

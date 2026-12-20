@@ -20,10 +20,18 @@ using namespace gled;
 
 void ZRlFont::_init()
 {
-  mMode = FM_Texture;
-  mFontFile = GForm("%s/fonts/arial.ttf", gSystem->Getenv("ROOTSYS"));
+  mMode = FM_Sdf;
+  // ROOT's arial.ttf lacks č and Greek, which TeX Gyre Heros has.
+  mFontFile = GForm("%s/fonts/texgyreheros-regular.otf", gSystem->Getenv("ROOTSYS"));
   mSize = 16;
   mDepthFac = 0.2;
+  mEdgeMode     = EM_OnePixel;
+  mWeight       = 0;
+  mSoftness     = 1;
+  mGamma        = 2.2;
+  mSamplesBelow = 24;
+  mTexelsPerEm  = 86;
+  mSpread       = 16;
 }
 
 /**************************************************************************/
