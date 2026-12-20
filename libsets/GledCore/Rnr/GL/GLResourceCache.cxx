@@ -24,6 +24,7 @@ void GLResourceCache::Release(bool delete_gl)
 {
   if (--mDrivers > 0 || ! delete_gl) return;
   for (auto &[rd, m] : mMeshes) Delete(m);
+  for (auto &[t, nvh] : mTextures) glDeleteTextures(1, &std::get<0>(nvh));
   for (auto &kind : mPrograms)
     for (GLuint p : kind) if (p) glDeleteProgram(p);
   // Deletes this cache.
@@ -42,6 +43,48 @@ const GLMesh& GLResourceCache::Mesh(const REveRenderData* rd, TimeStamp_t stamp,
   mi->second.fStamp = stamp;
   ++uploads;
   return mi->second;
+}
+
+GLuint GLResourceCache::Texture(const RnrTexture* t, ULong64_t& uploads)
+{
+  auto &[name, version, height] = mTextures[t];
+  if (t->Version() == version) return name;
+  GLint unpack = 0;
+  glGetIntegerv(GL_PIXEL_UNPACK_BUFFER_BINDING, &unpack);
+  glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+  glPushClientAttrib(GL_CLIENT_PIXEL_STORE_BIT);
+  glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+  glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
+  glPixelStorei(GL_UNPACK_SKIP_ROWS, 0);
+  glPixelStorei(GL_UNPACK_SKIP_PIXELS, 0);
+  glPixelStorei(GL_UNPACK_SWAP_BYTES, GL_FALSE);
+  glPixelStorei(GL_UNPACK_LSB_FIRST, GL_FALSE);
+  version = t->RowsChangedSince(version, height, [&](Int_t h, Int_t y0, Int_t y1, const UChar_t* rows)
+  {
+    if (h != height)
+    {
+      // Immutable storage cannot grow, so a texture of the new height replaces the old one. The new texture is made
+      // first, so that GL cannot reuse the old name, which the queue may take as bound already.
+      GLuint n = 0;
+      glCreateTextures(GL_TEXTURE_2D, 1, &n);
+      glTextureStorage2D(n, 1, GL_R8, t->fWidth, h);
+      glTextureParameteri(n, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+      glTextureParameteri(n, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+      glTextureParameteri(n, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+      glTextureParameteri(n, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+      // Texels of alpha alone, as GL 1's GL_ALPHA: a shader samples (0, 0, 0, A).
+      const GLint swizzle[4] = { GL_ZERO, GL_ZERO, GL_ZERO, GL_RED };
+      glTextureParameteriv(n, GL_TEXTURE_SWIZZLE_RGBA, swizzle);
+      if (name) glDeleteTextures(1, &name);
+      name   = n;
+      height = h;
+    }
+    glTextureSubImage2D(name, 0, 0, y0, t->fWidth, y1 - y0, GL_RED, GL_UNSIGNED_BYTE, rows);
+    ++uploads;
+  });
+  glPopClientAttrib();
+  glBindBuffer(GL_PIXEL_UNPACK_BUFFER, unpack);
+  return name;
 }
 
 const REveRenderData* GLResourceCache::StrokePatch(Int_t along, Int_t around)

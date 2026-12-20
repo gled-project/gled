@@ -134,8 +134,8 @@ protected:
   GLRenderQueue           mGLRenderQueue;
   std::vector<GLDrawPart> mDrawParts;
 
-  // Why a renderable falls back. FR_TexScope: GL 1 applies another texture than the draw's own; FR_Texture: one no
-  // renderer told.
+  // Why a renderable falls back. FR_TexScope: GL 1 applies another texture than the draw's own, or any to a draw whose
+  // texture is the shaders' alone; FR_Texture: one no renderer told.
   enum FallbackReason_e { FR_DisplayList, FR_NoShader, FR_NoStack, FR_FrozenColour, FR_TexScope, FR_TexNoUV,
                           FR_TexDecal, FR_Singular, FR_NoSteps, FR_PolygonMode, FR_Texture, FR_Program, FR_N };
 
@@ -145,18 +145,22 @@ protected:
   // Per-draw blocks hold global positions less this point, the frame's head or the render's eye, which keeps floats
   // precise far from the global origin; the render block's view adds it back.
   Double_t              mCameraOrigin[3];
-  // A camera of the render with its matrices as the render block takes them: the projection base times its frustum,
-  // and its view with the camera origin added.
+  // A camera of the render with its matrices as the render block takes them: the projection base, the base times its
+  // frustum, and its view with the camera origin added.
   struct RenderCamera
   {
     RnrCamera fCamera;
-    ZTrans    fProj, fOriginView;
+    ZTrans    fProjBase, fProj, fOriginView;
   };
-  // The render's camera first, then each pushed one in the order pushed. A renderable records its camera by its index.
+  // The render's camera first, then each pushed one in the order pushed, and the pixel camera where a draw asked for
+  // it. A renderable records its camera by its index.
   std::vector<RenderCamera> mRenderCameras;
   std::vector<Int_t>        mCameraStack; // The pushed cameras, as indices into mRenderCameras.
+  Int_t                     mPixelCamera; // -1 before a draw of this render asked for it.
   Int_t        top_camera() const { return mCameraStack.empty() ? 0 : mCameraStack.back(); }
   void         add_render_camera(const RnrCamera& c);
+  // The camera of draws placed in pixels: orthographic over the window, z the window depth, without the camera origin.
+  Int_t        pixel_camera();
   // Sets the culling planes from the camera on top.
   void         cull_by_top_camera();
   // For validation: whether GL's projection is that of the camera on top.

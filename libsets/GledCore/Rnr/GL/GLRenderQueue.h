@@ -53,7 +53,7 @@ public:
   enum Count_e { RC_Renders, RC_Drawn, RC_ProgramBinds, RC_MeshBinds, RC_PointBinds, RC_RenderStateBinds,
                  RC_Flushes, RC_RenderUploads, RC_PerDrawUploads, RC_ScopeUploads, RC_LightsUploads,
                  RC_MeshUploads, RC_InstancedDraws, RC_MultiInstanceDraws, RC_UniformRingWrites,
-                 RC_UniformRingWaits, RC_DrawCalls, RC_TexBinds, RC_TexUploads, RC_N };
+                 RC_UniformRingWaits, RC_DrawCalls, RC_TexBinds, RC_TexUploads, RC_TexelUploads, RC_N };
 
   // Per render state of a render, from its first renderable: its values, why its draws fall back, its blocks.
   struct RenderState
@@ -173,7 +173,7 @@ private:
   GLuint                mUnitName[Renderable::TR_N];
   UInt_t                mUnitsUsed;     // By role, since the batch began.
   UInt_t                mTexBlockRender; // mRnrCount when the texture block was bound to its binding.
-  Int_t                 mTexBlockLast[12]; // The texture block last uploaded, by bytes.
+  Int_t                 mTexBlockLast[20]; // The texture block last uploaded, by bytes.
   bool                  bTexBlockLast;
   std::deque<RenderState> mRenderStates; // Indexed by render state; kept over renders as storage.
   // Per item of the render queue, how GL draws it. A batch is the items between two flushes: they share the render
@@ -204,10 +204,12 @@ private:
   ULong64_t             mCounts[RC_N];
 
   Int_t        pipeline_state(const Renderable& rable, const RenderState& L, bool depth_off);
-  // The driver's values of a renderable: its render state, its global transform, the colour times the fader. The
-  // fader is not read for a mesh with a colour per vertex, which it leaves as it is.
+  // The driver's values of a renderable: its render state, its camera, its global transform, the colour times the
+  // fader. The fader is not read for a mesh with a colour per vertex, which it leaves as it is.
   // With global_set, rable already holds the global transform that CheckPart computed.
   void         set_world_transform(Renderable& rable, Int_t rs, bool fade, bool global_set = false);
+  // A renderable's global transform, as Renderable::fGlobal says.
+  ZTrans       global_of(const Renderable& rable);
 
   void         base_widths();
 

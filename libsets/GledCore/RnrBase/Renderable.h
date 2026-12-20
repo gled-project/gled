@@ -11,6 +11,7 @@
 #include <Stones/ZColor.h>
 
 #include <array>
+#include <functional>
 #include <vector>
 
 namespace gled {
@@ -32,15 +33,53 @@ struct RnrTexture
   Env_e       fEnv;
   Float_t     fEnvColor[4];    // Of E_Blend.
   TimeStamp_t fStamp;          // From NewMeshStamp() each time the texels are made.
-  Int_t       fWidth, fHeight; // Of level 0.
+  // The size of level 0. A texture with texels on the CPU can grow in height on another thread, and RowsChangedSince
+  // hands over its height with the rows.
+  Int_t       fWidth, fHeight;
+  // Sampled by the shaders alone, never GL 1's texture on unit 0, as a page of glyphs: its draws need unit 0 to
+  // apply none.
+  bool        bShaderOnly;
 
-  RnrTexture() : fName(0), fTexels(T_RGB), fEnv(E_Modulate), fEnvColor{0, 0, 0, 0}, fStamp(0), fWidth(0), fHeight(0) {}
+  RnrTexture() : fName(0), fTexels(T_RGB), fEnv(E_Modulate), fEnvColor{0, 0, 0, 0}, fStamp(0), fWidth(0), fHeight(0),
+                 bShaderOnly(false) {}
   virtual ~RnrTexture() {}
 
   // GL leaves DECAL undefined but for RGB and RGBA texels.
   bool DecalDefined() const { return fTexels == T_RGB || fTexels == T_RGBA; }
   // Writes level 0 to an image file, for a backend that reads files, with alpha 1 when opaque; false when it cannot.
   virtual bool WriteImage(const char* file, bool opaque) const { return false; }
+
+  // An owner may keep the texels on the CPU, alpha a byte each in rows of fWidth; their version grows as they change,
+  // on any thread. Version() is 0 for a texture whose owner makes its GL object in fName.
+  virtual UInt_t Version() const { return 0; }
+  typedef std::function<void(Int_t height, Int_t y0, Int_t y1, const UChar_t* rows)> Rows_f;
+  // Hands f, under the owner's lock, the texels' height and the rows y0 to y1 - 1: all rows when the texels are not
+  // height rows tall, otherwise rows that span every change since version since. Returns the current version.
+  virtual UInt_t RowsChangedSince(UInt_t since, Int_t height, const Rows_f& f) const { return 0; }
+};
+
+// How to draw text from a texture of FTSdfField's texels, 128 on the outline and 128 / fSpread more per texel
+// inwards, through a mesh with uv in texels. The coverage is the texture's alpha; fragments below 1/16 are dropped.
+struct RnrText
+{
+  // An edge one pixel wide, from the field's slope along its gradient; or RenderCore's ZText edge, for comparison.
+  enum Edge_e { E_OnePixel, E_ZText };
+
+  Edge_e  fEdge         = E_OnePixel;
+  Float_t fSpread       = 1, fTexelsPerEm = 1; // Of the texture's fields.
+  Float_t fWeight       = 0; // Screen pixels the edge moves outwards.
+  Float_t fSoftness     = 1; // The edge's width in screen pixels.
+  // The coverage is raised to 1 / fGamma, which is the font's gamma for light text and 1 for dark text.
+  Float_t fGamma        = 1;
+  // 2 by 2 samples a pixel below an em of so many pixels, and where a pixel's footprint is twice as long as wide.
+  Float_t fSamplesBelow = 0;
+
+  // For a backend that writes text itself: the font file, the em in the mesh's units, each glyph's character, its pen
+  // and the left of its outline from the pen.
+  struct Glyph { UInt_t fChar; Float_t fX, fY, fZ, fLeft; };
+  TString            fFontFile;
+  Float_t            fEm = 0;
+  std::vector<Glyph> fGlyphs;
 };
 
 // One draw of a lens, as its renderer's Fabricate hands it to the driver; nothing of a backend in it.
@@ -56,9 +95,13 @@ struct Renderable
   enum TexRole_e { TR_Color, TR_N };
   // P_Lens: fLocal in the lens's frame. P_Sky: fLocal from a sky's frame to the global axes, placed by the view's
   // rotation only, and drawn without depth test or writes, faces filled and none culled.
-  enum Place_e { P_Lens, P_Sky };
+  // P_Pixels: fLocal in window pixels from the bottom left, z the window depth, drawn with the render's pixel camera,
+  // unlit and unclipped. P_Anchored: the mesh in pixels about the anchor, the lens frame's origin in the window, moved
+  // by fLocal's x and y translation and rounded with it to a pixel; its window depth the anchor's times fAnchorDepth
+  // plus the vertex's z. Unlit, and clipped whole when the anchor is, as glRasterPos.
+  enum Place_e { P_Lens, P_Sky, P_Pixels, P_Anchored };
   // A draw's own state, replacing its render state's where a Draw sets GL itself; such a draw is never instanced.
-  // B_Alpha is SRC_ALPHA, ONE_MINUS_SRC_ALPHA.
+  // B_Alpha is SRC_ALPHA, ONE_MINUS_SRC_ALPHA. fPolygonOffset is part of a draw's own state too.
   enum Cull_e  { C_RenderState, C_None, C_Back, C_Front };
   enum Blend_e { B_RenderState, B_Off, B_Alpha };
   enum Depth_e { D_RenderState, D_On, D_Off };
@@ -70,10 +113,12 @@ struct Renderable
   bool                  bUnlit;    // Coloured as GL colours with lighting off.
   bool                  bOpen;     // A surface whose back faces can be seen: its front faces do not hide them.
   Place_e               fPlace;
+  Float_t               fAnchorDepth; // Of P_Anchored.
   Cull_e                fCull;
   Blend_e               fBlend;
   Depth_e               fDepthWrite;
   bool                  bFilled;   // Both faces filled, whatever the render state's polygon modes.
+  Int_t                 fPolygonOffset; // On faces as glPolygonOffset(f, f) takes it, from -8 to 7; 0 for none.
   // The line stipple as glLineStipple takes it, factor and pattern; a factor of 0 draws no stipple.
   Int_t                 fStippleFactor;
   UShort_t              fStipplePattern;
@@ -88,30 +133,35 @@ struct Renderable
   // offset; at a stroke's U and V.
   const RnrTexture     *fTex[TR_N];
   Float_t               fUVScale[2], fUVOffset[2];
+  const RnrText        *fText;     // When the colour texture holds distance fields; 0 for none.
   A_Rnr                *fRnr;      // Who it is, for picking, as the name stack holds it.
   void                 *fUserData;
   // When set, a pick that finds it nearest gives its renderer its SubIds, the instance and the triangle under the
   // pick, in the name-stack entry as fSubIdInstance and fSubIdTriangle.
   bool                  bPickSubIds;
-  // Set by the driver: fLocal in the global frame (a sky's is fLocal), the colour, the line width and the point size
-  // times the fader, the render state. A receiver gets a point size of 0 as the size the backend draws with.
+  // Set by the driver: fLocal in the global frame (a sky's and a P_Pixels draw's is fLocal, a P_Anchored draw's is its
+  // anchor's frame), the colour, the line width and the point size times the fader, the render state. A receiver gets
+  // a point size of 0 as the size the backend draws with.
   ZTrans                fGlobal;
   Int_t                 fRenderState;
-  // Set by the driver: the camera it is drawn with, 0 for the render's, else a camera pushed in the render.
+  // Set by the driver: the camera it is drawn with, 0 for the render's, else a camera pushed in the render or the
+  // render's pixel camera.
   Int_t                 fCameraIndex;
 
   Renderable(const REveRenderData* mesh, Kind_e kind, A_Rnr* rnr, void* ud = 0) :
     fMesh(mesh), fMeshStamp(0), fKind(kind), fShade(S_RenderState), bUnlit(false), bOpen(false), fPlace(P_Lens),
-    fCull(C_RenderState), fBlend(B_RenderState), fDepthWrite(D_RenderState), bFilled(false), fStippleFactor(0),
-    fStipplePattern(0xffff), fAlong(0), fAround(0), fRanges(0),
-    fNRanges(0), fLineWidth(0), fPointSize(0), fTex{}, fUVScale{1, 1}, fUVOffset{0, 0}, fRnr(rnr), fUserData(ud),
-    bPickSubIds(false), fRenderState(-1), fCameraIndex(0) {}
+    fAnchorDepth(1), fCull(C_RenderState), fBlend(B_RenderState), fDepthWrite(D_RenderState), bFilled(false),
+    fPolygonOffset(0), fStippleFactor(0), fStipplePattern(0xffff), fAlong(0), fAround(0), fRanges(0),
+    fNRanges(0), fLineWidth(0), fPointSize(0), fTex{}, fUVScale{1, 1}, fUVOffset{0, 0}, fText(0), fRnr(rnr),
+    fUserData(ud), bPickSubIds(false), fRenderState(-1), fCameraIndex(0) {}
 
   bool OwnState() const
   {
     return fCull != C_RenderState || fBlend != B_RenderState || fDepthWrite != D_RenderState || bFilled ||
-           fStippleFactor > 0;
+           fPolygonOffset != 0 || fStippleFactor > 0;
   }
+  // Placed in window pixels, whole or about an anchor.
+  bool InPixels() const { return fPlace == P_Pixels || fPlace == P_Anchored; }
 };
 
 // An item of the render queue holds a copy of a renderable, made when it was submitted and the driver placed it.

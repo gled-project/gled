@@ -36,15 +36,23 @@ struct Material { vec4 amb; vec4 dif; vec4 spe; vec4 emi; vec4 shin; };
 // flags.x: a spot.
 struct Light    { vec4 pos; vec4 amb; vec4 dif; vec4 spe; vec4 spot; vec4 atten; ivec4 flags; };
 
-layout(std140, binding = 0) uniform Render { mat4 uProj; mat4 uView; mat4 uViewNormal; };
-layout(std140, binding = 1) uniform Draw   { mat4 uModel; mat4 uNormalMatrix; vec4 uColor; };
+// uProj is uProjBase times uFrustum; uViewport: the window's width and height in pixels.
+layout(std140, binding = 0) uniform Render { mat4 uProj; mat4 uView; mat4 uViewNormal; mat4 uProjBase; mat4 uFrustum;
+                                             vec4 uViewport; };
+// uPlace.x: in the lens's frame 0, in pixels 1, anchored 2; of an anchored draw .y the factor on the anchor's depth and
+// .zw its translation in pixels.
+layout(std140, binding = 1) uniform Draw   { mat4 uModel; mat4 uNormalMatrix; vec4 uColor; vec4 uPlace; };
 
 // The colour lit or shown: uColor, or the vertex's with VERTEX_COLOUR.
 vec4 sColor;
 
 #if TEXTURED
-// uTexFlags.x: GL 1's env mode, .y: the texels, as RnrTexture's enums. uTexUV: U and V's scale, then offset.
-layout(std140, binding = 5) uniform Texture { ivec4 uTexFlags; vec4 uTexEnvColor; vec4 uTexUV; };
+// uTexFlags.x: GL 1's env mode, .y: the texels, as RnrTexture's enums; .z: the edge of distance fields, 0 for none,
+// 1 one pixel wide, 2 ZText's. uTexUV: U and V's scale, then offset. uTexSdf: the field's change per texel, the
+// texels per em, the field on the outline, the em in pixels below which 2 by 2 samples run. uTexEdge: the weight and
+// the softness in pixels, 1 / gamma.
+layout(std140, binding = 5) uniform Texture { ivec4 uTexFlags; vec4 uTexEnvColor; vec4 uTexUV; vec4 uTexSdf;
+                                              vec4 uTexEdge; };
 layout(binding = 1) uniform sampler2D uTexColor;
 #endif
 
@@ -184,9 +192,9 @@ out float gl_ClipDistance[6];
 // The draws of the rows of a let-go, one Draw block an instance; a row starts at its base instance. Every record is
 // read through DRAW_INDEX. In the ID pass a record holds its item's slot where the colour is.
 #if PICK
-struct DrawRecord { mat4 model; mat4 nrm; uvec4 slot; };
+struct DrawRecord { mat4 model; mat4 nrm; uvec4 slot; vec4 place; };
 #else
-struct DrawRecord { mat4 model; mat4 nrm; vec4 col; };
+struct DrawRecord { mat4 model; mat4 nrm; vec4 col; vec4 place; };
 #endif
 layout(std430, binding = 0) readonly buffer Instances { DrawRecord uInstance[]; };
 #define DRAW_INDEX      (gl_BaseInstanceARB + gl_InstanceID)
@@ -194,24 +202,50 @@ layout(std430, binding = 0) readonly buffer Instances { DrawRecord uInstance[]; 
 #define DRAW_NORMAL     uInstance[DRAW_INDEX].nrm
 #define DRAW_COLOR      uInstance[DRAW_INDEX].col
 #define DRAW_SLOT       uInstance[DRAW_INDEX].slot.x
+#define DRAW_PLACE      uInstance[DRAW_INDEX].place
 #else
 #define DRAW_MODEL      uModel
 #define DRAW_NORMAL     uNormalMatrix
 #define DRAW_COLOR      uColor
 #define DRAW_SLOT       uPick.y
+#define DRAW_PLACE      uPlace
 #endif
+
+// An anchored vertex: pos in pixels about the anchor, the origin of the model's frame in the window of the frustum
+// without the projection base; false when the anchor is outside the view volume, as glRasterPos's is not valid.
+bool anchored(vec3 pos, vec4 place, vec4 eye)
+{
+  vec4 a = uFrustum * eye;
+  if (a.w <= 0.0 || any(greaterThan(abs(a.xyz), vec3(a.w)))) return false;
+  vec3  ndc = a.xyz / a.w;
+  vec2  win = floor((ndc.xy * 0.5 + 0.5) * uViewport.xy + place.zw + 0.5) + pos.xy;
+  float z   = (ndc.z * 0.5 + 0.5) * place.y + pos.z;
+  gl_Position = uProjBase * vec4(win / uViewport.xy * 2.0 - 1.0, 2.0 * z - 1.0, 1.0);
+  return true;
+}
 
 void emit(vec3 pos, vec3 nrm)
 {
-  vec4 rec = DRAW_MODEL * vec4(pos, 1.0);
+  vec4 place = DRAW_PLACE;
+  // An anchored draw is clipped whole, by the planes at its anchor.
+  vec4 rec = DRAW_MODEL * vec4(place.x == 2.0 ? vec3(0.0) : pos, 1.0);
   vec4 eye = uView * rec;
-  for (int i = 0; i < 6; ++i) gl_ClipDistance[i] = dot(uClipPlane[i], rec);
-  gl_Position = uProj * eye;
+  for (int i = 0; i < 6; ++i) gl_ClipDistance[i] = place.x == 1.0 ? 1.0 : dot(uClipPlane[i], rec);
+  if (place.x != 2.0)
+  {
+    gl_Position = uProj * eye;
+  }
+  else if ( ! anchored(pos, place, eye))
+  {
+    for (int i = 0; i < 6; ++i) gl_ClipDistance[i] = -1.0;
+    gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
+  }
 #if PICK
   vPick = uPick.x == 2u ? uint(gl_InstanceID) : DRAW_SLOT;
 #else
   vec3 n   = normalize(mat3(uViewNormal) * (mat3(DRAW_NORMAL) * nrm));
-  vFogC       = abs(eye.z);
+  // Nothing drawn in pixels is fogged.
+  vFogC       = place.x == 0.0 ? abs(eye.z) : 0.0;
   shade(eye.xyz, n, vFrontPri, vFrontSec, vBackPri, vBackSec);
 #endif
 }
@@ -325,11 +359,75 @@ layout(location = 0) out vec4 oColor;
 #if TEXTURED
 layout(location = 4) smooth in vec2 vUV;
 
+float field(vec2 uv) { return texture(uTexColor, uv).a; }
+
+// The coverage of a sample 1 / scale of a pixel wide by an edge one pixel wide. The distance from the outline in
+// pixels is the field's offset over its change per pixel along its gradient, which dx and dy, the derivatives of the
+// texel coordinates, carry to the window.
+float edge_one_pixel(vec2 uv, vec2 dx, vec2 dy, vec2 texel, float scale)
+{
+  float f  = field(uv);
+  vec2  n  = vec2(field(uv + vec2(texel.x, 0.0)) - f, field(uv + vec2(0.0, texel.y)) - f);
+  float nl = length(n);
+  n = nl > 1e-6 ? n / nl : vec2(1.0, 0.0);
+  float g = uTexSdf.x * length(vec2(dot(dx, n), dot(dy, n)));
+  float d = (f - uTexSdf.z) / max(g, 1e-6) + uTexEdge.x;
+  return clamp(d * scale / uTexEdge.y + 0.5, 0.0, 1.0);
+}
+
+// RenderCore's ZText.frag at hint 1, the weight taken in pixels.
+float edge_ztext(vec2 uv, vec2 texel)
+{
+  float f     = field(uv);
+  vec2  sg    = vec2(field(uv + vec2(texel.x, 0.0)) - f, field(uv + vec2(0.0, texel.y)) - f);
+  float vgrad = abs(sg.y) / max(length(sg), 1.0 / 128.0);
+  float dofs  = max(length(vec2(dFdx(f), dFdy(f))), 1e-4);
+  float rd    = dofs * mix(1.1, 0.6, vgrad);
+  float thr   = clamp(uTexSdf.z - uTexEdge.x * dofs, 0.05, 0.95);
+  return pow(smoothstep(thr - rd, thr + rd, f), 1.0 + 0.2 * vgrad);
+}
+
+// The coverage of a texture of distance fields, as alpha. The one-pixel edge takes 2 by 2 samples below an em of
+// uTexSdf.w pixels, or where the pixel's footprint in the texture, by the derivatives' singular values, is twice as
+// long as wide.
+float field_coverage()
+{
+  vec2 texel = 1.0 / vec2(textureSize(uTexColor, 0)), uv = vUV * texel;
+  vec2 dx    = dFdx(vUV), dy = dFdy(vUV);
+  float a;
+  if (uTexFlags.z == 2)
+  {
+    a = edge_ztext(uv, texel);
+  }
+  else
+  {
+    float xx = dot(dx, dx), yy = dot(dy, dy), xy = dot(dx, dy);
+    float h  = 0.5 * (xx + yy), r = sqrt(max(h * h - (xx * yy - xy * xy), 0.0));
+    float s1 = sqrt(h + r), s2 = sqrt(max(h - r, 0.0));
+    if (uTexSdf.y < uTexSdf.w * s1 || s1 > 2.0 * s2)
+    {
+      vec2 qx = 0.25 * dx * texel, qy = 0.25 * dy * texel;
+      a = edge_one_pixel(uv - qx - qy, dx, dy, texel, 2.0) + edge_one_pixel(uv + qx - qy, dx, dy, texel, 2.0) +
+          edge_one_pixel(uv - qx + qy, dx, dy, texel, 2.0) + edge_one_pixel(uv + qx + qy, dx, dy, texel, 2.0);
+      a *= 0.25;
+    }
+    else
+    {
+      a = edge_one_pixel(uv, dx, dy, texel, 1.0);
+    }
+  }
+  return uTexEdge.z == 1.0 ? a : pow(a, uTexEdge.z);
+}
+
 // GL 1's texture functions on the primary colour f, by the base format of the texels. A shader samples luminance
 // as (L, L, L, 1), luminance and alpha as (L, L, L, A), intensity as (I, I, I, I) and alpha as (0, 0, 0, A).
 vec4 tex_env(vec4 f)
 {
-  vec4 t = texture(uTexColor, vUV);
+  vec4 t;
+  if (uTexFlags.z != 0)
+    t = vec4(0.0, 0.0, 0.0, field_coverage());
+  else
+    t = texture(uTexColor, vUV);
   int  k = uTexFlags.y;
   bool colour = k != 5, alpha = k == 1 || k == 3 || k == 4 || k == 5;
   vec3 c = f.rgb;
@@ -374,6 +472,10 @@ void main()
     float f = uFogFlags.y == 0 ? (uFogParams.y - vFogC) * uFogParams.z : uFogFlags.y == 1 ? exp(-d) : exp(-d * d);
     oColor.rgb = mix(uFogColor.rgb, oColor.rgb, clamp(f, 0.0, 1.0));
   }
+#if TEXTURED
+  // Text writes depth where it shows, as FTGL's alpha test at 1/16.
+  if (uTexFlags.z != 0 && oColor.a < 0.0625) discard;
+#endif
 }
 #endif
 )glsl";
@@ -427,9 +529,9 @@ void main()
 // The uniform blocks
 //==============================================================================
 
-static_assert(sizeof(GLShaderNS::BlockRender) == 192 && sizeof(GLShaderNS::BlockPerDraw) == 144 &&
+static_assert(sizeof(GLShaderNS::BlockRender) == 336 && sizeof(GLShaderNS::BlockPerDraw) == 160 &&
               sizeof(GLShaderNS::BlockScope) == 352 && sizeof(GLShaderNS::BlockLights) == 912 &&
-              sizeof(GLShaderNS::BlockGlass) == 16 && sizeof(GLShaderNS::BlockTexture) == 48, "std140 block sizes");
+              sizeof(GLShaderNS::BlockGlass) == 16 && sizeof(GLShaderNS::BlockTexture) == 80, "std140 block sizes");
 
 namespace
 {
@@ -458,21 +560,41 @@ namespace
   }
 }
 
-void GLShaderNS::RenderBlock(const ZTrans& proj, const ZTrans& view, BlockRender& b)
+void GLShaderNS::RenderBlock(const ZTrans& base, const ZTrans& frustum, const ZTrans& view, Int_t w, Int_t h,
+                             BlockRender& b)
 {
+  ZTrans proj(base);
+  proj.MultRight(frustum);
   for (int i = 0; i < 16; ++i)
   {
-    b.fProj[i] = proj[i];
-    b.fView[i] = view[i];
+    b.fProj[i]     = proj[i];
+    b.fView[i]     = view[i];
+    b.fProjBase[i] = base[i];
+    b.fFrustum[i]  = frustum[i];
   }
   normal_matrix(view, b.fViewNormal);
+  b.fViewport[0] = std::max(w, 1);
+  b.fViewport[1] = std::max(h, 1);
+  b.fViewport[2] = b.fViewport[3] = 0;
 }
 
-void GLShaderNS::TextureBlock(const RnrTexture& t, const Float_t* uv_scale, const Float_t* uv_offset, BlockTexture& b)
+void GLShaderNS::TextureBlock(const RnrTexture& t, const Float_t* uv_scale, const Float_t* uv_offset,
+                              const RnrText* text, BlockTexture& b)
 {
   b.fFlags[0] = t.fEnv;
   b.fFlags[1] = t.fTexels;
-  b.fFlags[2] = b.fFlags[3] = 0;
+  b.fFlags[2] = text ? (text->fEdge == RnrText::E_ZText ? 2 : 1) : 0;
+  b.fFlags[3] = 0;
+  // FTSdfField's values, 128 of 255 on the outline and 128 / spread a texel, as the shader reads them.
+  const Float_t edge = 128.0f / 255;
+  b.fSdf[0]  = text ? edge / std::max(text->fSpread, 1.0f) : 0;
+  b.fSdf[1]  = text ? text->fTexelsPerEm : 0;
+  b.fSdf[2]  = edge;
+  b.fSdf[3]  = text ? text->fSamplesBelow : 0;
+  b.fEdge[0] = text ? text->fWeight : 0;
+  b.fEdge[1] = text ? std::max(text->fSoftness, 1e-3f) : 1;
+  b.fEdge[2] = text ? 1 / std::max(text->fGamma, 1e-3f) : 1;
+  b.fEdge[3] = 0;
   // GL clamps the env colour.
   for (int i = 0; i < 4; ++i) b.fEnvColor[i] = std::min(std::max(t.fEnvColor[i], 0.0f), 1.0f);
   b.fUV[0] = uv_scale[0];
@@ -610,10 +732,11 @@ void GLShaderNS::GetPipelineState(const ZGlBlending& b, const ZGlLightModel& l, 
   p.fFrontFace  = l.GetFrontFace();
   p.fFrontMode  = l.GetFrontMode();
   p.fBackMode   = l.GetBackMode();
-  // The mods set neither the depth clamp nor the line stipple; a draw's own state can set both.
+  // The mods set neither the depth clamp, the line stipple nor a polygon offset; a draw's own state can set them.
   p.fDepthClamp     = false;
   p.fStippleFactor  = 0;
   p.fStipplePattern = 0xffff;
+  p.fPolygonOffset  = 0;
 }
 
 int GLShaderNS::GLFallbackReason(bool* tex_2d)

@@ -109,6 +109,7 @@ GLRnrDriver::GLRnrDriver(Eye* e, const TString& r) : RnrDriver(e, r), mStateTrac
   mInstancedDrawn   = 0;
   mRenderablesAsked = -1;
   mGL45             = -1;
+  mPixelCamera      = -1;
   std::fill(mFallbacks, mFallbacks + FR_N, 0);
   std::fill(mStatsCounts, mStatsCounts + GLRenderQueue::RC_N, 0);
   mRenderablesDrawn = 0;
@@ -189,11 +190,26 @@ void GLRnrDriver::add_render_camera(const RnrCamera& c)
 {
   RenderCamera &r = mRenderCameras.emplace_back();
   r.fCamera     = c;
+  r.fProjBase   = mProjBase;
   r.fProj       = mProjBase * c.fFrustum.ProjectionMatrix();
   r.fOriginView = c.fView;
   for (int i = 0; i < 3; ++i)
     r.fOriginView.CM(i,3) = c.fView.CM(i,0) * mCameraOrigin[0] + c.fView.CM(i,1) * mCameraOrigin[1] +
                             c.fView.CM(i,2) * mCameraOrigin[2] + c.fView.CM(i,3);
+}
+
+Int_t GLRnrDriver::pixel_camera()
+{
+  if (mPixelCamera < 0)
+  {
+    RnrCamera c;
+    c.fView.UnitTrans();
+    c.fFrustum   = RnrFrustum { 0, (Double_t) mWidth, 0, (Double_t) mHeight, 0, -1, true };
+    mPixelCamera = mRenderCameras.size();
+    add_render_camera(c);
+    mRenderCameras.back().fOriginView = c.fView;
+  }
+  return mPixelCamera;
 }
 
 void GLRnrDriver::cull_by_top_camera()
@@ -233,6 +249,7 @@ void GLRnrDriver::BeginRender()
     for (int i = 0; i < 3; ++i) mCameraOrigin[i] = bHeadSet ? mHeadPos[i] : ortho ? 0 : e[i];
     mRenderCameras.clear();
     mCameraStack.clear();
+    mPixelCamera = -1;
     add_render_camera(mCamera);
     cull_by_top_camera();
   }
@@ -497,10 +514,14 @@ bool GLRnrDriver::SubmitRenderables(Renderable* const* parts, Int_t n)
     if (reason >= 0) return q.FallBack(parts, n, FR_PolygonMode + reason);
     begin_batch_unit0(tex_2d);
   }
-  // GL 1 must apply the draw's own texture, or none: a texture in scope over a subtree stays the old way's.
+  // GL 1 must apply the draw's own texture, or none: a texture in scope over a subtree stays the old way's. A texture
+  // the shaders alone sample is never GL 1's.
   if ( ! mStateTracker.bUnit0Known) return q.FallBack(parts, n, FR_Texture);
   for (Int_t i = 0; i < n; ++i)
-    if (mStateTracker.mUnit0 != P[i].fOwn) return q.FallBack(parts, n, FR_TexScope);
+  {
+    const RnrTexture *gl1 = P[i].fOwn && ! P[i].fOwn->bShaderOnly ? P[i].fOwn : 0;
+    if (mStateTracker.mUnit0 != gl1) return q.FallBack(parts, n, FR_TexScope);
+  }
   RNR_INSTRUMENT(if (mValidation) mValidation->PostSegment(false));
   if ( ! bBatchOpen) q.BeginBatch();
   for (Int_t i = 0; i < n; ++i)

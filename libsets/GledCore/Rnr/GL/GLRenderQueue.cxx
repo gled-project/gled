@@ -31,6 +31,7 @@ namespace gled
   struct GLDrawTextures
   {
     GLuint                   fName[Renderable::TR_N];
+    const RnrTexture        *fCpu[Renderable::TR_N]; // A texture with texels on the CPU, which bind_tex uploads.
     GLShaderNS::BlockTexture fBlock;
   };
 
@@ -95,7 +96,7 @@ GLRenderQueue::GLRenderQueue(GLRnrDriver& rd) : fRD(rd)
   std::fill(mUnitName, mUnitName + Renderable::TR_N, 0);
   mUnitsUsed           = 0;
   mTexBlockRender      = 0;
-  std::fill(mTexBlockLast, mTexBlockLast + 12, 0);
+  std::fill(mTexBlockLast, mTexBlockLast + 20, 0);
   bTexBlockLast        = false;
   mBatchRender         = 0;
   mBatchCamera         = 0;
@@ -223,6 +224,11 @@ namespace
       }
       if (rable.fDepthWrite != Renderable::D_RenderState) glDepthMask(rable.fDepthWrite == Renderable::D_On);
       if (rable.bFilled) glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
+      if (rable.fPolygonOffset != 0)
+      {
+        glPolygonOffset(rable.fPolygonOffset, rable.fPolygonOffset);
+        glEnable(GL_POLYGON_OFFSET_FILL);
+      }
       if (rable.fStippleFactor > 0)
       {
         glLineStipple(rable.fStippleFactor, rable.fStipplePattern);
@@ -259,6 +265,7 @@ namespace
     }
     if (rable.fDepthWrite != Renderable::D_RenderState) ps.fDepthWrite = rable.fDepthWrite == Renderable::D_On;
     if (rable.bFilled) ps.fFrontMode = ps.fBackMode = GL_FILL;
+    if (rable.fPolygonOffset != 0) ps.fPolygonOffset = rable.fPolygonOffset;
     if (rable.fStippleFactor > 0)
     {
       ps.fStippleFactor  = rable.fStippleFactor;
@@ -341,11 +348,22 @@ GLRenderQueue::RenderState& GLRenderQueue::GetRenderState(Int_t rs)
   return L;
 }
 
+ZTrans GLRenderQueue::global_of(const Renderable& rable)
+{
+  switch (rable.fPlace)
+  {
+    case Renderable::P_Sky:
+    case Renderable::P_Pixels:   return rable.fLocal;
+    case Renderable::P_Anchored: return fRD.ToGCS();
+    default:                     return fRD.ToGCS() * rable.fLocal;
+  }
+}
+
 void GLRenderQueue::set_world_transform(Renderable& rable, Int_t rs, bool fade, bool global_set)
 {
   rable.fRenderState = rs;
-  rable.fCameraIndex = fRD.top_camera();
-  if ( ! global_set) rable.fGlobal = rable.fPlace == Renderable::P_Sky ? rable.fLocal : fRD.ToGCS() * rable.fLocal;
+  rable.fCameraIndex = rable.fPlace == Renderable::P_Pixels ? fRD.pixel_camera() : fRD.top_camera();
+  if ( ! global_set) rable.fGlobal = global_of(rable);
   if ( ! fade) return;
   const ZGlColorFader &fader = fRD.ColorFader();
   const ZColor        &fac   = fader.RefColorFac();
@@ -416,9 +434,9 @@ int GLRenderQueue::CheckPart(Renderable& rable, const RenderState& L, GLDrawPart
   // A colour per vertex takes the place of the draw's colour. The bound mesh was looked at when it was bound.
   p.bColours = ! p.bStroke && (fRD.bBatchOpen && rable.fMesh == mBoundMesh && rable.fMeshStamp == mBoundMeshStamp ?
                                bBoundColours : rable.fMesh->Find("col") != 0);
-  // The colour texture; one without a name draws untextured, as GL 1 with GL_TEXTURE_2D off.
+  // The colour texture; one with neither a name nor texels on the CPU draws untextured, as GL 1 with GL_TEXTURE_2D off.
   p.fOwn = rable.fTex[Renderable::TR_Color];
-  if (p.fOwn && p.fOwn->fName == 0) p.fOwn = 0;
+  if (p.fOwn && p.fOwn->fName == 0 && p.fOwn->Version() == 0) p.fOwn = 0;
   if (p.fOwn)
   {
     // A stroke's points carry U and V.
@@ -426,18 +444,31 @@ int GLRenderQueue::CheckPart(Renderable& rable, const RenderState& L, GLDrawPart
     if (p.fOwn->fEnv == RnrTexture::E_Decal && ! p.fOwn->DecalDefined()) return GLRnrDriver::FR_TexDecal;
   }
   const bool flat = rable.fShade == Renderable::S_RenderState ? L.bFlat : rable.fShade == Renderable::S_Flat;
-  p.fVariant = (flat ? 1 : 0) | (p.bColours ? 2 : 0) | (rable.bUnlit ? 4 : 0) | (p.fOwn ? 16 : 0);
+  const bool unlit = rable.bUnlit || rable.InPixels();
+  p.fVariant = (flat ? 1 : 0) | (p.bColours ? 2 : 0) | (unlit ? 4 : 0) | (p.fOwn ? 16 : 0);
   if ( ! mResourceCache->Program(p.bStroke, p.fVariant)) return GLRnrDriver::FR_NoShader;
-  // The normal matrix inverts the model, which a scale or a size of zero makes singular. A sky keeps its local
-  // transform as the model, without the origin.
+  // The normal matrix inverts the model, which a scale or a size of zero makes singular. A sky and a draw in pixels
+  // keep their local transform as the model, without the origin; an anchored draw's model is its anchor's frame.
   p.fPerDraw = BlockPerDraw {};
   // The global transform is computed once here; ListPart's set_world_transform takes it from rable.
-  rable.fGlobal = sky ? rable.fLocal : fRD.ToGCS() * rable.fLocal;
+  rable.fGlobal = global_of(rable);
   ZTrans model = rable.fGlobal;
-  if ( ! sky)
+  const bool lens = rable.fPlace == Renderable::P_Lens;
+  if (lens || rable.fPlace == Renderable::P_Anchored)
     for (int i = 0; i < 3; ++i) model.CM(i,3) -= fRD.mCameraOrigin[i];
   if ( ! PerDrawBlock(model, rable.fColor, ZColor(1, 1, 1, 1), p.fPerDraw)) return GLRnrDriver::FR_Singular;
-  RNR_INSTRUMENT(if (fRD.mValidation && ! sky) fRD.mValidation->CheckPerDrawView(rable, model));
+  if (rable.fPlace == Renderable::P_Pixels)
+  {
+    p.fPerDraw.fPlace[0] = 1;
+  }
+  else if (rable.fPlace == Renderable::P_Anchored)
+  {
+    p.fPerDraw.fPlace[0] = 2;
+    p.fPerDraw.fPlace[1] = rable.fAnchorDepth;
+    p.fPerDraw.fPlace[2] = rable.fLocal.CM(0,3);
+    p.fPerDraw.fPlace[3] = rable.fLocal.CM(1,3);
+  }
+  RNR_INSTRUMENT(if (fRD.mValidation && lens) fRD.mValidation->CheckPerDrawView(rable, model));
   return -1;
 }
 
@@ -447,7 +478,8 @@ void GLRenderQueue::ListPart(Renderable& rable, Int_t rs, bool opaque, GLDrawPar
   if (p.fOwn)
   {
     r.fTex.fName[Renderable::TR_Color] = p.fOwn->fName;
-    TextureBlock(*p.fOwn, rable.fUVScale, rable.fUVOffset, r.fTex.fBlock);
+    if (p.fOwn->Version()) r.fTex.fCpu[Renderable::TR_Color] = p.fOwn;
+    TextureBlock(*p.fOwn, rable.fUVScale, rable.fUVOffset, rable.fText, r.fTex.fBlock);
     RNR_INSTRUMENT(if (fRD.mValidation) fRD.mValidation->CheckOwnTexture(*p.fOwn));
   }
   set_world_transform(rable, rs, ! p.bColours, true);
@@ -493,13 +525,14 @@ Int_t GLRenderQueue::pipeline_state(const Renderable& rable, const RenderState& 
 {
   // The key packs a sky in bit 0, the stipple pattern in bits 1 to 16 and its factor in 17 to 25, and filled faces in
   // bit 26. The draw's own depth writes, blending and culling take two bits each from bit 27, the transparent pass's
-  // depth writes off bit 33; the render state starts at 34.
+  // depth writes off bit 33, the polygon offset plus 8 in bits 34 to 37; the render state starts at 38.
   const bool      sky = rable.fPlace == Renderable::P_Sky;
   const ULong64_t fac = rable.fStippleFactor > 0 ? std::min(rable.fStippleFactor, 256) : 0;
+  const ULong64_t off = std::min(std::max(rable.fPolygonOffset, -8), 7) + 8;
   const ULong64_t own = sky ? 1 : (fac ? (ULong64_t) rable.fStipplePattern << 1 : 0) | fac << 17 |
                                   (ULong64_t) rable.bFilled << 26 | (ULong64_t) rable.fDepthWrite << 27 |
-                                  (ULong64_t) rable.fBlend << 29 | (ULong64_t) rable.fCull << 31;
-  const ULong64_t key = (ULong64_t) rable.fRenderState << 34 | (ULong64_t) depth_off << 33 | own;
+                                  (ULong64_t) rable.fBlend << 29 | (ULong64_t) rable.fCull << 31 | off << 34;
+  const ULong64_t key = (ULong64_t) rable.fRenderState << 38 | (ULong64_t) depth_off << 33 | own;
   auto [i, fresh] = mPipelineStateIds.try_emplace(key);
   if ( ! fresh && i->second.fRender == fRD.mRnrCount) return i->second.fId;
   GLShaderNS::PipelineState ps = L.fPS;
@@ -555,7 +588,7 @@ void GLRenderQueue::render_block()
   if (mBatchCamera == mBlockCamera) return;
   const GLRnrDriver::RenderCamera &c = fRD.mRenderCameras[mBatchCamera];
   BlockRender br {};
-  RenderBlock(c.fProj, c.fOriginView, br);
+  RenderBlock(c.fProjBase, c.fCamera.fFrustum.ProjectionMatrix(), c.fOriginView, fRD.mWidth, fRD.mHeight, br);
   glNamedBufferSubData(mUBO[0], 0, sizeof(br), &br);
   mBlockCamera = mBatchCamera;
   ++mCounts[RC_RenderUploads];
@@ -616,7 +649,18 @@ void GLRenderQueue::draw_batch()
   RNR_INSTRUMENT(if (fRD.mValidation) fRD.mValidation->BeginBatch());
   RNR_INSTRUMENT(if (fRD.bCensus) fRD.mCensus->CountBatch());
   for (Int_t i = first; i < n; ++i)
-    if (here(i)) draw_item(fRD.mRenderQueue[i], (*mDrawCommands)[i]);
+  {
+    if ( ! here(i)) continue;
+    // Draws in pixels have a camera of their own; the open instanced draws were made with the one before.
+    const Int_t camera = fRD.mRenderQueue[i].fRenderable.fCameraIndex;
+    if (camera != mBatchCamera)
+    {
+      flush_instanced();
+      mBatchCamera = camera;
+      render_block();
+    }
+    draw_item(fRD.mRenderQueue[i], (*mDrawCommands)[i]);
+  }
   flush_instanced();
   unbind_batch();
 }
@@ -683,8 +727,10 @@ void GLRenderQueue::draw_item(const RnrRenderItem& it, const GLDrawCommand& r)
       if ( ! bOn) return;
       if (fQ->mBatchCamera != fQ->mSkyCamera)
       {
+        const GLRnrDriver::RenderCamera &c = fQ->fRD.mRenderCameras[fQ->mBatchCamera];
         BlockRender br {};
-        RenderBlock(fQ->fRD.mRenderCameras[fQ->mBatchCamera].fProj, ViewRotation(fQ->fRD.mCamera.fView), br);
+        RenderBlock(c.fProjBase, c.fCamera.fFrustum.ProjectionMatrix(), ViewRotation(fQ->fRD.mCamera.fView),
+                    fQ->fRD.mWidth, fQ->fRD.mHeight, br);
         glNamedBufferSubData(fQ->mUBO[4], 0, sizeof(br), &br);
         fQ->mSkyCamera = fQ->mBatchCamera;
         ++fQ->mCounts[RC_RenderUploads];
@@ -730,9 +776,12 @@ void GLRenderQueue::bind_tex(const GLDrawTextures& t)
 {
   for (int k = 0; k < Renderable::TR_N; ++k)
   {
-    if (t.fName[k] == mUnitName[k]) continue;
-    glBindTextureUnit(TextureUnit + k, t.fName[k]);
-    mUnitName[k] = t.fName[k];
+    // Texels on the CPU are uploaded here, at the draw, when their owner changed them.
+    const GLuint name = t.fCpu[k] ? mResourceCache->Texture(t.fCpu[k], mCounts[RC_TexelUploads]) : t.fName[k];
+    RNR_INSTRUMENT(if (fRD.mValidation && t.fCpu[k]) fRD.mValidation->CheckCpuTexture(*t.fCpu[k], name));
+    if (name == mUnitName[k]) continue;
+    glBindTextureUnit(TextureUnit + k, name);
+    mUnitName[k] = name;
     mUnitsUsed  |= 1u << k;
     ++mCounts[RC_TexBinds];
   }
@@ -1227,6 +1276,11 @@ void GLRenderQueue::transparent_state(const RnrRenderItem& it, const GLDrawComma
     if ( ! w || k.fFrontMode != w->fFrontMode) glPolygonMode(GL_FRONT, k.fFrontMode);
     if ( ! w || k.fBackMode != w->fBackMode) glPolygonMode(GL_BACK, k.fBackMode);
     if ( ! w || k.fDepthClamp != w->fDepthClamp) cap(GL_DEPTH_CLAMP, k.fDepthClamp);
+    if ( ! w || k.fPolygonOffset != w->fPolygonOffset)
+    {
+      cap(GL_POLYGON_OFFSET_FILL, k.fPolygonOffset != 0);
+      if (k.fPolygonOffset != 0) glPolygonOffset(k.fPolygonOffset, k.fPolygonOffset);
+    }
     if ( ! w || k.fStippleFactor != w->fStippleFactor || k.fStipplePattern != w->fStipplePattern)
     {
       cap(GL_LINE_STIPPLE, k.fStippleFactor > 0);

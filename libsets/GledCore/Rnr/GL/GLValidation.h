@@ -56,8 +56,9 @@ public:
   void             CheckUniformRing();
 
   // GL's unit 0 against what the driver takes it to apply; the units of the roles against what it bound; the kind of
-  // texels against GL's, once per making of the texels.
+  // texels against GL's, once per making of the texels, and for texels on the CPU once per version, as they are bound.
   void CheckOwnTexture(const RnrTexture& t);
+  void CheckCpuTexture(const RnrTexture& t, GLuint name);
   void CheckUnit0(const char* where);
   void CheckUnits(const char* where, bool batch_open);
 
@@ -88,7 +89,7 @@ private:
   A_Rnr                          *mPostRnr;
 
   void check_stack_bottoms();
-  void check_texels(const RnrTexture& t);
+  void check_texels(const RnrTexture& t, GLuint name, TimeStamp_t stamp);
   void print_stack_checks();
   void print_counts();
 };

@@ -21,7 +21,7 @@ namespace gled {
 
 // Writes the renderables of a render as a POV-Ray 3.7 scene, a file per render, each mesh and texture once into
 // meshes/ beside it, named by an MD5. Lines are left out; points are spheres as wide as GL's points; a sky is the
-// sky_sphere.
+// sky_sphere; text of distance fields is POV-Ray's text, a glyph at each pen, unless its font has CFF outlines.
 class PovWriter : public RnrRenderableReceiver
 {
 public:
@@ -110,7 +110,9 @@ protected:
   // By address and a stroke's steps; hashed again only when the stamp moves, so a mesh made at a dead one's address
   // with an equal stamp would be taken for it.
   std::map<std::tuple<const REveRenderData*, Int_t, Int_t>, MeshFile> mMeshes;
-  // By texture, stamp and opaque: the image file in meshes/, empty when it could not be written.
+  // By font file: whether its outlines are TrueType's, the only ones POV-Ray 3.7 reads.
+  std::map<TString, bool> mTrueType;
+  // By texture, stamp or version and opaque: the image file in meshes/, empty when it could not be written.
   std::map<std::tuple<const RnrTexture*, TimeStamp_t, bool>, TString> mImages;
   std::atomic<ULong64_t> mFramesWritten;
 

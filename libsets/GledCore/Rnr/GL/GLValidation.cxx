@@ -180,12 +180,13 @@ void GLValidation::print_counts()
   printf("GLRnrDriver renderable draws in %llu renders: drawn %llu; per render: drawn %.1f, binds of program %.2f, "
          "mesh %.2f, stroke points %.2f, render state %.2f, texture %.2f, flushes %.2f, instanced draws %.2f, "
          "multi-instance %.2f, draw calls %.1f; uploads per render: render %.2f, per-draw %.1f, uniform ring writes "
-         "%.1f, scope %.2f, lights %.2f, meshes %.2f, texture %.2f; waits for the uniform ring %llu\n",
+         "%.1f, scope %.2f, lights %.2f, meshes %.2f, texture %.2f, texels %.2f; waits for the uniform ring %llu\n",
          (unsigned long long) c[RC_Renders], (unsigned long long) c[RC_Drawn], c[RC_Drawn] / r,
          c[RC_ProgramBinds] / r, c[RC_MeshBinds] / r, c[RC_PointBinds] / r, c[RC_RenderStateBinds] / r,
          c[RC_TexBinds] / r, c[RC_Flushes] / r, c[RC_InstancedDraws] / r, c[RC_MultiInstanceDraws] / r,
          c[RC_DrawCalls] / r, c[RC_RenderUploads] / r, c[RC_PerDrawUploads] / r, c[RC_UniformRingWrites] / r,
          c[RC_ScopeUploads] / r, c[RC_LightsUploads] / r, c[RC_MeshUploads] / r, c[RC_TexUploads] / r,
+         c[RC_TexelUploads] / r,
          (unsigned long long) c[RC_UniformRingWaits]);
   printf("GLRnrDriver renderables fell back:");
   for (int i = 0; i < GLRnrDriver::FR_N; ++i)
@@ -230,6 +231,17 @@ void GLValidation::CheckPipelineState(const Renderable& rable, Int_t key)
                                     get(GL_LINE_STIPPLE_PATTERN) != (GLint) k.fStipplePattern))
     d += " stipple pattern";
   if (on(GL_DEPTH_CLAMP) != k.fDepthClamp) d += " depth clamp";
+  if (on(GL_POLYGON_OFFSET_FILL) != (k.fPolygonOffset != 0))
+  {
+    d += " polygon offset";
+  }
+  else if (k.fPolygonOffset != 0)
+  {
+    GLfloat f = 0, u = 0;
+    glGetFloatv(GL_POLYGON_OFFSET_FACTOR, &f);
+    glGetFloatv(GL_POLYGON_OFFSET_UNITS, &u);
+    if (f != k.fPolygonOffset || u != k.fPolygonOffset) d += " polygon offset values";
+  }
   // GL has the planes of the render state on, and no others except in the transparent pass, which turns every one on.
   if (const RnrRenderState *st = fRD.RenderStateOf(rable.fRenderState))
   {
@@ -251,17 +263,22 @@ void GLValidation::CheckPipelineState(const Renderable& rable, Int_t key)
   if (mWarned.insert(msg).second) printf("%s At %s.\n", msg.Data(), lens_id(rable.fRnr).Data());
 }
 
-void GLValidation::check_texels(const RnrTexture& t)
+void GLValidation::check_texels(const RnrTexture& t, GLuint name, TimeStamp_t stamp)
 {
   // The texels as the table has them against GL's components; a texture made again has a new stamp.
-  const GLuint name = t.fName;
-  if ( ! mTexelsChecked.insert({ name, t.fStamp }).second) return;
-  GLint r = 0, a = 0, l = 0, i = 0;
+  if ( ! mTexelsChecked.insert({ name, stamp }).second) return;
+  GLint r = 0, a = 0, l = 0, i = 0, g = 0, swz[4] = { GL_RED, GL_GREEN, GL_BLUE, GL_ALPHA };
   glGetTextureLevelParameteriv(name, 0, GL_TEXTURE_RED_SIZE,       &r);
+  glGetTextureLevelParameteriv(name, 0, GL_TEXTURE_GREEN_SIZE,     &g);
   glGetTextureLevelParameteriv(name, 0, GL_TEXTURE_ALPHA_SIZE,     &a);
   glGetTextureLevelParameteriv(name, 0, GL_TEXTURE_LUMINANCE_SIZE, &l);
   glGetTextureLevelParameteriv(name, 0, GL_TEXTURE_INTENSITY_SIZE, &i);
-  const Int_t gl = i ? RnrTexture::T_Intensity : l ? (a ? RnrTexture::T_LuminanceAlpha : RnrTexture::T_Luminance) :
+  glGetTextureParameteriv(name, GL_TEXTURE_SWIZZLE_RGBA, swz);
+  // Red texels swizzled to (0, 0, 0, R) are texels of alpha, as an atlas of glyphs makes them.
+  const bool red_alpha = r && ! g && ! a && swz[0] == GL_ZERO && swz[1] == GL_ZERO && swz[2] == GL_ZERO &&
+                         swz[3] == GL_RED;
+  const Int_t gl = red_alpha ? RnrTexture::T_Alpha : i ? RnrTexture::T_Intensity :
+                   l ? (a ? RnrTexture::T_LuminanceAlpha : RnrTexture::T_Luminance) :
                    r ? (a ? RnrTexture::T_RGBA : RnrTexture::T_RGB) : RnrTexture::T_Alpha;
   if (gl != t.fTexels)
     printf("GLRnrDriver::check_texels the kind of texels of texture %u differs from GL: %d, GL %d (sizes r %d a %d "
@@ -555,7 +572,12 @@ void GLValidation::CheckPerDrawView(const Renderable& rable, const ZTrans& model
 void GLValidation::CheckOwnTexture(const RnrTexture& t)
 {
   CheckUnit0("SubmitRenderable");
-  check_texels(t);
+  if (t.fName) check_texels(t, t.fName, t.fStamp);
+}
+
+void GLValidation::CheckCpuTexture(const RnrTexture& t, GLuint name)
+{
+  check_texels(t, name, t.Version());
 }
 
 void GLValidation::CheckListed(const Renderable& rable)

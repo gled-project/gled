@@ -27,8 +27,11 @@ namespace GLShaderNS
 
   enum Block_e { B_Render, B_PerDraw, B_Scope, B_Lights, B_Glass, B_N };
 
-  struct BlockRender { Float_t fProj[16], fView[16], fViewNormal[16]; };
-  struct BlockPerDraw { Float_t fModel[16], fNormal[16], fColor[4]; };
+  // fProj is fProjBase times fFrustum; fViewport the window's width and height in pixels.
+  struct BlockRender { Float_t fProj[16], fView[16], fViewNormal[16], fProjBase[16], fFrustum[16], fViewport[4]; };
+  // fPlace: the placement, 0 in the lens's frame, 1 in pixels, 2 anchored; of an anchored draw also its depth factor
+  // and its x and y translation in pixels.
+  struct BlockPerDraw { Float_t fModel[16], fNormal[16], fColor[4], fPlace[4]; };
   struct Std140Mat    { Float_t fAmb[4], fDif[4], fSpe[4], fEmi[4], fShin[4]; };
   // fFlags: fog on, its mode (0 linear, 1 exp, 2 exp2). fParams: density, end, 1 / (end - start).
   struct Std140Fog    { Int_t fFlags[4]; Float_t fParams[4], fColor[4]; };
@@ -39,14 +42,17 @@ namespace GLShaderNS
   struct BlockLights { Int_t fN[4]; Std140Light fLight[8]; };
   struct BlockGlass   { Int_t fFlags[4]; };
 
-  // The colour texture of a textured program, at TextureBinding: the env and the texels as RnrTexture's enums, the
-  // env colour, U and V's scale then offset. The texture is sampled from unit TextureUnit.
-  struct BlockTexture { Int_t fFlags[4]; Float_t fEnvColor[4]; Float_t fUV[4]; };
+  // The colour texture of a textured program, at TextureBinding: the env and the texels as RnrTexture's enums, and the
+  // edge of a texture of distance fields (0 none, 1 RnrText::E_OnePixel, 2 E_ZText); the env colour, U and V's scale
+  // then offset; the field's values and the edge's knobs from RnrText. Sampled from unit TextureUnit.
+  struct BlockTexture { Int_t fFlags[4]; Float_t fEnvColor[4]; Float_t fUV[4], fSdf[4], fEdge[4]; };
   const GLuint TextureBinding = 5, TextureUnit = 1;
-  void TextureBlock(const RnrTexture& t, const Float_t* uv_scale, const Float_t* uv_offset, BlockTexture& b);
+  void TextureBlock(const RnrTexture& t, const Float_t* uv_scale, const Float_t* uv_offset, const RnrText* text,
+                    BlockTexture& b);
 
-  // A draw's eye position is view times model times its vertex; without a view the model is the model-view.
-  void RenderBlock(const ZTrans& proj, const ZTrans& view, BlockRender& b);
+  // A draw's eye position is view times model times its vertex; without a view the model is the model-view. The
+  // projection is base, the driver's projection base, times frustum; w and h are the window's size in pixels.
+  void RenderBlock(const ZTrans& base, const ZTrans& frustum, const ZTrans& view, Int_t w, Int_t h, BlockRender& b);
   // The normal matrix is the inverse transpose of the model; the colour is col times fac. False when the model has
   // no inverse with finite values.
   bool PerDrawBlock(const ZTrans& model, const ZColor& col, const ZColor& fac, BlockPerDraw& b);
@@ -77,6 +83,7 @@ namespace GLShaderNS
     bool   fDepthClamp;
     Int_t  fStippleFactor;  // 0 for no line stipple.
     UShort_t fStipplePattern;
+    Int_t  fPolygonOffset;  // On faces, as Renderable's; 0 for none.
 
     // A triangle mesh shows its diagonals in line mode and draws its points in another order in point
     // mode. Filled front faces of a closed mesh hide its back faces but for a few pixels at the outline.

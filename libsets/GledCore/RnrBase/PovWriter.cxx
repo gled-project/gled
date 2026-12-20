@@ -186,15 +186,21 @@ void PovWriter::BeginRender(const RnrView& view)
 void PovWriter::ReceiveRenderable(const Renderable& rable, const RnrRenderState& st)
 {
   if ( ! bInRender) return;
+  ZGlass *lens = rable.fRnr ? rable.fRnr->fImg->fLens : 0;
+  TString who  = lens ? one_line(TString::Format("%s %s", lens->VGlassInfo()->fName.Data(), lens->Identify().Data()))
+                      : TString("an unknown lens");
+  // The picture is of the scene: what is drawn in window pixels is left out.
+  if (rable.InPixels())
+  {
+    mSkipped.push_back(who + ": drawn in window pixels");
+    return;
+  }
   // POV-Ray has the render's camera only.
   if (rable.fCameraIndex != 0)
   {
     ++mUnderPushedCamera;
     return;
   }
-  ZGlass *lens = rable.fRnr ? rable.fRnr->fImg->fLens : 0;
-  TString who  = lens ? one_line(TString::Format("%s %s", lens->VGlassInfo()->fName.Data(), lens->Identify().Data()))
-                      : TString("an unknown lens");
   if (rable.fPlace == Renderable::P_Sky)
   {
     if (mSky.bOn)
@@ -212,6 +218,47 @@ void PovWriter::ReceiveRenderable(const Renderable& rable, const RnrRenderState&
       mSky.fImage = image_file(*tex, true);
       mSky.fEnv   = tex->fEnv;
     }
+    return;
+  }
+  if (rable.fText)
+  {
+    // Each glyph is POV-Ray's text of one character, scaled to the layout's em and placed at Gled's pen. POV-Ray puts
+    // the outline's left at the text's origin, so the text moves from the pen by that left.
+    const RnrText &t = *rable.fText;
+    if (t.fGlyphs.empty() || t.fFontFile.IsNull() || t.fEm <= 0)
+    {
+      mSkipped.push_back(who + ": text without glyphs or a font file");
+      return;
+    }
+    // An OpenType file of CFF outlines begins with "OTTO".
+    auto tt = mTrueType.find(t.fFontFile);
+    if (tt == mTrueType.end())
+    {
+      char tag[4] = {};
+      FILE *fp = fopen(t.fFontFile, "rb");
+      const bool read = fp && fread(tag, 1, 4, fp) == 4;
+      if (fp) fclose(fp);
+      tt = mTrueType.emplace(t.fFontFile, read && memcmp(tag, "OTTO", 4) != 0).first;
+    }
+    if ( ! tt->second)
+    {
+      mSkipped.push_back(who + ": text of a font of CFF outlines, which POV-Ray does not read");
+      return;
+    }
+    RenderState &L = rs(rable, st);
+    Object o;
+    for (const RnrText::Glyph &g : t.fGlyphs)
+      o.fMesh += TString::Format(" text { ttf \"%s\" \"\\u%04X\" 0.001, 0 scale %.9g translate <%.9g, %.9g, %.9g> }",
+                                 t.fFontFile.Data(), g.fChar, t.fEm, g.fX + g.fLeft, g.fY, g.fZ);
+    o.fMesh    = t.fGlyphs.size() > 1 ? "union {" + o.fMesh + " }" : o.fMesh.Strip(TString::kLeading);
+    o.fGlobal  = rable.fGlobal;
+    o.fColor   = rable.fColor;
+    o.fWho     = who;
+    o.bUnlit   = rable.bUnlit;
+    o.bColours = false;
+    L.fNotes.insert("text as POV-Ray's glyphs of the font file, filled where GL draws distance fields");
+    L.fObjects.push_back(mObjects.size());
+    mObjects.push_back(o);
     return;
   }
   if (rable.fKind == Renderable::K_LitTriangles && rable.fMesh && ! rable.fMesh->Find("idx"))
@@ -292,8 +339,9 @@ void PovWriter::ReceiveRenderable(const Renderable& rable, const RnrRenderState&
 
 const TString& PovWriter::image_file(const RnrTexture& t, bool opaque)
 {
-  // Written again for a scene in another directory, as the meshes are. The name is the MD5 of the file's own bytes.
-  TString &name = mImages[{ &t, t.fStamp, opaque }];
+  // Written again for a scene in another directory, as the meshes are. The name is the MD5 of the file's own bytes. A
+  // texture whose texels are on the CPU is written again for each version of them.
+  TString &name = mImages[{ &t, t.Version() ? t.Version() : t.fStamp, opaque }];
   std::error_code ec;
   if ( ! name.IsNull() && fs::exists((mDir + "/" + name).Data(), ec)) return name;
   name = "";
