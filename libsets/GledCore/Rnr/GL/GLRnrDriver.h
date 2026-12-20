@@ -332,6 +332,10 @@ public:
   // Taken by the first pupil that draws, which hands back the result as PickResult gives it.
   static bool  TakePickRequest(Int_t& x, Int_t& y, Int_t& n, bool& list);
   static void  PutPickResult(const TString& result);
+  // The request of RequestWindowRead, false for none: the file to write the window's pixels to. Taken by the first
+  // pupil that draws a frame other than a dump, which hands back the result as WindowReadResult gives it.
+  static bool  TakeWindowRead(TString& file);
+  static void  PutWindowReadResult(const TString& result);
   ULong64_t    RenderablesDrawn() const { return mRenderablesDrawn.load(std::memory_order_relaxed); }
   // The values of a render state of this render that a renderable had; 0 for none.
   const RnrRenderState* RenderStateOf(Int_t rs) { return mGLRenderQueue.RenderStateOf(rs); }
@@ -364,6 +368,17 @@ ULong64_t RequestPick(Int_t x, Int_t y, Int_t n = 1, Bool_t list = false);
 // name stack, innermost first, each entry as the lens's Saturn ID, the user data, and the part's instance and
 // triangle, -1 for none, separated by colons.
 TString   PickResult();
+// For a test macro: the next frame a pupil draws that is not a dump writes the window's pixels to file as a dump writes
+// them, after the copy from the frame target and before the swap. Returns the reads done by then; a null file only
+// asks.
+ULong64_t RequestWindowRead(const char* file);
+// For a test macro: the result of the last read done, one line of names, each followed by its values. size: the
+// window's width and height. target: 1 when the frame went through the frame target, and the target's width and
+// height. samples and float: the target's samples and 1 for a target of floats. made: the framebuffer objects the
+// target made. contexts: the new GL contexts the pupil's draws met. errors: the GL errors found at the start of its
+// draws. max and over: the target's largest colour channel and the pixels with a channel above 1, before the copy
+// clamped them.
+TString   WindowReadResult();
 // For a test macro: switches the census of every GL driver from its next render. Nothing without the instruments.
 void      SetRnrCensus(Bool_t on);
 // For a test macro: a count of the census of every GL driver, by its last render, of a glass, or of all with "", what

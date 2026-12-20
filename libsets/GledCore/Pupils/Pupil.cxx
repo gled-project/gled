@@ -35,11 +35,13 @@
 
 #include <GL/glew.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
 #include <memory>
 #include <mutex>
 #include <set>
+#include <vector>
 
 using namespace gled;
 
@@ -217,6 +219,7 @@ void Pupil::_build()
   bSignalDumpFinish = false;
   mTarget           = new GLFrameTarget;
   mDumpTarget       = new GLFrameTarget;
+  mNewContexts      = mErrorsBefore = 0;
   bFrameTarget      = RnrEnvFlag("GLED_PUPIL_FRAMEBUFFER", true);
   mXr               = 0;
   bXrStartPending   = false;
@@ -1164,6 +1167,32 @@ void Pupil::serve_pick_request()
   GLRnrDriver::PutPickResult(res);
 }
 
+void Pupil::serve_window_read(bool in_target)
+{
+  TString file;
+  if ( ! GLRnrDriver::TakeWindowRead(file)) return;
+  dump_image(file, 0);
+  Double_t max  = 0;
+  Long64_t over = 0;
+  if (in_target)
+  {
+    std::vector<Float_t> px((size_t) mTarget->GetW() * mTarget->GetH() * 4);
+    glGetTextureImage(mTarget->ResultColor(), 0, GL_RGBA, GL_FLOAT, px.size() * sizeof(Float_t), px.data());
+    for (size_t i = 0; i < px.size(); i += 4)
+    {
+      const Float_t m = std::max({ px[i], px[i + 1], px[i + 2] });
+      max = std::max<Double_t>(max, m);
+      if (m > 1) ++over;
+    }
+  }
+  GLRnrDriver::PutWindowReadResult(
+    TString::Format("size %d %d target %d %d %d samples %d float %d made %llu contexts %d errors %d max %.4f over %lld\n",
+                    w(), h(), in_target, in_target ? mTarget->GetW() : 0, in_target ? mTarget->GetH() : 0,
+                    in_target ? mTarget->GetSamples() : 1, in_target && mTarget->GetFormat() == GL_RGBA16F,
+                    (unsigned long long) mTarget->FramebuffersMade(), mNewContexts, mErrorsBefore, max,
+                    (long long) over));
+}
+
 /**************************************************************************/
 
 void Pupil::PickMenu(int xpick, int ypick, bool rnr_self, bool rnr_overlay)
@@ -1269,7 +1298,10 @@ void Pupil::draw()
 
   // FLTK's flush calls glDrawBuffer(GL_BACK) before draw(), which fails while a framebuffer object is bound.
   if (GLenum gl_err = glGetError())
+  {
     printf("%sGL error before the frame: %s.\n", _eh.Data(), gluErrorString(gl_err));
+    ++mErrorsBefore;
+  }
 
   // FLTK turns context_valid() off when it gives the window a new context. A framebuffer object belongs to one
   // context, so in the new one a target's names can mean nothing or another object.
@@ -1277,6 +1309,7 @@ void Pupil::draw()
   {
     mTarget->NewContext();
     mDumpTarget->NewContext();
+    ++mNewContexts;
   }
 
   if (mCreationThread == 0)
@@ -1368,6 +1401,7 @@ void Pupil::draw()
     mDriver->FullWindowPass(mTarget->ResultColor(), w(), h());
   };
 
+  const bool dump = bDumpImage;
   if (bDumpImage)
   {
     if (mImgNTiles > 1)
@@ -1409,6 +1443,8 @@ void Pupil::draw()
   }
   // FLTK's flush calls glDrawBuffer(GL_BACK) on whatever is bound, so draw() must return with framebuffer 0 bound.
   glBindFramebuffer(GL_FRAMEBUFFER, 0);
+  // The read waits for a frame that is not a dump, as without the frame target a dump does not draw the window.
+  if ( ! dump) serve_window_read(frames && target);
 
   if (bSignalDumpFinish)
   {

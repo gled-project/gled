@@ -974,6 +974,35 @@ cd $GLEDSYS/demos/GledCore
 GLED_RNR_VALIDATION=1 gled --noprompt --auto-exit $GLEDSYS/test/regress/rnr_pick.C
 ```
 
+A pupil renders each mono frame into its frame target (`GLFrameTarget`), a framebuffer of colour and depth textures at
+the window's size, and a full-window pass of the GL driver copies the target into the window's back buffer. Dumps render
+into the target too. `GLED_PUPIL_FRAMEBUFFER=0` draws the frames into the window, as stereo pupils always do. In a
+context without GL 4.5 everything, dumps included, goes to the window. For frames in the target, `PupilInfo`'s `Samples`
+gives it more samples, resolved before the copy, and its `ColorRange` `CR_Float` makes it RGBA16F: the lit shader keeps
+colours above 1 there, the copy clamps them, and a dump reads the clamped copy. `RequestWindowRead(file)`, declared in a
+macro as `RequestPick` is, makes the next frame that a pupil draws other than a dump write the window's pixels to a TGA,
+as a dump writes it, after the copy and before the swap. `WindowReadResult` returns the window's size, the target's
+size, samples and format, the framebuffer objects the target made, the new contexts and the GL errors that the pupil's
+draws met, and the target's largest colour channel and its pixels above 1, before the copy clamps them.
+**`rnr_pupil_fb.C`** takes each shot as a dump with the fake overlay and as a window read, which must be equal:
+`rnr_frame.C`'s scenes; resizes to 512 by 384 and to 800 by 600, and back; 2 by 2 tiles; the turned scene with 4
+samples, which may differ from one sample only next to an edge of the one-sample picture; a white sphere under two
+lamps whose diffuse colours sum to 1.6, clamped, in a float target, which must hold values above 1, and in a float
+target drawn the old way, which GL 1 clamps at 1; blending by the destination's alpha over a clear colour of alpha 0,
+where it records the difference of the window from the dump without the target, as the window has no alpha; and the
+pupil's window hidden and shown, which must give a new context and, with the frame target, a new framebuffer object.
+No read may report a GL error at the start of a draw. On llvmpipe a frame drawn into the window differs from the same
+frame drawn into RGBA8 by a level in a few pixels, so without the target the window must equal the dump within a
+level. With a directory it keeps the pictures; with a second, the pictures of a run the other way, the tiles must
+equal that run's and the windows within a level, except with 4 samples, the float option and the destination's alpha,
+whose differences it records:
+
+```sh
+cd $GLEDSYS/demos/GledCore
+GLED_PUPIL_FRAMEBUFFER=0 gled --noprompt --auto-exit "$GLEDSYS/test/regress/rnr_pupil_fb.C(\"/tmp/pf0\")"
+gled --noprompt --auto-exit "$GLEDSYS/test/regress/rnr_pupil_fb.C(\"/tmp/pf1\", \"/tmp/pf0\")"
+```
+
 A pupil's `ZBigSky` (`docs/glasses.md`) is drawn by `Pupil::Render` after
 the driver's `BeginRender` and before the scene, in a sky pass of the
 driver; outside that pass its renderer draws nothing. The old way loads the

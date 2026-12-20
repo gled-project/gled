@@ -84,6 +84,8 @@ protected:
   bool          bFrameTarget;
   // Holds the clamped copy, in RGBA8, that a dump of a float frame target reads.
   GLFrameTarget* mDumpTarget;
+  // The new contexts that draw() met and the GL errors it found at its start, which RequestWindowRead reports.
+  Int_t         mNewContexts, mErrorsBefore;
   PupilXr*      mXr;
   bool          bXrStartPending;
 
@@ -231,6 +233,9 @@ public:
   Int_t pick_render(bool rnr_self, bool rnr_overlay, Int_t target);
   // The picks of the test hook RequestPick, when one is asked for.
   void  serve_pick_request();
+  // The read of the test hook RequestWindowRead, when one is asked for; in_target when the frame went through the
+  // frame target.
+  void  serve_window_read(bool in_target);
   void  fill_pick_lenses(Int_t n, std::list<pick_lens_data>& result,
                          bool sort_z, bool fill_stack);
 

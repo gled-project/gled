@@ -57,6 +57,16 @@ namespace
   };
   PickRequest& pick_request() { static PickRequest r; return r; }
 
+  // RequestWindowRead's request and the result of the last one done.
+  struct WindowRead
+  {
+    std::mutex fMutex;
+    bool       bPending = false;
+    TString    fFile, fResult;
+    ULong64_t  fDone = 0;
+  };
+  WindowRead& window_read() { static WindowRead r; return r; }
+
 #ifdef GLED_RNR_INSTRUMENTS
   const char* const s_fallback_names[] = { "display-list", "no-shader", "no-stack", "frozen-colour",
                                                "texture-in-scope", "texture-without-uv", "decal-undefined",
@@ -635,6 +645,43 @@ void GLRnrDriver::PutPickResult(const TString& result)
   std::lock_guard<std::mutex> lock(r.fMutex);
   r.fResult = result;
   ++r.fDone;
+}
+
+bool GLRnrDriver::TakeWindowRead(TString& file)
+{
+  WindowRead &r = window_read();
+  std::lock_guard<std::mutex> lock(r.fMutex);
+  if ( ! r.bPending) return false;
+  r.bPending = false;
+  file = r.fFile;
+  return true;
+}
+
+void GLRnrDriver::PutWindowReadResult(const TString& result)
+{
+  WindowRead &r = window_read();
+  std::lock_guard<std::mutex> lock(r.fMutex);
+  r.fResult = result;
+  ++r.fDone;
+}
+
+ULong64_t gled::RequestWindowRead(const char* file)
+{
+  WindowRead &r = window_read();
+  std::lock_guard<std::mutex> lock(r.fMutex);
+  if (file)
+  {
+    r.bPending = true;
+    r.fFile    = file;
+  }
+  return r.fDone;
+}
+
+TString gled::WindowReadResult()
+{
+  WindowRead &r = window_read();
+  std::lock_guard<std::mutex> lock(r.fMutex);
+  return r.fResult;
 }
 
 ULong64_t gled::RequestPick(Int_t x, Int_t y, Int_t n, Bool_t list)
