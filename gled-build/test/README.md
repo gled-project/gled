@@ -812,6 +812,82 @@ gled --noprompt --auto-exit "$GLEDSYS/test/regress/rnr_tex.C(\"/tmp/rt\", \"\", 
 GLED_RNR_STATS=5 gled --noprompt --auto-exit --pupil-only coaster.C "$GLEDSYS/test/regress/instancing_speed.C(20)"
 ```
 
+With the renderables on, `Text`, `ScreenText`, `TimeScreenText` and the name
+labels draw a `ZRlFont` of mode `FM_Sdf`, the default, from distance
+fields. Its other modes draw FTGL's fonts the old way: textured glyphs,
+contour lines, flat or extruded triangles. A `ZRlFont`'s font is
+ROOT's TeX Gyre Heros (`texgyreheros-regular.otf`) by default, which has
+every glyph of the starter set below. `FTSdfAtlas` (`Rnr/GL/FTGL.h`)
+holds the fields of a font file's glyphs, by default at 86 texels per em
+with a spread of 16. One thread, the producer, makes each field with FreeType
+from the glyph's outline, or from its coverage bitmap where the outline
+fails: ROOT's starter set (ASCII, accented Latin and Greek) when the atlas is
+made, and before it any glyph that a text asks for. A string with a glyph not
+made yet draws the old way, and FLTK's thread redraws the pupils when the
+producer has made the glyphs asked for. A page is 2048 texels wide. Its
+height grows in steps of 256 rows, up to 2048, to cover the shelves of
+glyphs filled; a full page of 2048 rows is followed by a new page of 256.
+When the driver binds a page, it uploads the rows that changed since its last
+upload. When the page has grown since, the driver makes a GL texture of the
+new height and uploads all rows. The glyphs' texture coordinates are in
+texels, and the shader divides them by the size of the texture bound. The
+producer caches the pages as PNG in `gled-<user>/sdf/` in ROOT's temp
+directory. Both directories are made with mode 0700 and used only when they
+are the user's own and not links; otherwise the atlases stay in memory.
+`GLED_SDF_CACHE` names another directory, or with `none` turns the cache off.
+`FTGLSdfFont` lays text out as FTGL does. Text is UTF-8 however it is
+drawn: FTGL's `FTUtf8Next` gives the code points, and takes a byte that
+begins no valid sequence as its Latin-1 code point. A `Text` draws in its
+lens's frame, lit as its scope; a `ScreenText` or `TimeScreenText` draws in
+window pixels (`P_Pixels`); a node's name label draws at the node's origin in
+the window (`P_Anchored`), placed by the vertex shader. The shader's edge is
+one pixel wide: the field's slope along its gradient, carried to the window
+by the derivatives of the texel coordinates, gives the distance from the
+outline in pixels. The shader takes 2 by 2 samples below an em of
+`SamplesBelow` pixels and where a pixel's footprint is twice as long as wide.
+Light text, brighter than mid grey in linear light, has its coverage raised
+to the power 1 / `Gamma` of its font, 2.2 by default. Dark text's coverage is
+not raised. `EM_ZText` draws RenderCore's ZText edge for comparison.
+`PovWriter` writes text as POV-Ray's `text`, a glyph at each pen, and leaves
+out text in pixels and text of a font with CFF outlines, which POV-Ray 3.7
+cannot read.
+
+**`rnr_text.C`** draws sheets for the eye: Text black on white under a pixel
+camera at ems of 10 to 384 pixels, at 0 and 17 degrees, a row per edge
+(FTGL's glyphs, the one-pixel edge with one sample and with 2 by 2, and
+ZText's edge), with rows of white on black beside the one-pixel edge's rows
+up to 48 pixels; a sheet of UTF-8 text; and billboards facing their line of
+sight at 24 pixels, turned by 60 degrees at 96 and by 75 at 40. It makes its
+atlases in a cache of its own. It checks the decoding of UTF-8 and of a
+Latin-1 byte, the pens and advances against FTFont's layout to 1e-4 em, and
+each field's box less the spread against its glyph's coverage box within a
+texel (`RnrTextProbe`, declared in a macro as `UseRenderables` is). It checks
+the ink of each row of the one-pixel edge within 5% of FreeType's exact
+coverage at its pens, and at 0 degrees its box within a pixel. It checks the
+light of each white row within 5% of the same coverage. The light is each
+pixel's value, from 0 to 1, raised to 2.2 and summed, as a display of gamma
+2.2 shows it. It also checks a sheet taken again, equal to the pixel; a scene
+of labels, a Text, a ScreenText, a TimeScreenText and a button without
+instancing as with it; the labels' tiles where the old way puts them; picks
+at a label, the ScreenText and the Text, which must give their lenses; the
+census of that scene, with the text taken, the button old and no primitive of
+a label drawn the old way; a string of glyphs outside the starter set, drawn
+the old way first and as fields after the producer's redraw; Heros's atlas
+with one page of 1024 rows after the starter set; a row of Latin Extended-A,
+which makes the page grow, drawn the old way first and as fields after, and
+its ink; the small sheet taken again after the page grew, the ink of its
+rows, and the picture against the first, with at most 0.05% of the pixels
+more than 2 levels apart; the caches written by the producer alone; and, with
+a third argument, POV-Ray's text box within 2 pixels of GL's, of a text in
+arial, a TrueType font. With a directory it keeps the pictures, the sheets
+also as PNG:
+
+```sh
+cd $GLEDSYS/demos/GledCore
+GLED_RNR_VALIDATION=1 gled --noprompt --auto-exit $GLEDSYS/test/regress/rnr_text.C
+gled --noprompt --auto-exit "$GLEDSYS/test/regress/rnr_text.C(\"/tmp/rt\", \"\", \"/tmp/rt/pov\")"
+```
+
 `GLED_RNR_CENSUS=<n>` counts what became of every draw op of a render, by
 the class of the lens, and prints the counts per render every n renders and,
 at exit, over all renders. A draw op is taken when `Fabricate` returned
