@@ -73,6 +73,8 @@ void PupilInfo::_init()
   mFrontMode = GL_FILL; mBackMode = GL_LINE;
   bLiMo2Side = false;
   bBlend     = false;
+  mSamples   = 1;
+  mColorRange = CR_Clamped;
 
   for (auto &s : fXrSticks) s = 0;
   fXrSticksOn = false;

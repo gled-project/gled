@@ -99,6 +99,7 @@ protected:
   Bool_t        bInDLRebuild;    // X{gs}
   Bool_t        bMarkupNodes;    // X{gs}
   Bool_t        bSkyPass;        // X{gs} A pupil draws its sky; a ZBigSky draws nowhere else.
+  Bool_t        bFloatRange;     // X{gs} The render's target is of floats: lit colours are not clamped to [0, 1].
 
   Bool_t        bRedraw;         // X{gs}
 

@@ -27,7 +27,8 @@ namespace GLShaderNS
 
   enum Block_e { B_Render, B_PerDraw, B_Scope, B_Lights, B_Glass, B_N };
 
-  // fProj is fProjBase times fFrustum; fViewport the window's width and height in pixels.
+  // fProj is fProjBase times fFrustum; fViewport the window's width and height in pixels, then 1 for a target of
+  // floats, where the lit colours are not clamped.
   struct BlockRender { Float_t fProj[16], fView[16], fViewNormal[16], fProjBase[16], fFrustum[16], fViewport[4]; };
   // fPlace: the placement, 0 in the lens's frame, 1 in pixels, 2 anchored; of an anchored draw also its depth factor
   // and its x and y translation in pixels.
@@ -51,8 +52,10 @@ namespace GLShaderNS
                     BlockTexture& b);
 
   // A draw's eye position is view times model times its vertex; without a view the model is the model-view. The
-  // projection is base, the driver's projection base, times frustum; w and h are the window's size in pixels.
-  void RenderBlock(const ZTrans& base, const ZTrans& frustum, const ZTrans& view, Int_t w, Int_t h, BlockRender& b);
+  // projection is base, the driver's projection base, times frustum; w and h are the window's size in pixels. With
+  // float_range the lit colours keep values above 1.
+  void RenderBlock(const ZTrans& base, const ZTrans& frustum, const ZTrans& view, Int_t w, Int_t h, bool float_range,
+                   BlockRender& b);
   // The normal matrix is the inverse transpose of the model; the colour is col times fac. False when the model has
   // no inverse with finite values.
   bool PerDrawBlock(const ZTrans& model, const ZColor& col, const ZColor& fac, BlockPerDraw& b);

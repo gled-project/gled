@@ -82,6 +82,8 @@ protected:
   // Mono frames render into it unless GLED_PUPIL_FRAMEBUFFER=0 clears bFrameTarget, and dumps do either way.
   GLFrameTarget* mTarget;
   bool          bFrameTarget;
+  // Holds the clamped copy, in RGBA8, that a dump of a float frame target reads.
+  GLFrameTarget* mDumpTarget;
   PupilXr*      mXr;
   bool          bXrStartPending;
 

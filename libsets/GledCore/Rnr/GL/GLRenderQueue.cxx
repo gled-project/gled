@@ -588,7 +588,8 @@ void GLRenderQueue::render_block()
   if (mBatchCamera == mBlockCamera) return;
   const GLRnrDriver::RenderCamera &c = fRD.mRenderCameras[mBatchCamera];
   BlockRender br {};
-  RenderBlock(c.fProjBase, c.fCamera.fFrustum.ProjectionMatrix(), c.fOriginView, fRD.mWidth, fRD.mHeight, br);
+  RenderBlock(c.fProjBase, c.fCamera.fFrustum.ProjectionMatrix(), c.fOriginView, fRD.mWidth, fRD.mHeight,
+              fRD.bFloatRange, br);
   glNamedBufferSubData(mUBO[0], 0, sizeof(br), &br);
   mBlockCamera = mBatchCamera;
   ++mCounts[RC_RenderUploads];
@@ -730,7 +731,7 @@ void GLRenderQueue::draw_item(const RnrRenderItem& it, const GLDrawCommand& r)
         const GLRnrDriver::RenderCamera &c = fQ->fRD.mRenderCameras[fQ->mBatchCamera];
         BlockRender br {};
         RenderBlock(c.fProjBase, c.fCamera.fFrustum.ProjectionMatrix(), ViewRotation(fQ->fRD.mCamera.fView),
-                    fQ->fRD.mWidth, fQ->fRD.mHeight, br);
+                    fQ->fRD.mWidth, fQ->fRD.mHeight, fQ->fRD.bFloatRange, br);
         glNamedBufferSubData(fQ->mUBO[4], 0, sizeof(br), &br);
         fQ->mSkyCamera = fQ->mBatchCamera;
         ++fQ->mCounts[RC_RenderUploads];

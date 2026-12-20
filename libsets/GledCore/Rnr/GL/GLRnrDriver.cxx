@@ -122,6 +122,7 @@ GLRnrDriver::GLRnrDriver(Eye* e, const TString& r) : RnrDriver(e, r), mStateTrac
 
   bMarkupNodes = false;
   bSkyPass     = false;
+  bFloatRange  = false;
 
   bRedraw = false;
 

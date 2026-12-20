@@ -28,6 +28,7 @@ public:
   enum Projection_e { P_Perspective, P_Orthographic };
   enum XrTilt_e     { XT_Ride, XT_Level };
   enum XrPick_e     { XP_Off, XP_Press, XP_Hover };
+  enum ColorRange_e { CR_Clamped, CR_Float };
   enum PrivRayQN_e  { PRQN_offset = RayNS::RQN_user_0,
                       PRQN_resize_window,
                       PRQN_camera_home,
@@ -81,6 +82,11 @@ protected:
   Int_t         mBackMode;      // X{gS} 7 PhonyEnum(-vals=>[GL_POINT,Point, GL_LINE,Line, GL_FILL,Fill],-width=>6)
   Bool_t        bLiMo2Side;     // X{gS} 7 Bool(-join=>1)
   Bool_t        bBlend;         // X{gS} 7 Bool()
+  // Samples per pixel of the frame target the pupil renders into; the window keeps one.
+  Int_t         mSamples;       // X{GS} 7 Value(-range=>[1,16,1], -join=>1)
+  // With CR_Float the frame target is RGBA16F, where the colours that the shaders light keep values above 1 until the
+  // copy into the window clamps them to [0, 1].
+  ColorRange_e  mColorRange;    // X{GS} 7 PhonyEnum()
 
   // User interaction and feedback.
   Float_t       mMSRotFac;      // X{gS} 7 Value(-range=>[-1000,1000,1,100], -join=>1)

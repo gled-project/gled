@@ -216,6 +216,7 @@ void Pupil::_build()
   bCopyToScreen     = false;
   bSignalDumpFinish = false;
   mTarget           = new GLFrameTarget;
+  mDumpTarget       = new GLFrameTarget;
   bFrameTarget      = RnrEnvFlag("GLED_PUPIL_FRAMEBUFFER", true);
   mXr               = 0;
   bXrStartPending   = false;
@@ -276,6 +277,7 @@ Pupil::~Pupil()
     gl_ctx_holder->make_current();
     mDriver->FreeGLResources();
     mTarget->Release();
+    mDumpTarget->Release();
   }
   delete mDriver;
   delete mCameraView;
@@ -283,6 +285,7 @@ Pupil::~Pupil()
   delete [] mPickBuff;
   delete mXr;
   delete mTarget;
+  delete mDumpTarget;
 }
 
 /**************************************************************************/
@@ -1271,7 +1274,10 @@ void Pupil::draw()
   // FLTK turns context_valid() off when it gives the window a new context. A framebuffer object belongs to one
   // context, so in the new one a target's names can mean nothing or another object.
   if ( ! context_valid())
+  {
     mTarget->NewContext();
+    mDumpTarget->NewContext();
+  }
 
   if (mCreationThread == 0)
     mCreationThread = GThread::Self();
@@ -1318,12 +1324,14 @@ void Pupil::draw()
 
   // Mono frames go through the frame target unless GLED_PUPIL_FRAMEBUFFER=0, and dumps always do. Without the target,
   // as in a context without GL 4.5, everything goes to the window.
-  const bool frames = bFrameTarget && ! bStereo;
-  bool       target = false;
+  const bool   frames = bFrameTarget && ! bStereo;
+  const GLenum format = frames && mInfo->GetColorRange() == PupilInfo::CR_Float ? GL_RGBA16F : GL_RGBA8;
+  bool         target = false;
   if (frames || bDumpImage)
   {
-    const GLenum                  rgba8  = GL_RGBA8;
-    const GLFrameTarget::Status_e status = mTarget->Setup(w(), h(), 1, &rgba8, 1);
+    // A pupil that draws its frames into the window dumps in RGBA8 with one sample, as the window has one.
+    const Int_t                   samples = frames ? mInfo->GetSamples() : 1;
+    const GLFrameTarget::Status_e status  = mTarget->Setup(w(), h(), samples, &format, 1);
     target = status == GLFrameTarget::S_Ok;
     static bool s_said = false;
     if ( ! target && ! s_said)
@@ -1333,7 +1341,27 @@ void Pupil::draw()
       s_said = true;
     }
   }
-  const GLuint fb = target ? mTarget->Framebuffer() : 0;
+  // Renders into the frame target and resolves its samples, or renders into the window.
+  auto render = [&](bool overlay, Int_t n_tiles, Int_t xi, Int_t yi)
+  {
+    glBindFramebuffer(GL_FRAMEBUFFER, target ? mTarget->Framebuffer() : 0);
+    mDriver->SetFloatRange(target && format == GL_RGBA16F);
+    rnr_standard(overlay, n_tiles, xi, yi);
+    mDriver->SetFloatRange(false);
+    if (target) mTarget->Resolve();
+  };
+  // A dump of a float target reads the clamped copy that the full-window pass draws into mDumpTarget, or the float
+  // target itself when mDumpTarget cannot be made.
+  auto dump_fb = [&]() -> GLuint
+  {
+    if ( ! target) return 0;
+    const GLenum rgba8 = GL_RGBA8;
+    if (format != GL_RGBA16F || mDumpTarget->Setup(w(), h(), 1, &rgba8, 1, false) != GLFrameTarget::S_Ok)
+      return mTarget->ResultFramebuffer();
+    mDumpTarget->Bind();
+    mDriver->FullWindowPass(mTarget->ResultColor(), w(), h());
+    return mDumpTarget->Framebuffer();
+  };
   auto copy_to_window = [&]()
   {
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
@@ -1348,10 +1376,9 @@ void Pupil::draw()
       {
         for (Int_t yi=0; yi<mImgNTiles; ++yi)
         {
-          glBindFramebuffer(GL_FRAMEBUFFER, fb);
-          rnr_standard(false, mImgNTiles, xi, yi);
+          render(false, mImgNTiles, xi, yi);
           TString fname(GForm("%s-%d-%d.tga", mImageName.Data(), yi, xi));
-          dump_image(fname, fb);
+          dump_image(fname, dump_fb());
         }
       }
       printf("Merge with: montage -tile %dx%d -geometry %dx%d %s-* %s.png\n",
@@ -1359,9 +1386,8 @@ void Pupil::draw()
     }
     else
     {
-      glBindFramebuffer(GL_FRAMEBUFFER, fb);
-      rnr_standard(mInfo->bRnrFakeOverlayInCapture);
-      dump_image(mImageName + ".tga", fb);
+      render(mInfo->bRnrFakeOverlayInCapture, 1, 0, 0);
+      dump_image(mImageName + ".tga", dump_fb());
     }
     // With frames in the target, the window shows the dump, or the last tile of a tiled dump.
     if (target && (frames || bCopyToScreen)) copy_to_window();
@@ -1370,8 +1396,7 @@ void Pupil::draw()
   }
   else if (frames && target)
   {
-    mTarget->Bind();
-    rnr_standard(true);
+    render(true, 1, 0, 0);
     copy_to_window();
   }
   else if (bStereo)

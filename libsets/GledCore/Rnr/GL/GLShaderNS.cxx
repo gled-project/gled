@@ -36,7 +36,7 @@ struct Material { vec4 amb; vec4 dif; vec4 spe; vec4 emi; vec4 shin; };
 // flags.x: a spot.
 struct Light    { vec4 pos; vec4 amb; vec4 dif; vec4 spe; vec4 spot; vec4 atten; ivec4 flags; };
 
-// uProj is uProjBase times uFrustum; uViewport: the window's width and height in pixels.
+// uProj is uProjBase times uFrustum; uViewport: the window's width and height in pixels, then 1 for a target of floats.
 layout(std140, binding = 0) uniform Render { mat4 uProj; mat4 uView; mat4 uViewNormal; mat4 uProjBase; mat4 uFrustum;
                                              vec4 uViewport; };
 // uPlace.x: in the lens's frame 0, in pixels 1, anchored 2; of an anchored draw .y the factor on the anchor's depth and
@@ -120,11 +120,18 @@ void light_face(vec3 V, vec3 n, int face, out vec4 pri, out vec4 sec)
     if (uLmFlags.w != 0) c1 += ks * (spe.rgb * uLight[i].spe.rgb);
     else                 c0 += ks * (spe.rgb * uLight[i].spe.rgb);
   }
-  pri = clamp(vec4(c0, dif.a), 0.0, 1.0);
-  sec = vec4(clamp(c1, 0.0, 1.0), 0.0);
+  pri = vec4(c0, dif.a);
+  sec = vec4(c1, 0.0);
+  // A target of floats keeps the sums above 1; the copy into the window clamps them.
+  if (uViewport.z == 0.0)
+  {
+    pri = clamp(pri, 0.0, 1.0);
+    sec = clamp(sec, 0.0, 1.0);
+  }
 }
 
-// Front and back colours, primary and secondary, clamped as GL clamps vertex colours.
+// Gives the front and back colours, primary and secondary, clamped as GL clamps vertex colours. Lit colours stay
+// unclamped for a target of floats.
 void shade(vec3 V, vec3 n, out vec4 fp, out vec4 fs, out vec4 bp, out vec4 bs)
 {
   fs = bs = vec4(0.0);
@@ -578,7 +585,7 @@ namespace
 }
 
 void GLShaderNS::RenderBlock(const ZTrans& base, const ZTrans& frustum, const ZTrans& view, Int_t w, Int_t h,
-                             BlockRender& b)
+                             bool float_range, BlockRender& b)
 {
   ZTrans proj(base);
   proj.MultRight(frustum);
@@ -592,7 +599,8 @@ void GLShaderNS::RenderBlock(const ZTrans& base, const ZTrans& frustum, const ZT
   normal_matrix(view, b.fViewNormal);
   b.fViewport[0] = std::max(w, 1);
   b.fViewport[1] = std::max(h, 1);
-  b.fViewport[2] = b.fViewport[3] = 0;
+  b.fViewport[2] = float_range;
+  b.fViewport[3] = 0;
 }
 
 void GLShaderNS::TextureBlock(const RnrTexture& t, const Float_t* uv_scale, const Float_t* uv_offset,
