@@ -18,6 +18,7 @@
 
 #include <Rnr/GL/GLRnrDriver.h>
 #include <Rnr/GL/PupilInfo_GL_Rnr.h>
+#include <Rnr/GL/FTGL.h>
 
 #include <Gled/GThread.h>
 
@@ -37,6 +38,8 @@
 #include <cmath>
 #include <cstdlib>
 #include <memory>
+#include <mutex>
+#include <set>
 
 using namespace gled;
 
@@ -66,6 +69,19 @@ namespace {
     virtual void draw()
     {}
   };
+
+  // The pupils, all redrawn when the producer of distance fields made glyphs that a text may wait for.
+  std::mutex&       pupils_mutex() { static std::mutex *m = new std::mutex; return *m; }
+  std::set<Pupil*>& pupils()       { static std::set<Pupil*> *s = new std::set<Pupil*>; return *s; }
+
+  void redraw_pupils(void*)
+  {
+    std::lock_guard<std::mutex> lock(pupils_mutex());
+    for (Pupil *p : pupils()) p->redraw();
+  }
+
+  // The producer calls this on its thread; Fl::awake has FLTK's main thread call redraw_pupils.
+  void fields_made() { Fl::awake(redraw_pupils, 0); }
 }
 
 FTW_SubShell* Pupil::Create_Pupil(FTW_Shell* sh, OS::ZGlassImg* img)
@@ -122,6 +138,11 @@ namespace
 
 void Pupil::_build()
 {
+  {
+    std::lock_guard<std::mutex> lock(pupils_mutex());
+    if (pupils().empty()) FTSdfAtlas::SetNotify(fields_made);
+    pupils().insert(this);
+  }
 #if !defined(__APPLE__) and !defined(WIN32)
   // A held key repeats key-downs only, without fake key-ups.
   static bool detectable_autorepeat = false;
@@ -242,6 +263,10 @@ Pupil::Pupil(FTW_Shell* shell, OS::ZGlassImg* infoimg, int x, int y, int w, int 
 
 Pupil::~Pupil()
 {
+  {
+    std::lock_guard<std::mutex> lock(pupils_mutex());
+    pupils().erase(this);
+  }
   Fl::remove_timeout((Fl_Timeout_Handler)redraw_timeout, this);
   if(bAutoRedraw) mShell->UnregisterROARWindow(this);
   // The buffers of the renderables are in the share group of the pupils' contexts, as is the holder's context.

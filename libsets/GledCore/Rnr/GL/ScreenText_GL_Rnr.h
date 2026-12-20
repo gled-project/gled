@@ -7,6 +7,7 @@
 
 #include <Glasses/ScreenText.h>
 #include <Rnr/GL/ZGlass_GL_Rnr.h>
+#include <Rnr/GL/GLTextNS.h>
 
 namespace gled {
 
@@ -17,6 +18,9 @@ private:
 protected:
   ScreenText*   mScreenText;
 
+  // The renderables' meshes in the units of the face size: the glyphs and the back in fBox[0].
+  GLTextNS::SdfText mSdf;
+
 public:
   ScreenText_GL_Rnr(ScreenText* idol) :
     ZGlass_GL_Rnr(idol), mScreenText(idol)
@@ -25,6 +29,8 @@ public:
   //virtual void PreDraw(RnrDriver* rd);
   virtual void Draw(RnrDriver* rd);
   //virtual void PostDraw(RnrDriver* rd);
+  // Submits the glyphs of distance fields and the back in window pixels when the font's mode is FM_Sdf.
+  virtual bool Fabricate(RnrDriver* rd);
 
 }; // endclass ScreenText_GL_Rnr
 

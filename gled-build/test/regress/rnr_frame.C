@@ -107,10 +107,18 @@ namespace
     return x_;
   }
 
+  // Text drawn the old way: its font draws FTGL's glyphs, not distance fields.
   Text* rf_text(ZList* l, const char* name, const char* text, Float_t x, Float_t y, Float_t z, Float_t scale)
   {
+    static ZRlFont *ftgl = 0;
+    if ( ! ftgl)
+    {
+      ftgl = rf_lens<ZRlFont>("FTGL font");
+      ftgl->SetMode(ZRlFont::FM_Texture);
+    }
     Text *t = rf_lens<Text>(name);
     t->SetText(text);
+    t->SetFont(ftgl);
     t->SetPos(x, y, z);
     t->SetScales(scale, scale, scale);
     t->SetUseScale(true);

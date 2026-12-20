@@ -86,7 +86,8 @@ void YrOverlay::Draw(const Impressio& now, const Memoria& memoria, const Look& l
 
 bool YrOverlay::font()
 {
-  if ( ! mFont) mFont = GLTextNS::LoadTextureFont(GForm("%s/fonts/arial.ttf", gSystem->Getenv("ROOTSYS")), 48);
+  if ( ! mFont)
+    mFont = GLTextNS::LoadTextureFont(GForm("%s/fonts/texgyreheros-regular.otf", gSystem->Getenv("ROOTSYS")), 48);
   return mFont != 0;
 }
 

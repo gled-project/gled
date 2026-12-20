@@ -343,9 +343,12 @@ namespace
     rx_sphere(blended, "FT", -2, 0, 0.5);
   }
 
-  // Spheres interleaved with boxes, cylinders and text, which draws with fixed function, under mods.
+  // Spheres interleaved with boxes, cylinders and text, which draws with fixed function, under mods: its font draws
+  // FTGL's glyphs, the old way, not distance fields.
   void rx_old_scene(ZNode* sc)
   {
+    ZRlFont *ftgl = rx_lens<ZRlFont>("FTGL font");
+    ftgl->SetMode(ZRlFont::FM_Texture);
     ZGlMaterial *mat = rx_lens<ZGlMaterial>("Shiny");
     mat->SetSpecular(0.8, 0.8, 0.8, 1);
     mat->SetShininess(40);
@@ -366,6 +369,7 @@ namespace
     rx_sphere(row, "S3", 2, 4);
     Text *text = rx_lens<Text>("Text");
     text->SetText("rex");
+    text->SetFont(ftgl);
     text->SetPos(3.5, 3.5, 0.5);
     text->SetFGCol(1, 1, 0.3);
     row->Add(text);
@@ -391,6 +395,7 @@ namespace
     rx_sphere(flats, "S7", 3, 0, 1, 0.8, 12);
     Text *text2 = rx_lens<Text>("FlatText");
     text2->SetText("old");
+    text2->SetFont(ftgl);
     text2->SetPos(4.5, -0.5, 0.5);
     flats->Add(text2);
 

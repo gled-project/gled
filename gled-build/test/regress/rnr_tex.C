@@ -1005,14 +1005,18 @@ void rnr_tex(const char* keep_dir = 0, const char* only = 0, const char* pov_dir
   }
 
   // Text, its strings drawn every render without display lists, between textured boards: FTGL's cache of the
-  // texture bound is reset by each string, and the new path binds no texture on unit 0.
+  // texture bound is reset by each string, and the new path binds no texture on unit 0. Its font draws FTGL's glyphs,
+  // the old way, not distance fields.
   ZNode *textcache = tx_group("Textcache", 2300);
+  ZRlFont *ftgl = tx_lens<ZRlFont>("FTGL font");
+  ftgl->SetMode(ZRlFont::FM_Texture);
   for (int i = 0; i < 3; ++i)
   {
     Board *b = board(textcache, GForm("Text board %d", i), 2.2, 1.6, i == 1 ? img_b : img_a);
     b->SetPos(-3.6 + 3.6 * i, 1.3, 0);
     Text *t = tx_lens<Text>(GForm("Text %d", i));
     t->SetText(GForm("Gled %d", i));
+    t->SetFont(ftgl);
     t->SetUseDispList(false);
     t->SetFGCol(0.1, 0.1, 0.1);
     t->SetBGCol(1, 0.95, 0.6);

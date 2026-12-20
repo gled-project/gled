@@ -11,6 +11,7 @@
 
 namespace gled {
 class RnrDriver;
+namespace GLTextNS { struct SdfText; }
 
 class ZNode_GL_Rnr : public ZGlass_GL_Rnr
 {
@@ -25,9 +26,17 @@ protected:
   bool          bNormWasOffP;
   Float_t       mExDOM;
 
+  // The name label's meshes, made at its first draw as renderables, and its top left corner from the anchor in
+  // pixels.
+  GLTextNS::SdfText *mLabel;
+  Float_t            mLabelCorner[2];
+  // The name label anchored at the node's origin, as GLTextNS::RnrTextBar draws it; false to draw it the old way.
+  bool fabricate_label(RnrDriver* rd, const TString& name);
+
 public:
   ZNode_GL_Rnr(ZNode* n) : ZGlass_GL_Rnr(n), mNode(n), mStampTrans(0)
   { _init(); }
+  virtual ~ZNode_GL_Rnr();
 
   virtual void PreDraw(RnrDriver* rd);
   virtual void PostDraw(RnrDriver* rd);
