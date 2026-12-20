@@ -3,7 +3,6 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
 #include "Pupil.h"
-#include "FBO.h"
 #include "PupilXr.h"
 #include <Eye/Eye.h>
 #include <GledView/MTW_ClassView.h>
@@ -16,6 +15,7 @@
 #include <Rnr/GL/GLTextNS.h>
 #include <Ephra/Saturn.h>
 
+#include <Rnr/GL/GLFrameTarget.h>
 #include <Rnr/GL/GLRnrDriver.h>
 #include <Rnr/GL/PupilInfo_GL_Rnr.h>
 #include <Rnr/GL/FTGL.h>
@@ -215,7 +215,7 @@ void Pupil::_build()
   bDumpImage        = false;
   bCopyToScreen     = false;
   bSignalDumpFinish = false;
-  mFBO              = 0;
+  mTarget           = new GLFrameTarget;
   mXr               = 0;
   bXrStartPending   = false;
 
@@ -274,13 +274,14 @@ Pupil::~Pupil()
   {
     gl_ctx_holder->make_current();
     mDriver->FreeGLResources();
+    mTarget->Release();
   }
   delete mDriver;
   delete mCameraView;
   delete mCamera;
   delete [] mPickBuff;
   delete mXr;
-  delete mFBO;
+  delete mTarget;
 }
 
 /**************************************************************************/
@@ -396,7 +397,9 @@ void Pupil::AbsorbRay(Ray& ray)
 
           make_current();
           draw();
+          // FLTK's flush sets both flags after draw() too.
           valid(1);
+          context_valid(1);
           swap_buffers();
           // Let fltk handle input before the next frame's rays.
           fImg->fEye->BreakManageLoop();
@@ -1260,7 +1263,10 @@ void Pupil::draw()
     glew_init_needed = false;
   }
 
-  // if (!valid()) {}
+  // FLTK turns context_valid() off when it gives the window a new context. A framebuffer object belongs to one
+  // context, so in the new one a target's names can mean nothing or another object.
+  if ( ! context_valid())
+    mTarget->NewContext();
 
   if (mCreationThread == 0)
     mCreationThread = GThread::Self();
@@ -1307,17 +1313,13 @@ void Pupil::draw()
 
   if (bDumpImage)
   {
-    try {
-      if (mFBO == 0)
-      {
-        mFBO = new FBO();
-      }
-      if (mFBO->fW != w() || mFBO->fH != h())
-        mFBO->init(w(), h());
-    }
-    catch(Exc_t& exc) {
-      printf("%sFBO init failed: %s.\n", _eh.Data(), exc.Data());
-    }
+    // Dumps render into the frame target, or into the window when the target cannot be made.
+    const GLenum                  rgba8  = GL_RGBA8;
+    const GLFrameTarget::Status_e status = mTarget->Setup(w(), h(), 1, &rgba8, 1);
+    const bool                    target = status == GLFrameTarget::S_Ok;
+    if ( ! target)
+      printf("%sthe frame target is %s; the dump reads the window.\n", _eh.Data(), GLFrameTarget::StatusName(status));
+    const GLuint fb = target ? mTarget->Framebuffer() : 0;
 
     if (mImgNTiles > 1)
     {
@@ -1325,11 +1327,10 @@ void Pupil::draw()
       {
         for (Int_t yi=0; yi<mImgNTiles; ++yi)
         {
-          mFBO->bind();
+          glBindFramebuffer(GL_FRAMEBUFFER, fb);
           rnr_standard(false, mImgNTiles, xi, yi);
           TString fname(GForm("%s-%d-%d.tga", mImageName.Data(), yi, xi));
-          dump_image(fname);
-          mFBO->unbind();
+          dump_image(fname, fb);
         }
       }
       printf("Merge with: montage -tile %dx%d -geometry %dx%d %s-* %s.png\n",
@@ -1337,37 +1338,15 @@ void Pupil::draw()
     }
     else
     {
-      mFBO->bind();
+      glBindFramebuffer(GL_FRAMEBUFFER, fb);
       rnr_standard(mInfo->bRnrFakeOverlayInCapture);
-      dump_image(mImageName + ".tga");
-      mFBO->unbind();
+      dump_image(mImageName + ".tga", fb);
 
-      if (bCopyToScreen)
-      {
-        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-        {
-          // rnr_default_init();
-
-          glDisable(GL_LIGHTING);
-          glDisable(GL_BLEND);
-          glMatrixMode(GL_PROJECTION); glPushMatrix(); glLoadIdentity();
-          glMatrixMode(GL_MODELVIEW);  glPushMatrix(); glLoadIdentity();
-          mFBO->bind_texture();
-          glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_DECAL);
-          glBegin(GL_QUADS);
-          glTexCoord2f(0,0);  glVertex3f(-1, -1, -1);
-          glTexCoord2f(1,0);  glVertex3f( 1, -1, -1);
-          glTexCoord2f(1,1);  glVertex3f( 1,  1, -1);
-          glTexCoord2f(0,1);  glVertex3f(-1,  1, -1);
-          glEnd();
-          mFBO->unbind_texture();
-          glMatrixMode(GL_PROJECTION); glPopMatrix();
-          glMatrixMode(GL_MODELVIEW);  glPopMatrix();
-        }
-
-        bCopyToScreen = false;
-      }
+      if (bCopyToScreen && target)
+        glBlitNamedFramebuffer(fb, 0, 0, 0, w(), h(), 0, 0, w(), h(), GL_COLOR_BUFFER_BIT, GL_NEAREST);
+      bCopyToScreen = false;
     }
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
 
     bDumpImage = false;
   }
@@ -2140,7 +2119,7 @@ void Pupil::release_keys()
 // Protected methods.
 /**************************************************************************/
 
-void Pupil::dump_image(const TString& fname)
+void Pupil::dump_image(const TString& fname, GLuint fb)
 {
   static const Exc_t _eh("Pupil::dump_image ");
 
@@ -2156,6 +2135,8 @@ void Pupil::dump_image(const TString& fname)
   header.dump(img);
 
   unsigned char* xx = new unsigned char[w()*h()*3];
+  glBindFramebuffer(GL_READ_FRAMEBUFFER, fb);
+  if (fb == 0) glReadBuffer(GL_BACK);
   glPixelStorei(GL_PACK_ALIGNMENT, 1);
   glReadPixels(0, 0, w(), h(), GL_BGR, GL_UNSIGNED_BYTE, xx);
   fwrite(xx, 3, w()*h(), img);

@@ -24,7 +24,7 @@ namespace gled {
 class GTime;
 class PupilInfo;
 class MTW_ClassView;
-class FBO;
+class GLFrameTarget;
 class PupilXr;
 
 
@@ -79,7 +79,8 @@ protected:
   bool          bSignalDumpFinish;
   TString       mImageName;
   Int_t         mImgNTiles;
-  FBO*          mFBO;
+  // Dumps render into it.
+  GLFrameTarget* mTarget;
   PupilXr*      mXr;
   bool          bXrStartPending;
 
@@ -90,7 +91,8 @@ protected:
   Bool_t        bStereo;
   Double_t      mFAspect, mFNear, mFFar, mFTop, mFBot, mFLft, mFRgt;
 
-  void          dump_image(const TString& fname);
+  // Writes the pixels of framebuffer fb, the window's back buffer for 0, as a TGA.
+  void          dump_image(const TString& fname, GLuint fb);
 
   // rendering elements
   void rnr_default_init();
