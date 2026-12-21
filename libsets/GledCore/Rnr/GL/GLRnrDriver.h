@@ -26,6 +26,7 @@ namespace gled {
 
 class ZGlColorFader;
 class GLRnrDriver;
+class GLFrameTarget;
 class GLDrawCensus;
 class GLStateStats;
 class GLValidation;
@@ -171,6 +172,9 @@ protected:
   std::atomic<ULong64_t> mRenderablesDrawn; // Published at EndRender for RenderablesDrawn.
   GLuint                mFullWindowProgram; // 0 before the first full-window pass, and when it does not build.
   bool                  bFullWindowTried;
+  // The targets of a pupil's frame (SetRenderTargets), and the index of the one bound, -1 for none.
+  std::vector<GLFrameTarget*> mRenderTargets;
+  Int_t                       mRenderTarget;
   ULong64_t             mStatsCounts[GLRenderQueue::RC_N]; // The queue's counts at the last GLED_RNR_STATS line.
 
   bool         count_fallback(Int_t reason);
@@ -343,8 +347,23 @@ public:
   // Eye's meshes and programs with its last driver. The vertex array goes with the pupil's context.
   void         FreeGLResources();
   // Draws texture into the bound framebuffer, one texel to each pixel of w by h, with its channels clamped to [0, 1].
-  // Leaves the program, the vertex array and the GL state as it found them, and needs GL 4.5.
-  void         FullWindowPass(GLuint texture, Int_t w, Int_t h);
+  // With over, blends it as colour premultiplied by alpha. Leaves the GL state as it found it, and needs GL 4.5.
+  void         FullWindowPass(GLuint texture, Int_t w, Int_t h, bool over = false);
+
+  // Sets the targets of a pupil's frame: the frame's first, then those composited over it in their order, as colour
+  // premultiplied by alpha. A null entry is a target not in use, and an empty list clears them.
+  void         SetRenderTargets(std::vector<GLFrameTarget*> targets);
+  // Flushes the listed draws and binds target i with a viewport of its size, and with clear clears a target over the
+  // frame's to transparent, with its depth. Returns false and binds nothing in picking or without target i.
+  bool         BindRenderTarget(Int_t i, bool clear);
+  // True while a target over the frame's is bound.
+  bool         InTargetOver() const { return mRenderTarget > 0; }
+  // Draws the frame's target and the targets over it into the bound framebuffer, w by h.
+  void         CompositeRenderTargets(Int_t w, Int_t h);
+  // Calls glBlendFunc, or in a target over the frame's glBlendFuncSeparate with the alpha factors of OverAlphaFactors.
+  void         BlendFunc(GLenum src, GLenum dst);
+  // Gives the alpha factors that BlendFunc sets in a target over the frame's for the colour factors src and dst.
+  static void  OverAlphaFactors(GLenum src, GLenum dst, GLenum& alpha_src, GLenum& alpha_dst);
 
 #include "GLRnrDriver.h7"
 }; // endclass GLRnrDriver

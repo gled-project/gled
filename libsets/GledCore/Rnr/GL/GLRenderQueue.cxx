@@ -195,7 +195,7 @@ namespace
   struct DrawState
   {
     bool fOn;
-    DrawState(const Renderable& rable) : fOn(rable.fPlace == Renderable::P_Sky || rable.OwnState())
+    DrawState(const Renderable& rable, GLRnrDriver& rd) : fOn(rable.fPlace == Renderable::P_Sky || rable.OwnState())
     {
       if ( ! fOn) return;
       glPushAttrib(GL_ENABLE_BIT | GL_DEPTH_BUFFER_BIT | GL_POLYGON_BIT | GL_COLOR_BUFFER_BIT | GL_LINE_BIT);
@@ -219,7 +219,7 @@ namespace
       if (rable.fBlend == Renderable::B_Alpha)
       {
         glEnable(GL_BLEND);
-        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+        rd.BlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
         glBlendEquation(GL_FUNC_ADD);
       }
       if (rable.fDepthWrite != Renderable::D_RenderState) glDepthMask(rable.fDepthWrite == Renderable::D_On);
@@ -717,7 +717,7 @@ void GLRenderQueue::draw_item(const RnrRenderItem& it, const GLDrawCommand& r)
     return;
   }
   flush_instanced();
-  DrawState _state(rable);
+  DrawState _state(rable, fRD);
   // A sky is placed by the view's rotation alone, with a render block of its own.
   struct SkyBlock
   {
@@ -1266,7 +1266,7 @@ void GLRenderQueue::transparent_state(const RnrRenderItem& it, const GLDrawComma
     const GLShaderNS::PipelineState &k = mPipelineStates[it.fPipelineState];
     const GLShaderNS::PipelineState *w = c.fPipelineState >= 0 ? &mPipelineStates[c.fPipelineState] : 0;
     if ( ! w || k.fBlend != w->fBlend) cap(GL_BLEND, k.fBlend);
-    if ( ! w || k.fBlendSrc != w->fBlendSrc || k.fBlendDst != w->fBlendDst) glBlendFunc(k.fBlendSrc, k.fBlendDst);
+    if ( ! w || k.fBlendSrc != w->fBlendSrc || k.fBlendDst != w->fBlendDst) fRD.BlendFunc(k.fBlendSrc, k.fBlendDst);
     if ( ! w || k.fBlendEq != w->fBlendEq) glBlendEquation(k.fBlendEq);
     if ( ! w || k.fDepthTest != w->fDepthTest) cap(GL_DEPTH_TEST, k.fDepthTest);
     if ( ! w || k.fDepthFunc != w->fDepthFunc) glDepthFunc(k.fDepthFunc);

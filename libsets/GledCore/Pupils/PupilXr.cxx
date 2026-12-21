@@ -12,6 +12,7 @@
 #include <Eye/Eye.h>
 #include <RnrBase/YrRig.h>
 #include <RnrBase/Cortex.h>
+#include <Rnr/GL/GLFrameTarget.h>
 #include <Rnr/GL/GLRnrDriver.h>
 #include <Rnr/GL/GLTextNS.h>
 #include <Rnr/GL/ZRlHandleStyle_GL_Rnr.h>
@@ -226,9 +227,9 @@ struct PupilXr::Impl
   YrOverlay       fOverlay;
   Memoria         fMemoria;     // The last impressios.
 
-  // The overlay for the panel above the left hand, and the box of window
+  // The overlay for the panel above the left hand, premultiplied by alpha, and the box of window
   // pixels it draws in (GL's y up), found from the texture's alpha every few frames.
-  Target          fPanel;
+  GLFrameTarget   fPanel;
   Int_t           fBox[4] = { 0, 0, 0, 0 };   // x0, y0, x1, y1
   Long64_t        fBoxFrame = -1000;
 
@@ -402,7 +403,7 @@ PupilXr::~PupilXr()
   m->fPupil->make_current();
   if (m->fDrawable) glXSwapIntervalEXT(fl_display, m->fDrawable, 1);
   if (ZRlHandleStyle_GL_Rnr *hs = handle_style()) hs->SetActive(false);
-  m->fPanel.destroy();
+  m->fPanel.Release();
   m->fMirror.destroy();
   for (auto &e : m->fEyes)
   {
@@ -880,8 +881,12 @@ void PupilXr::render_panel()
   Pupil &P = *M.fPupil;
   if ( ! M.fCur || ! M.fCur->bPanel) return;
 
-  M.fPanel.ensure(P.w(), P.h(), true);
-  glBindFramebuffer(GL_FRAMEBUFFER, M.fPanel.fFBO);
+  const GLenum rgba8 = GL_RGBA8;
+  if (M.fPanel.Setup(P.w(), P.h(), 1, &rgba8, 1) != GLFrameTarget::S_Ok) return;
+  // The panel's quad samples the texture between texels.
+  glTextureParameteri(M.fPanel.ResultColor(), GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+  glTextureParameteri(M.fPanel.ResultColor(), GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+  M.fPanel.Bind();
   glViewport(0, 0, P.w(), P.h());
   P.mDriver->SetProjBase(ZTrans());
   P.SetProjection();
@@ -889,7 +894,10 @@ void PupilXr::render_panel()
   P.rnr_default_init();
   glClearColor(0, 0, 0, 0);
   glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+  // Render draws the overlay into its target, the panel.
+  P.mDriver->SetRenderTargets({ nullptr, &M.fPanel });
   P.Render(false, true);
+  P.mDriver->SetRenderTargets({});
 
   // The box of drawn pixels, with a margin; re-found every 15 frames.
   if (M.fFrames - M.fBoxFrame >= 15)
@@ -986,7 +994,7 @@ void PupilXr::render_eye(int e)
   {
     YrOverlay::Look look;
     for (int st = 0; st < 6; ++st) look.fColor[st] = hold_color(st);
-    look.fPanelTex   = M.fPanel.fTex;
+    look.fPanelTex   = M.fPanel.ResultColor();
     look.fPanelUV[0] = (Float_t) M.fBox[0] / P.w();
     look.fPanelUV[1] = (Float_t) M.fBox[1] / P.h();
     look.fPanelUV[2] = (Float_t) M.fBox[2] / P.w();

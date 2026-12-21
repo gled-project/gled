@@ -93,6 +93,8 @@ public:
   void         BeginBatch();
   // The flush: draws the batch and gives the bindings back.
   void         Flush();
+  // Called after the driver bound another target: the next batch writes its render block anew.
+  void         NewTarget() { mBlockCamera = mSkyCamera = -1; }
   // Sorts the items listed for the transparent pass and draws them: the render camera's first, then each pushed
   // camera's.
   void         DrawTransparent();

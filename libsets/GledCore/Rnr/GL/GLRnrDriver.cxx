@@ -8,6 +8,7 @@
 
 #include "GLRnrDriver.h"
 #include "GLDrawCensus.h"
+#include "GLFrameTarget.h"
 #include "GLResourceCache.h"
 #include "GLShaderNS.h"
 #include "GLStateStats.h"
@@ -125,6 +126,7 @@ GLRnrDriver::GLRnrDriver(Eye* e, const TString& r) : RnrDriver(e, r), mStateTrac
   mRenderablesDrawn = 0;
   mFullWindowProgram = 0;
   bFullWindowTried   = false;
+  mRenderTarget      = -1;
   {
     std::lock_guard<std::mutex> lock(gl_drivers_mutex());
     gl_drivers().insert(this);
@@ -580,7 +582,7 @@ void GLRnrDriver::FreeGLResources()
   bFullWindowTried   = false;
 }
 
-void GLRnrDriver::FullWindowPass(GLuint texture, Int_t w, Int_t h)
+void GLRnrDriver::FullWindowPass(GLuint texture, Int_t w, Int_t h, bool over)
 {
   if ( ! bFullWindowTried)
   {
@@ -601,6 +603,12 @@ void GLRnrDriver::FullWindowPass(GLuint texture, Int_t w, Int_t h)
                     GL_COLOR_LOGIC_OP, GL_POLYGON_STIPPLE, GL_POLYGON_SMOOTH, GL_FRAMEBUFFER_SRGB })
     glDisable(c);
   for (GLint i = 0; i < s_clip_distances; ++i) glDisable(GL_CLIP_DISTANCE0 + i);
+  if (over)
+  {
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+    glBlendEquation(GL_FUNC_ADD);
+  }
   glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
   glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
   glViewport(0, 0, w, h);
@@ -615,6 +623,77 @@ void GLRnrDriver::FullWindowPass(GLuint texture, Int_t w, Int_t h)
   glDeleteVertexArrays(1, &empty);
   glUseProgram(program);
   glPopAttrib();
+}
+
+void GLRnrDriver::SetRenderTargets(std::vector<GLFrameTarget*> targets)
+{
+  mRenderTargets = std::move(targets);
+  mRenderTarget  = -1;
+  bFloatRange    = false;
+}
+
+bool GLRnrDriver::BindRenderTarget(Int_t i, bool clear)
+{
+  if (bInPicking || i < 0 || i >= (Int_t) mRenderTargets.size() || ! mRenderTargets[i]) return false;
+  FlushBatch();
+  GLFrameTarget &t = *mRenderTargets[i];
+  t.Bind();
+  glViewport(0, 0, t.GetW(), t.GetH());
+  mRenderTarget = i;
+  // The render block carries the flag of lit colours, so the queue writes the block anew for the next batch.
+  bFloatRange   = t.GetFormat() == GL_RGBA16F;
+  mGLRenderQueue.NewTarget();
+  // Sets GL's blend factors again as the mods set them, with the alpha factors of this target.
+  GLint src, dst;
+  glGetIntegerv(GL_BLEND_SRC_RGB, &src);
+  glGetIntegerv(GL_BLEND_DST_RGB, &dst);
+  BlendFunc(src, dst);
+  if (clear && i > 0)
+  {
+    GLfloat   col[4];
+    GLboolean mask;
+    glGetFloatv(GL_COLOR_CLEAR_VALUE, col);
+    glGetBooleanv(GL_DEPTH_WRITEMASK, &mask);
+    const GLboolean scissor = glIsEnabled(GL_SCISSOR_TEST);
+    if (scissor) glDisable(GL_SCISSOR_TEST);
+    glClearColor(0, 0, 0, 0);
+    glDepthMask(GL_TRUE);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    glClearColor(col[0], col[1], col[2], col[3]);
+    glDepthMask(mask);
+    if (scissor) glEnable(GL_SCISSOR_TEST);
+  }
+  return true;
+}
+
+void GLRnrDriver::CompositeRenderTargets(Int_t w, Int_t h)
+{
+  for (Int_t i = 0; i < (Int_t) mRenderTargets.size(); ++i)
+    if (mRenderTargets[i]) FullWindowPass(mRenderTargets[i]->ResultColor(), w, h, i > 0);
+}
+
+void GLRnrDriver::OverAlphaFactors(GLenum src, GLenum dst, GLenum& alpha_src, GLenum& alpha_dst)
+{
+  // Alpha holds the coverage, as the composite keeps one minus it of the frame. A blend that keeps a part of the
+  // destination keeps that part of its transparency.
+  switch (dst)
+  {
+    case GL_ONE_MINUS_SRC_ALPHA: alpha_src = GL_ONE;  alpha_dst = GL_ONE_MINUS_SRC_ALPHA; return;
+    case GL_ONE:                 alpha_src = GL_ZERO; alpha_dst = GL_ONE;                 return;
+    default:                     alpha_src = src;     alpha_dst = dst;                    return;
+  }
+}
+
+void GLRnrDriver::BlendFunc(GLenum src, GLenum dst)
+{
+  if ( ! InTargetOver())
+  {
+    glBlendFunc(src, dst);
+    return;
+  }
+  GLenum a_src, a_dst;
+  OverAlphaFactors(src, dst, a_src, a_dst);
+  glBlendFuncSeparate(src, dst, a_src, a_dst);
 }
 
 void GLRnrDriver::flush_batch() { mGLRenderQueue.Flush(); }

@@ -44,6 +44,8 @@ void YrOverlay::Draw(const Impressio& now, const Memoria& memoria, const Look& l
     glBegin(GL_QUADS);
     glVertex3d(-hw, -hh, 0); glVertex3d(hw, -hh, 0); glVertex3d(hw, hh, 0); glVertex3d(-hw, hh, 0);
     glEnd();
+    // The overlay's colours are premultiplied by alpha.
+    glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
     glEnable(GL_TEXTURE_2D);
     glBindTexture(GL_TEXTURE_2D, look.fPanelTex);
     glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);

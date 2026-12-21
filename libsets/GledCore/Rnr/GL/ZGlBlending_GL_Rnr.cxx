@@ -58,9 +58,9 @@ void ZGlBlending_GL_Rnr::ToGL(const ZGlBlending& x, GLRnrDriver* rd)
 
 void ZGlBlending_GL_Rnr::write_gl(const ZGlBlending& x, GLRnrDriver* rd, bool resolved)
 {
-  auto blend = [&x]()
+  auto blend = [&x, rd]()
   {
-    glBlendFunc(x.mBSrcFac, x.mBDstFac);
+    rd->BlendFunc(x.mBSrcFac, x.mBDstFac);
     glBlendEquation(x.mBEquation);
     glBlendColor(x.mBConstCol.r(), x.mBConstCol.g(), x.mBConstCol.b(), x.mBConstCol.a());
   };
@@ -310,10 +310,13 @@ void ZGlBlending_GL_Rnr::CompareGL(const ZGlBlending& x, GLRnrDriver* rd, GLStat
   c.Op("Blend", "BlendOp", x.mBlendOp, glIsEnabled(GL_BLEND));
   if (x.mBlendOp == ZRnrModBase::O_On)
   {
+    // In a target over the frame's, GLRnrDriver::BlendFunc gives alpha factors of its own.
+    GLenum a_src = x.mBSrcFac, a_dst = x.mBDstFac;
+    if (rd->InTargetOver()) GLRnrDriver::OverAlphaFactors(x.mBSrcFac, x.mBDstFac, a_src, a_dst);
     glGetIntegerv(GL_BLEND_SRC_RGB, &i);        c.Enum("Blend", "BSrcFac", x.mBSrcFac, i);
-    glGetIntegerv(GL_BLEND_SRC_ALPHA, &i);      c.Enum("Blend", "BSrcFac[alpha]", x.mBSrcFac, i);
+    glGetIntegerv(GL_BLEND_SRC_ALPHA, &i);      c.Enum("Blend", "BSrcFac[alpha]", a_src, i);
     glGetIntegerv(GL_BLEND_DST_RGB, &i);        c.Enum("Blend", "BDstFac", x.mBDstFac, i);
-    glGetIntegerv(GL_BLEND_DST_ALPHA, &i);      c.Enum("Blend", "BDstFac[alpha]", x.mBDstFac, i);
+    glGetIntegerv(GL_BLEND_DST_ALPHA, &i);      c.Enum("Blend", "BDstFac[alpha]", a_dst, i);
     glGetIntegerv(GL_BLEND_EQUATION_RGB, &i);   c.Enum("Blend", "BEquation", x.mBEquation, i);
     glGetIntegerv(GL_BLEND_EQUATION_ALPHA, &i); c.Enum("Blend", "BEquation[alpha]", x.mBEquation, i);
     glGetFloatv(GL_BLEND_COLOR, f);             c.Floats("Blend", "BConstCol", x.mBConstCol(), f, 4);

@@ -82,7 +82,9 @@ protected:
   // Mono frames render into it unless GLED_PUPIL_FRAMEBUFFER=0 clears bFrameTarget, and dumps do either way.
   GLFrameTarget* mTarget;
   bool          bFrameTarget;
-  // Holds the clamped copy, in RGBA8, that a dump of a float frame target reads.
+  // The overlay's target, RGBA8 with a depth of its own, composited over the frames of the frame target.
+  GLFrameTarget* mOverlayTarget;
+  // Holds the composite, in RGBA8, that a dump reads.
   GLFrameTarget* mDumpTarget;
   // The new contexts that draw() met and the GL errors it found at its start, which RequestWindowRead reports.
   Int_t         mNewContexts, mErrorsBefore;
@@ -102,7 +104,8 @@ protected:
   // rendering elements
   void rnr_default_init();
   void rnr_fake_overlay(GTime& rnr_time);
-  void rnr_standard(bool rnr_overlay_p, Int_t n_tiles=1, Int_t x_i=0, Int_t y_i=0);
+  // Renders a frame, and the fake overlay after it with rnr_overlay_p; returns the time Render took.
+  GTime rnr_standard(bool rnr_overlay_p, Int_t n_tiles=1, Int_t x_i=0, Int_t y_i=0);
   void rnr_stereo(bool rnr_overlay_p);
 
 public:
