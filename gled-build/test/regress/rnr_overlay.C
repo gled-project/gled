@@ -29,22 +29,25 @@ namespace gled
 namespace
 {
   // A shot: its setup, the settling reads, a read of the window, a dump, and a read of the window after the dump.
-  // A recorded shot is compared without a check.
+  // A recorded shot is compared without a check. fRead is the result of the window read.
   struct OvShot
   {
     TString               fName;
     std::function<void()> fSetup;
     TString               fNoText;  // The shot without text of a text shot.
     bool                  bRecord = false;
+    TString               fRead;
   };
 
-  // A pick at a window pixel, y down, that must find the lens innermost, with user data or without.
+  // A pick at a window pixel, y down, that must find the lens innermost, with user data or without, or nothing for a
+  // lens of 0. It picks fN times, and for more than one the time of a pick is recorded.
   struct OvPick
   {
     TString  fShot, fWhat;
     Int_t    fX, fY;
     ZGlass  *fLens;
     bool     bUserData;
+    Int_t    fN;
     TString  fResult;
   };
 
@@ -65,11 +68,16 @@ namespace
   WGlValuator   *ov_gauge = 0;
   WGlDirectory  *ov_dir_w = 0;
   Sphere        *ov_gauged = 0;
-  WGlFrameStyle *ov_styles[4] = { 0, 0, 0, 0 };
+  WGlFrameStyle *ov_styles[5] = { 0, 0, 0, 0, 0 };
   Scene         *ov_metagui_ovl = 0;
-  // The pointer's steps: hover, clicks and the drag, and what they found.
+  ZList         *ov_tringula_ovl = 0;
+  Crawler       *ov_crawler = 0;
+  PupilInfo     *ov_second = 0;
+  // What the pointer's steps found: the hover, the clicks and the drag, then the throttle's desire before the crawler's
+  // steps and the desires after a push on the throttle, a push on the wheel and a drag along the throttle.
   Int_t          ov_first[3] = { 0, 0, 0 };
   Double_t       ov_radius[2] = { 0, 0 };
+  Double_t       ov_desire[4] = { 0, 0, 0, 0 };
 
   template<class T> T* ov_lens(const char* name, const char* title = 0)
   {
@@ -229,12 +237,17 @@ namespace
       ov_check(n_wd > 0, what + ", the fake overlay the dump leaves out");
   }
 
-  // Returns whether a pick result's nearest hit has p.fLens innermost, with user data when p.bUserData asks for it.
+  // Returns whether a pick result's nearest hit has p.fLens innermost, with user data when p.bUserData asks for it, or
+  // whether it found nothing for a lens of 0.
   bool ov_pick_ok(const OvPick& p)
   {
     TObjArray *lines = p.fResult.Tokenize("\n");
     bool ok = false;
-    if (lines->GetEntriesFast() > 1)
+    if ( ! p.fLens)
+    {
+      ok = lines->GetEntriesFast() == 1;
+    }
+    else if (lines->GetEntriesFast() > 1)
     {
       TObjArray *e = ((TObjString*) lines->At(1))->GetString().Tokenize(" ");
       if (e->GetEntriesFast() > 1)
@@ -250,6 +263,58 @@ namespace
     return ok;
   }
 
+  // Reads the n numbers after name in a window read's result; false without them.
+  bool ov_read_values(const TString& read, const char* name, int n, long* v)
+  {
+    const Ssiz_t i = read.Index(TString(" ") + name + " ");
+    if (i < 0) return false;
+    const char *c = read.Data() + i + strlen(name) + 2;
+    for (int k = 0; k < n; ++k)
+    {
+      char *e;
+      v[k] = strtol(c, &e, 10);
+      if (e == c) return false;
+      c = e;
+    }
+    return true;
+  }
+
+  // Checks a shot of an overlay: no two of its elements' boxes overlap, and through the targets the box of its items,
+  // which the headset's panel takes, holds the overlay target's pixels with alpha.
+  void ov_check_boxes(const OvShot& s)
+  {
+    long a[4], x[4], el, ov;
+    if ( ! ov_read_values(s.fRead, "alpha", 4, a) || ! ov_read_values(s.fRead, "extents", 4, x) ||
+         ! ov_read_values(s.fRead, "elements", 1, &el) || ! ov_read_values(s.fRead, "overlaps", 1, &ov))
+    {
+      ov_check(false, GForm("%-16s the window read's boxes: %s", s.fName.Data(), s.fRead.Data()));
+      return;
+    }
+    const TString elements = GForm("%-16s %ld elements of the overlay, %ld pairs of them overlap", s.fName.Data(), el,
+                                   ov);
+    const TString pairs    = ov > 0 ? TString(": ") + s.fRead(s.fRead.Index("overlaps"), 1000) : TString();
+    if (ov_renderables)
+      ov_check(el > 0 && ov == 0, elements + pairs);
+    else
+      ov_note(elements + ", without renderables; recorded");
+    const TString boxes = GForm("%-16s the overlay's extents (%ld %ld %ld %ld) hold its pixels with alpha (%ld %ld %ld "
+                                "%ld)", s.fName.Data(), x[0], x[1], x[2], x[3], a[0], a[1], a[2], a[3]);
+    if (ov_on && ov_renderables)
+      ov_check(a[2] > a[0] && x[0] <= a[0] && x[1] <= a[1] && x[2] >= a[2] && x[3] >= a[3], boxes);
+    else
+      ov_note(boxes + "; recorded");
+  }
+
+  // Gives the value of a crawler's bar at window pixel (x, y), y down, from the fraction along the bar in the
+  // true-aspect camera at the pixel's top left corner, where the pick samples it.
+  Double_t ov_bar_value(const SDesireVarF& v, Int_t x, Int_t y, bool vertical)
+  {
+    const Double_t aspect = (Double_t) ov_w / ov_h;
+    const Double_t X = 2.0 * x / ov_w * aspect - aspect, Y = 2.0 * (ov_h - y) / ov_h - 1;
+    const Double_t f = vertical ? Y / 0.5 + 0.5 : X / -0.5 + 0.5;
+    return v.GetMin() + std::min(std::max(f, 0.0), 1.0) * (v.GetMax() - v.GetMin());
+  }
+
   int ov_analyse()
   {
     ov_note(GForm("the pupil draws its frames %s, %s renderables.", ov_on ? "through its targets" : "into its window",
@@ -258,6 +323,7 @@ namespace
     {
       ov_compare_window(s, s.fName == "fake_window");
       if ( ! ov_other.IsNull() && s.fName != "scene") ov_compare(s);
+      if (s.fName != "scene" && ! s.fName.BeginsWith("fake")) ov_check_boxes(s);
     }
     for (const OvPick &p : ov_picks)
     {
@@ -265,6 +331,10 @@ namespace
       first.ReplaceAll("\n", " | ");
       ov_check(ov_pick_ok(p), GForm("%-16s pick at (%d, %d) finds %s: %s", p.fShot.Data(), p.fX, p.fY, p.fWhat.Data(),
                                     first.Data()));
+      Double_t secs = 0;
+      if (p.fN > 1 && sscanf(p.fResult.Data(), "seconds %lf", &secs) == 1)
+        ov_note(GForm("%-16s %d picks at (%d, %d), %s: %.3f ms a pick; recorded", p.fShot.Data(), p.fN, p.fX, p.fY,
+                      p.fWhat.Data(), 1000 * secs / p.fN));
     }
     printf("rnr_overlay: %s\n", ov_failed ? "FAILED" : "all passed");
     return ov_failed;
@@ -276,6 +346,8 @@ namespace
     for (const OvShot &s : ov_shots)
       for (const char *w : { "win.tga", "dump.tga", "after.tga" }) gSystem->Unlink(ov_file(ov_dir, s.fName, w));
     for (const char *w : { "hover0.tga", "hover1.tga", "hover2.tga" }) gSystem->Unlink(ov_file(ov_dir, "pointer", w));
+    for (const char *p : { "first", "second" })
+      for (const char *w : { "ref", "start", "next" }) gSystem->Unlink(ov_file(ov_dir, p, GForm("%s.tga", w)));
     gSystem->Unlink(ov_dir + "/ov_warm.tga");
     gSystem->Unlink(ov_dir);
   }
@@ -422,7 +494,7 @@ namespace
     ta->StandardTrueAspect();
     ta->SetOrthoW(1); ta->SetOrthoH(1);
     hud->AddRnrMod(ta);
-    Crawler *crawler = ov_lens<Crawler>("Crawler");
+    Crawler *crawler = ov_crawler = ov_lens<Crawler>("Crawler");
     g_queen->Add(crawler);
     // Sets the bars' values directly, past their inertia, and their desires.
     const_cast<SMinMaxVarF&>((const SMinMaxVarF&) crawler->RefThrottle()).Set(1.5);
@@ -433,9 +505,47 @@ namespace
     CrawlerSpiritio *cs = ov_lens<CrawlerSpiritio>("CrawlerSpiritio");
     cs->SetExtendio(crawler);
     hud->Add(cs);
+    // Activates it so that its renderer takes the pointer's events; CrawlerSpiritio::Activate would need a TSPupilInfo.
+    cs->Spiritio::Activate();
     return ovl;
   }
 
+  // Builds two buttons 3 pixels apart and a round marker under a pixel camera, near the window's top, where the scene
+  // behind is empty.
+  Scene* ov_rule()
+  {
+    Scene *ovl = ov_lens<Scene>("RuleOverlay");
+    ZGlLightModel *off = ov_lens<ZGlLightModel>("Rule LightsOff");
+    off->SetLightModelOp(ZRnrModBase::O_Off);
+    ovl->Add(off);
+    ZGlPerspective *pp = ov_lens<ZGlPerspective>("Rule Ortho Pixel");
+    pp->StandardPixel();
+    pp->SetNear(-100); pp->SetFar(100);
+    ovl->Add(pp);
+    WGlFrameStyle *fs = ov_lens<WGlFrameStyle>("Rule Frame Style");
+    fs->StandardPixel();
+    fs->SetHAlign(WGlFrameStyle::HA_Center);
+    ovl->Add(fs);
+    ov_styles[4] = fs;
+    WGlButton *left = ov_lens<WGlButton>("Left");
+    left->SetPos(40, 400, 0);
+    left->SetDx(100); left->SetDy(30);
+    ovl->Add(left);
+    WGlButton *right = ov_lens<WGlButton>("Right");
+    right->SetPos(143, 400, 0);
+    right->SetDx(100); right->SetDy(30);
+    ovl->Add(right);
+    WGlMarker *round = ov_lens<WGlMarker>("Round");
+    round->SetPos(320, 415, 0);
+    round->SetRadius(20);
+    round->SetPulse(0);
+    round->SetRegionAlpha(0);
+    round->SetLOD(24);
+    ovl->Add(round);
+    return ovl;
+  }
+
+  Sphere *ov_nop_sphere = 0;
   // Builds a sphere under a lamp by the camera, drawn with the scene's camera behind a box and a sphere of the scene.
   // In its own target with its own depth it is drawn whole.
   Scene* ov_sphere_nop()
@@ -446,7 +556,7 @@ namespace
     lamp->SetDrawLamp(false);
     ovl->Add(lamp);
     ovl->GetGlobLamps()->Add(lamp);
-    Sphere *s = ov_lens<Sphere>("Nop sphere");
+    Sphere *s = ov_nop_sphere = ov_lens<Sphere>("Nop sphere");
     s->SetPos(0.2, 0.5, 0.2);
     s->SetRadius(0.9);
     s->SetLOD(24);
@@ -481,8 +591,8 @@ namespace
   Int_t ov_fx(Float_t x) { return TMath::Nint(x / 10 * ov_w); }
   Int_t ov_fy(Float_t y) { return TMath::Nint(ov_h - y / 10 * ov_h); }
 
-  // Writes the python helper that moves the pointer by XTEST over the pupil's window: m x y moves it to window pixel
-  // (x, y), y down, and p and r press and release button 1.
+  // Writes the helper that moves the pointer by XTEST over the largest pupil window, or with w name over the largest
+  // whose title holds "pupil: name ". m x y moves to window pixel (x, y), y down; p and r press and release button 1.
   void ov_write_helper()
   {
     FILE *fp = fopen(ov_helper, "w");
@@ -501,10 +611,13 @@ namespace
             "        for c in w.query_tree().children: walk(c)\n"
             "    except Exception: pass\n"
             "walk(d.screen().root)\n"
+            "args = sys.argv[1:]\n"
+            "if args[:1] == ['w']:\n"
+            "    name = 'pupil: ' + args[1] + ' '; args = args[2:]\n"
+            "    found = [f for f in found if name in str(f[1].get_wm_name())]\n"
             "if not found: print('rnr_overlay helper: no pupil window'); sys.exit(1)\n"
             "a, w, x, y = max(found, key=lambda f: f[0])\n"
             "w.configure(stack_mode=X.Above); d.sync(); time.sleep(0.2)\n"
-            "args = sys.argv[1:]\n"
             "while args:\n"
             "    c = args.pop(0)\n"
             "    if c == 'm':\n"
@@ -639,6 +752,7 @@ void rnr_overlay_tick()
   }
   if (k == K_Read)
   {
+    ov_shots[shot].fRead = WindowReadResult();
     g_pupil->EmitDumpImageRay(ov_file(ov_dir, ov_shots[shot].fName, "dump"), 1, false, false);
     k = K_DumpWait;
     return;
@@ -659,7 +773,7 @@ void rnr_overlay_tick()
   {
     if (pick < (int) ov_picks.size() && ov_picks[pick].fShot == ov_shots[shot].fName)
     {
-      picks_done   = RequestPick(ov_picks[pick].fX, ov_picks[pick].fY, 1, false);
+      picks_done   = RequestPick(ov_picks[pick].fX, ov_picks[pick].fY, ov_picks[pick].fN, false);
       pick_pending = true;
       g_pupil->EmitRedrawRay();
       return;
@@ -670,19 +784,45 @@ void rnr_overlay_tick()
   }
   if (k == K_Pointer)
   {
-    // Hovers over Start and away, clicks Next and the directory's next control, each of which steps the directory's
-    // first entry, and drags along the gauge, all on the metagui overlay with text.
+    // Hovers, clicks and drags on the metagui overlay's widgets, and pushes and drags on the crawler's bars. Then dumps
+    // two pupils of the metagui overlay with the pointer away, over Start in the first and over Next in the second.
     const Int_t bx = ov_fx(8.65), by = ov_fy(1.05);
     const Int_t nx = ov_fx(9.2),  ny = ov_fy(0.5), gx = ov_fx(7.3), gy = ov_fy(0.5);
     const Int_t cx = ov_fx(0.2 + 2.0315 + 0.255), cy = ov_fy(3.8 + 0.3);
-    auto wait = [&](bool done_p) -> bool
+    // The second pupil's window is 480 by 360.
+    const Int_t s2x = TMath::Nint(8.65 / 10 * 480), s2y = TMath::Nint(360 - 1.05 / 10 * 360);
+    const Int_t n2x = TMath::Nint(8.65 / 10 * 480), n2y = TMath::Nint(360 - 0.25 / 10 * 360);
+    const Int_t n1y = ov_fy(0.25);
+    // Without renderables the crawler's bars get no hit point, and the waits for their values end sooner.
+    const int n_max = ov_renderables ? 30 : 6;
+    auto wait = [&](bool done_p, int max = 30) -> bool
     {
-      if ( ! done_p && n_wait++ < 30)
+      if ( ! done_p && n_wait++ < max)
       {
         g_pupil->EmitRedrawRay();
         return true;
       }
       n_wait = 0;
+      return false;
+    };
+    // Lets three ticks pass, asks the pupil of pi for a dump, and returns true until the dump is written whole, as its
+    // header and w by h pixels.
+    auto dump = [&](PupilInfo* pi, const char* who, const char* what, Long64_t w, Long64_t h) -> bool
+    {
+      const TString f = ov_file(ov_dir, who, what) + ".tga";
+      if (n_settle == 0 && n_wait++ < 3)
+      {
+        g_pupil->EmitRedrawRay();
+        return true;
+      }
+      if (n_settle == 0)
+      {
+        gSystem->Unlink(f);
+        pi->EmitDumpImageRay(ov_file(ov_dir, who, what), 1, false, false);
+      }
+      FileStat_t st;
+      if ((gSystem->GetPathInfo(f, st) != 0 || st.fSize < 18 + 3 * w * h) && n_settle++ < 30) return true;
+      n_settle = n_wait = 0;
       return false;
     };
     switch (step)
@@ -739,6 +879,90 @@ void rnr_overlay_tick()
       case 9:
         if (wait(ov_gauged->GetRadius() != ov_radius[0])) return;
         ov_radius[1] = ov_gauged->GetRadius();
+        ov_overlay(ov_tringula_ovl);
+        n_settle = 0;
+        ++step;
+        [[fallthrough]];
+      case 10:
+        if (n_settle++ < 4) { read(warm); return; }
+        ov_desire[0] = ov_crawler->RefThrottle().GetDesire();
+        ov_move("m 440 270 p r m 5 5");
+        ++step;
+        return;
+      case 11:
+        if (wait(ov_crawler->RefThrottle().GetDesire() != ov_desire[0], n_max)) return;
+        ov_desire[1] = ov_crawler->RefThrottle().GetDesire();
+        ov_desire[2] = ov_crawler->RefWheel().GetDesire();
+        ov_move("m 290 360 p r m 5 5");
+        ++step;
+        return;
+      case 12:
+        if (wait(ov_crawler->RefWheel().GetDesire() != ov_desire[2], n_max)) return;
+        ov_desire[2] = ov_crawler->RefWheel().GetDesire();
+        ov_move("m 440 200 p m 440 230 m 440 250 r m 5 5");
+        ++step;
+        return;
+      case 13:
+        if (wait(ov_crawler->RefThrottle().GetDesire() != ov_desire[1], n_max)) return;
+        ov_desire[3] = ov_crawler->RefThrottle().GetDesire();
+        // Opens a second pupil. No window read or pick is asked for after it, as either pupil could serve one.
+        ov_overlay(ov_metagui_ovl);
+        {
+          PupilInfo *pi = new PupilInfo("Second");
+          pi->SetShowRPS(false);
+          pi->SetWidth(480);
+          pi->SetHeight(360);
+          pi->SetClearColor(0.2, 0.25, 0.35, 1);
+          pi->SetZFov(60);
+          pi->SetFarClip(500);
+          pi->SetCHSize(0);
+          pi->SetMPSize(0);
+          pi->SetShowView(false);
+          g_fire_queen->CheckIn(pi);
+          pi->Add(ov_scene);
+          pi->SetOverlay(ov_metagui_ovl);
+          pi->SetCameraBase(ov_cam);
+          g_shell->AddSubShell(pi);
+          ov_second = pi;
+        }
+        n_settle = 0;
+        ++step;
+        return;
+      case 14:
+        if (n_settle++ < 8)
+        {
+          g_pupil->EmitRedrawRay();
+          ov_second->EmitRedrawRay();
+          return;
+        }
+        ov_move("w Pupil m 5 5");
+        n_settle = n_wait = 0;
+        ++step;
+        return;
+      case 15:
+        if (dump(g_pupil, "first", "ref", ov_w, ov_h)) return;
+        ++step;
+        return;
+      case 16:
+        if (dump(ov_second, "second", "ref", 480, 360)) return;
+        ov_move(GForm("w Pupil m %d %d", bx, by));
+        ++step;
+        return;
+      case 17:
+        if (dump(g_pupil, "first", "start", ov_w, ov_h)) return;
+        ++step;
+        return;
+      case 18:
+        if (dump(ov_second, "second", "start", 480, 360)) return;
+        ov_move(GForm("w Second m %d %d", n2x, n2y));
+        ++step;
+        return;
+      case 19:
+        if (dump(ov_second, "second", "next", 480, 360)) return;
+        ++step;
+        return;
+      case 20:
+        if (dump(g_pupil, "first", "next", ov_w, ov_h)) return;
         ++step;
         break;
       default:
@@ -773,6 +997,55 @@ void rnr_overlay_tick()
     ov_check(std::abs(ov_radius[1] - ov_radius[0] - 10) < 1e-6,
              GForm("pointer          a drag of 40 pixels along the gauge moves the radius from %g to %g", ov_radius[0],
                    ov_radius[1]));
+    // Checks that each push and the drag set the crawler's bar to its value at the hit point.
+    {
+      Crawler &C = *ov_crawler;
+      const Double_t want[3] = { ov_bar_value(C.RefThrottle(), 440, 270, true),
+                                 ov_bar_value(C.RefWheel(), 290, 360, false),
+                                 ov_bar_value(C.RefThrottle(), 440, 250, true) };
+      const char    *what[3] = { "a push at (440, 270) sets the throttle", "a push at (290, 360) sets the wheel",
+                                 "a drag from (440, 200) to (440, 250) sets the throttle" };
+      for (int i = 0; i < 3; ++i)
+      {
+        const TString m = GForm("pointer          %s to %.5f, at the hit point %.5f", what[i], ov_desire[i + 1],
+                                want[i]);
+        if (ov_renderables)
+          ov_check(std::abs(ov_desire[i + 1] - want[i]) < 1e-4, m);
+        else
+          ov_note(m + ", without renderables no hit point; recorded");
+      }
+    }
+    // Checks that each pupil keeps its own hover: Start below the mouse in the first leaves Start in the second as it
+    // was, and Next below the mouse in the second leaves its Start and the first's Start and Next as they were.
+    {
+      OvPic f[3], g[3];
+      const char *what[3] = { "ref.tga", "start.tga", "next.tga" };
+      bool ok2 = true;
+      for (int i = 0; i < 3; ++i)
+        ok2 = f[i].Read(ov_file(ov_dir, "first", what[i])) && g[i].Read(ov_file(ov_dir, "second", what[i])) && ok2;
+      auto diff = [](const OvPic& a, const OvPic& b, int x, int y)
+      {
+        int ca[3], cb[3], d = 0;
+        a.At(x, y, ca); b.At(x, y, cb);
+        for (int j = 0; j < 3; ++j) d = std::max(d, std::abs(ca[j] - cb[j]));
+        return d;
+      };
+      if (ok2)
+      {
+        const int a1 = diff(f[0], f[1], bx, by), a2 = diff(g[0], g[1], s2x, s2y);
+        ov_check(a1 > 10 && a2 == 0, GForm("two pupils       below the mouse in the first, Start's tile changes there "
+                                           "by %d levels and in the second by %d", a1, a2));
+        const int b2 = diff(g[0], g[2], n2x, n2y), b2s = diff(g[0], g[2], s2x, s2y), b1 = diff(f[0], f[2], bx, n1y),
+                  b1s = diff(f[0], f[2], bx, by);
+        ov_check(b2 > 10 && b2s == 0 && b1 == 0 && b1s == 0,
+                 GForm("two pupils       below the mouse in the second, Next's tile changes there by %d levels and "
+                       "Start's by %d; in the first, Next's by %d and Start's by %d", b2, b2s, b1, b1s));
+      }
+      else
+      {
+        ov_check(false, "two pupils       the dumps of both pupils");
+      }
+    }
     const int failed = ov_analyse();
     ov_clean();
     gSystem->Unlink(ov_helper);
@@ -839,9 +1112,13 @@ void rnr_overlay(const char* keep_dir = 0, const char* other_dir = 0, bool point
   ov_scene->Add(ov_cam);
 
   ov_metagui_ovl = ov_metagui();
-  ZList  *tringula = ov_tringula();
+  ZList  *tringula = ov_tringula_ovl = ov_tringula();
   Scene  *nop      = ov_sphere_nop();
   Scene  *persp    = ov_sphere_persp();
+  Scene  *rule     = ov_rule();
+  // Adds the overlays to the queen, so that none is removed when a shot sets another as the pupil's overlay.
+  for (ZGlass *ovl : { (ZGlass*) ov_metagui_ovl, (ZGlass*) tringula, (ZGlass*) nop, (ZGlass*) persp, (ZGlass*) rule })
+    g_queen->Add(ovl);
 
   eye(true, false);
   {
@@ -872,21 +1149,37 @@ void rnr_overlay(const char* keep_dir = 0, const char* other_dir = 0, bool point
   shot("tringula",        [=]() { ov_overlay(tringula); ov_text(true); }, "tringula_notext");
   shot("xr_tools_notext", [=]() { ov_overlay(xr); ov_text(false); });
   shot("xr_tools",        [=]() { ov_overlay(xr); ov_text(true); }, "xr_tools_notext");
+  shot("rule_notext",     [=]() { ov_overlay(rule); ov_text(false); });
+  shot("rule",            [=]() { ov_overlay(rule); ov_text(true); }, "rule_notext");
   shot("sphere_nop",      [=]() { ov_overlay(nop); }, "", true);
   shot("sphere_persp",    [=]() { ov_overlay(persp); }, "", true);
   shot("fake_notext",     [=]() { ov_overlay(0, true, false); });
   shot("fake",            [=]() { ov_overlay(0, true, true); }, "fake_notext");
   shot("fake_window",     [=]() { ov_overlay(0, true, true, false); }, "", true);
 
-  // Picks at widgets' pixels find the widget innermost: a button, a directory's entry and its next control.
-  auto pick = [](const char* shot, const char* what, Int_t x, Int_t y, ZGlass* lens, bool ud)
+  // Lists the picks in the order of the shots. Where the scene's front box is nearer than the 3D overlay's sphere, the
+  // scene alone gives the box, and the overlay, picked first, gives its sphere.
+  auto pick = [](const char* shot, const char* what, Int_t x, Int_t y, ZGlass* lens, bool ud, Int_t n = 1)
   {
-    OvPick p { shot, what, x, y, lens, ud, "" };
+    OvPick p { shot, what, x, y, lens, ud, n, "" };
     ov_picks.push_back(p);
   };
-  pick("metagui", "Start", ov_fx(9.2), ov_fy(1.3), ov_start, false);
+  pick("scene", "the scene's front box", 354, 226, front, false);
+  // Picks at widgets' pixels find the widget innermost: a button, a directory's entry and its next control. A pick at
+  // Start stops at the overlay, and one past the overlay goes on to the scene; both run 50 times for their time.
+  pick("metagui", "Start", ov_fx(9.2), ov_fy(1.3), ov_start, false, 50);
+  pick("metagui", "the scene's Sphere 3 past the overlay", 404, 150, ov_scene->GetElementByName("Sphere 3"), false, 50);
   pick("metagui", "an entry of the directory", ov_fx(0.2 + 0.85), ov_fy(8 + 0.3), ov_dir_w, true);
   pick("metagui", "the directory's > control", ov_fx(0.2 + 2.0315 + 0.255), ov_fy(3.8 + 0.3), ov_dir_w, true);
+  // By the pointer rule a pick finds the element under the pointer, else the only one in the 5 by 5 pixels about it,
+  // else nothing. A pick at a pixel samples the window at the pixel's top left corner.
+  ZGlass *left = rule->GetElementByName("Left"), *round = rule->GetElementByName("Round");
+  pick("rule", "Left under the pointer", 90, 65, left, false);
+  pick("rule", "Left one pixel past its edge, alone about the pointer", 39, 65, left, false);
+  pick("rule", "nothing in the 3-pixel gap between Left and Right", 141, 65, 0, false);
+  pick("rule", "the round marker under the pointer", 320, 65, round, false);
+  pick("rule", "nothing at the round marker's box corner", 340, 45, 0, false);
+  pick("sphere_nop", "the overlay's sphere before the scene's nearer box", 354, 226, ov_nop_sphere, false);
 
   TTimer *t = new TTimer("rnr_overlay_tick()", 500, kTRUE);
   t->TurnOn();

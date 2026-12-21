@@ -950,7 +950,14 @@ the pupil's selection buffer, in its layout. For the nearest renderable
 that asks for SubIds (`bPickSubIds`), a second pass gives the instance and
 the triangle in its mesh under the pick, in its innermost name-stack entry
 (`fSubIdInstance`, `fSubIdTriangle`): a seed's segment is an instance, a
-terrain's cell two triangles. `RequestPick(x, y, n, list)`,
+terrain's cell two triangles. A pupil with an overlay picks the overlay alone
+first, and the scene alone only when the overlay gives no lens, so the two
+never share a depth test. In the default mode and with a pick region, the
+overlay alone is picked by the pointer rule: the element at the pixel under
+the pointer, else the only element in the pick region, else nothing. An
+element is a name stack, and a record of `GL_SELECT` counts as an element
+away from the pointer. A pick first sets GL's state as a frame does before it
+renders, as the render states start from it. `RequestPick(x, y, n, list)`,
 declared in a macro as `UseRenderables` is, makes the next draw of a pupil
 pick `n` times at a window pixel, `y` down, and `PickResult` returns the
 seconds the picks took, the window's size, and the lenses of the last pick
@@ -983,7 +990,9 @@ colours above 1 there, the copy clamps them, and a dump reads the clamped copy. 
 macro as `RequestPick` is, makes the next frame that a pupil draws other than a dump write the window's pixels to a TGA,
 as a dump writes it, after the copy and before the swap. `WindowReadResult` returns the window's size, the target's
 size, samples and format, the framebuffer objects the target made, the new contexts and the GL errors that the pupil's
-draws met, and the target's largest colour channel and its pixels above 1, before the copy clamps them.
+draws met, and the target's largest colour channel and its pixels above 1, before the copy clamps them. After a frame
+that drew an overlay it also returns the box of the overlay target's pixels with alpha, the box of the overlay's items,
+the overlay's elements and the pairs of them whose boxes overlap.
 **`rnr_pupil_fb.C`** takes each shot as a dump with the fake overlay and as a window read, which must be equal:
 `rnr_frame.C`'s scenes; resizes to 512 by 384 and to 800 by 600, and back; 2 by 2 tiles; the turned scene with 4
 samples, which may differ from one sample only next to an edge of the one-sample picture; a white sphere under two
@@ -1014,26 +1023,43 @@ frame target the overlay draws in place, also in dumps.
 
 `WGlButton`, `WGlValuator` and `WGlDirectory` hand their tiles, frames and labels as renderables when the font's mode is
 `FM_Sdf`, the labels in distance fields with ROOT's fade-out as a colour per vertex. The crawler's HUD (Var1) hands its
-bars and marks, and draws the old way in picking. A `ZGlPerspective` that is an element of a list holds for the elements
-after it, to the end of the list, and its `VM_Perspective` projects with a field of view, near and far of its own.
+bars and marks, and in picking each bar's quad under its name. A `ZGlPerspective` that is an element of a list holds for
+the elements after it, to the end of the list, and its `VM_Perspective` projects with a field of view, near and far of
+its own. Each pupil's driver keeps the overlay's element below the mouse and the one pushed, by lens ID and user data,
+and the widgets ask it. A label holds a plain tile and a tile below the mouse, so that pupils that hover differently
+share its meshes. An overlay event picked by the pointer rule carries the point picked on a renderable
+(`Fl_Event::fPickHitPoint`), in the frame of the lens that submitted it, and a crawler's bar takes its value from it.
+The headset's panel takes its box from the window pixels of the overlay's items by their meshes' boxes
+(`REveRenderData::CtrExtBox`), in every panel render.
 
 **`rnr_overlay.C`** takes each shot as a window read, a dump and a window read after the dump. The shots are the scene
 alone; `metagui_test.C`'s widgets under a fixed perspective, a directory with page controls, two buttons and a valuator;
 `tringula.C`'s menu under a pixel camera and the crawler's HUD under a true-aspect one; `xr_tools.C`'s buttons; each of
 those with the text of their frame styles invisible and visible; a lit sphere drawn with the scene's camera behind a box
-and a sphere of the scene; a lit sphere under `VM_Perspective`; and the fake overlay's crosshair, alone and with its
-view text in the dump, and both left out of the dump. Through the targets the window must equal the dump, and differ
-from it where the fake overlay is left out; the window after the dump must equal the one before. Picks (`RequestPick`)
-at a button, a directory's entry and its next control must find the widget innermost, the entry and the control with
-user data. With the pointer, the default, the macro moves over a button, whose tile must change colour and change back
-when the pointer leaves. It clicks a button whose callback steps the directory, and the directory's next control, each
-of which must step it, and drags the valuator by 40 pixels, which must step its value by 10. The pointer needs python3
-with Xlib and XTEST on the display, so the run must be alone on it. With a directory it keeps the pictures. With a
-second, the pictures of a run with `GLED_PUPIL_FRAMEBUFFER=0` and `GLED_RNR_RENDERABLES=0`, it compares the windows over
-the overlay's pixels, leaving out those where the scenes alone differ. Without text the overlays must be within 2
-levels, the premultiplied blend's rounding. With text, differences above 2 levels may lie only on the text, where a shot
-differs from its shot without text, as the distance fields differ from FTGL's glyphs. It records the differences of the
-spheres and of the fake overlay left out of the dump:
+and a sphere of the scene; a lit sphere under `VM_Perspective`; two buttons 3 pixels apart and a round marker under a
+pixel camera, the rule overlay; and the fake overlay's crosshair, alone and with its view text in the dump, and both
+left out of the dump. Through the targets the window must equal the dump, and differ from it where the fake overlay is
+left out; the window after the dump must equal the one before. Picks (`RequestPick`) at a button, a directory's entry
+and its next control must find the widget innermost, the entry and the control with user data. On the rule overlay they
+must find a button under the pointer, the same button one pixel past its edge, nothing in the gap, the marker under the
+pointer, and nothing at the marker's box corner. Where the scene's front box is nearer than the 3D overlay's sphere, a
+pick must find the box in the scene alone and the sphere, picked first, with the overlay. The macro records the time of
+a pick at a button, which stops at the overlay as a pointer's move does, and of one where the overlay has nothing and
+the scene is picked after it. With the renderables it checks for each overlay that no two elements' boxes overlap, and
+through the targets that the box of the overlay's items, which the headset's panel takes, holds the overlay target's
+pixels with alpha. With the pointer, the default, the macro moves over a button, whose tile must change colour and
+change back when the pointer leaves. It clicks a button whose callback steps the directory, and the directory's next
+control, each of which must step it, and drags the valuator by 40 pixels, which must step its value by 10. It pushes on
+the crawler's throttle and wheel and drags along the throttle: with the renderables each must set the bar to the value
+at the hit point; without them the bars get no hit point, and it records their values. It then opens a second pupil on
+the metagui overlay and dumps both with the pointer away, over a button in the first and over another in the second:
+each pupil must show only its own button below the mouse. The pointer needs python3 with Xlib and XTEST on the display,
+so the run must be alone on it. With a directory it keeps the pictures. With a second, the pictures of a run with
+`GLED_PUPIL_FRAMEBUFFER=0` and `GLED_RNR_RENDERABLES=0`, it compares the windows over the overlay's pixels, leaving out
+those where the scenes alone differ. Without text the overlays must be within 2 levels, the premultiplied blend's
+rounding. With text, differences above 2 levels may lie only on the text, where a shot differs from its shot without
+text, as the distance fields differ from FTGL's glyphs. It records the differences of the spheres and of the fake
+overlay left out of the dump:
 
 ```sh
 cd $GLEDSYS/demos/GledCore

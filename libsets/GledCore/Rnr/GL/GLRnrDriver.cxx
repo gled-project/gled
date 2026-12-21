@@ -827,6 +827,13 @@ bool GLRnrDriver::TakeWindowRead(TString& file)
   return true;
 }
 
+bool GLRnrDriver::WindowReadAsked()
+{
+  WindowRead &r = window_read();
+  std::lock_guard<std::mutex> lock(r.fMutex);
+  return r.bPending;
+}
+
 void GLRnrDriver::PutWindowReadResult(const TString& result)
 {
   WindowRead &r = window_read();

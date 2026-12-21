@@ -18,6 +18,7 @@
 #include <FL/Fl_Gl_Window.H>
 
 #include <set>
+#include <vector>
 
 namespace gled {
 
@@ -89,6 +90,10 @@ protected:
   // The box x0, y0, x1, y1 of window pixels, from the bottom left, that the last render's overlay covers. It is the
   // whole window when the extents are not known and empty without an overlay. A pick leaves it as it is.
   Int_t         mOverlayBox[4];
+  // The box of each element of the last render's overlay, by its lens's ID and user data, kept while a window read is
+  // asked for. The boxes are ItemWindowBox's without widths and leave out text, whose quads reach past its glyphs.
+  struct OverlayElement { ID_t fLensID; void* fUserData; Double_t fBox[4]; };
+  std::vector<OverlayElement> mOverlayElements;
   // The new contexts that draw() met and the GL errors it found at its start, which RequestWindowRead reports.
   Int_t         mNewContexts, mErrorsBefore;
   PupilXr*      mXr;

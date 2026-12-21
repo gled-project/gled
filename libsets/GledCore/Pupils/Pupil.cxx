@@ -856,7 +856,11 @@ void Pupil::Render(bool rnr_self, bool rnr_overlay)
     gl_depths.Restore(mDriver);
   }
   const bool picking = mDriver->GetInPicking();
-  if ( ! picking) std::fill(mOverlayBox, mOverlayBox + 4, 0);
+  if ( ! picking)
+  {
+    std::fill(mOverlayBox, mOverlayBox + 4, 0);
+    mOverlayElements.clear();
+  }
   if (bShowOverlay && rnr_overlay && mOverlayImg)
   {
     // Draws into the overlay's target when the pupil has one, otherwise in place.
@@ -883,6 +887,28 @@ void Pupil::Render(bool rnr_self, bool rnr_overlay)
       mOverlayBox[0] = mOverlayBox[1] = 0;
       mOverlayBox[2] = w();
       mOverlayBox[3] = h();
+    }
+    if ( ! picking && GLRnrDriver::WindowReadAsked())
+    {
+      for (Int_t i = first; i < mDriver->RenderQueueSize(); ++i)
+      {
+        const Renderable &r = mDriver->RenderQueueItem(i).fRenderable;
+        Double_t b[4];
+        if (r.fText || ! r.fRnr || ! mDriver->ItemWindowBox(i, false, b) || b[2] <= b[0] || b[3] <= b[1]) continue;
+        const ID_t id = r.fRnr->fImg->fLens->GetSaturnID();
+        auto e = std::find_if(mOverlayElements.begin(), mOverlayElements.end(),
+                              [&](const OverlayElement& x) { return x.fLensID == id && x.fUserData == r.fUserData; });
+        if (e == mOverlayElements.end())
+        {
+          mOverlayElements.push_back({ id, r.fUserData, { b[0], b[1], b[2], b[3] } });
+          continue;
+        }
+        for (int j = 0; j < 2; ++j)
+        {
+          e->fBox[j]     = std::min(e->fBox[j], b[j]);
+          e->fBox[j + 2] = std::max(e->fBox[j + 2], b[j + 2]);
+        }
+      }
     }
   }
   mDriver->EndRender();
@@ -1251,14 +1277,30 @@ void Pupil::serve_window_read(bool in_target)
       a[0] = x0; a[1] = y0; a[2] = x1 + 1; a[3] = y1 + 1;
     }
   }
+  // Lists the pairs of the overlay's elements whose boxes overlap, each by its two keys.
+  Int_t   n_overlaps = 0;
+  TString overlaps;
+  for (size_t i = 0; i < mOverlayElements.size(); ++i)
+  {
+    for (size_t j = i + 1; j < mOverlayElements.size(); ++j)
+    {
+      const OverlayElement &p = mOverlayElements[i], &q = mOverlayElements[j];
+      if (std::min(p.fBox[2], q.fBox[2]) <= std::max(p.fBox[0], q.fBox[0]) ||
+          std::min(p.fBox[3], q.fBox[3]) <= std::max(p.fBox[1], q.fBox[1]))
+        continue;
+      ++n_overlaps;
+      overlaps += TString::Format(" %u:%ld/%u:%ld", (unsigned) p.fLensID, (long) p.fUserData, (unsigned) q.fLensID,
+                                  (long) q.fUserData);
+    }
+  }
   GLRnrDriver::PutWindowReadResult(
     TString::Format("size %d %d target %d %d %d samples %d float %d made %llu contexts %d errors %d max %.4f over %lld "
-                    "alpha %d %d %d %d extents %d %d %d %d\n",
+                    "alpha %d %d %d %d extents %d %d %d %d elements %d overlaps %d%s\n",
                     w(), h(), in_target, in_target ? mTarget->GetW() : 0, in_target ? mTarget->GetH() : 0,
                     in_target ? mTarget->GetSamples() : 1, in_target && mTarget->GetFormat() == GL_RGBA16F,
                     (unsigned long long) mTarget->FramebuffersMade(), mNewContexts, mErrorsBefore, max,
                     (long long) over, a[0], a[1], a[2], a[3], mOverlayBox[0], mOverlayBox[1], mOverlayBox[2],
-                    mOverlayBox[3]));
+                    mOverlayBox[3], (int) mOverlayElements.size(), n_overlaps, overlaps.Data()));
 }
 
 /**************************************************************************/

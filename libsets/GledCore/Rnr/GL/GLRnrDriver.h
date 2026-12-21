@@ -388,6 +388,8 @@ public:
   // pupil that draws a frame other than a dump, which hands back the result as WindowReadResult gives it.
   static bool  TakeWindowRead(TString& file);
   static void  PutWindowReadResult(const TString& result);
+  // Tells whether a read asked for by RequestWindowRead waits to be taken.
+  static bool  WindowReadAsked();
   ULong64_t    RenderablesDrawn() const { return mRenderablesDrawn.load(std::memory_order_relaxed); }
   // The values of a render state of this render that a renderable had; 0 for none.
   const RnrRenderState* RenderStateOf(Int_t rs) { return mGLRenderQueue.RenderStateOf(rs); }
@@ -409,8 +411,9 @@ public:
   // Draws the frame's target, and the targets over it that the frame bound, into the bound framebuffer, w by h.
   void         CompositeRenderTargets(Int_t w, Int_t h);
 
-  // Gives the render queue's length, the index of the next item submitted.
-  Int_t        RenderQueueSize() const { return mRenderQueue.size(); }
+  // Give the render queue's length, the index of the next item submitted, and its item i.
+  Int_t                RenderQueueSize() const { return mRenderQueue.size(); }
+  const RnrRenderItem& RenderQueueItem(Int_t i) const { return mRenderQueue[i]; }
   // Gives the window box x0, y0, x1, y1 that item i covers by its mesh's bounds, clipped to the window. With widths,
   // pads it by half the line width or point size. False without bounds, as for a stroke, or behind the eye.
   bool         ItemWindowBox(Int_t i, bool widths, Double_t box[4]);
@@ -455,7 +458,9 @@ ULong64_t RequestWindowRead(const char* file);
 // draws. max and over: the target's largest colour channel and the pixels with a channel above 1, before the copy
 // clamped them. alpha: the box of the overlay target's pixels with alpha, x0, y0, x1, y1 from the bottom left, after a
 // frame through the targets that drew an overlay, else zeros. extents: the box of the overlay's items that the frame's
-// render found, which the headset's panel takes.
+// render found, which the headset's panel takes. elements: the overlay's elements, by lens and user data, that have
+// renderables other than text. overlaps: the pairs of them whose window boxes overlap, then each pair as the two
+// lenses' Saturn IDs and user data.
 TString   WindowReadResult();
 // For a test macro: switches the census of every GL driver from its next render. Nothing without the instruments.
 void      SetRnrCensus(Bool_t on);
