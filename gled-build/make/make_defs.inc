@@ -134,15 +134,24 @@ SYSLIBS	= -lm -ldl
 
 HC7_SED_FILTER := s![^ ]+\.[hc]7 *!!g
 
+# Gives each header named in a dependency file an empty rule, as gcc's -MP does, so that a header removed since the
+# file was written makes its dependants out of date instead of stopping make.
+MKDEP_EMPTY_RULES := perl -ne 'print; $$h{$$_} = 1 for /^[^\#:]+:(.*)$$/ ? split(" ", $$1) : (); \
+                               END { print map("$$_:\n", sort keys %h) }'
+
+# rmkdepend leaves out a header it cannot find, so a dependency file made anew can lose a header that is gone but
+# still included. Removing the object of a dependency file made anew lets the compiler report it.
 %.d: %.cxx
 	${ECHO} -d- Mkdepend $<
+	${MUTE} if [ -f $@ ]; then rm -f $*.o; fi
 	${MUTE} ${MKDEP} ${MKDEPFLAGS} -- ${LOCALINCL} -- $< -f- 2>/dev/null | \
-	  perl -pe 's!$*\.o!$*.d $*.o!; ${HC7_SED_FILTER};' > $@
+	  perl -pe 's!$*\.o!$*.d $*.o!; ${HC7_SED_FILTER};' | ${MKDEP_EMPTY_RULES} > $@
 
 %.pch.h.d: %.pch.h
 	${ECHO} -d- Mkdepend $<
+	${MUTE} if [ -f $@ ]; then rm -f $*.pch.h.gch; fi
 	${MUTE} ${MKDEP} ${MKDEPFLAGS} -- ${LOCALINCL} -- $< -f- 2>/dev/null | \
-	  perl -pe 's!$*\.pch\.o!$*.pch.h.d $*.pch.h.gch!; ${HC7_SED_FILTER};' > $@
+	  perl -pe 's!$*\.pch\.o!$*.pch.h.d $*.pch.h.gch!; ${HC7_SED_FILTER};' | ${MKDEP_EMPTY_RULES} > $@
 
 # Fluid rule with fix ... keep intermidiate files
 %.C %.H:: %.fl
