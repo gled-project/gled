@@ -228,10 +228,9 @@ struct PupilXr::Impl
   Memoria         fMemoria;     // The last impressios.
 
   // The overlay for the panel above the left hand, premultiplied by alpha, and the box of window
-  // pixels it draws in (GL's y up), found from the texture's alpha every few frames.
+  // pixels it draws in (GL's y up), taken from the overlay's extents in every panel render.
   GLFrameTarget   fPanel;
   Int_t           fBox[4] = { 0, 0, 0, 0 };   // x0, y0, x1, y1
-  Long64_t        fBoxFrame = -1000;
 
   // The pupil's window mirrors the left eye.
   bool            bMirror = true;
@@ -899,34 +898,17 @@ void PupilXr::render_panel()
   P.Render(false, true);
   P.mDriver->SetRenderTargets({});
 
-  // The box of drawn pixels, with a margin; re-found every 15 frames.
-  if (M.fFrames - M.fBoxFrame >= 15)
+  // Takes the box of the overlay's items that the render found, in window pixels, with a margin.
+  const Int_t  w = P.w(), h = P.h(), mg = 8;
+  const Int_t *b = P.mOverlayBox;
+  if (b[2] <= b[0] || b[3] <= b[1])
   {
-    const Int_t w = P.w(), h = P.h();
-    std::vector<unsigned char> a(w * h);
-    glPixelStorei(GL_PACK_ALIGNMENT, 1);
-    glReadPixels(0, 0, w, h, GL_ALPHA, GL_UNSIGNED_BYTE, a.data());
-    Int_t x0 = w, y0 = h, x1 = -1, y1 = -1;
-    for (Int_t y = 0; y < h; ++y)
-      for (Int_t x = 0; x < w; ++x)
-        if (a[y * w + x])
-        {
-          if (x < x0) x0 = x;
-          if (x > x1) x1 = x;
-          if (y < y0) y0 = y;
-          if (y > y1) y1 = y;
-        }
-    const Int_t mg = 8;
-    if (x1 < 0)
-    {
-      M.fBox[0] = M.fBox[1] = M.fBox[2] = M.fBox[3] = 0;
-    }
-    else
-    {
-      M.fBox[0] = TMath::Max(x0 - mg, 0); M.fBox[1] = TMath::Max(y0 - mg, 0);
-      M.fBox[2] = TMath::Min(x1 + 1 + mg, w); M.fBox[3] = TMath::Min(y1 + 1 + mg, h);
-    }
-    M.fBoxFrame = M.fFrames;
+    M.fBox[0] = M.fBox[1] = M.fBox[2] = M.fBox[3] = 0;
+  }
+  else
+  {
+    M.fBox[0] = TMath::Max(b[0] - mg, 0); M.fBox[1] = TMath::Max(b[1] - mg, 0);
+    M.fBox[2] = TMath::Min(b[2] + mg, w); M.fBox[3] = TMath::Min(b[3] + mg, h);
   }
   glBindFramebuffer(GL_FRAMEBUFFER, 0);
 }

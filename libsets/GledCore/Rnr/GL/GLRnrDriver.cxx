@@ -688,6 +688,79 @@ void GLRnrDriver::CompositeRenderTargets(Int_t w, Int_t h)
   }
 }
 
+bool GLRnrDriver::ItemWindowBox(Int_t i, bool widths, Double_t box[4])
+{
+  const Renderable &r = mRenderQueue[i].fRenderable;
+  Float_t ce[6];
+  if (r.fKind == Renderable::K_Stroke || r.fPlace == Renderable::P_Sky || ! r.fMesh ||
+      ! r.fMesh->CtrExtBox(r.fMeshStamp, ce))
+    return false;
+  // Turns the box into its least corner, then its greatest.
+  const Float_t bounds[6] = { ce[0] - ce[3], ce[1] - ce[4], ce[2] - ce[5],
+                              ce[0] + ce[3], ce[1] + ce[4], ce[2] + ce[5] };
+  const RenderCamera &c = mRenderCameras[r.fCameraIndex];
+  Double_t *b = box;
+  b[0] = b[1] = 1e30;
+  b[2] = b[3] = -1e30;
+  // Widens the box to the window pixel that m takes the point (x, y, z) to, moved by (dx, dy). False behind the eye.
+  auto take = [&](const ZTrans& m, Double_t x, Double_t y, Double_t z, Double_t dx, Double_t dy) -> bool
+  {
+    Double_t c[4];
+    for (int k = 0; k < 4; ++k) c[k] = m.CM(k,0) * x + m.CM(k,1) * y + m.CM(k,2) * z + m.CM(k,3);
+    if (c[3] <= 0) return false;
+    const Double_t wx = (c[0] / c[3] * 0.5 + 0.5) * mWidth + dx, wy = (c[1] / c[3] * 0.5 + 0.5) * mHeight + dy;
+    b[0] = std::min(b[0], wx); b[2] = std::max(b[2], wx);
+    b[1] = std::min(b[1], wy); b[3] = std::max(b[3], wy);
+    return true;
+  };
+  if (r.fPlace == Renderable::P_Anchored)
+  {
+    // Places the item as the shader does: the anchor goes through the frustum without the projection base, and the mesh
+    // follows in pixels, moved by fLocal's x and y.
+    ZTrans m = c.fCamera.fFrustum.ProjectionMatrix();
+    m.MultRight(c.fCamera.fView);
+    m.MultRight(r.fGlobal);
+    for (int k = 0; k < 4; ++k)
+      if ( ! take(m, 0, 0, 0, r.fLocal.CM(0,3) + bounds[(k & 1) ? 3 : 0], r.fLocal.CM(1,3) + bounds[(k & 2) ? 4 : 1]))
+        return false;
+  }
+  else
+  {
+    ZTrans m(c.fProj);
+    m.MultRight(c.fCamera.fView);
+    m.MultRight(r.fGlobal);
+    for (int k = 0; k < 8; ++k)
+      if ( ! take(m, bounds[(k & 1) ? 3 : 0], bounds[(k & 2) ? 4 : 1], bounds[(k & 4) ? 5 : 2], 0, 0))
+        return false;
+  }
+  // Lines and points draw at least one pixel wide, and an anchored draw rounds its anchor to a pixel.
+  const Double_t pad = widths ? 0.5 * std::max({ r.fLineWidth, r.fPointSize, 1.0f }) +
+                                (r.fPlace == Renderable::P_Anchored) : 0;
+  b[0] = std::max(b[0] - pad, 0.0); b[2] = std::min(b[2] + pad, (Double_t) mWidth);
+  b[1] = std::max(b[1] - pad, 0.0); b[3] = std::min(b[3] + pad, (Double_t) mHeight);
+  return true;
+}
+
+bool GLRnrDriver::ItemsWindowBox(Int_t first, Int_t box[4])
+{
+  Double_t u[4] = { 1e30, 1e30, -1e30, -1e30 }, b[4];
+  for (Int_t i = std::max(first, 0); i < (Int_t) mRenderQueue.size(); ++i)
+  {
+    if ( ! ItemWindowBox(i, true, b)) return false;
+    if (b[2] <= b[0] || b[3] <= b[1]) continue;
+    u[0] = std::min(u[0], b[0]); u[2] = std::max(u[2], b[2]);
+    u[1] = std::min(u[1], b[1]); u[3] = std::max(u[3], b[3]);
+  }
+  if (u[2] < u[0])
+  {
+    box[0] = box[1] = box[2] = box[3] = 0;
+    return true;
+  }
+  box[0] = (Int_t) std::floor(u[0]); box[1] = (Int_t) std::floor(u[1]);
+  box[2] = (Int_t) std::ceil(u[2]);  box[3] = (Int_t) std::ceil(u[3]);
+  return true;
+}
+
 void GLRnrDriver::OverAlphaFactors(GLenum src, GLenum dst, GLenum& alpha_src, GLenum& alpha_dst)
 {
   // Alpha holds the coverage, as the composite keeps one minus it of the frame. A blend that keeps a part of the

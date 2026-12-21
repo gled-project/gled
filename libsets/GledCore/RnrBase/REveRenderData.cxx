@@ -13,6 +13,7 @@
 #include "REveRenderData.h"
 #include <Gled/GledTypes.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -268,4 +269,35 @@ void REveRenderData::CalcTextureSize(int nel, int align, int &sx, int &sy)
    if (rx > 0) sx += align - rx;
    sy = nel / sx;
    if (nel % sx > 0) sy += 1;
+}
+
+////////////////////////////////////////////////////////////////////////////////
+/// The box of the positions, found again when stamp differs from the last.
+
+bool REveRenderData::CtrExtBox(ULong64_t stamp, Float_t ctr_ext[6]) const
+{
+   if (fCtrExtFound < 0 || stamp != fCtrExtStamp) {
+      fCtrExtStamp = stamp;
+      fCtrExtFound = 0;
+      const Entry *pos = Find("pos");
+      if (pos && pos->GetType() == EType::kF32 && pos->GetItemSize() == 3 && pos->Count() > 0) {
+         const Float_t *p = reinterpret_cast<const Float_t *>(pos->RawData());
+         Float_t lo[3], hi[3];
+         for (int k = 0; k < 3; ++k)
+            lo[k] = hi[k] = p[k];
+         for (size_t i = 1; i < pos->Count(); ++i) {
+            for (int k = 0; k < 3; ++k) {
+               lo[k] = std::min(lo[k], p[3 * i + k]);
+               hi[k] = std::max(hi[k], p[3 * i + k]);
+            }
+         }
+         for (int k = 0; k < 3; ++k) {
+            fCtrExt[k] = 0.5f * (lo[k] + hi[k]);
+            fCtrExt[3 + k] = 0.5f * (hi[k] - lo[k]);
+         }
+         fCtrExtFound = 1;
+      }
+   }
+   std::copy(fCtrExt, fCtrExt + 6, ctr_ext);
+   return fCtrExtFound == 1;
 }

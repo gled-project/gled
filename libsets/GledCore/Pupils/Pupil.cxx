@@ -220,6 +220,7 @@ void Pupil::_build()
   mTarget           = new GLFrameTarget;
   mOverlayTarget    = new GLFrameTarget;
   mDumpTarget       = new GLFrameTarget;
+  std::fill(mOverlayBox, mOverlayBox + 4, 0);
   mNewContexts      = mErrorsBefore = 0;
   bFrameTarget      = RnrEnvFlag("GLED_PUPIL_FRAMEBUFFER", true);
   mXr               = 0;
@@ -854,10 +855,13 @@ void Pupil::Render(bool rnr_self, bool rnr_overlay)
     std::cout << _eh << "transparent pass exception: '" << exc << "'.\n";
     gl_depths.Restore(mDriver);
   }
+  const bool picking = mDriver->GetInPicking();
+  if ( ! picking) std::fill(mOverlayBox, mOverlayBox + 4, 0);
   if (bShowOverlay && rnr_overlay && mOverlayImg)
   {
     // Draws into the overlay's target when the pupil has one, otherwise in place.
     mDriver->BindRenderTarget(1);
+    const Int_t first = mDriver->RenderQueueSize();
     try
     {
       // !!!! Manually call pupil_rnr->Pre/PostDraw().
@@ -872,6 +876,13 @@ void Pupil::Render(bool rnr_self, bool rnr_overlay)
     {
       std::cout << _eh << "overlay exception: '" << exc << "'.\n";
       gl_depths.Restore(mDriver);
+    }
+    // Without renderables the old draws give no extents.
+    if ( ! picking && ( ! mDriver->RenderablesOn() || ! mDriver->ItemsWindowBox(first, mOverlayBox)))
+    {
+      mOverlayBox[0] = mOverlayBox[1] = 0;
+      mOverlayBox[2] = w();
+      mOverlayBox[3] = h();
     }
   }
   mDriver->EndRender();
@@ -1217,12 +1228,37 @@ void Pupil::serve_window_read(bool in_target)
       if (m > 1) ++over;
     }
   }
+  // Finds the box of the overlay target's pixels with alpha, for a test to compare with mOverlayBox.
+  Int_t a[4] = { 0, 0, 0, 0 };
+  if (in_target && mOverlayBox[2] > mOverlayBox[0])
+  {
+    const Int_t tw = mOverlayTarget->GetW(), th = mOverlayTarget->GetH();
+    std::vector<UChar_t> alpha((size_t) tw * th);
+    glPixelStorei(GL_PACK_ALIGNMENT, 1);
+    glGetTextureImage(mOverlayTarget->ResultColor(), 0, GL_ALPHA, GL_UNSIGNED_BYTE, alpha.size(), alpha.data());
+    Int_t x0 = tw, y0 = th, x1 = -1, y1 = -1;
+    for (Int_t y = 0; y < th; ++y)
+    {
+      for (Int_t x = 0; x < tw; ++x)
+      {
+        if ( ! alpha[(size_t) y * tw + x]) continue;
+        x0 = std::min(x0, x); x1 = std::max(x1, x);
+        y0 = std::min(y0, y); y1 = std::max(y1, y);
+      }
+    }
+    if (x1 >= 0)
+    {
+      a[0] = x0; a[1] = y0; a[2] = x1 + 1; a[3] = y1 + 1;
+    }
+  }
   GLRnrDriver::PutWindowReadResult(
-    TString::Format("size %d %d target %d %d %d samples %d float %d made %llu contexts %d errors %d max %.4f over %lld\n",
+    TString::Format("size %d %d target %d %d %d samples %d float %d made %llu contexts %d errors %d max %.4f over %lld "
+                    "alpha %d %d %d %d extents %d %d %d %d\n",
                     w(), h(), in_target, in_target ? mTarget->GetW() : 0, in_target ? mTarget->GetH() : 0,
                     in_target ? mTarget->GetSamples() : 1, in_target && mTarget->GetFormat() == GL_RGBA16F,
                     (unsigned long long) mTarget->FramebuffersMade(), mNewContexts, mErrorsBefore, max,
-                    (long long) over));
+                    (long long) over, a[0], a[1], a[2], a[3], mOverlayBox[0], mOverlayBox[1], mOverlayBox[2],
+                    mOverlayBox[3]));
 }
 
 /**************************************************************************/

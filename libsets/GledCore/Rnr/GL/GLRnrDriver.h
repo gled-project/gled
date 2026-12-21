@@ -408,6 +408,15 @@ public:
   bool         InTargetOver() const { return mRenderTarget > 0; }
   // Draws the frame's target, and the targets over it that the frame bound, into the bound framebuffer, w by h.
   void         CompositeRenderTargets(Int_t w, Int_t h);
+
+  // Gives the render queue's length, the index of the next item submitted.
+  Int_t        RenderQueueSize() const { return mRenderQueue.size(); }
+  // Gives the window box x0, y0, x1, y1 that item i covers by its mesh's bounds, clipped to the window. With widths,
+  // pads it by half the line width or point size. False without bounds, as for a stroke, or behind the eye.
+  bool         ItemWindowBox(Int_t i, bool widths, Double_t box[4]);
+  // Gives the union of ItemWindowBox with widths over the items from first on, rounded out to whole pixels, or all 0
+  // for none. False when ItemWindowBox is false for one.
+  bool         ItemsWindowBox(Int_t first, Int_t box[4]);
   // Calls glBlendFunc, or in a target over the frame's glBlendFuncSeparate with the alpha factors of OverAlphaFactors.
   void         BlendFunc(GLenum src, GLenum dst);
   // Gives the alpha factors that BlendFunc sets in a target over the frame's for the colour factors src and dst.
@@ -444,7 +453,9 @@ ULong64_t RequestWindowRead(const char* file);
 // height. samples and float: the target's samples and 1 for a target of floats. made: the framebuffer objects the
 // target made. contexts: the new GL contexts the pupil's draws met. errors: the GL errors found at the start of its
 // draws. max and over: the target's largest colour channel and the pixels with a channel above 1, before the copy
-// clamped them.
+// clamped them. alpha: the box of the overlay target's pixels with alpha, x0, y0, x1, y1 from the bottom left, after a
+// frame through the targets that drew an overlay, else zeros. extents: the box of the overlay's items that the frame's
+// render found, which the headset's panel takes.
 TString   WindowReadResult();
 // For a test macro: switches the census of every GL driver from its next render. Nothing without the instruments.
 void      SetRnrCensus(Bool_t on);

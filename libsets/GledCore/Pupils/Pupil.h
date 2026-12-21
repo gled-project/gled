@@ -86,6 +86,9 @@ protected:
   GLFrameTarget* mOverlayTarget;
   // Holds the composite, in RGBA8, that a dump reads.
   GLFrameTarget* mDumpTarget;
+  // The box x0, y0, x1, y1 of window pixels, from the bottom left, that the last render's overlay covers. It is the
+  // whole window when the extents are not known and empty without an overlay. A pick leaves it as it is.
+  Int_t         mOverlayBox[4];
   // The new contexts that draw() met and the GL errors it found at its start, which RequestWindowRead reports.
   Int_t         mNewContexts, mErrorsBefore;
   PupilXr*      mXr;

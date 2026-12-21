@@ -206,11 +206,19 @@ public:
 
    static void CalcTextureSize(int nel, int align, int &sx, int &sy);
 
+   /// Gives the box of the positions, entry "pos" of three floats, as centre and half-extents in ctr_ext, as
+   /// A_Rnr::GetCullBox does, or false without positions. It finds the box once per stamp of the mesh's renderables.
+   bool CtrExtBox(ULong64_t stamp, Float_t ctr_ext[6]) const;
+
 private:
    std::string fRnrFunc;
    /// Creation order is the blob order. A deque, so that the reference NewEntry()
    /// returns stays valid when more entries are made.
    std::deque<Entry> fEntries;
+   /// CtrExtBox() as last found, for fCtrExtStamp. fCtrExtFound is -1 before the first call and 0 without positions.
+   mutable Float_t fCtrExt[6]{};
+   mutable ULong64_t fCtrExtStamp{0};
+   mutable int fCtrExtFound{-1};
 };
 
 } // namespace gled
