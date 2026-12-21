@@ -6,6 +6,7 @@
 #define GledCore_A_Rnr_H
 
 #include <Eye/OptoStructs.h>
+#include <Stones/ZTrans.h>
 
 #include <vector>
 
@@ -57,6 +58,11 @@ public:
     int     fNameStackSize;
 
     float   fZMin, fZMax;
+
+    // The point that an overlay pick by the pointer rule found on a renderable, when fHasPickHitPoint: in the frame
+    // of the lens that submitted it, or in window pixels from the bottom left for one placed in pixels.
+    ZPoint  fPickHitPoint;
+    bool    fHasPickHitPoint;
 
     bool ns_empty() { return fNameStackSize > 0; }
     int  ns_size()  { return fNameStackSize;  }

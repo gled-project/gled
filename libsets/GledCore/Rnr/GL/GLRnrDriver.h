@@ -60,6 +60,12 @@ protected:
   std::vector<PickStack>    mPickStacks;
   std::vector<UInt_t>       mPickNames;
   std::vector<GLRenderQueue::PickFound> mPickFound; // The items the ID pass found.
+  // The point that the last pick by the pointer rule found, valid when bHitPoint.
+  ZPoint                    mHitPoint;
+  bool                      bHitPoint;
+  // Sets mHitPoint from pixel (x, y) of the w by h pick target at window depth z on the item of slot, unprojected
+  // through its camera into its lens's frame, or into window pixels for P_Pixels. False for other places.
+  bool   hit_point(UInt_t slot, Int_t x, Int_t y, Float_t z, Int_t w, Int_t h);
 
   UInt_t new_name(A_Rnr* rnr, void* ud);
   void   push_name(A_Rnr* rnr, void* ud);
@@ -285,6 +291,9 @@ public:
   // renderable's own, by a copy that holds the instance and the triangle under the pick as its SubIds. With pointer,
   // buf holds only the record that the pointer rule of Pupil::Pick chooses, or none.
   Int_t      PickById(UInt_t* buf, UInt_t size, Int_t n, Int_t w, Int_t h, bool pointer = false);
+  // Gives the point on a renderable that the last pick by the pointer rule found, as Fl_Event::fPickHitPoint has it:
+  // under the pointer, or at the element's pixel nearest it. False when the last pick gave no point.
+  bool       HitPoint(ZPoint& p) const { p = mHitPoint; return bHitPoint; }
 
   // Event handling
   void  PreEventHandling(A_Rnr::Fl_Event& e);

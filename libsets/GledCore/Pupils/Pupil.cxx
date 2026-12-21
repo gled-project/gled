@@ -1808,11 +1808,14 @@ void Pupil::setup_rnr_event(int ev, A_Rnr::Fl_Event& e)
   e.fIsOverlay  = false;
   e.fCurrentNSE = e.fNameStack.end();
   e.fZMin = e.fZMax = 0;
+  e.fPickHitPoint.Zero();
+  e.fHasPickHitPoint = false;
 }
 
 int Pupil::overlay_pick(A_Rnr::Fl_Event& e)
 {
   Int_t n = PickTopNameStack(e.fNameStack, e.fZMin, e.fZMax, e.fX, e.fY, false, true);
+  e.fHasPickHitPoint = n > 0 && mDriver->HitPoint(e.fPickHitPoint);
   if (n > 0)
   {
     e.fCurrentNSE    = e.fNameStack.begin();

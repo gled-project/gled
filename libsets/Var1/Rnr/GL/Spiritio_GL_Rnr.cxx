@@ -213,11 +213,10 @@ void Spiritio_GL_Rnr::draw_vertical_picking_quad
 {
   rd->GL()->PushName(this, user_data);
   glBegin(GL_QUADS);
-  glVertex3f(-bar_hw, -0.5f,  0.0f); glVertex3f( bar_hw, -0.5f,  0.0f);
-  glVertex3f( bar_hw,  0.5f, -1.0f); glVertex3f(-bar_hw,  0.5f, -1.0f);
+  glVertex2f(-bar_hw, -0.5f); glVertex2f( bar_hw, -0.5f);
+  glVertex2f( bar_hw,  0.5f); glVertex2f(-bar_hw,  0.5f);
   glEnd();
   rd->GL()->PopName();
-
 }
 
 void Spiritio_GL_Rnr::draw_horizontal_picking_quad
@@ -225,8 +224,8 @@ void Spiritio_GL_Rnr::draw_horizontal_picking_quad
 {
   rd->GL()->PushName(this, user_data);
   glBegin(GL_QUADS);
-  glVertex3f(-0.5f,  bar_hh,  0.0f); glVertex3f(-0.5f, -bar_hh,  0.0f);
-  glVertex3f( 0.5f, -bar_hh, -1.0f); glVertex3f( 0.5f,  bar_hh, -1.0f);
+  glVertex2f(-0.5f,  bar_hh); glVertex2f(-0.5f, -bar_hh);
+  glVertex2f( 0.5f, -bar_hh); glVertex2f( 0.5f,  bar_hh);
   glEnd();
   rd->GL()->PopName();
 }
@@ -238,10 +237,7 @@ void Spiritio_GL_Rnr::draw_vertical_minmaxvar(const SMinMaxVarF& v, RnrDriver* r
   // Draws into unit box x(-0.5, 0.5), y (-0.5, 0.5).  
   // Blending should be enabled from outside.
   //
-  // If pick is true an invisible, z-tilted polygon is also drawn so that
-  // the picking position can deduced from the max depth od the selection hit.
-  // The z-offset at the bottom is 0 and -1 at the top which translates
-  // to depth buffer values of 0 and 2 respectively.
+  // If pick is true only the bar's quad is drawn, under its name.
 
   static const Float_t bar_hw  = 0.1f;  // bar half-width
   static const Float_t line_hw = 0.25f; // line half-width for val / des marks
@@ -324,10 +320,7 @@ void Spiritio_GL_Rnr::draw_vertical_desirevar(const SDesireVarF& v, RnrDriver* r
   // Draws into unit box x(-0.5, 0.5), y (-0.5, 0.5).  
   // Blending should be enabled from outside.
   //
-  // If pick is true an invisible, z-tilted polygon is also drawn so that
-  // the picking position can deduced from the max depth od the selection hit.
-  // The z-offset at the bottom is 0 and -1 at the top which translates
-  // to depth buffer values of 0 and 2 respectively.
+  // If pick is true only the bar's quad is drawn, under its name.
 
   static const Float_t bar_hw  = 0.1f;  // bar half-width
   static const Float_t line_hw = 0.25f; // line half-width for val / des marks
@@ -487,11 +480,11 @@ void Spiritio_GL_Rnr::hud_lines(const ZTrans& t, std::initializer_list<Float_t> 
   r.fLineWidth = width;
 }
 
-bool Spiritio_GL_Rnr::hud_submit(RnrDriver* rd)
+bool Spiritio_GL_Rnr::hud_submit(RnrDriver* rd, size_t first)
 {
-  if (mHud.fParts.empty()) return true;
+  if (mHud.fParts.size() <= first) return true;
   std::vector<Renderable*> ptrs;
-  for (Renderable &r : mHud.fParts) ptrs.push_back(&r);
+  for (size_t i = first; i < mHud.fParts.size(); ++i) ptrs.push_back(&mHud.fParts[i]);
   return rd->SubmitRenderables(ptrs.data(), ptrs.size());
 }
 
@@ -583,4 +576,16 @@ void Spiritio_GL_Rnr::fab_horizontal_desirevar(const SDesireVarF& v, const ZTran
   hud_lines(t, { xdes, -line_hh, xdes, bar_hh }, false, 2, ZColor(0.4, 0.8, 0.4, 1.0));
   hud_lines(t, { xval, -bar_hh, xval, line_hh }, false, 4, ZColor(0.4, 0.4, 0.8, 1.0));
   hud_lines(t, { -0.5f, bar_hh, -0.5f, -bar_hh, 0.5f, -bar_hh, 0.5f, bar_hh }, true, 1, ZColor(1.0, 0.4, 0.4, 1.0));
+}
+
+void Spiritio_GL_Rnr::fab_vertical_picking_quad(const ZTrans& t)
+{
+  static const Float_t bar_hw = 0.1f;
+  hud_quad(t, { -bar_hw, -0.5f, bar_hw, -0.5f, bar_hw, 0.5f, -bar_hw, 0.5f }, ZColor(1, 1, 1, 1), 0);
+}
+
+void Spiritio_GL_Rnr::fab_horizontal_picking_quad(const ZTrans& t)
+{
+  static const Float_t bar_hh = 0.1f;
+  hud_quad(t, { -0.5f, bar_hh, -0.5f, -bar_hh, 0.5f, -bar_hh, 0.5f, bar_hh }, ZColor(1, 1, 1, 1), 0);
 }

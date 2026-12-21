@@ -69,7 +69,8 @@ protected:
   // Both place the points by t.
   void hud_quad(const ZTrans& t, std::initializer_list<Float_t> xy, const ZColor& col, Int_t offset);
   void hud_lines(const ZTrans& t, std::initializer_list<Float_t> xy, bool loop, Float_t width, const ZColor& col);
-  bool hud_submit(RnrDriver* rd);
+  // Submits the parts from first on.
+  bool hud_submit(RnrDriver* rd, size_t first = 0);
 
   void fab_vertical_outline_value_quads  (const ZTrans& t, Float_t bar_hw, Float_t yzero, Float_t yval);
   void fab_horizontal_outline_value_quads(const ZTrans& t, Float_t bar_hh, Float_t xzero, Float_t xval);
@@ -79,6 +80,10 @@ protected:
 
   void fab_vertical_desirevar  (const SDesireVarF& v, const ZTrans& t);
   void fab_horizontal_desirevar(const SDesireVarF& v, const ZTrans& t);
+
+  // Appends a bar's flat quad for picking, as the draw_ functions draw it there.
+  void fab_vertical_picking_quad  (const ZTrans& t);
+  void fab_horizontal_picking_quad(const ZTrans& t);
 
 public:
   Spiritio_GL_Rnr(Spiritio* idol);

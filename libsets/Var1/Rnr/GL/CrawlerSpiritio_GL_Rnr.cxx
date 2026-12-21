@@ -15,7 +15,34 @@
 
 #include <GL/glew.h>
 
+#include <algorithm>
+
 using namespace gled;
+
+namespace
+{
+  // Places the bars' unit boxes in the -1, 1 mapping with the origin at the centre, as Draw moves and scales them.
+  ZTrans bar_place(Float_t x, Float_t y, Float_t sx, Float_t sy)
+  {
+    ZTrans t;
+    t.SetPos(x, y, 0);
+    t.Scale(sx, sy, 1);
+    return t;
+  }
+  const ZTrans throttle_place     = bar_place(0.5f,  0.0f,  0.25f,  0.5f);
+  const ZTrans wheel_place        = bar_place(0.0f, -0.5f, -0.5f,  -0.22f);
+  const ZTrans laser_charge_place = bar_place(0.6f,  0.0f,  0.125f, 0.25f);
+
+  // Returns the bar's value at the hit point h, given in the spiritio's frame, from where h lies along the bar.
+  Float_t bar_value(const SDesireVarF& v, const ZTrans& place, const ZPoint& h, bool vertical)
+  {
+    ZTrans to_bar(place);
+    to_bar.Invert();
+    const ZPoint   u = to_bar.Multiply(h);
+    const Double_t f = std::clamp((vertical ? u.y : u.x) + 0.5, 0.0, 1.0);
+    return v.GetMin() + f * (v.GetMax() - v.GetMin());
+  }
+}
 
 
 //==============================================================================
@@ -112,23 +139,33 @@ void CrawlerSpiritio_GL_Rnr::Draw(RnrDriver* rd)
 
 bool CrawlerSpiritio_GL_Rnr::Fabricate(RnrDriver* rd)
 {
-  if (rd->GL()->PickingP()) return false;
-
   REF_OR_RET_VAL(Crawler, C, mCrawlerSpiritio->get_crawler(), true);
 
   if ( ! hud_begin(rd)) return false;
 
-  // Places the bars as Draw does, in the -1, 1 mapping with the origin at the centre.
-  auto place = [](Float_t x, Float_t y, Float_t sx, Float_t sy)
+  GLRnrDriver *gl = rd->GL();
+  if (gl->PickingP())
   {
-    ZTrans t;
-    t.SetPos(x, y, 0);
-    t.Scale(sx, sy, 1);
-    return t;
-  };
-  fab_vertical_desirevar(C.RefThrottle(), place(0.5f, 0.0f, 0.25f, 0.5f));
-  fab_horizontal_desirevar(C.RefWheel(), place(0.0f, -0.5f, -0.5f, -0.22f));
-  fab_vertical_minmaxvar(C.RefLaserCharge(), place(0.6f, 0.0f, 0.125f, 0.25f));
+    // Submits each bar's quad under its name, as Draw draws it in picking.
+    bool taken = true;
+    auto bar = [&](const void* ud, const ZTrans& t, bool vertical)
+    {
+      const size_t first = mHud.fParts.size();
+      if (vertical) fab_vertical_picking_quad(t);
+      else          fab_horizontal_picking_quad(t);
+      gl->PushName(this, (void*) ud);
+      taken = hud_submit(rd, first) && taken;
+      gl->PopName();
+    };
+    bar(&C.RefThrottle(), throttle_place, true);
+    bar(&C.RefWheel(), wheel_place, false);
+    bar(&C.RefLaserCharge(), laser_charge_place, true);
+    return taken;
+  }
+
+  fab_vertical_desirevar(C.RefThrottle(), throttle_place);
+  fab_horizontal_desirevar(C.RefWheel(), wheel_place);
+  fab_vertical_minmaxvar(C.RefLaserCharge(), laser_charge_place);
 
   // Makes the laser's square and cross in the line width of 1 that Draw's bars leave.
   {
@@ -166,20 +203,18 @@ int CrawlerSpiritio_GL_Rnr::HandleMouse(RnrDriver* rd, Fl_Event& ev)
 
   if (ev.fIsOverlay)
   {
-    if (ev.fEvent == FL_PUSH || ev.fEvent == FL_DRAG)
+    // A push or a drag on a bar sets its value at the hit point. Without the bar's entry or a hit point nothing
+    // changes, as when a drag has left the pushed bar.
+    if ((ev.fEvent == FL_PUSH || ev.fEvent == FL_DRAG) && ev.fHasPickHitPoint && ev.fCurrentNSE != ev.fNameStack.end())
     {
-      Float_t norm_z = 0.25f * (ev.fZMin + ev.fZMax);
-
       if (ev.fCurrentNSE->fUserData == &C.RefThrottle())
       {
-        const SDesireVarF &d = C.RefThrottle();
-        S.SetThrottle(d.GetMin() + norm_z * (d.GetMax() - d.GetMin()));
+        S.SetThrottle(bar_value(C.RefThrottle(), throttle_place, ev.fPickHitPoint, true));
         return 1;
       }
       else if (ev.fCurrentNSE->fUserData == &C.RefWheel())
       {
-        const SDesireVarF &d = C.RefWheel();
-        S.SetWheel(d.GetMin() + norm_z * (d.GetMax() - d.GetMin()));
+        S.SetWheel(bar_value(C.RefWheel(), wheel_place, ev.fPickHitPoint, false));
         return 1;
       }
     }

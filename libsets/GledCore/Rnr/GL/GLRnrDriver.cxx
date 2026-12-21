@@ -83,6 +83,7 @@ GLRnrDriver::GLRnrDriver(Eye* e, const TString& r) : RnrDriver(e, r), mStateTrac
   bInPicking = false;
   bDoPickOps = false;
   mPickCount = 0;
+  bHitPoint  = false;
   mPickSize  = 1024;
   mPickVector.resize(mPickSize);
   mPickMode       = PM_Top;
@@ -1066,8 +1067,39 @@ namespace
   };
 }
 
+bool GLRnrDriver::hit_point(UInt_t slot, Int_t x, Int_t y, Float_t z, Int_t w, Int_t h)
+{
+  const Renderable &r = mRenderQueue[slot].fRenderable;
+  if (r.fPlace != Renderable::P_Lens && r.fPlace != Renderable::P_Pixels) return false;
+  try
+  {
+    const RenderCamera &c = mRenderCameras[r.fCameraIndex];
+    ZTrans from_clip(c.fProj);
+    from_clip.MultRight(c.fCamera.fView);
+    from_clip.Invert();
+    const Double_t ndc[4] = { 2.0 * (x + 0.5) / w - 1, 2.0 * (y + 0.5) / h - 1, 2.0 * z - 1, 1 };
+    Double_t g[4];
+    for (int i = 0; i < 4; ++i)
+      g[i] = from_clip.CM(i,0) * ndc[0] + from_clip.CM(i,1) * ndc[1] + from_clip.CM(i,2) * ndc[2] + from_clip.CM(i,3);
+    if (g[3] == 0) return false;
+    // fGlobal is fLocal in the global frame, so fLocal times fGlobal's inverse goes from the global frame to the
+    // lens's. A P_Pixels item's fGlobal is its fLocal, which leaves its point in window pixels.
+    ZTrans to_lens(r.fGlobal);
+    to_lens.Invert();
+    to_lens.MultLeft(r.fLocal);
+    mHitPoint = to_lens.Multiply(ZPoint(g[0] / g[3], g[1] / g[3], g[2] / g[3]));
+    bHitPoint = true;
+  }
+  catch (Exc_t&)
+  {
+    return false;
+  }
+  return true;
+}
+
 Int_t GLRnrDriver::PickById(UInt_t* buf, UInt_t size, Int_t n, Int_t w, Int_t h, bool pointer)
 {
+  bHitPoint = false;
   if (n < 0) return n;
   // The end of GL_SELECT's records and their least depth.
   UInt_t end = 0, select_min = 0xffffffff;
@@ -1142,12 +1174,13 @@ Int_t GLRnrDriver::PickById(UInt_t* buf, UInt_t size, Int_t n, Int_t w, Int_t h,
     // Takes the element at the target's middle pixel, else the only element in the target, else none. An element is a
     // name stack, and a GL_SELECT record, which has no pixel, counts as an element away from the pointer.
     Int_t   chosen = -1, record = -1;
-    Float_t z;
+    Float_t z = 0;
     const UInt_t at = by_id ? mGLRenderQueue.PickedAt(w / 2, h / 2, z) : 0xffffffff;
     const Int_t  s0 = at < mItemStacks.size() ? mItemStacks[at] : -1;
     if (s0 >= 0 && mPickStacks[s0].fCount > 0)
     {
       chosen = s0;
+      hit_point(at, w / 2, h / 2, z, w, h);
     }
     else
     {
@@ -1164,6 +1197,20 @@ Int_t GLRnrDriver::PickById(UInt_t* buf, UInt_t size, Int_t n, Int_t w, Int_t h,
       for (UInt_t r = 0; r < end; r += 3 + buf[r])
         if (add({ buf + r + 3, buf[r] })) record = r;
       if (runs.size() != 1) chosen = record = -1;
+      // The hit point of the only element is at its pixel nearest the middle one.
+      struct { Int_t fD = -1, fX = 0, fY = 0; UInt_t fSlot = 0; Float_t fZ = 0; } nearest;
+      for (Int_t y = 0; chosen >= 0 && y < h; ++y)
+      {
+        for (Int_t x = 0; x < w; ++x)
+        {
+          Float_t      zz;
+          const UInt_t i = mGLRenderQueue.PickedAt(x, y, zz);
+          const Int_t  d = (x - w / 2) * (x - w / 2) + (y - h / 2) * (y - h / 2);
+          if (i < mItemStacks.size() && mItemStacks[i] == chosen && (nearest.fD < 0 || d < nearest.fD))
+            nearest = { d, x, y, i, zz };
+        }
+      }
+      if (nearest.fD >= 0) hit_point(nearest.fSlot, nearest.fX, nearest.fY, nearest.fZ, w, h);
     }
     n   = 0;
     end = 0;
