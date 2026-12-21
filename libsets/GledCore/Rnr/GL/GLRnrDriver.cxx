@@ -117,6 +117,7 @@ GLRnrDriver::GLRnrDriver(Eye* e, const TString& r) : RnrDriver(e, r), mStateTrac
 
   bRenderablesOn    = RnrEnvFlag("GLED_RNR_RENDERABLES", true);
   bSceneRender      = true;
+  bCountedRender    = true;
   mInstancedDrawn   = 0;
   mRenderablesAsked = -1;
   mGL45             = -1;
@@ -249,7 +250,9 @@ void GLRnrDriver::BeginRender()
   RnrDriver::BeginRender();
   bPickQueue = bInPicking;
 
-  if (mStatsEvery > 0) mStatsStart.SetNow();
+  if (mStatsEvery > 0 && bCountedRender) mStatsStart.SetNow();
+  if ( ! bCountedRender)
+    std::copy(mGLRenderQueue.Counts(), mGLRenderQueue.Counts() + GLRenderQueue::RC_N, mUncountedFrom);
 
   {
     // The eye at the origin of eye coordinates, or along +z for orthographic.
@@ -333,6 +336,7 @@ void GLRnrDriver::EndRender()
     mReceiver = 0;
     bFabricate   = bRenderablesOn;
   }
+  if ( ! bCountedRender) mGLRenderQueue.SetCounts(mUncountedFrom);
   const ULong64_t *counts = mGLRenderQueue.Counts();
   mRenderablesDrawn.store(counts[GLRenderQueue::RC_Drawn], std::memory_order_relaxed);
   mInstancedDrawn.store(counts[GLRenderQueue::RC_InstancedDraws], std::memory_order_relaxed);
@@ -359,7 +363,9 @@ void GLRnrDriver::EndRender()
 
   RNR_INSTRUMENT(mCensus->EndRender());
 
-  if (mStatsEvery > 0)
+  const bool counted = bCountedRender;
+  bCountedRender = true;
+  if (mStatsEvery > 0 && counted)
   {
     glFinish();
     Double_t ms = 1000 * mStatsStart.TimeUntilNow().ToDouble();

@@ -143,6 +143,8 @@ protected:
 
   std::atomic<Int_t>    mRenderablesAsked; // -1, or the switch from UseRenderables for the next render.
   bool                  bSceneRender;      // From SetSceneRender.
+  bool                  bCountedRender;    // From SetCountedRender; true again after EndRender.
+  ULong64_t             mUncountedFrom[GLRenderQueue::RC_N]; // The queue's counts when an uncounted render began.
   Int_t                 mGL45;          // -1 before the first renderable.
   // Per-draw blocks hold global positions less this point, the frame's head or the render's eye, which keeps floats
   // precise far from the global origin; the render block's view adds it back.
@@ -221,6 +223,9 @@ public:
   virtual void FlushTransparent();
   // False before a render without the scene, as a pupil's overlay alone: it takes no receiver.
   void         SetSceneRender(bool scene) { bSceneRender = scene; }
+  // False before a render that the census, the render times and the counts of renderables leave out, such as the
+  // pupil's fake overlay. It holds for that render only.
+  void         SetCountedRender(bool counted) { bCountedRender = counted; }
 
   // A ray in the camera-base frame that events use in place of the mouse's.
   void SetFixedMouseRay(const ZPoint& pos, const ZPoint& dir)

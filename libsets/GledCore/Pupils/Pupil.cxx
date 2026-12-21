@@ -1644,6 +1644,38 @@ void Pupil::rnr_fake_overlay(GTime& rnr_time)
   glDisable(GL_LIGHTING);
   glDisable(GL_COLOR_MATERIAL);
 
+  // Submits the fake overlay in an uncounted render of its own when the overlay's target is bound and the renderables
+  // are on. It draws the old way otherwise, and when that render does not take it.
+  if (mDriver->RenderablesOn() && mDriver->InTargetOver())
+  {
+    PupilInfo_GL_Rnr::FakeOverlay fo;
+    fo.fCross = mInfo->GetCHSize();
+    if (bMPIn && mInfo->GetMPSize() > 0)
+    {
+      fo.fPointer  = mInfo->GetMPSize();
+      fo.fPointerX = mMPX;
+      fo.fPointerY = h() - mMPY;
+    }
+    fo.fTextColor = ZColor(1,1,1) - mInfo->RefClearColor();
+    if (mInfo->GetShowRPS())
+      fo.fRows.push_back({ GForm("%.1frps", TMath::Min(1/rnr_time.ToDouble(), 999.9)), 2, 0 });
+    if (mInfo->GetShowView())
+    {
+      TString text1, text2;
+      fake_overlay_view_text(text1, text2);
+      fo.fRows.push_back({ text1, -2, 0 });
+      fo.fRows.push_back({ text2, -2, 1 });
+    }
+    if (fo.fCross <= 0 && fo.fPointer <= 0 && fo.fRows.empty()) return;
+    PupilInfo_GL_Rnr* pupil_rnr = dynamic_cast<PupilInfo_GL_Rnr*>(mDriver->GetRnr(fImg));
+    mDriver->SetSceneRender(false);
+    mDriver->SetCountedRender(false);
+    mDriver->BeginRender();
+    const bool taken = pupil_rnr->FabricateFakeOverlay(mDriver, fo);
+    mDriver->EndRender();
+    if (taken) return;
+  }
+
   glMatrixMode(GL_PROJECTION);
   glPushMatrix();
   glLoadIdentity();
@@ -1685,25 +1717,8 @@ void Pupil::rnr_fake_overlay(GTime& rnr_time)
     GLTextNS::RnrTextAt(mDriver, text, 2, 0, 1e-3, &col, 0);
   }
   if(mInfo->GetShowView() == true) {
-    const char* base = "<null>";
-    if(mInfo->GetCameraBase()) base = mInfo->GetCameraBase()->GetName();
-    const char *mode, *zstr; float zval;
-    if(mInfo->GetProjMode() == PupilInfo::P_Perspective) {
-      mode = "persp"; zstr = "zfov"; zval = mInfo->GetZFov();
-    } else {
-      mode = "orto"; zstr = "zsize"; zval = mInfo->GetZSize();
-    }
-    ZTrans& z( mCamAbsTrans );
-    int omw = int(mInfo->GetMoveOM()) - 2;
-    omw = (omw < 0) ? -omw : 0;
-
-    const TString text1
-      (GForm("mode='%s' %s=%.2f clip=(%.3f,%.3f)",
-             mode, zstr, zval,
-             mInfo->GetNearClip(), mInfo->GetFarClip()));
-    const TString text2
-      (GForm("base='%1$s' pos=(%2$.*5$f,%3$.*5$f,%4$.*5$f)",
-             base, z(1,4), z(2,4), z(3,4), omw));
+    TString text1, text2;
+    fake_overlay_view_text(text1, text2);
 
     ZColor col = ZColor(1,1,1) - mInfo->RefClearColor();
     GLTextNS::RnrTextAt(mDriver, text1, -2, 0, 1e-3, &col, 0);
@@ -1713,6 +1728,27 @@ void Pupil::rnr_fake_overlay(GTime& rnr_time)
   glMatrixMode(GL_PROJECTION);
   glPopMatrix();
   glMatrixMode(GL_MODELVIEW);
+}
+
+void Pupil::fake_overlay_view_text(TString& text1, TString& text2)
+{
+  const char* base = "<null>";
+  if(mInfo->GetCameraBase()) base = mInfo->GetCameraBase()->GetName();
+  const char *mode, *zstr; float zval;
+  if(mInfo->GetProjMode() == PupilInfo::P_Perspective) {
+    mode = "persp"; zstr = "zfov"; zval = mInfo->GetZFov();
+  } else {
+    mode = "orto"; zstr = "zsize"; zval = mInfo->GetZSize();
+  }
+  ZTrans& z( mCamAbsTrans );
+  int omw = int(mInfo->GetMoveOM()) - 2;
+  omw = (omw < 0) ? -omw : 0;
+
+  text1 = GForm("mode='%s' %s=%.2f clip=(%.3f,%.3f)",
+                mode, zstr, zval,
+                mInfo->GetNearClip(), mInfo->GetFarClip());
+  text2 = GForm("base='%1$s' pos=(%2$.*5$f,%3$.*5$f,%4$.*5$f)",
+                base, z(1,4), z(2,4), z(3,4), omw);
 }
 
 /**************************************************************************/

@@ -167,7 +167,7 @@ void GLDrawCensus::BeginRender()
   const Int_t asked = mCensusAsked.exchange(-1);
   if (asked >= 0) bCensusOn = asked;
   fRD.bCensus = false;
-  if ( ! bCensusOn) return;
+  if ( ! bCensusOn || ! fRD.bCountedRender) return;
   if (fRD.bInPicking)
   {
     ++mCensusPicks[0];

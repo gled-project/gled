@@ -755,8 +755,10 @@ void rnr_pupil_fb(const char* keep_dir = 0, const char* other_dir = 0)
   eye(true, false); // Without the renders per second, which change from frame to frame.
   g_pupil->SetZFov(60);
   g_pupil->SetFarClip(500);
-  // The window shows the fake overlay; the dumps show it too, to be compared.
+  // The window shows the fake overlay; the dumps show it too, to be compared. It shows only its crosshair, as its view
+  // text draws in distance fields in the overlay's target and in FTGL's glyphs in the window.
   g_pupil->SetRnrFakeOverlayInCapture(true);
+  g_pupil->SetShowView(false);
   TTimer *t = new TTimer("rnr_pupil_fb_tick()", 500, kTRUE);
   t->TurnOn();
 }

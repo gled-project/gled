@@ -104,6 +104,8 @@ protected:
   // rendering elements
   void rnr_default_init();
   void rnr_fake_overlay(GTime& rnr_time);
+  // Formats the two rows of the fake overlay's view text.
+  void fake_overlay_view_text(TString& text1, TString& text2);
   // Renders a frame, and the fake overlay after it with rnr_overlay_p; returns the time Render took.
   GTime rnr_standard(bool rnr_overlay_p, Int_t n_tiles=1, Int_t x_i=0, Int_t y_i=0);
   void rnr_stereo(bool rnr_overlay_p);

@@ -12,6 +12,7 @@
 
 #include <GL/glew.h>
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <deque>
@@ -115,6 +116,8 @@ public:
 
   // The counts of the renderable draws, by Count_e.
   const ULong64_t* Counts() const { return mCounts; }
+  // Sets the counts, as the driver restores them after a render that is not counted.
+  void             SetCounts(const ULong64_t* c) { std::copy(c, c + RC_N, mCounts); }
   // From the next render.
   void             UseInstancing(bool on) { mInstancingAsked = on; }
   GLResourceCache* ResourceCache() const { return mResourceCache; }
