@@ -268,8 +268,9 @@ public:
   // render into a target of w by h pixels, onto which the cameras' projections map the pick volume, in the pick mode.
   // Their hits go to buf after the n records GL_SELECT wrote there, in its layout, and the number of records in buf is
   // returned. When the nearest hit of all is a renderable's with bPickSubIds, pass 2 replaces its innermost name, the
-  // renderable's own, by a copy that holds the instance and the triangle under the pick as its SubIds.
-  Int_t      PickById(UInt_t* buf, UInt_t size, Int_t n, Int_t w, Int_t h);
+  // renderable's own, by a copy that holds the instance and the triangle under the pick as its SubIds. With pointer,
+  // buf holds only the record that the pointer rule of Pupil::Pick chooses, or none.
+  Int_t      PickById(UInt_t* buf, UInt_t size, Int_t n, Int_t w, Int_t h, bool pointer = false);
 
   // Event handling
   void  PreEventHandling(A_Rnr::Fl_Event& e);

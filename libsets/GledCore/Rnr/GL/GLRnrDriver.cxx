@@ -1054,11 +1054,20 @@ namespace
     const Double_t d = std::round((Double_t) z * 4294967295.0);
     return d <= 0 ? 0 : d >= 4294967295.0 ? 0xffffffffu : (UInt_t) d;
   }
+
+  // Points to a name stack's names, outermost first. Two are equal when their names are.
+  struct NameRun
+  {
+    const UInt_t *fNames;
+    UInt_t        fCount;
+    bool operator==(const NameRun& o) const
+    { return fCount == o.fCount && std::equal(fNames, fNames + fCount, o.fNames); }
+  };
 }
 
-Int_t GLRnrDriver::PickById(UInt_t* buf, UInt_t size, Int_t n, Int_t w, Int_t h)
+Int_t GLRnrDriver::PickById(UInt_t* buf, UInt_t size, Int_t n, Int_t w, Int_t h, bool pointer)
 {
-  if (n < 0 || ! bPickQueue || mItemStacks.empty() || w <= 0 || h <= 0) return n;
+  if (n < 0) return n;
   // The end of GL_SELECT's records and their least depth.
   UInt_t end = 0, select_min = 0xffffffff;
   for (Int_t i = 0; i < n; ++i)
@@ -1067,7 +1076,10 @@ Int_t GLRnrDriver::PickById(UInt_t* buf, UInt_t size, Int_t n, Int_t w, Int_t h)
     end += 3 + buf[end];
   }
   std::vector<GLRenderQueue::PickFound> &found = mPickFound;
-  if ( ! mGLRenderQueue.PickItems(w, h, mPickMode == PM_List, found)) return n;
+  found.clear();
+  const bool by_id = bPickQueue && ! mItemStacks.empty() && w > 0 && h > 0 &&
+                     mGLRenderQueue.PickItems(w, h, mPickMode == PM_List, found);
+  if ( ! by_id && ! pointer) return n;
 
   // A hit per name stack, as in GL_SELECT: the least and the greatest depth of its items, and its nearest item.
   struct Hit { UInt_t fZMin = 0xffffffff, fZMax = 0; Int_t fNearest = -1; };
@@ -1087,44 +1099,90 @@ Int_t GLRnrDriver::PickById(UInt_t* buf, UInt_t size, Int_t n, Int_t w, Int_t h)
     x.fZMax = std::max(x.fZMax, zmax);
     if (top < 0 || x.fZMin < hits[top].fZMin) top = s;
   }
-  if (top < 0) return n;
 
-  // Pass 2, when the nearest hit of all is an item that asks for SubIds and whose renderer pushed the innermost name.
-  // The new name keeps that name's user data.
-  Int_t subid_name = -1;
+  // Runs pass 2 for the hit of stack s when its nearest item asks for SubIds and its renderer pushed the innermost
+  // name. Returns the new name, which keeps that name's user data, or -1.
+  auto subid_name = [&](Int_t s) -> Int_t
   {
-    const Hit        &x  = hits[top];
-    const PickStack  &ps = mPickStacks[top];
+    const Hit        &x  = hits[s];
+    const PickStack  &ps = mPickStacks[s];
     const Renderable &r  = mRenderQueue[x.fNearest].fRenderable;
     Int_t instance, triangle;
-    if (r.bPickSubIds && x.fZMin <= select_min && ps.fCount > 0 &&
-        NameStack(mPickNames[ps.fFirst + ps.fCount - 1]).fRnr == r.fRnr &&
-        mGLRenderQueue.PickSubIds(x.fNearest, w, h, instance, triangle))
-    {
-      subid_name = new_name(r.fRnr, NameStack(mPickNames[ps.fFirst + ps.fCount - 1]).fUserData);
-      mPickVector[subid_name].fSubIdInstance = instance;
-      mPickVector[subid_name].fSubIdTriangle = triangle;
-    }
-  }
-
-  // The visible mode gives the nearest hit only, the list every hit.
-  for (Int_t s = 0; s < (Int_t) hits.size(); ++s)
+    if ( ! r.bPickSubIds || ps.fCount == 0 || NameStack(mPickNames[ps.fFirst + ps.fCount - 1]).fRnr != r.fRnr ||
+         ! mGLRenderQueue.PickSubIds(x.fNearest, w, h, instance, triangle))
+      return -1;
+    const Int_t name = new_name(r.fRnr, NameStack(mPickNames[ps.fFirst + ps.fCount - 1]).fUserData);
+    mPickVector[name].fSubIdInstance = instance;
+    mPickVector[name].fSubIdTriangle = triangle;
+    return name;
+  };
+  // Appends the record of stack s, with the name subid as its innermost when it is not -1.
+  auto put = [&](Int_t s, Int_t subid) -> bool
   {
-    const Hit &x = hits[s];
-    if (x.fNearest < 0 || (mPickMode == PM_Top && s != top)) continue;
+    const Hit       &x  = hits[s];
     const PickStack &ps = mPickStacks[s];
     if (end + 3 + ps.fCount > size)
     {
       printf("GLRnrDriver::PickById overflow of the selection buffer, %d records returned.\n", n);
-      break;
+      return false;
     }
     buf[end]     = ps.fCount;
     buf[end + 1] = x.fZMin;
     buf[end + 2] = x.fZMax;
     std::copy(mPickNames.begin() + ps.fFirst, mPickNames.begin() + ps.fFirst + ps.fCount, buf + end + 3);
-    if (s == top && subid_name >= 0) buf[end + 2 + ps.fCount] = subid_name;
+    if (subid >= 0) buf[end + 2 + ps.fCount] = subid;
     end += 3 + ps.fCount;
     ++n;
+    return true;
+  };
+
+  if (pointer)
+  {
+    // Takes the element at the target's middle pixel, else the only element in the target, else none. An element is a
+    // name stack, and a GL_SELECT record, which has no pixel, counts as an element away from the pointer.
+    Int_t   chosen = -1, record = -1;
+    Float_t z;
+    const UInt_t at = by_id ? mGLRenderQueue.PickedAt(w / 2, h / 2, z) : 0xffffffff;
+    const Int_t  s0 = at < mItemStacks.size() ? mItemStacks[at] : -1;
+    if (s0 >= 0 && mPickStacks[s0].fCount > 0)
+    {
+      chosen = s0;
+    }
+    else
+    {
+      std::vector<NameRun> runs;
+      auto add = [&](const NameRun& r)
+      {
+        if (r.fCount == 0 || std::find(runs.begin(), runs.end(), r) != runs.end()) return false;
+        runs.push_back(r);
+        return true;
+      };
+      for (Int_t s = 0; s < (Int_t) hits.size(); ++s)
+        if (hits[s].fNearest >= 0 && add({ mPickNames.data() + mPickStacks[s].fFirst, mPickStacks[s].fCount }))
+          chosen = s;
+      for (UInt_t r = 0; r < end; r += 3 + buf[r])
+        if (add({ buf + r + 3, buf[r] })) record = r;
+      if (runs.size() != 1) chosen = record = -1;
+    }
+    n   = 0;
+    end = 0;
+    if (record >= 0)
+    {
+      std::memmove(buf, buf + record, (3 + buf[record]) * sizeof(UInt_t));
+      return 1;
+    }
+    if (chosen >= 0) put(chosen, subid_name(chosen));
+    return n;
+  }
+
+  if (top < 0) return n;
+  // The visible mode gives the nearest hit only, the list every hit. Pass 2 runs when the nearest hit of all is an
+  // item's.
+  const Int_t top_subid = hits[top].fZMin <= select_min ? subid_name(top) : -1;
+  for (Int_t s = 0; s < (Int_t) hits.size(); ++s)
+  {
+    if (hits[s].fNearest < 0 || (mPickMode == PM_Top && s != top)) continue;
+    if ( ! put(s, s == top ? top_subid : -1)) break;
   }
   return n;
 }

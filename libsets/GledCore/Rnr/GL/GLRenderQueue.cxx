@@ -1706,6 +1706,14 @@ bool GLRenderQueue::PickItems(Int_t w, Int_t h, bool list, std::vector<PickFound
   return true;
 }
 
+UInt_t GLRenderQueue::PickedAt(Int_t x, Int_t y, Float_t& z) const
+{
+  const size_t p = (size_t) y * mPickW + x;
+  if (x < 0 || y < 0 || x >= mPickW || y >= mPickH || p >= mPickIds.size()) return 0xffffffff;
+  z = mPickZ[p];
+  return mPickIds[p];
+}
+
 bool GLRenderQueue::PickSubIds(UInt_t slot, Int_t w, Int_t h, Int_t& instance, Int_t& triangle)
 {
   if (slot >= mPickKeys.size() || ! begin_pick(w, h, PW_SubIds)) return false;

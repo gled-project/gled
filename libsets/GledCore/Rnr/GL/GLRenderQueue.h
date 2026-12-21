@@ -110,6 +110,9 @@ public:
   // widens its item's depth range, hidden or not; else the depth test leaves the visible item per pixel. False when it
   // drew nothing.
   bool         PickItems(Int_t w, Int_t h, bool list, std::vector<PickFound>& found);
+  // Gives the slot of the item visible at pixel (x, y) of the target, or 0xffffffff for none, and its depth in z. Valid
+  // after PickItems without list and before pass 2.
+  UInt_t       PickedAt(Int_t x, Int_t y, Float_t& z) const;
   // Pass 2: the item of slot alone, under the depth test; the instance and the triangle in the mesh at its nearest
   // pixel. False for none.
   bool         PickSubIds(UInt_t slot, Int_t w, Int_t h, Int_t& instance, Int_t& triangle);

@@ -954,7 +954,33 @@ void Pupil::fill_pick_menu(A_Rnr::lNSE_t& ns, A_Rnr::lNSE_i nsi,
 
 Int_t Pupil::Pick(int xpick, int ypick, bool rnr_self, bool rnr_overlay)
 {
+  // Picks the overlay first and the scene only when the overlay gives no lens, each with a depth test of its own.
+  if (rnr_self && rnr_overlay && bShowOverlay && mOverlayImg)
+  {
+    const Int_t n = pick_at(xpick, ypick, false, true);
+    if (named_records(n) > 0) return n;
+    rnr_overlay = false;
+  }
+  return pick_at(xpick, ypick, rnr_self, rnr_overlay);
+}
+
+Int_t Pupil::named_records(Int_t n) const
+{
+  Int_t   named = 0;
+  UInt_t *x     = mPickBuff;
+  for (Int_t i = 0; i < n; ++i)
+  {
+    if (*x > 0) ++named;
+    x += 3 + *x;
+  }
+  return named;
+}
+
+Int_t Pupil::pick_at(int xpick, int ypick, bool rnr_self, bool rnr_overlay)
+{
   make_current();
+  // The pick's render states start from GL's state, so this sets it as at a frame's start, not as a frame left it.
+  rnr_default_init(false);
 
   // The pick matrix as gluPickMatrix makes it: the PickR by PickR pixels about the pointer fill the view. A PickR of 0
   // leaves the identity.
@@ -974,11 +1000,12 @@ Int_t Pupil::Pick(int xpick, int ypick, bool rnr_self, bool rnr_overlay)
   SetCameraView();
   mDriver->SetCamera(mRnrCamera);
 
-  // The renderables are picked in a target of the pick region's pixels.
-  return pick_render(rnr_self, rnr_overlay, d > 0 ? (Int_t) std::ceil(d) : 32);
+  // Picks the renderables in a target of the pick region's pixels, and the overlay alone in PM_Top by the pointer rule.
+  const bool pointer = d > 0 && rnr_overlay && ! rnr_self && mDriver->GetPickMode() == GLRnrDriver::PM_Top;
+  return pick_render(rnr_self, rnr_overlay, d > 0 ? (Int_t) std::ceil(d) : 32, pointer);
 }
 
-Int_t Pupil::pick_render(bool rnr_self, bool rnr_overlay, Int_t target)
+Int_t Pupil::pick_render(bool rnr_self, bool rnr_overlay, Int_t target, bool pointer)
 {
   // Renders in GL_SELECT mode with the current matrices; the driver then picks the renderables by ID.
 
@@ -993,7 +1020,7 @@ Int_t Pupil::pick_render(bool rnr_self, bool rnr_overlay, Int_t target)
   if (n < 0)
     printf("Pupil::Pick overflow of selection buffer, %d entries returned.\n", (int)n);
   else
-    n = mDriver->PickById(mPickBuff, mPickBuffSize, n, target, target);
+    n = mDriver->PickById(mPickBuff, mPickBuffSize, n, target, target, pointer);
 
   return n;
 }
@@ -1576,7 +1603,7 @@ void Pupil::rnr_stereo(bool rnr_overlay_p)
   }
 }
 
-void Pupil::rnr_default_init()
+void Pupil::rnr_default_init(bool clear)
 {
   static const GLfloat mat_diffuse[]   = { 1.0, 1.0, 1.0, 1.0 };
   static const GLfloat mat_specular[]  = { 0.2, 0.2, 0.2, 1.0 };
@@ -1586,7 +1613,7 @@ void Pupil::rnr_default_init()
     const ZColor& c = mInfo->RefClearColor();
     glClearColor(c.r(), c.g(), c.b(), c.a());
     glDepthMask(GL_TRUE);
-    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    if (clear) glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
   }
 
   // Should move this shit somewhere ... and hope other shit cleans up ... naaah

@@ -102,7 +102,8 @@ protected:
   void          dump_image(const TString& fname, GLuint fb);
 
   // rendering elements
-  void rnr_default_init();
+  // Sets GL's state as a frame starts, and clears the bound framebuffer with clear.
+  void rnr_default_init(bool clear = true);
   void rnr_fake_overlay(GTime& rnr_time);
   // Formats the two rows of the fake overlay's view text.
   void fake_overlay_view_text(TString& text1, TString& text2);
@@ -152,6 +153,8 @@ public:
       img(i), z(depth), name(n) {}
   };
 
+  // Picks the overlay first, when asked for both, and the scene only when the overlay gives no lens. With a pick region
+  // in PM_Top the overlay goes by the pointer rule: the element under the pointer, else the only one in the region.
   Int_t Pick(int xpick, int ypick,
              bool rnr_self=true, bool rnr_overlay=true);
 
@@ -235,7 +238,12 @@ public:
 
  protected:
 
-  Int_t pick_render(bool rnr_self, bool rnr_overlay, Int_t target);
+  // Picks in one render at window pixel (xpick, ypick), y down.
+  Int_t pick_at(int xpick, int ypick, bool rnr_self, bool rnr_overlay);
+  // Returns how many of the last pick's n records name a lens.
+  Int_t named_records(Int_t n) const;
+  // With pointer, the driver picks the renderables by the pointer rule (GLRnrDriver::PickById).
+  Int_t pick_render(bool rnr_self, bool rnr_overlay, Int_t target, bool pointer = false);
   // The picks of the test hook RequestPick, when one is asked for.
   void  serve_pick_request();
   // The read of the test hook RequestWindowRead, when one is asked for; in_target when the frame went through the
