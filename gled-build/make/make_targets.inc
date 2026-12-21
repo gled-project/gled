@@ -138,7 +138,7 @@ dist:
 	(cd ..; tar czf ${LIB_SET_NAME}-`date +"%y%m%d-%H%M"`.tgz ${LIB_SET_NAME})
 
 undepend:
-	${MUTE} find . -name \*.d | xargs rm -f
+	${MUTE} find . -type f -name \*.d | xargs rm -f
 
 clean::
 	${MUTE} rm -f ${ALL_OBJS} ${ALL_DEPS} .depend_done
