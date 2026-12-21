@@ -1003,6 +1003,44 @@ GLED_PUPIL_FRAMEBUFFER=0 gled --noprompt --auto-exit "$GLEDSYS/test/regress/rnr_
 gled --noprompt --auto-exit "$GLEDSYS/test/regress/rnr_pupil_fb.C(\"/tmp/pf1\", \"/tmp/pf0\")"
 ```
 
+With frames in the frame target, the pupil's overlay draws into a target of its own, RGBA8 with its own depth, cleared
+to transparent. The full-window pass composites it over the frame, as colour premultiplied by alpha, into the window and
+into every dump. In that target `GLRnrDriver::BlendFunc` sets alpha factors that keep alpha as the coverage, and a 3D
+overlay item no longer meets the scene's depth. The fake overlay draws last into it, as renderables in a render of its
+own that the census, the render times and the counts of renderables leave out. A dump leaves the fake overlay out unless
+`PupilInfo`'s `RnrFakeOverlayInCapture` asks for it, and a fake overlay left out is drawn after the dump, for the
+window. Without the frame target the overlay draws in place, also in dumps.
+
+`WGlButton`, `WGlValuator` and `WGlDirectory` hand their tiles, frames and labels as renderables when the font's mode is
+`FM_Sdf`, the labels in distance fields with ROOT's fade-out as a colour per vertex. The crawler's HUD (Var1) hands its
+bars and marks, and draws the old way in picking. A `ZGlPerspective` that is an element of a list holds for the elements
+after it, to the end of the list, and its `VM_Perspective` projects with a field of view, near and far of its own.
+
+**`rnr_overlay.C`** takes each shot as a window read, a dump and a window read after the dump. The shots are the scene
+alone; `metagui_test.C`'s widgets under a fixed perspective, a directory with page controls, two buttons and a valuator;
+`tringula.C`'s menu under a pixel camera and the crawler's HUD under a true-aspect one; `xr_tools.C`'s buttons; each of
+those with the text of their frame styles invisible and visible; a lit sphere drawn with the scene's camera behind a box
+and a sphere of the scene; a lit sphere under `VM_Perspective`; and the fake overlay's crosshair, alone and with its
+view text in the dump, and both left out of the dump. Through the targets the window must equal the dump, and differ
+from it where the fake overlay is left out; the window after the dump must equal the one before. Picks (`RequestPick`)
+at a button, a directory's entry and its next control must find the widget innermost, the entry and the control with
+user data. With the pointer, the default, the macro moves over a button, whose tile must change colour and change back
+when the pointer leaves. It clicks a button whose callback steps the directory, and the directory's next control, each
+of which must step it, and drags the valuator by 40 pixels, which must step its value by 10. The pointer needs python3
+with Xlib and XTEST on the display, so the run must be alone on it. With a directory it keeps the pictures. With a
+second, the pictures of a run with `GLED_PUPIL_FRAMEBUFFER=0` and `GLED_RNR_RENDERABLES=0`, it compares the windows over
+the overlay's pixels, leaving out those where the scenes alone differ. Without text the overlays must be within 2
+levels, the premultiplied blend's rounding. With text, differences above 2 levels may lie only on the text, where a shot
+differs from its shot without text, as the distance fields differ from FTGL's glyphs. It records the differences of the
+spheres and of the fake overlay left out of the dump:
+
+```sh
+cd $GLEDSYS/demos/GledCore
+GLED_PUPIL_FRAMEBUFFER=0 GLED_RNR_RENDERABLES=0 \
+  gled --noprompt --auto-exit "$GLEDSYS/test/regress/rnr_overlay.C(\"/tmp/ov0\")"
+gled --noprompt --auto-exit "$GLEDSYS/test/regress/rnr_overlay.C(\"/tmp/ov1\", \"/tmp/ov0\")"
+```
+
 A pupil's `ZBigSky` (`docs/glasses.md`) is drawn by `Pupil::Render` after
 the driver's `BeginRender` and before the scene, in a sky pass of the
 driver; outside that pass its renderer draws nothing. The old way loads the
