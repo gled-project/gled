@@ -8,6 +8,7 @@ Tringula.{lists}   = draw-here
 
 # The mod classes each renderer reads.
 CosmicBall.uses    = ZGlColorFader
+CrawlerSpiritio.uses = ZGlColorFader
 Explosion.uses     = ZGlColorFader
 Extendio.uses      = ZGlColorFader
 LandMark.uses      = ZGlColorFader
