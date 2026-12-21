@@ -1843,13 +1843,14 @@ int Pupil::overlay_pick_and_deliver(A_Rnr::Fl_Event& e)
 
 int Pupil::handle_overlay(A_Rnr::Fl_Event& e)
 {
+  // The element below the mouse and the one pushed are kept by the driver, per pupil, by their lenses' IDs.
   int ev = e.fEvent;
 
   if (ev == FL_ENTER)
   {
     if (overlay_pick_and_deliver(e))
     {
-      mDriver->SetBelowMouse(e.fCurrentNSE->fRnr);
+      mDriver->SetBelowMouse(*e.fCurrentNSE);
     }
     // handle() will always return 1 on FL_ENTER to keep getting move events.
     // We return 0 so that event-handler can get it, too.
@@ -1857,35 +1858,34 @@ int Pupil::handle_overlay(A_Rnr::Fl_Event& e)
   }
   else if (ev == FL_LEAVE)
   {
-    if (mDriver->GetBelowMouse())
+    if (A_Rnr *below_mouse = mDriver->BelowMouseRnr())
     {
-      mDriver->GetBelowMouse()->Handle(mDriver, e);
-      mDriver->SetBelowMouse(0);
+      below_mouse->Handle(mDriver, e);
     }
+    mDriver->ClearBelowMouse();
     // handle() will always return 1 on FL_LEAVE.
     // We return 0 so that event-handler can get it, too.
     return 0;
   }
   else if (ev == FL_MOVE)
   {
-    A_Rnr* below_mouse = mDriver->GetBelowMouse();
-    Int_t n = PickTopNameStack(e.fNameStack, e.fZMin, e.fZMax, e.fX, e.fY, false, true);
-    if (n > 0)
+    A_Rnr* below_mouse = mDriver->BelowMouseRnr();
+    if (overlay_pick(e) > 0)
     {
       // Simulate ENTER / LEAVE events.
       e.fEvent = FL_ENTER;
       e.fCurrentNSE = e.fNameStack.begin();
-      while (e.fCurrentNSE != e.fNameStack.end() &&
-             e.fCurrentNSE->fRnr != below_mouse)
+      while (e.fCurrentNSE != e.fNameStack.end() && ! mDriver->IsBelowMouse(*e.fCurrentNSE))
       {
         if (e.fCurrentNSE->fRnr->Handle(mDriver, e))
         {
+          const A_Rnr::NSE_t entered = *e.fCurrentNSE;
           if (below_mouse)
           {
             e.fEvent = FL_LEAVE;
             below_mouse->Handle(mDriver, e);
           }
-          mDriver->SetBelowMouse(e.fCurrentNSE->fRnr);
+          mDriver->SetBelowMouse(entered);
           return 1;
         }
         ++e.fCurrentNSE;
@@ -1899,11 +1899,11 @@ int Pupil::handle_overlay(A_Rnr::Fl_Event& e)
     }
     else
     {
+      mDriver->ClearBelowMouse();
       if (below_mouse)
       {
         e.fEvent = FL_LEAVE;
         below_mouse->Handle(mDriver, e);
-        mDriver->SetBelowMouse(0);
         return 1;
       }
     }
@@ -1911,14 +1911,17 @@ int Pupil::handle_overlay(A_Rnr::Fl_Event& e)
   }
   else if (ev == FL_PUSH || ev == FL_RELEASE || ev == FL_DRAG)
   {
-    A_Rnr* pushed = mDriver->GetPushed();
-    if (pushed)
+    if (mDriver->HasPushed())
     {
+      // The pushed element gets the event, with fCurrentNSE at its entry in the pick or at the end when not picked.
+      A_Rnr* pushed = mDriver->PushedRnr();
       overlay_pick(e);
-      pushed->Handle(mDriver, e);
+      e.fCurrentNSE = std::find_if(e.fNameStack.begin(), e.fNameStack.end(),
+                                   [this](const A_Rnr::NSE_t& x) { return mDriver->IsPushed(x); });
+      if (pushed) pushed->Handle(mDriver, e);
       if (ev == FL_RELEASE) // as in fltk; would prefer "&& e.fButtons == 0"
       {
-        mDriver->SetPushed(0);
+        mDriver->ClearPushed();
       }
       return 1;
     }
@@ -1928,21 +1931,16 @@ int Pupil::handle_overlay(A_Rnr::Fl_Event& e)
       {
         if (overlay_pick_and_deliver(e))
         {
-          mDriver->SetPushed(e.fCurrentNSE->fRnr);
+          mDriver->SetPushed(*e.fCurrentNSE);
           return 1;
         }
       }
     }
   }
-  else if (ev == FL_MOUSEWHEEL)
+  else if (ev == FL_MOUSEWHEEL || ev == FL_KEYDOWN || ev == FL_KEYUP)
   {
-    if (mDriver->GetBelowMouse())
-      return mDriver->GetBelowMouse()->Handle(mDriver, e);
-  }
-  else if (ev == FL_KEYDOWN || ev == FL_KEYUP)
-  {
-    if (mDriver->GetBelowMouse())
-      return mDriver->GetBelowMouse()->Handle(mDriver, e);
+    if (A_Rnr *below_mouse = mDriver->BelowMouseRnr())
+      return below_mouse->Handle(mDriver, e);
   }
 
   return 0;

@@ -25,7 +25,6 @@ protected:
   RnrModStore         mFontRMS;
   RnrModStore         mFrameRMS;
 
-  void* m_current;
   void* m_prev_page;
   void* m_next_page;
   void* m_prev;
@@ -34,6 +33,9 @@ protected:
   // The labels of the last Fabricate in the order it made them: names and titles, then the page controls. A deque
   // keeps them in place as it grows, since the render's renderables point to their meshes.
   std::deque<WGlFrameStyle_GL_Rnr::Label> mLabels;
+
+  // Returns true when the entry or control of user data ud is below the mouse in the pupil of rd and not pushed.
+  bool below_mouse(RnrDriver* rd, void* ud);
 
 public:
   WGlDirectory_GL_Rnr(WGlDirectory* idol) :

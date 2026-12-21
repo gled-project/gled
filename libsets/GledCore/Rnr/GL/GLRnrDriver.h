@@ -66,9 +66,23 @@ protected:
   void   pop_name();
   void   record_pick_stack();
 
-  A_Rnr*                    mBelowMouse; // X{gs}
-  A_Rnr*                    mPushed;     // X{gs}
+public:
+  // Keys a name-stack entry by its lens's ID and its user data. A key stays valid when the renderer is gone.
+  struct NSEKey
+  {
+    ID_t  fLensID   = 0;
+    void *fUserData = 0;
+    bool operator==(const NSEKey& k) const { return fLensID == k.fLensID && fUserData == k.fUserData; }
+  };
+  static NSEKey KeyOf(const A_Rnr::NSE_t& e) { return { e.fRnr->fImg->fLens->GetSaturnID(), e.fUserData }; }
+
+protected:
+  // The keys of this pupil's overlay element below the mouse and of the one pushed.
+  NSEKey                    mBelowMouse;
+  NSEKey                    mPushed;
   A_Rnr*                    mFocus;      // X{gs}
+  // Returns the renderer of the key's lens, or 0 when the lens is gone.
+  A_Rnr*                    rnr_of(const NSEKey& k);
 
   Int_t                     mMouseX;     // X{g}
   Int_t                     mMouseY;     // X{g}
@@ -274,6 +288,23 @@ public:
 
   // Event handling
   void  PreEventHandling(A_Rnr::Fl_Event& e);
+
+  // Set and test the overlay's element below the mouse and the one pushed, for Pupil::handle_overlay. The Rnr functions
+  // look the renderer up and give 0 when there is none or its lens is gone.
+  void   SetBelowMouse(const A_Rnr::NSE_t& e) { mBelowMouse = KeyOf(e); }
+  void   ClearBelowMouse()                    { mBelowMouse = NSEKey(); }
+  A_Rnr* BelowMouseRnr()                      { return rnr_of(mBelowMouse); }
+  bool   IsBelowMouse(const A_Rnr::NSE_t& e) const { return mBelowMouse.fLensID != 0 && mBelowMouse == KeyOf(e); }
+  void   SetPushed(const A_Rnr::NSE_t& e)     { mPushed = KeyOf(e); }
+  void   ClearPushed()                        { mPushed = NSEKey(); }
+  bool   HasPushed() const                    { return mPushed.fLensID != 0; }
+  A_Rnr* PushedRnr()                          { return rnr_of(mPushed); }
+  bool   IsPushed(const A_Rnr::NSE_t& e) const { return mPushed.fLensID != 0 && mPushed == KeyOf(e); }
+  // Tell a widget's Fabricate and Draw whether its lens, with user data ud, is below the mouse or pushed in this pupil.
+  bool   IsBelowMouse(const ZGlass* lens, void* ud = 0) const
+  { return lens && mBelowMouse == NSEKey { lens->GetSaturnID(), ud }; }
+  bool   IsPushed(const ZGlass* lens, void* ud = 0) const
+  { return lens && mPushed == NSEKey { lens->GetSaturnID(), ud }; }
 
   Int_t GetMPushX(Int_t b) const { return mMPushX[b]; }
   Int_t GetMPushY(Int_t b) const { return mMPushY[b]; }

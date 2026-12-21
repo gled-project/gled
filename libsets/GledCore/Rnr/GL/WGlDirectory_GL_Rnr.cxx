@@ -31,11 +31,15 @@ void WGlDirectory_GL_Rnr::_init()
   // ZNode_GL_Rnr's PreDraw and PostDraw draw nothing except the node markup, which flushes first.
   bBatchSafe = true;
 
-  m_current   = 0;
   m_prev_page = &m_prev_page;
   m_next_page = &m_next_page;
   m_prev = &m_prev;
   m_next = &m_next;
+}
+
+bool WGlDirectory_GL_Rnr::below_mouse(RnrDriver* rd, void* ud)
+{
+  return ud != 0 && rd->GL()->IsBelowMouse(mWGlDirectory, ud) && ! rd->GL()->IsPushed(mWGlDirectory, ud);
 }
 
 //------------------------------------------------------------------------------
@@ -75,7 +79,7 @@ void WGlDirectory_GL_Rnr::Draw(RnrDriver* rd)
     if (count < first) continue;
 
     ZColor back_color = M.mBoxColor;
-    bool belowmouse = (*i == m_current);
+    bool belowmouse = below_mouse(rd, *i);
 
     glPushMatrix();
     Float_t pos[3];
@@ -149,12 +153,12 @@ void WGlDirectory_GL_Rnr::Draw(RnrDriver* rd)
     float pio =  M.mPageInfoOff*M.mTextDx;
 
     rd->GL()->PushName(this, m_prev_page);
-    FSR.FullSymbolRender(txf, "<<", pcw, M.mTextDy, m_current == m_prev_page, &ptc, &psc);
+    FSR.FullSymbolRender(txf, "<<", pcw, M.mTextDy, below_mouse(rd, m_prev_page), &ptc, &psc);
     rd->GL()->PopName();
 
     glTranslatef(pcw + pco, 0, 0);
     rd->GL()->PushName(this, m_prev);
-    FSR.FullSymbolRender(txf, "<", pcw, M.mTextDy, m_current == m_prev, &ptc, &psc);
+    FSR.FullSymbolRender(txf, "<", pcw, M.mTextDy, below_mouse(rd, m_prev), &ptc, &psc);
     rd->GL()->PopName();
 
     glTranslatef(pcw + pio, 0, 0);
@@ -164,12 +168,12 @@ void WGlDirectory_GL_Rnr::Draw(RnrDriver* rd)
 
     glTranslatef(piw + pio, 0, 0);
     rd->GL()->PushName(this, m_next);
-    FSR.FullSymbolRender(txf, ">", pcw, M.mTextDy, m_current == m_next, &ptc, &psc);
+    FSR.FullSymbolRender(txf, ">", pcw, M.mTextDy, below_mouse(rd, m_next), &ptc, &psc);
     rd->GL()->PopName();
 
     glTranslatef(pcw + pco, 0, 0);
     rd->GL()->PushName(this, m_next_page);
-    FSR.FullSymbolRender(txf, ">>", pcw, M.mTextDy, m_current == m_next_page, &ptc, &psc);
+    FSR.FullSymbolRender(txf, ">>", pcw, M.mTextDy, below_mouse(rd, m_next_page), &ptc, &psc);
     rd->GL()->PopName();
     glPopMatrix();
   }
@@ -246,8 +250,8 @@ bool WGlDirectory_GL_Rnr::Fabricate(RnrDriver* rd)
   {
     if (mLabels.size() <= n_labels) mLabels.emplace_back();
     WGlFrameStyle_GL_Rnr::Label &L = mLabels[n_labels++];
-    if ( ! FSR.FabricateLabel(L, rd, f, font_lens, font_key, text, dx, dy, below, symbol, col1, col2)) return false;
-    FSR.AddLabel(L, this, ud, place, groups.back().fParts);
+    if ( ! FSR.FabricateLabel(L, rd, f, font_lens, font_key, text, dx, dy, symbol, col1, col2)) return false;
+    FSR.AddLabel(L, this, ud, place, below, groups.back().fParts);
     return true;
   };
 
@@ -267,7 +271,7 @@ bool WGlDirectory_GL_Rnr::Fabricate(RnrDriver* rd)
     count ++;
     if (count < first) continue;
 
-    bool belowmouse = (*i == m_current);
+    bool belowmouse = below_mouse(rd, *i);
     groups.push_back({ *i, {} });
 
     Float_t pos[3];
@@ -321,7 +325,7 @@ bool WGlDirectory_GL_Rnr::Fabricate(RnrDriver* rd)
       groups.push_back({ ud, {} });
       ZTrans place;
       place.SetPos(x, y, 0);
-      return label(ud, text, w, M.mTextDy, ud != 0 && m_current == ud, place, true, &ptc, sym);
+      return label(ud, text, w, M.mTextDy, below_mouse(rd, ud), place, true, &ptc, sym);
     };
     if ( ! control(m_prev_page, "<<", pcw, &psc)) return false;
     x += pcw + pco;
@@ -357,55 +361,38 @@ bool WGlDirectory_GL_Rnr::Fabricate(RnrDriver* rd)
 
 int WGlDirectory_GL_Rnr::Handle(RnrDriver* rd, Fl_Event& ev)
 {
-  // printf("Handloo: %d %d 0x%x 0x%x %p '%s'\n", ev.fEvent,
-  // ev.fKey, ev.fButton, ev.fState, ev.fBelowMouse,
-  // ev.fBelowMouse ? ev.fBelowMouse->fLens->GetName() : "-");
-
   WGlDirectory& M = *mWGlDirectory;
 
-  if (ev.fEvent == FL_LEAVE)
+  // The driver keeps the entry or control below the mouse, and the next render shows it.
+  if (ev.fEvent == FL_LEAVE || ev.fEvent == FL_ENTER)
   {
-    if (m_current) {
-      m_current = 0;
-      Redraw(rd);
-    }
+    Redraw(rd);
     return 1;
   }
 
-  if (ev.fEvent == FL_ENTER || ev.fEvent == FL_MOVE)
+  if (ev.fEvent == FL_MOVE || ev.fEvent == FL_DRAG)
   {
-    if (ev.fCurrentNSE->fUserData != m_current) {
-      m_current = ev.fCurrentNSE->fUserData;
-      Redraw(rd);
-    }
     return 1;
   }
 
-  if (ev.fEvent == FL_DRAG)
+  // A push while another button is held comes without an entry when the pointer has left the pushed entry.
+  if (ev.fEvent == FL_PUSH && ev.fButton == FL_LEFT_MOUSE && ev.fCurrentNSE != ev.fNameStack.end())
   {
-    if (ev.fCurrentNSE->fUserData != m_current) {
-      m_current = ev.fCurrentNSE->fUserData;
-      Redraw(rd);
-    }
-    return 1;
-  }
-
-  if (ev.fEvent == FL_PUSH && ev.fButton == FL_LEFT_MOUSE)
-  {
-    if (m_current == m_prev_page) {
+    void *ud = ev.fCurrentNSE->fUserData;
+    if (ud == m_prev_page) {
       std::unique_ptr<ZMIR> mir( M.S_PrevPage() );
       fImg->fEye->Send(*mir);
-    } else if (m_current == m_next_page) {
+    } else if (ud == m_next_page) {
       std::unique_ptr<ZMIR> mir( M.S_NextPage() );
       fImg->fEye->Send(*mir);
-    } else if (m_current == m_next) {
+    } else if (ud == m_next) {
       std::unique_ptr<ZMIR> mir( M.S_Next() );
       fImg->fEye->Send(*mir);
-    } else if (m_current == m_prev) {
+    } else if (ud == m_prev) {
       std::unique_ptr<ZMIR> mir( M.S_Prev() );
       fImg->fEye->Send(*mir);
-    } else if (m_current != 0) {
-      ZGlass* lens = (ZGlass*)m_current;
+    } else if (ud != 0) {
+      ZGlass* lens = (ZGlass*)ud;
       std::unique_ptr<ZMIR> clicked( M.S_SetLastClicked(lens) );
       fImg->fEye->Send(*clicked);
       GledNS::MethodInfo* mi = M.GetCbackMethodInfo();
@@ -414,7 +401,6 @@ int WGlDirectory_GL_Rnr::Handle(RnrDriver* rd, Fl_Event& ev)
       mi->ImprintMir(cback);
       fImg->fEye->Send(cback);
     }
-    m_current = 0;
     Redraw(rd);
     return 1;
   }

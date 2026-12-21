@@ -329,14 +329,14 @@ namespace
 
 bool WGlFrameStyle_GL_Rnr::FabricateLabel(Label& L, RnrDriver* rd, FTGLSdfFont* f, const ZRlFont& font_lens,
                                           ULong64_t font_key, const TString& label, float dx, float dy,
-                                          bool belowmouse, bool symbol, const ZColor* col1, const ZColor* col2)
+                                          bool symbol, const ZColor* col1, const ZColor* col2)
 {
   WGlFrameStyle &FS = *mWGlFrameStyle;
   GLTextNS::SdfText &S = L.fSdf;
 
   const int     arrow = symbol && col2 ? arrow_id(label) : 0;
   const ZColor  c1 = col1 ? *col1 : ZColor(0, 0, 0, 0), c2 = col2 ? *col2 : ZColor(0, 0, 0, 0);
-  const ULong64_t key = GLTextNS::SdfKey(font_key, f, mWGlFrameStyle, FS.GetTimeStamp(), label, dx, dy, belowmouse,
+  const ULong64_t key = GLTextNS::SdfKey(font_key, f, mWGlFrameStyle, FS.GetTimeStamp(), label, dx, dy,
                                          symbol, col1 != 0, c1, col2 != 0, c2);
   const GLTextNS::SdfText::Visit_e v = S.Visit(rd, key);
   if (v == GLTextNS::SdfText::V_Refuse) return false;
@@ -362,12 +362,14 @@ bool WGlFrameStyle_GL_Rnr::FabricateLabel(Label& L, RnrDriver* rd, FTGLSdfFont* 
     }
     S.fBox[0].reset();
     S.fBox[1].reset();
+    L.fTileBelow.reset();
     L.fArrows.reset();
     if (FS.bDrawTile)
     {
-      const ZColor &tile = belowmouse ? FS.mBelowMColor : col1 ? *col1 : FS.mTileColor;
       S.fBox[0].emplace("WGlFrameStyle tile");
-      GLTextNS::BoxMesh(*S.fBox[0], 0, 0, dx, dy, 0, false, true, &tile);
+      GLTextNS::BoxMesh(*S.fBox[0], 0, 0, dx, dy, 0, false, true, col1 ? col1 : &FS.mTileColor);
+      L.fTileBelow.emplace("WGlFrameStyle tile below the mouse");
+      GLTextNS::BoxMesh(*L.fTileBelow, 0, 0, dx, dy, 0, false, true, &FS.mBelowMColor);
     }
     if (FS.bDrawFrame)
     {
@@ -383,7 +385,7 @@ bool WGlFrameStyle_GL_Rnr::FabricateLabel(Label& L, RnrDriver* rd, FTGLSdfFont* 
   return S.fGlyphs.Prepare(f, font_lens, FS.mTextColor);
 }
 
-void WGlFrameStyle_GL_Rnr::AddLabel(const Label& L, A_Rnr* rnr, void* ud, const ZTrans& local,
+void WGlFrameStyle_GL_Rnr::AddLabel(const Label& L, A_Rnr* rnr, void* ud, const ZTrans& local, bool belowmouse,
                                     std::vector<Renderable>& parts)
 {
   // Blends as FullRender does: GL_ONE for the tile, frame and arrows, FTGL's blending for the glyphs. A polygon offset
@@ -399,7 +401,8 @@ void WGlFrameStyle_GL_Rnr::AddLabel(const Label& L, A_Rnr* rnr, void* ud, const 
     r.fPolygonOffset = offset;
     return r;
   };
-  if (S.fBox[0]) part(&*S.fBox[0], R::B_Premultiplied, L.bSymbol ? 1 : 2);
+  const std::optional<REveRenderData> &tile = belowmouse ? L.fTileBelow : S.fBox[0];
+  if (tile) part(&*tile, R::B_Premultiplied, L.bSymbol ? 1 : 2);
   if (S.fBox[1]) part(&*S.fBox[1], R::B_Premultiplied, 0).fLineWidth = mWGlFrameStyle->mFrameW;
   if (L.fArrows) part(&*L.fArrows, R::B_Premultiplied, -1);
   for (Int_t i = 0; i < (Int_t) S.fGlyphs.fPages.size(); ++i)

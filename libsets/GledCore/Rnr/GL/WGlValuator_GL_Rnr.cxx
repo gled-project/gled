@@ -7,6 +7,7 @@
 #include <RnrBase/Fl_Event_Enums.h>
 #include <Rnr/GL/ZRlFont_GL_Rnr.h>
 #include <Rnr/GL/WGlFrameStyle_GL_Rnr.h>
+#include <Rnr/GL/GLRnrDriver.h>
 
 #include <Stones/ZMIR.h>
 #include <Eye/Eye.h>
@@ -27,7 +28,6 @@ void WGlValuator_GL_Rnr::_init()
 {
   // ZNode_GL_Rnr's PreDraw and PostDraw draw nothing except the node markup, which flushes first.
   bBatchSafe = true;
-  bBelowMouse = 0;
 }
 
 /**************************************************************************/
@@ -127,7 +127,7 @@ void WGlValuator_GL_Rnr::Draw(RnrDriver* rd)
   WGlFrameStyle_GL_Rnr &FSR = *(WGlFrameStyle_GL_Rnr*)mFrameRMS.rnr();
 
   WGlValuator& V = *mWGlValuator;
-  FSR.FullRender(txf, label(), V.mDx, V.mDy, bBelowMouse);
+  FSR.FullRender(txf, label(), V.mDx, V.mDy, rd->GL()->IsBelowMouse(mWGlValuator));
 }
 
 TString WGlValuator_GL_Rnr::label()
@@ -160,11 +160,10 @@ bool WGlValuator_GL_Rnr::Fabricate(RnrDriver* rd)
   WGlFrameStyle_GL_Rnr &FSR = *(WGlFrameStyle_GL_Rnr*)mFrameRMS.rnr();
 
   WGlValuator& V = *mWGlValuator;
-  if ( ! FSR.FabricateLabel(mLabel, rd, f, *(ZRlFont*)mFontRMS.lens(), mFontRMS.fTringTS, label(), V.mDx, V.mDy,
-                            bBelowMouse))
+  if ( ! FSR.FabricateLabel(mLabel, rd, f, *(ZRlFont*)mFontRMS.lens(), mFontRMS.fTringTS, label(), V.mDx, V.mDy))
     return false;
   std::vector<Renderable> parts;
-  FSR.AddLabel(mLabel, this, 0, ZTrans(), parts);
+  FSR.AddLabel(mLabel, this, 0, ZTrans(), rd->GL()->IsBelowMouse(mWGlValuator), parts);
   return WGlFrameStyle_GL_Rnr::SubmitParts(rd, parts);
 }
 
@@ -172,14 +171,8 @@ bool WGlValuator_GL_Rnr::Fabricate(RnrDriver* rd)
 
 int WGlValuator_GL_Rnr::Handle(RnrDriver* rd, Fl_Event& ev)
 {
-  if (ev.fEvent == FL_LEAVE) {
-    bBelowMouse = false;
-    Redraw(rd);
-    return 1;
-  }
-
-  if (ev.fEvent == FL_ENTER) {
-    bBelowMouse = true;
+  // The driver keeps what is below the mouse; the next render shows it.
+  if (ev.fEvent == FL_LEAVE || ev.fEvent == FL_ENTER) {
     Redraw(rd);
     return 1;
   }
@@ -217,13 +210,6 @@ int WGlValuator_GL_Rnr::Handle(RnrDriver* rd, Fl_Event& ev)
     }
     return 1;
   }
-  /*
-    if(ev.fEvent == FL_RELEASE) {
-    bBelowMouse = true;
-    Redraw(rd);
-    return 1;
-    }
-  */
   if (ev.fEvent == FL_MOUSEWHEEL) {
     if(ev.fDY) {
       Double_t step = -ev.fDY;

@@ -26,8 +26,6 @@ protected:
   RnrModStore   mFontRMS;
   RnrModStore   mFrameRMS;
 
-  Bool_t        bBelowMouse;
-
   WGlFrameStyle_GL_Rnr::Label mLabel;
 
   Int_t         mX, mY;

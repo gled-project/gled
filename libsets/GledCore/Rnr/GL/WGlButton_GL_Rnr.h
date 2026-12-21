@@ -23,9 +23,10 @@ protected:
   RnrModStore   mFontRMS;
   RnrModStore   mFrameRMS;
 
-  Bool_t        bBelowMouse;
-
   WGlFrameStyle_GL_Rnr::Label mLabel;
+
+  // Returns true when the button is below the mouse in the pupil of rd and not pushed.
+  bool below_mouse(RnrDriver* rd);
 
 public:
   WGlButton_GL_Rnr(WGlButton* idol) :

@@ -15,6 +15,7 @@
 #include "GLValidation.h"
 #include "ZGlBlending_GL_Rnr.h"
 #include <RnrBase/Fl_Event_Enums.h>
+#include <Eye/Eye.h>
 #include <RnrBase/PovWriter.h>
 #include <RnrBase/RnrRules.h>
 #include <Glasses/ZGlBlending.h>
@@ -88,7 +89,7 @@ GLRnrDriver::GLRnrDriver(Eye* e, const TString& r) : RnrDriver(e, r), mStateTrac
   bNamesRecorded  = false;
   bPickQueue      = false;
 
-  mBelowMouse = mPushed = mFocus = 0;
+  mFocus = 0;
   bFixedMouseRay = false;
 
   const char* stats = getenv("GLED_RNR_STATS");
@@ -1190,6 +1191,13 @@ Int_t GLRnrDriver::PickById(UInt_t* buf, UInt_t size, Int_t n, Int_t w, Int_t h,
 /**************************************************************************/
 // Mouse event handling
 /**************************************************************************/
+
+A_Rnr* GLRnrDriver::rnr_of(const NSEKey& k)
+{
+  if (k.fLensID == 0) return 0;
+  OptoStructs::ZGlassImg *img = mEye->DemangleID(k.fLensID);
+  return img ? GetRnr(img) : 0;
+}
 
 void GLRnrDriver::PreEventHandling(A_Rnr::Fl_Event& e)
 {
