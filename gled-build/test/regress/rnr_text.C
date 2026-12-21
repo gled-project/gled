@@ -646,14 +646,14 @@ namespace
                                      "%d px apart (2 at most)", p[0], p[1], p[2], p[3], g[0], g[1], g[2], g[3], d));
   }
 
-  // Census counts per render, in the labels' scene with the renderables on: the text taken, the widget old, no
+  // Census counts per render, in the labels' scene with the renderables on: the text and the widget taken, no
   // primitive of the labels' old way.
   struct TtCount { const char *fGlass, *fWhat; Int_t fPerRender; };
   const std::vector<TtCount> tt_census = {
     { "Text", "draws", 1 }, { "Text", "taken", 1 }, { "Text", "old", 0 },
     { "ScreenText", "draws", 1 }, { "ScreenText", "taken", 1 },
     { "TimeScreenText", "draws", 1 }, { "TimeScreenText", "taken", 1 },
-    { "WGlButton", "draws", 1 }, { "WGlButton", "without", 1 },
+    { "WGlButton", "draws", 1 }, { "WGlButton", "taken", 1 },
     { "Sphere", "other-prims", 0 }, { "ZNode", "other-prims", 0 }, { "", "fallback", 0 }
   };
 

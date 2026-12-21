@@ -216,10 +216,10 @@ namespace
         glCullFace(rable.fCull == Renderable::C_Back ? GL_BACK : GL_FRONT);
       }
       if (rable.fBlend == Renderable::B_Off) glDisable(GL_BLEND);
-      if (rable.fBlend == Renderable::B_Alpha)
+      if (rable.fBlend == Renderable::B_Alpha || rable.fBlend == Renderable::B_Premultiplied)
       {
         glEnable(GL_BLEND);
-        rd.BlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+        rd.BlendFunc(rable.fBlend == Renderable::B_Alpha ? GL_SRC_ALPHA : GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
         glBlendEquation(GL_FUNC_ADD);
       }
       if (rable.fDepthWrite != Renderable::D_RenderState) glDepthMask(rable.fDepthWrite == Renderable::D_On);
@@ -256,10 +256,10 @@ namespace
       ps.fCullMode = rable.fCull == Renderable::C_Back ? GL_BACK : GL_FRONT;
     }
     if (rable.fBlend == Renderable::B_Off) ps.fBlend = false;
-    if (rable.fBlend == Renderable::B_Alpha)
+    if (rable.fBlend == Renderable::B_Alpha || rable.fBlend == Renderable::B_Premultiplied)
     {
       ps.fBlend    = true;
-      ps.fBlendSrc = GL_SRC_ALPHA;
+      ps.fBlendSrc = rable.fBlend == Renderable::B_Alpha ? GL_SRC_ALPHA : GL_ONE;
       ps.fBlendDst = GL_ONE_MINUS_SRC_ALPHA;
       ps.fBlendEq  = GL_FUNC_ADD;
     }

@@ -6,8 +6,13 @@
 #include <Rnr/GL/GLRnrDriver.h>
 
 #include <Rnr/GL/GLTextNS.h>
+#include <Glasses/ZRlFont.h>
 
 #include <GL/glew.h>
+
+#include <TMath.h>
+
+#include <algorithm>
 
 #include "FTGL.h"
 
@@ -65,10 +70,15 @@ void WGlFrameStyle_GL_Rnr::StudyText(FTFont *txf, const TString& label,
   // Places text in the given box. Returns text-box and sets scale to
   // be used for text drawing.
 
-  WGlFrameStyle& FS = *mWGlFrameStyle;
-
   float width, ascent, descent;
   width = GLTextNS::MeasureWidth(txf, label, ascent, descent);
+  StudyText(width, ascent, descent, scale, x, y, w, h);
+}
+
+void WGlFrameStyle_GL_Rnr::StudyText(float width, float ascent, float descent, float& scale,
+                                     float& x, float& y, float& w, float& h)
+{
+  WGlFrameStyle& FS = *mWGlFrameStyle;
 
   float text_h  = FS.mTextYSize;
   bool  fullh_p = false;
@@ -270,4 +280,137 @@ void WGlFrameStyle_GL_Rnr::render_triangle(int id, float dx, float dy,
       break;
   }
   glEnd();
+}
+
+/**************************************************************************/
+// A framed label as renderables
+/**************************************************************************/
+
+namespace
+{
+  // Returns the arrow that FullSymbolRender draws for a symbol label, or 0 for a label that draws as text.
+  int arrow_id(const TString& label)
+  {
+    if (label == "<")  return 1;
+    if (label == "<<") return 2;
+    if (label == ">")  return 3;
+    if (label == ">>") return 4;
+    return 0;
+  }
+
+  // Makes render_triangle's triangles in the entries pos, nrm, col and idx of rd.
+  void arrow_mesh(REveRenderData& rd, int id, float dx, float dy, const ZColor& col)
+  {
+    typedef REveRenderData RD;
+    const float xs = 0.25f*dx, ys = 0.25f*dy;
+    std::vector<float> xy;
+    switch (id)
+    {
+      case 1: xy = { xs*2.5f, ys*3, xs*1.5f, ys*2, xs*2.5f, ys }; break;
+      case 2: xy = { xs*2, ys*3, xs, ys*2, xs*2, ys,  xs*3, ys*3, xs*2, ys*2, xs*3, ys }; break;
+      case 3: xy = { xs*1.5f, ys, xs*2.5f, ys*2, xs*1.5f, ys*3 }; break;
+      case 4: xy = { xs, ys, xs*2, ys*2, xs, ys*3,  xs*2, ys, xs*3, ys*2, xs*2, ys*3 }; break;
+      default: break;
+    }
+    RD::Entry &pos = rd.NewEntry("pos", RD::EType::kF32, 3).Role(RD::ERole::kVertex);
+    RD::Entry &nrm = rd.NewEntry("nrm", RD::EType::kF32, 3).Role(RD::ERole::kVertex);
+    RD::Entry &c   = rd.NewEntry("col", RD::EType::kU8, 4).Role(RD::ERole::kVertex);
+    RD::Entry &idx = rd.NewEntry("idx", RD::EType::kU32, 3).Role(RD::ERole::kIndex).Prim(RD::EPrim::kTriangles);
+    auto byte = [](Float_t x) { return (UChar_t) TMath::Nint(255 * std::min(std::max(x, 0.0f), 1.0f)); };
+    for (size_t i = 0; i < xy.size(); i += 2)
+    {
+      pos.Push(xy[i], xy[i + 1], 0.0f);
+      nrm.Push(0.0f, 0.0f, 1.0f);
+      c.PushRGBA(byte(col.r()), byte(col.g()), byte(col.b()), byte(col.a()));
+    }
+    for (UInt_t v = 0; v < xy.size() / 2; v += 3) idx.Push(v, v + 1, v + 2);
+  }
+}
+
+bool WGlFrameStyle_GL_Rnr::FabricateLabel(Label& L, RnrDriver* rd, FTGLSdfFont* f, const ZRlFont& font_lens,
+                                          ULong64_t font_key, const TString& label, float dx, float dy,
+                                          bool belowmouse, bool symbol, const ZColor* col1, const ZColor* col2)
+{
+  WGlFrameStyle &FS = *mWGlFrameStyle;
+  GLTextNS::SdfText &S = L.fSdf;
+
+  const int     arrow = symbol && col2 ? arrow_id(label) : 0;
+  const ZColor  c1 = col1 ? *col1 : ZColor(0, 0, 0, 0), c2 = col2 ? *col2 : ZColor(0, 0, 0, 0);
+  const ULong64_t key = GLTextNS::SdfKey(font_key, f, mWGlFrameStyle, FS.GetTimeStamp(), label, dx, dy, belowmouse,
+                                         symbol, col1 != 0, c1, col2 != 0, c2);
+  const GLTextNS::SdfText::Visit_e v = S.Visit(rd, key);
+  if (v == GLTextNS::SdfText::V_Refuse) return false;
+  if (v == GLTextNS::SdfText::V_Remake)
+  {
+    // Lays the label out as FullRender and FullSymbolRender do.
+    float x, y, w, h, scale, xt, yt, wt, ht;
+    BoxLimits(dx, dy, x, y, w, h);
+    xt = x; yt = y; wt = w; ht = h;
+    StudyText(f->Advance(label), f->Ascender(), - f->Descender(), scale, xt, yt, wt, ht);
+    if (FS.bMinTile && FS.mHAlign == WGlFrameStyle::HA_Left)
+      dx -= (x + w) - (xt + wt);
+
+    L.bSymbol = symbol;
+    S.fGlyphs.Begin(true, true);
+    if (arrow == 0)
+    {
+      // Fades the text out as RenderText's FTFont::Render(label, w_max, w_fade) does, in the units of the face size.
+      const float end_w = w / scale;
+      S.fWidth = S.fGlyphs.Add(f, label, xt, yt, 0, scale, FS.mTextColor, end_w, FS.mTextFadeW * end_w);
+      // When a glyph's field is not made yet, the label draws the old way until the producer's notice brings a render.
+      if ( ! S.fGlyphs.bComplete) return false;
+    }
+    S.fBox[0].reset();
+    S.fBox[1].reset();
+    L.fArrows.reset();
+    if (FS.bDrawTile)
+    {
+      const ZColor &tile = belowmouse ? FS.mBelowMColor : col1 ? *col1 : FS.mTileColor;
+      S.fBox[0].emplace("WGlFrameStyle tile");
+      GLTextNS::BoxMesh(*S.fBox[0], 0, 0, dx, dy, 0, false, true, &tile);
+    }
+    if (FS.bDrawFrame)
+    {
+      S.fBox[1].emplace("WGlFrameStyle frame");
+      GLTextNS::BoxMesh(*S.fBox[1], 0, 0, dx, dy, 0, true, true, &FS.mFrameColor);
+    }
+    if (arrow)
+    {
+      L.fArrows.emplace("WGlFrameStyle arrows");
+      arrow_mesh(*L.fArrows, arrow, dx, dy, *col2);
+    }
+  }
+  return S.fGlyphs.Prepare(f, font_lens, FS.mTextColor);
+}
+
+void WGlFrameStyle_GL_Rnr::AddLabel(const Label& L, A_Rnr* rnr, void* ud, const ZTrans& local,
+                                    std::vector<Renderable>& parts)
+{
+  // Blends as FullRender does: GL_ONE for the tile, frame and arrows, FTGL's blending for the glyphs. A polygon offset
+  // puts the tile behind the frame and the text, and another puts FullSymbolRender's text and arrows before the frame.
+  typedef Renderable R;
+  const GLTextNS::SdfText &S = L.fSdf;
+  auto part = [&](const REveRenderData* mesh, R::Blend_e blend, Int_t offset) -> R&
+  {
+    R &r = parts.emplace_back(mesh, R::K_LitTriangles, rnr, ud);
+    r.fMeshStamp     = S.fGlyphs.fStamp;
+    r.fLocal         = local;
+    r.fBlend         = blend;
+    r.fPolygonOffset = offset;
+    return r;
+  };
+  if (S.fBox[0]) part(&*S.fBox[0], R::B_Premultiplied, L.bSymbol ? 1 : 2);
+  if (S.fBox[1]) part(&*S.fBox[1], R::B_Premultiplied, 0).fLineWidth = mWGlFrameStyle->mFrameW;
+  if (L.fArrows) part(&*L.fArrows, R::B_Premultiplied, -1);
+  for (Int_t i = 0; i < (Int_t) S.fGlyphs.fPages.size(); ++i)
+    S.fGlyphs.Fill(i, part(0, R::B_Alpha, L.bSymbol ? -1 : 0));
+}
+
+bool WGlFrameStyle_GL_Rnr::SubmitParts(RnrDriver* rd, std::vector<Renderable>& parts)
+{
+  if (parts.empty()) return true;
+  std::vector<Renderable*> ptrs;
+  ptrs.reserve(parts.size());
+  for (Renderable &r : parts) ptrs.push_back(&r);
+  return rd->SubmitRenderables(ptrs.data(), ptrs.size());
 }

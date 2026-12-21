@@ -9,6 +9,7 @@
 #include <Glasses/WGlFrameStyle.h>
 #include <Glasses/ZRlFont.h>
 #include <Rnr/GL/ZNode_GL_Rnr.h>
+#include <Rnr/GL/WGlFrameStyle_GL_Rnr.h>
 
 class TEnum;
 
@@ -27,6 +28,8 @@ protected:
 
   Bool_t        bBelowMouse;
 
+  WGlFrameStyle_GL_Rnr::Label mLabel;
+
   Int_t         mX, mY;
   Double_t      mButtFac;
 
@@ -38,6 +41,8 @@ protected:
   Bool_t   send_value(Double_t step_base);
   TEnum*   get_enum();
   TString  enum_name(Long64_t value);
+  // Returns the label's text: the value or its enum's name as the format shows it, or <no-set>.
+  TString  label();
 
 public:
   WGlValuator_GL_Rnr(WGlValuator* idol) :
@@ -46,6 +51,8 @@ public:
   { _init(); }
 
   virtual void Draw(RnrDriver* rd);
+  // Submits the frame style's tile, frame and label as renderables when the font's mode is FM_Sdf.
+  virtual bool Fabricate(RnrDriver* rd);
 
   virtual int  Handle(RnrDriver* rd, Fl_Event& ev);
 

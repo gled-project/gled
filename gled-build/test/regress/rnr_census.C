@@ -78,13 +78,19 @@ namespace
     return b;
   }
 
-  // A WGlButton serves as the glass without Fabricate, since widgets have none yet.
-  WGlButton* rc_button(ZList* l, const char* name, Float_t x)
+  // A GLTesterOne serves as the glass without Fabricate: four small triangles drawn the old way.
+  GLTesterOne* rc_tester(ZList* l, const char* name, Float_t x)
   {
-    WGlButton *b = rc_lens<WGlButton>(name);
-    b->SetPos(x, 0, 0.8);
-    l->Add(b);
-    return b;
+    GLTesterOne *t = rc_lens<GLTesterOne>(name);
+    t->SetRAtom(GLTesterOne::RA_Triangle);
+    t->SetNSteps(4);
+    t->SetXMax(0.9);
+    t->SetTringU(0.3);
+    t->SetTringV(0.3);
+    t->SetPrint(false);
+    t->SetPos(x, 0, 0.8);
+    l->Add(t);
+    return t;
   }
 
   // Only the group named draws its elements; every group draws itself, an empty ZNode draw.
@@ -311,7 +317,7 @@ void rnr_census(bool pick = true)
   rc_sphere(mixed, "Mixed sphere", -4.5);
   rc_box(mixed, "Mixed box", -2, 1.4);
   rc_box(mixed, "Flat box", 0, 0);
-  rc_button(mixed, "Button", 2);
+  rc_tester(mixed, "Tester", 2);
   ZNode *scope = rc_node(mixed, "ImageScope", img);
   rc_sphere(scope, "Scoped sphere", 4.5);
 
@@ -325,7 +331,7 @@ void rnr_census(bool pick = true)
   blended->SetPos(200, 0, 0);
   rc_groups.push_back(blended);
   rc_sphere(blended, "Glass sphere", -1.5, 0.5);
-  rc_button(blended, "Glass button", 1.5);
+  rc_tester(blended, "Glass tester", 1.5);
 
   // The overlay, drawn in every render after the scene, and alone in a pick render.
   ZNode *overlay = rc_lens<ZNode>("Overlay");
@@ -337,7 +343,7 @@ void rnr_census(bool pick = true)
   // sphere is taken in every render.
   const std::vector<RcExpect> pure_expect = {
     { "Sphere", "draws", 2 }, { "Sphere", "taken", 2 }, { "Sphere", "renderables", 2 }, { "Sphere", "old", 0 },
-    { "Box", "draws", 1 }, { "Box", "taken", 1 }, { "Box", "renderables", 1 }, { "WGlButton", "draws", 0 },
+    { "Box", "draws", 1 }, { "Box", "taken", 1 }, { "Box", "renderables", 1 }, { "GLTesterOne", "draws", 0 },
     { "ZNode", "draws", 5 }, { "ZNode", "taken", 5 }, { "ZNode", "old", 0 }, { "ZNode", "emitting", 0 },
     { "Lamp", "draws", 1 }, { "Lamp", "taken", 1 }, { "Lamp", "renderables", 0 }, { "Lamp", "emitting", 0 },
     { "", "fallback", 0 }, { "", "declined", 0 }, { "", "off", 0 }, { "", "listed", 0 }, { "", "mixed", 0 },
@@ -351,8 +357,8 @@ void rnr_census(bool pick = true)
     { "Box", "draws", 2 }, { "Box", "taken", 1 }, { "Box", "renderables", 1 }, { "Box", "declined", 1 },
     { "Box", "old", 1 },
     { "Box", "emitting", 1 },
-    { "WGlButton", "draws", 1 }, { "WGlButton", "without", 1 }, { "WGlButton", "old", 1 },
-    { "WGlButton", "emitting", 1 }, { "WGlButton", "transparent", 0 },
+    { "GLTesterOne", "draws", 1 }, { "GLTesterOne", "without", 1 }, { "GLTesterOne", "old", 1 },
+    { "GLTesterOne", "emitting", 1 }, { "GLTesterOne", "transparent", 0 },
     { "ZNode", "draws", 6 }, { "ZNode", "taken", 6 }, { "ZNode", "emitting", 0 },
     { "", "fallback", 1 }, { "", "texture-in-scope", 1 }, { "", "declined", 1 }, { "", "emitting", 3 },
     { "", "mixed", 0 }, { "", "other", 0 }, { "", "pure", 0 }, { "", "items", 3 },
@@ -360,8 +366,8 @@ void rnr_census(bool pick = true)
   });
   rc_shot("transparent", [=]() { rc_show(blended, 200); }, {
     { "Sphere", "draws", 2 }, { "Sphere", "taken", 2 }, { "Sphere", "renderables", 2 }, { "Sphere", "old", 0 },
-    { "WGlButton", "draws", 1 }, { "WGlButton", "without", 1 }, { "WGlButton", "old", 1 },
-    { "WGlButton", "emitting", 1 }, { "WGlButton", "transparent", 0 }, { "Sphere", "transparent", 1 },
+    { "GLTesterOne", "draws", 1 }, { "GLTesterOne", "without", 1 }, { "GLTesterOne", "old", 1 },
+    { "GLTesterOne", "emitting", 1 }, { "GLTesterOne", "transparent", 0 }, { "Sphere", "transparent", 1 },
     { "ZNode", "draws", 5 }, { "ZNode", "transparent", 0 }, { "", "transparent", 1 }, { "", "emitting", 1 },
     { "", "fallback", 0 }, { "", "other", 0 },
     { "", "pure", 0 }, { "", "items", 2 }, { "", "batches", 2 }

@@ -23,6 +23,9 @@ public:
   virtual ~CrawlerSpiritio_GL_Rnr();
 
   virtual void Draw(RnrDriver* rd);
+  // Submits the HUD as renderables and places the engine's sound as Draw does. Picking draws the old way, whose
+  // quads tilted in depth give a bar's value.
+  virtual bool Fabricate(RnrDriver* rd);
 
   virtual int HandleMouse(RnrDriver* rd, Fl_Event& ev);
 

@@ -9,6 +9,9 @@
 #include <Glasses/WGlFrameStyle.h>
 #include <Rnr/GL/ZNode_GL_Rnr.h>
 #include <Rnr/GL/ZRlFont_GL_Rnr.h>
+#include <Rnr/GL/WGlFrameStyle_GL_Rnr.h>
+
+#include <deque>
 
 namespace gled {
 
@@ -28,6 +31,10 @@ protected:
   void* m_prev;
   void* m_next;
 
+  // The labels of the last Fabricate in the order it made them: names and titles, then the page controls. A deque
+  // keeps them in place as it grows, since the render's renderables point to their meshes.
+  std::deque<WGlFrameStyle_GL_Rnr::Label> mLabels;
+
 public:
   WGlDirectory_GL_Rnr(WGlDirectory* idol) :
     ZNode_GL_Rnr(idol), mWGlDirectory(idol),
@@ -37,6 +44,9 @@ public:
   // virtual void PreDraw(RnrDriver* rd);
   virtual void Draw(RnrDriver* rd);
   // virtual void PostDraw(RnrDriver* rd);
+  // Submits the entries' boxes and labels and the page controls as renderables when the font's mode is FM_Sdf. In
+  // picking each entry and control goes under the name that Draw pushes for it.
+  virtual bool Fabricate(RnrDriver* rd);
 
   virtual int  Handle(RnrDriver* rd, Fl_Event& ev);
   virtual void HandlePick(RnrDriver* rd, lNSE_t& ns, lNSE_i nsi);

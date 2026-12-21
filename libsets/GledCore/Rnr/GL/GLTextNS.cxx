@@ -469,13 +469,17 @@ void GLTextNS::SdfGlyphs::Begin(bool normals, bool colours)
 }
 
 Float_t GLTextNS::SdfGlyphs::Add(FTGLSdfFont* font, const char* text, Float_t x, Float_t y, Float_t z,
-                                   Float_t scale, const ZColor& col)
+                                   Float_t scale, const ZColor& col, Float_t w_max, Float_t w_fade)
 {
   std::vector<FTGLSdfFont::Quad> quads;
   Float_t adv;
   if ( ! font->Layout(text, quads, adv)) bComplete = false;
   for (const FTGLSdfFont::Quad &q : quads)
   {
+    // FTFont::Render(text, w_max, w_fade) fades a glyph by the pen where it starts.
+    ZColor qcol = col;
+    if (w_max > 0 && q.fPenX > w_max) break;
+    if (w_max > 0 && q.fPenX > w_fade) qcol.a(col.a() * (w_max - q.fPenX) / (w_max - w_fade));
     auto pi = std::find_if(fPages.begin(), fPages.end(), [&](const Page& p) { return p.fPage == q.fPage; });
     if (pi == fPages.end())
     {
@@ -502,7 +506,7 @@ Float_t GLTextNS::SdfGlyphs::Add(FTGLSdfFont* font, const char* text, Float_t x,
       pos.Push(x + scale * px[k], y + scale * py[k], z);
       uv.Push(tu[k], tv[k]);
       if (bNormals) m.Find("nrm")->Push(0.0f, 0.0f, 1.0f);
-      if (bColours) push_colour(*m.Find("col"), col);
+      if (bColours) push_colour(*m.Find("col"), qcol);
     }
     idx.Push(v, v + 1, v + 2);
     idx.Push(v, v + 2, v + 3);

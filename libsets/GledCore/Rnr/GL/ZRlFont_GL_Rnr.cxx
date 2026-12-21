@@ -154,7 +154,7 @@ bool ZRlFont_GL_Rnr::LoadFont()
 
   switch (x.mMode)
   {
-    // FM_Sdf also gets FTGL's texture font, for the widgets and for text that draws the old way.
+    // FM_Sdf also gets FTGL's texture font, for text that draws the old way.
     case ZRlFont::FM_Sdf:
     case ZRlFont::FM_Texture:
       mFont = new FTGLTextureFont(x.mFontFile);

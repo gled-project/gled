@@ -406,7 +406,7 @@ PovWriter::RenderState& PovWriter::rs(const Renderable& rable, const RnrRenderSt
     L.bShow[0] = rable.fCull != Renderable::C_Front;
     L.bShow[1] = rable.fCull != Renderable::C_Back;
   }
-  if (rable.fBlend != Renderable::B_RenderState) L.bBlend = rable.fBlend == Renderable::B_Alpha;
+  if (rable.fBlend != Renderable::B_RenderState) L.bBlend = rable.fBlend != Renderable::B_Off;
   if (rable.bFilled)
   {
     L.fNotes.erase("front faces drawn filled, GL draws them as lines or points");

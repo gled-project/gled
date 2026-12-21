@@ -101,9 +101,10 @@ struct Renderable
   // plus the vertex's z. Unlit, and clipped whole when the anchor is, as glRasterPos.
   enum Place_e { P_Lens, P_Sky, P_Pixels, P_Anchored };
   // A draw's own state, replacing its render state's where a Draw sets GL itself; such a draw is never instanced.
-  // B_Alpha is SRC_ALPHA, ONE_MINUS_SRC_ALPHA. fPolygonOffset is part of a draw's own state too.
+  // B_Alpha is SRC_ALPHA, ONE_MINUS_SRC_ALPHA; B_Premultiplied is ONE, ONE_MINUS_SRC_ALPHA, as for a colour
+  // premultiplied by its alpha. fPolygonOffset is part of a draw's own state too.
   enum Cull_e  { C_RenderState, C_None, C_Back, C_Front };
-  enum Blend_e { B_RenderState, B_Off, B_Alpha };
+  enum Blend_e { B_RenderState, B_Off, B_Alpha, B_Premultiplied };
   enum Depth_e { D_RenderState, D_On, D_Off };
 
   const REveRenderData *fMesh;     // Shared by lenses of one shape; the backends keep copies by its address.

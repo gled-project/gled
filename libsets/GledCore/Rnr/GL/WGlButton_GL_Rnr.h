@@ -9,6 +9,7 @@
 #include <Glasses/WGlFrameStyle.h>
 #include <Glasses/ZRlFont.h>
 #include <Rnr/GL/ZNode_GL_Rnr.h>
+#include <Rnr/GL/WGlFrameStyle_GL_Rnr.h>
 
 namespace gled {
 
@@ -24,6 +25,8 @@ protected:
 
   Bool_t        bBelowMouse;
 
+  WGlFrameStyle_GL_Rnr::Label mLabel;
+
 public:
   WGlButton_GL_Rnr(WGlButton* idol) :
     ZNode_GL_Rnr(idol), mWGlButton(idol),
@@ -31,6 +34,8 @@ public:
   { _init(); }
 
   virtual void Draw(RnrDriver* rd);
+  // Submits the frame style's tile, frame and label as renderables when the font's mode is FM_Sdf.
+  virtual bool Fabricate(RnrDriver* rd);
 
   virtual int  Handle(RnrDriver* rd, Fl_Event& ev);
 

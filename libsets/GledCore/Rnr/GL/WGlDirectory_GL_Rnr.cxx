@@ -17,6 +17,8 @@
 
 #include <GL/glew.h>
 
+#include <TMath.h>
+
 using namespace gled;
 
 
@@ -26,6 +28,8 @@ void WGlDirectory_GL_Rnr::_init()
 {
   // From ZGlass_GL_Rnr
   bUsesSubPicking = true;
+  // ZNode_GL_Rnr's PreDraw and PostDraw draw nothing except the node markup, which flushes first.
+  bBatchSafe = true;
 
   m_current   = 0;
   m_prev_page = &m_prev_page;
@@ -174,6 +178,180 @@ void WGlDirectory_GL_Rnr::Draw(RnrDriver* rd)
 }
 
 // void WGlDirectory_GL_Rnr::PostDraw(RnrDriver* rd) {}
+
+namespace
+{
+  // Returns SphereTrings::UnitBox, from (0,0,0) to (1,1,1), as a mesh of triangles with the entries pos, nrm and idx.
+  const REveRenderData* unit_box()
+  {
+    typedef REveRenderData RD;
+    static RD s_box("WGlDirectory box");
+    static const bool s_made = []()
+    {
+      static const Float_t v[8][3] = { {1,1,1}, {1,0,1}, {1,0,0}, {1,1,0}, {0,1,1}, {0,0,1}, {0,0,0}, {0,1,0} };
+      static const UInt_t  f[6][4] = { {0,1,2,3}, {3,2,6,7}, {2,1,5,6}, {6,5,4,7}, {7,4,0,3}, {0,4,5,1} };
+      static const Float_t n[6][3] = { {1,0,0}, {0,0,-1}, {0,-1,0}, {-1,0,0}, {0,1,0}, {0,0,1} };
+      RD::Entry &pos = s_box.NewEntry("pos", RD::EType::kF32, 3).Role(RD::ERole::kVertex);
+      RD::Entry &nrm = s_box.NewEntry("nrm", RD::EType::kF32, 3).Role(RD::ERole::kVertex);
+      RD::Entry &idx = s_box.NewEntry("idx", RD::EType::kU32, 3).Role(RD::ERole::kIndex).Prim(RD::EPrim::kTriangles);
+      for (UInt_t i = 0; i < 6; ++i)
+      {
+        for (int k = 0; k < 4; ++k)
+        {
+          pos.Push(v[f[i][k]][0], v[f[i][k]][1], v[f[i][k]][2]);
+          nrm.Push(n[i][0], n[i][1], n[i][2]);
+        }
+        idx.Push(4*i, 4*i + 1, 4*i + 2);
+        idx.Push(4*i, 4*i + 2, 4*i + 3);
+      }
+      return true;
+    }();
+    return s_made ? &s_box : 0;
+  }
+
+  // Returns the transform of glTranslatef(x, y, z) and the rotations of a text, as Draw places names and titles.
+  ZTrans text_place(Float_t x, Float_t y, Float_t z, const WGlDirectory& M)
+  {
+    ZTrans t;
+    t.SetPos(x, y, z);
+    t.RotateLF(1, 2,  M.GetTextA1() * TMath::DegToRad());
+    t.RotateLF(3, 1, -M.GetTextA2() * TMath::DegToRad());
+    t.RotateLF(2, 3,  M.GetTextA3() * TMath::DegToRad());
+    return t;
+  }
+}
+
+bool WGlDirectory_GL_Rnr::Fabricate(RnrDriver* rd)
+{
+  WGlDirectory& M = *mWGlDirectory;
+  if ((M.bDrawPageCtrl == false) && (M.mContents == 0 || M.mContents->IsEmpty()))
+    return true;
+
+  obtain_rnrmod(rd, mFontRMS);
+  obtain_rnrmod(rd, mFrameRMS);
+
+  FTGLSdfFont *f = ((ZRlFont_GL_Rnr*)mFontRMS.rnr())->GetSdfFont();
+  if ( ! f) return false;
+  WGlFrameStyle_GL_Rnr &FSR = *(WGlFrameStyle_GL_Rnr*)mFrameRMS.rnr();
+  const ZRlFont        &font_lens = *(ZRlFont*)mFontRMS.lens();
+  const ULong64_t       font_key  = mFontRMS.fTringTS;
+
+  typedef Renderable R;
+  // The parts under each name that Draw pushes, in the order it pushes them.
+  struct Group { void* fUd; std::vector<R> fParts; };
+  std::vector<Group> groups;
+  size_t n_labels = 0;
+  auto label = [&](void* ud, const TString& text, float dx, float dy, bool below, const ZTrans& place, bool symbol,
+                   const ZColor* col1, const ZColor* col2) -> bool
+  {
+    if (mLabels.size() <= n_labels) mLabels.emplace_back();
+    WGlFrameStyle_GL_Rnr::Label &L = mLabels[n_labels++];
+    if ( ! FSR.FabricateLabel(L, rd, f, font_lens, font_key, text, dx, dy, below, symbol, col1, col2)) return false;
+    FSR.AddLabel(L, this, ud, place, groups.back().fParts);
+    return true;
+  };
+
+  SGridStepper stepper(M.mStepMode);
+  stepper.SetNs(M.mNx, M.mNy, M.mNz);
+  stepper.SetDs(M.mDx, M.mDy, M.mDz);
+
+  int all_count = M.count_entries();
+  int first     = M.mFirst;
+  int count     = 0;
+
+  GledNS::ClassInfo* bci = M.GetCbackBetaClassInfo();
+  lpZGlass_t cont; M.mContents->CopyList(cont);
+  for (lpZGlass_i i=cont.begin(); i!=cont.end(); ++i)
+  {
+    if (bci && ! GledNS::IsA(*i, bci->fFid)) continue;
+    count ++;
+    if (count < first) continue;
+
+    bool belowmouse = (*i == m_current);
+    groups.push_back({ *i, {} });
+
+    Float_t pos[3];
+    stepper.GetPosition(pos);
+
+    if (M.bDrawBox)
+    {
+      R &r = groups.back().fParts.emplace_back(unit_box(), R::K_LitTriangles, this, *i);
+      r.fColor = M.mBoxColor;
+      r.fBlend = R::B_Premultiplied;
+      r.fLocal.SetPos(pos[0] + M.mBoxOx, pos[1] + M.mBoxOy, pos[2] + M.mBoxOz);
+      r.fLocal.Scale(M.mBoxDx, M.mBoxDy, M.mBoxDz);
+    }
+
+    if (M.bDrawText)
+    {
+      TString lens_name((*i)->GetName());
+      if (M.bDrawTitle)
+      {
+        Float_t ntw = M.mTextDx*M.mNameFraction;
+        if ( ! label(*i, lens_name, ntw, M.mTextDy, belowmouse,
+                     text_place(pos[0] + M.mTextOx, pos[1] + M.mTextOy, pos[2] + M.mTextOz, M), false, 0, 0) ||
+             ! label(*i, (*i)->GetTitle(), M.mTextDx-ntw, M.mTextDy, belowmouse,
+                     text_place(pos[0] + ntw + M.mTextOx, pos[1] + M.mTextOy, pos[2] + M.mTextOz, M), false, 0, 0))
+          return false;
+      }
+      else
+      {
+        if ( ! label(*i, lens_name, M.mTextDx, M.mTextDy, belowmouse,
+                     text_place(pos[0] + M.mTextOx, pos[1] + M.mTextOy, pos[2] + M.mTextOz, M), false, 0, 0))
+          return false;
+      }
+    }
+
+    if(stepper.Step() == false)
+      break;
+  }
+
+  if (M.bDrawPageCtrl)
+  {
+    ZColor ptc = M.mPageColor;
+    ZColor psc = M.mSymColor;
+    float pcw =  M.mPageCtrlWidth*M.mTextDx;
+    float piw =  M.mPageInfoWidth*M.mTextDx;
+    float pco =  M.mPageCtrlOff*M.mTextDx;
+    float pio =  M.mPageInfoOff*M.mTextDx;
+    float x   = 0;
+    const float y = M.mNy*M.mDy;
+    auto control = [&](void* ud, const TString& text, float w, const ZColor* sym) -> bool
+    {
+      groups.push_back({ ud, {} });
+      ZTrans place;
+      place.SetPos(x, y, 0);
+      return label(ud, text, w, M.mTextDy, ud != 0 && m_current == ud, place, true, &ptc, sym);
+    };
+    if ( ! control(m_prev_page, "<<", pcw, &psc)) return false;
+    x += pcw + pco;
+    if ( ! control(m_prev, "<", pcw, &psc)) return false;
+    x += pcw + pio;
+    if ( ! control(0, GForm("%d/%d", M.mFirst, all_count), piw, 0)) return false;
+    x += piw + pio;
+    if ( ! control(m_next, ">", pcw, &psc)) return false;
+    x += pcw + pco;
+    if ( ! control(m_next_page, ">>", pcw, &psc)) return false;
+  }
+
+  // In picking each group goes under its name; otherwise all go at once.
+  GLRnrDriver *gl = rd->GL();
+  if ( ! gl->PickingP())
+  {
+    std::vector<R> parts;
+    for (Group &g : groups) for (R &r : g.fParts) parts.push_back(r);
+    return WGlFrameStyle_GL_Rnr::SubmitParts(rd, parts);
+  }
+  bool taken = true;
+  for (Group &g : groups)
+  {
+    if (g.fParts.empty()) continue;
+    gl->PushName(this, g.fUd);
+    taken = WGlFrameStyle_GL_Rnr::SubmitParts(rd, g.fParts) && taken;
+    gl->PopName();
+  }
+  return taken;
+}
 
 //------------------------------------------------------------------------------
 

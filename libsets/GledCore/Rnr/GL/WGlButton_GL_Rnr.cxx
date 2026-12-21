@@ -22,6 +22,8 @@ using namespace gled;
 
 void WGlButton_GL_Rnr::_init()
 {
+  // ZNode_GL_Rnr's PreDraw and PostDraw draw nothing except the node markup, which flushes first.
+  bBatchSafe = true;
   bBelowMouse = false;
 }
 
@@ -42,6 +44,24 @@ void WGlButton_GL_Rnr::Draw(RnrDriver* rd)
 
   WGlButton& B = *mWGlButton;
   FSR.FullRender(txf, B.RefName(), B.mDx, B.mDy, bBelowMouse);
+}
+
+bool WGlButton_GL_Rnr::Fabricate(RnrDriver* rd)
+{
+  obtain_rnrmod(rd, mFontRMS);
+  obtain_rnrmod(rd, mFrameRMS);
+
+  FTGLSdfFont *f = ((ZRlFont_GL_Rnr*)mFontRMS.rnr())->GetSdfFont();
+  if ( ! f) return false;
+  WGlFrameStyle_GL_Rnr &FSR = *(WGlFrameStyle_GL_Rnr*)mFrameRMS.rnr();
+
+  WGlButton& B = *mWGlButton;
+  if ( ! FSR.FabricateLabel(mLabel, rd, f, *(ZRlFont*)mFontRMS.lens(), mFontRMS.fTringTS, B.RefName(), B.mDx, B.mDy,
+                            bBelowMouse))
+    return false;
+  std::vector<Renderable> parts;
+  FSR.AddLabel(mLabel, this, 0, ZTrans(), parts);
+  return WGlFrameStyle_GL_Rnr::SubmitParts(rd, parts);
 }
 
 /**************************************************************************/

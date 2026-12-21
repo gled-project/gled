@@ -434,7 +434,7 @@ void rnr_pick()
   rp_img->SetFile(GForm("%s/demos/Geom1/checker_8.png", gSystem->Getenv("GLEDSYS")));
   rp_img->Load();
 
-  // Renderables under nested nodes, and the old way: a sphere under the texture, and a button, without Fabricate.
+  // Renderables under nested nodes, a button among them, and the old way: a sphere under the texture.
   ZNode  *nested = rp_group("Nested");
   ZNode  *inner  = rp_node(rp_node(nested, "Outer", 0, -3, 0, 0), "Inner", 0, 0, 0, 0.5);
   Sphere *ball   = rp_sphere(inner, "Ball", 0, 0, 0);

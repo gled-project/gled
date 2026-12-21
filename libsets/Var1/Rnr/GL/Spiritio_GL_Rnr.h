@@ -7,8 +7,13 @@
 
 #include <Glasses/Spiritio.h>
 #include <Rnr/GL/ZNode_GL_Rnr.h>
+#include <RnrBase/Renderable.h>
 
 #include <Stones/SVars.h>
+
+#include <deque>
+#include <initializer_list>
+#include <vector>
 
 namespace gled {
 
@@ -44,6 +49,36 @@ protected:
   void draw_horizontal_desirevar(const SDesireVarF& v, RnrDriver* rd, bool pick);
 
   void update_al_src(AlSource* src, const ZTrans& t, RnrDriver* rd);
+
+  // ----------------------------------------------------------------
+  // The fab_ functions make the quads and lines of the draw_ functions as unlit renderables, in the same order. Each
+  // is a mesh in the spiritio's frame, made anew in every render.
+
+  struct Hud
+  {
+    std::deque<REveRenderData> fMeshes;
+    std::vector<Renderable>    fParts;
+    TimeStamp_t                fStamp = 0;
+    RnrRenderMark              fMark;
+  };
+  Hud mHud;
+
+  // Begins the parts of a render. Returns false at a later visit in the same render, which then draws the old way.
+  bool hud_begin(RnrDriver* rd);
+  // Append a quad through its corners xy, in the order given, and lines through the points xy, by pairs or as a loop.
+  // Both place the points by t.
+  void hud_quad(const ZTrans& t, std::initializer_list<Float_t> xy, const ZColor& col, Int_t offset);
+  void hud_lines(const ZTrans& t, std::initializer_list<Float_t> xy, bool loop, Float_t width, const ZColor& col);
+  bool hud_submit(RnrDriver* rd);
+
+  void fab_vertical_outline_value_quads  (const ZTrans& t, Float_t bar_hw, Float_t yzero, Float_t yval);
+  void fab_horizontal_outline_value_quads(const ZTrans& t, Float_t bar_hh, Float_t xzero, Float_t xval);
+
+  void fab_vertical_minmaxvar  (const SMinMaxVarF& v, const ZTrans& t);
+  void fab_horizontal_minmaxvar(const SMinMaxVarF& v, const ZTrans& t);
+
+  void fab_vertical_desirevar  (const SDesireVarF& v, const ZTrans& t);
+  void fab_horizontal_desirevar(const SDesireVarF& v, const ZTrans& t);
 
 public:
   Spiritio_GL_Rnr(Spiritio* idol);

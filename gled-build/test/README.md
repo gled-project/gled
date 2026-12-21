@@ -870,7 +870,7 @@ pixel's value, from 0 to 1, raised to 2.2 and summed, as a display of gamma
 of labels, a Text, a ScreenText, a TimeScreenText and a button without
 instancing as with it; the labels' tiles where the old way puts them; picks
 at a label, the ScreenText and the Text, which must give their lenses; the
-census of that scene, with the text taken, the button old and no primitive of
+census of that scene, with the text and the button taken, and no primitive of
 a label drawn the old way; a string of glyphs outside the starter set, drawn
 the old way first and as fields after the producer's redraw; Heros's atlas
 with one page of 1024 rows after the starter set; a row of Latin Extended-A,
@@ -922,8 +922,8 @@ GLED_RNR_CENSUS=5 timeout 22 gled --noprompt coaster.C
 **`rnr_census.C`** checks the census in still scenes, each count exactly per
 render: a sphere and a box, taken, among the empty draws of nodes, taken
 too, in pure renders; a sphere under an image in scope, falling back, a box
-with a side of 0, declined, and a button, without `Fabricate`, each
-emitting; a blended sphere, taken, and a blended button, whose draw is old
+with a side of 0, declined, and a `GLTesterOne`, without `Fabricate`, each
+emitting; a blended sphere, taken, and a blended `GLTesterOne`, whose draw is old
 in the transparent pass; and the first scene again while pointer moves over
 the pupil, which has a sphere in its overlay, make pick renders, none of
 which may be counted. Each scene also counts the items of the render queue
@@ -957,17 +957,17 @@ seconds the picks took, the window's size, and the lenses of the last pick
 with their depths and name stacks. **`rnr_pick.C`** picks at known pixels
 with the renderables off, where `GL_SELECT` finds every glass, and on, where
 the ID pass finds the renderables: a sphere, a box and a cylinder under
-nested nodes, a sphere drawn the old way under a texture in scope and a
-button, which has no `Fabricate`; on the view's axis a sphere drawn the old
-way before a renderable box, a renderable sphere before a box drawn the old
-way, and a renderable sphere before a renderable box; a box under a
-`ZGlPerspective`, drawn with the camera it pushes, before a wall of the
-scene; a seed picked at two of its segments; and a terrain at two of its
-cells. Both ways must give the lens expected on top, the same name stacks
-and depths within 0.5% of the distance, and in the list mode the same
-lenses, the ones expected where given. With the renderables on, the seed's
-innermost name must carry the segment, and the terrain's a triangle of the
-cell (`RectTerrain::TriangleCell`):
+nested nodes, a sphere drawn the old way under a texture in scope, and a
+button; on the view's axis a sphere drawn the old way before a renderable
+box, a renderable sphere before a box drawn the old way, and a renderable
+sphere before a renderable box; a box under a `ZGlPerspective`, drawn with
+the camera it pushes, before a wall of the scene; a seed picked at two of
+its segments; and a terrain at two of its cells. Both ways must give the
+lens expected on top, the same name stacks and depths within 0.5% of the
+distance, and in the list mode the same lenses, the ones expected where
+given. With the renderables on, the seed's innermost name must carry the
+segment, and the terrain's a triangle of the cell
+(`RectTerrain::TriangleCell`):
 
 ```sh
 cd $GLEDSYS/demos/GledCore

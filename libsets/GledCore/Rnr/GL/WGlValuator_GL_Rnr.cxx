@@ -25,6 +25,8 @@ using namespace gled;
 
 void WGlValuator_GL_Rnr::_init()
 {
+  // ZNode_GL_Rnr's PreDraw and PostDraw draw nothing except the node markup, which flushes first.
+  bBatchSafe = true;
   bBelowMouse = 0;
 }
 
@@ -125,6 +127,12 @@ void WGlValuator_GL_Rnr::Draw(RnrDriver* rd)
   WGlFrameStyle_GL_Rnr &FSR = *(WGlFrameStyle_GL_Rnr*)mFrameRMS.rnr();
 
   WGlValuator& V = *mWGlValuator;
+  FSR.FullRender(txf, label(), V.mDx, V.mDy, bBelowMouse);
+}
+
+TString WGlValuator_GL_Rnr::label()
+{
+  WGlValuator& V = *mWGlValuator;
 
   TString label("<no-set>");
   if (V.DataOK())
@@ -139,7 +147,25 @@ void WGlValuator_GL_Rnr::Draw(RnrDriver* rd)
       label = GForm(V.GetFormat(), get_value());
     }
   }
-  FSR.FullRender(txf, label, V.mDx, V.mDy, bBelowMouse);
+  return label;
+}
+
+bool WGlValuator_GL_Rnr::Fabricate(RnrDriver* rd)
+{
+  obtain_rnrmod(rd, mFontRMS);
+  obtain_rnrmod(rd, mFrameRMS);
+
+  FTGLSdfFont *f = ((ZRlFont_GL_Rnr*)mFontRMS.rnr())->GetSdfFont();
+  if ( ! f) return false;
+  WGlFrameStyle_GL_Rnr &FSR = *(WGlFrameStyle_GL_Rnr*)mFrameRMS.rnr();
+
+  WGlValuator& V = *mWGlValuator;
+  if ( ! FSR.FabricateLabel(mLabel, rd, f, *(ZRlFont*)mFontRMS.lens(), mFontRMS.fTringTS, label(), V.mDx, V.mDy,
+                            bBelowMouse))
+    return false;
+  std::vector<Renderable> parts;
+  FSR.AddLabel(mLabel, this, 0, ZTrans(), parts);
+  return WGlFrameStyle_GL_Rnr::SubmitParts(rd, parts);
 }
 
 /**************************************************************************/

@@ -430,3 +430,157 @@ void Spiritio_GL_Rnr::update_al_src(AlSource* src, const ZTrans& t, RnrDriver* r
     rd->Render(rd->GetLensRnr(src));
   }
 }
+
+//==============================================================================
+// The overlay valuators as renderables
+//==============================================================================
+
+bool Spiritio_GL_Rnr::hud_begin(RnrDriver* rd)
+{
+  // Only the first visit of a render clears the meshes, as the render's renderables point to them until it ends.
+  if ( ! mHud.fMark.First(rd)) return false;
+  mHud.fMeshes.clear();
+  mHud.fParts.clear();
+  mHud.fStamp = NewMeshStamp();
+  return true;
+}
+
+void Spiritio_GL_Rnr::hud_quad(const ZTrans& t, std::initializer_list<Float_t> xy, const ZColor& col, Int_t offset)
+{
+  typedef REveRenderData RD;
+  RD &m = mHud.fMeshes.emplace_back("Spiritio quad");
+  RD::Entry &pos = m.NewEntry("pos", RD::EType::kF32, 3).Role(RD::ERole::kVertex);
+  for (const Float_t *p = xy.begin(); p + 1 < xy.end(); p += 2)
+  {
+    const ZPoint q = t.Multiply(ZPoint(p[0], p[1], 0));
+    pos.Push((Float_t) q.x, (Float_t) q.y, (Float_t) q.z);
+  }
+  RD::Entry &idx = m.NewEntry("idx", RD::EType::kU32, 3).Role(RD::ERole::kIndex).Prim(RD::EPrim::kTriangles);
+  idx.Push(0u, 1u, 2u);
+  idx.Push(0u, 2u, 3u);
+  Renderable &r = mHud.fParts.emplace_back(&m, Renderable::K_LitTriangles, this);
+  r.fMeshStamp     = mHud.fStamp;
+  r.bUnlit         = true;
+  r.fColor         = col;
+  r.fPolygonOffset = offset;
+}
+
+void Spiritio_GL_Rnr::hud_lines(const ZTrans& t, std::initializer_list<Float_t> xy, bool loop, Float_t width,
+                                const ZColor& col)
+{
+  typedef REveRenderData RD;
+  RD &m = mHud.fMeshes.emplace_back("Spiritio lines");
+  RD::Entry &pos = m.NewEntry("pos", RD::EType::kF32, 3).Role(RD::ERole::kVertex);
+  RD::Entry &idx = m.NewEntry("idx", RD::EType::kU32, 1).Role(RD::ERole::kIndex)
+                    .Prim(loop ? RD::EPrim::kLineLoop : RD::EPrim::kLines);
+  UInt_t n = 0;
+  for (const Float_t *p = xy.begin(); p + 1 < xy.end(); p += 2)
+  {
+    const ZPoint q = t.Multiply(ZPoint(p[0], p[1], 0));
+    pos.Push((Float_t) q.x, (Float_t) q.y, (Float_t) q.z);
+    idx.Push(n++);
+  }
+  Renderable &r = mHud.fParts.emplace_back(&m, Renderable::K_LitTriangles, this);
+  r.fMeshStamp = mHud.fStamp;
+  r.bUnlit     = true;
+  r.fColor     = col;
+  r.fLineWidth = width;
+}
+
+bool Spiritio_GL_Rnr::hud_submit(RnrDriver* rd)
+{
+  if (mHud.fParts.empty()) return true;
+  std::vector<Renderable*> ptrs;
+  for (Renderable &r : mHud.fParts) ptrs.push_back(&r);
+  return rd->SubmitRenderables(ptrs.data(), ptrs.size());
+}
+
+void Spiritio_GL_Rnr::fab_vertical_outline_value_quads(const ZTrans& t, Float_t bar_hw, Float_t yzero, Float_t yval)
+{
+  hud_quad(t, { -bar_hw, -0.5f, bar_hw, -0.5f, bar_hw, 0.5f, -bar_hw, 0.5f }, ZColor(0.8, 0.8, 0.8, 0.4), 4);
+  if (yval >= yzero)
+    hud_quad(t, { -bar_hw, yzero, bar_hw, yzero, bar_hw, yval, -bar_hw, yval }, ZColor(0.8, 0.4, 0.4, 0.8), 2);
+  else
+    hud_quad(t, { -bar_hw, yval, bar_hw, yval, bar_hw, yzero, -bar_hw, yzero }, ZColor(0.8, 0.4, 0.4, 0.8), 2);
+}
+
+void Spiritio_GL_Rnr::fab_horizontal_outline_value_quads(const ZTrans& t, Float_t bar_hh, Float_t xzero, Float_t xval)
+{
+  hud_quad(t, { -0.5f, bar_hh, -0.5f, -bar_hh, 0.5f, -bar_hh, 0.5f, bar_hh }, ZColor(0.8, 0.8, 0.8, 0.4), 4);
+  if (xval >= xzero)
+    hud_quad(t, { xzero, bar_hh, xzero, -bar_hh, xval, -bar_hh, xval, bar_hh }, ZColor(0.8, 0.4, 0.4, 0.8), 2);
+  else
+    hud_quad(t, { xval, bar_hh, xval, -bar_hh, xzero, -bar_hh, xzero, bar_hh }, ZColor(0.8, 0.4, 0.4, 0.8), 2);
+}
+
+void Spiritio_GL_Rnr::fab_vertical_minmaxvar(const SMinMaxVarF& v, const ZTrans& t)
+{
+  // Makes what draw_vertical_minmaxvar draws.
+  static const Float_t bar_hw  = 0.1f;
+  static const Float_t line_hw = 0.25f;
+
+  const Float_t min = v.GetMin(), max = v.GetMax();
+  const Float_t val = v.Get();
+  const Float_t dinv  = 1.0f / (max - min);
+  const Float_t yzero = -0.5f - min * dinv;
+  const Float_t yval  = -0.5f + (val - min) * dinv;
+
+  fab_vertical_outline_value_quads(t, bar_hw, yzero, yval);
+  hud_lines(t, { -bar_hw, yval, line_hw, yval }, false, 4, ZColor(0.4, 0.4, 0.8, 1.0));
+  hud_lines(t, { -bar_hw, -0.5f, bar_hw, -0.5f, bar_hw, 0.5f, -bar_hw, 0.5f }, true, 1, ZColor(1.0, 0.4, 0.4, 1.0));
+}
+
+void Spiritio_GL_Rnr::fab_horizontal_minmaxvar(const SMinMaxVarF& v, const ZTrans& t)
+{
+  // Makes what draw_horizontal_minmaxvar draws.
+  static const Float_t bar_hh  = 0.1f;
+  static const Float_t line_hh = 0.25f;
+
+  const Float_t min = v.GetMin(), max = v.GetMax();
+  const Float_t val = v.Get();
+  const Float_t dinv  = 1.0f / (max - min);
+  const Float_t xzero = -0.5f - min * dinv;
+  const Float_t xval  = -0.5f + (val - min) * dinv;
+
+  fab_horizontal_outline_value_quads(t, bar_hh, xzero, xval);
+  hud_lines(t, { xval, -bar_hh, xval, line_hh }, false, 4, ZColor(0.4, 0.4, 0.8, 1.0));
+  hud_lines(t, { -0.5f, bar_hh, -0.5f, -bar_hh, 0.5f, -bar_hh, 0.5f, bar_hh }, true, 1, ZColor(1.0, 0.4, 0.4, 1.0));
+}
+
+void Spiritio_GL_Rnr::fab_vertical_desirevar(const SDesireVarF& v, const ZTrans& t)
+{
+  // Makes what draw_vertical_desirevar draws.
+  static const Float_t bar_hw  = 0.1f;
+  static const Float_t line_hw = 0.25f;
+
+  const Float_t min = v.GetMin(), max = v.GetMax();
+  const Float_t val = v.Get(),    des = v.GetDesire();
+  const Float_t dinv  = 1.0f / (max - min);
+  const Float_t yzero = -0.5f - min * dinv;
+  const Float_t yval  = -0.5f + (val - min) * dinv;
+  const Float_t ydes  = -0.5f + (des - min) * dinv;
+
+  fab_vertical_outline_value_quads(t, bar_hw, yzero, yval);
+  hud_lines(t, { -line_hw, ydes, bar_hw, ydes }, false, 2, ZColor(0.4, 0.8, 0.4, 1.0));
+  hud_lines(t, { -bar_hw, yval, line_hw, yval }, false, 4, ZColor(0.4, 0.4, 0.8, 1.0));
+  hud_lines(t, { -bar_hw, -0.5f, bar_hw, -0.5f, bar_hw, 0.5f, -bar_hw, 0.5f }, true, 1, ZColor(1.0, 0.4, 0.4, 1.0));
+}
+
+void Spiritio_GL_Rnr::fab_horizontal_desirevar(const SDesireVarF& v, const ZTrans& t)
+{
+  // Makes what draw_horizontal_desirevar draws.
+  static const Float_t bar_hh  = 0.1f;
+  static const Float_t line_hh = 0.25f;
+
+  const Float_t min = v.GetMin(), max = v.GetMax();
+  const Float_t val = v.Get(),    des = v.GetDesire();
+  const Float_t dinv  = 1.0f / (max - min);
+  const Float_t xzero = -0.5f - min * dinv;
+  const Float_t xval  = -0.5f + (val - min) * dinv;
+  const Float_t xdes  = -0.5f + (des - min) * dinv;
+
+  fab_horizontal_outline_value_quads(t, bar_hh, xzero, xval);
+  hud_lines(t, { xdes, -line_hh, xdes, bar_hh }, false, 2, ZColor(0.4, 0.8, 0.4, 1.0));
+  hud_lines(t, { xval, -bar_hh, xval, line_hh }, false, 4, ZColor(0.4, 0.4, 0.8, 1.0));
+  hud_lines(t, { -0.5f, bar_hh, -0.5f, -bar_hh, 0.5f, -bar_hh, 0.5f, bar_hh }, true, 1, ZColor(1.0, 0.4, 0.4, 1.0));
+}

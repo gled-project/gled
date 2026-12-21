@@ -105,9 +105,10 @@ namespace GLTextNS
     void    Begin(bool normals, bool colours);
     // Appends a string laid out by font, its pen from (x, y, z) and its glyphs in scale times the units of the face
     // size; returns its advance in the units of the face size, without scale. The glyphs not made yet are left out
-    // and asked of the atlas's producer.
+    // and asked of the atlas's producer. With w_max above 0 the string fades out between w_fade and w_max, in the
+    // units of the face size, as ROOT's FTFont::Render(text, w_max, w_fade) fades it.
     Float_t Add(FTGLSdfFont* font, const char* text, Float_t x, Float_t y, Float_t z, Float_t scale,
-                const ZColor& col);
+                const ZColor& col, Float_t w_max = 0, Float_t w_fade = 0);
     // Takes each page's texture and sets its edge from the font lens, with the lens's gamma only when the colour col is
     // light. Returns false when a page is missing, and makes no GL call.
     bool    Prepare(FTGLSdfFont* font, const ZRlFont& lens, const ZColor& col);

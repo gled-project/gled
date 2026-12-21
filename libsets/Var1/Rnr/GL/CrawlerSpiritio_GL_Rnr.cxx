@@ -110,6 +110,50 @@ void CrawlerSpiritio_GL_Rnr::Draw(RnrDriver* rd)
   update_al_src(mCrawlerSpiritio->GetEngineSrc(), dyno2cam, rd);
 }
 
+bool CrawlerSpiritio_GL_Rnr::Fabricate(RnrDriver* rd)
+{
+  if (rd->GL()->PickingP()) return false;
+
+  REF_OR_RET_VAL(Crawler, C, mCrawlerSpiritio->get_crawler(), true);
+
+  if ( ! hud_begin(rd)) return false;
+
+  // Places the bars as Draw does, in the -1, 1 mapping with the origin at the centre.
+  auto place = [](Float_t x, Float_t y, Float_t sx, Float_t sy)
+  {
+    ZTrans t;
+    t.SetPos(x, y, 0);
+    t.Scale(sx, sy, 1);
+    return t;
+  };
+  fab_vertical_desirevar(C.RefThrottle(), place(0.5f, 0.0f, 0.25f, 0.5f));
+  fab_horizontal_desirevar(C.RefWheel(), place(0.0f, -0.5f, -0.5f, -0.22f));
+  fab_vertical_minmaxvar(C.RefLaserCharge(), place(0.6f, 0.0f, 0.125f, 0.25f));
+
+  // Makes the laser's square and cross in the line width of 1 that Draw's bars leave.
+  {
+    const ZTrans  t;
+    const ZColor  red(1.0f, 0.0f, 0.0f);
+    Float_t       dd = 0.05f;
+    hud_lines(t, { -dd, -dd, dd, -dd, dd, dd, -dd, dd }, true, 1, red);
+
+    const Float_t x0 = -2.0f * tanf(C.RefLaserLtRt().Get() - C.RefLaserLtRt().GetDesire()) * rd->GetAspect();
+    const Float_t y0 =  2.0f * tanf(C.RefLaserUpDn().Get() - C.RefLaserUpDn().GetDesire());
+    dd = 0.04f;
+    hud_lines(t, { x0, y0 + dd, x0, y0 - dd, x0 - dd, y0, x0 + dd, y0 }, false, 1, red);
+  }
+
+  if ( ! hud_submit(rd)) return false;
+
+  ZTrans dyno2cam;
+  dyno2cam.SetTrans(mCrawlerSpiritio->GetCamera()->RefTrans());
+  dyno2cam.MultRight(*rd->GetCamFixTrans());
+  dyno2cam.Invert();
+
+  update_al_src(mCrawlerSpiritio->GetEngineSrc(), dyno2cam, rd);
+  return true;
+}
+
 //==============================================================================
 
 int CrawlerSpiritio_GL_Rnr::HandleMouse(RnrDriver* rd, Fl_Event& ev)
