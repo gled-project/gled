@@ -1005,11 +1005,12 @@ gled --noprompt --auto-exit "$GLEDSYS/test/regress/rnr_pupil_fb.C(\"/tmp/pf1\", 
 
 With frames in the frame target, the pupil's overlay draws into a target of its own, RGBA8 with its own depth, cleared
 to transparent. The full-window pass composites it over the frame, as colour premultiplied by alpha, into the window and
-into every dump. In that target `GLRnrDriver::BlendFunc` sets alpha factors that keep alpha as the coverage, and a 3D
-overlay item no longer meets the scene's depth. The fake overlay draws last into it, as renderables in a render of its
-own that the census, the render times and the counts of renderables leave out. A dump leaves the fake overlay out unless
-`PupilInfo`'s `RnrFakeOverlayInCapture` asks for it, and a fake overlay left out is drawn after the dump, for the
-window. Without the frame target the overlay draws in place, also in dumps.
+into every dump. A frame that draws no overlay and no fake overlay leaves the target out of the composite. In that
+target `GLRnrDriver::BlendFunc` sets alpha factors that keep alpha as the coverage, and a 3D overlay item no longer
+meets the scene's depth. The fake overlay draws last into it, as renderables in a render of its own that the census, the render
+times and the counts of renderables leave out. A dump leaves the fake overlay out unless `PupilInfo`'s
+`RnrFakeOverlayInCapture` asks for it, and a fake overlay left out is drawn after the dump, for the window. Without the
+frame target the overlay draws in place, also in dumps.
 
 `WGlButton`, `WGlValuator` and `WGlDirectory` hand their tiles, frames and labels as renderables when the font's mode is
 `FM_Sdf`, the labels in distance fields with ROOT's fade-out as a colour per vertex. The crawler's HUD (Var1) hands its

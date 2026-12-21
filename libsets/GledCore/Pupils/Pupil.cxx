@@ -854,11 +854,10 @@ void Pupil::Render(bool rnr_self, bool rnr_overlay)
     std::cout << _eh << "transparent pass exception: '" << exc << "'.\n";
     gl_depths.Restore(mDriver);
   }
-  // Binds the overlay's target when the pupil has one, and clears it even without an overlay, as the composite reads
-  // it. Without that target the overlay draws in place.
-  if (rnr_overlay) mDriver->BindRenderTarget(1, true);
   if (bShowOverlay && rnr_overlay && mOverlayImg)
   {
+    // Draws into the overlay's target when the pupil has one, otherwise in place.
+    mDriver->BindRenderTarget(1);
     try
     {
       // !!!! Manually call pupil_rnr->Pre/PostDraw().
@@ -1388,7 +1387,7 @@ void Pupil::draw()
   // Renders into the frame target and the overlay's and resolves the frame's samples, or renders into the window.
   auto render = [&](bool fake_overlay, Int_t n_tiles, Int_t xi, Int_t yi) -> GTime
   {
-    if ( ! mDriver->BindRenderTarget(0, false)) glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    if ( ! mDriver->BindRenderTarget(0)) glBindFramebuffer(GL_FRAMEBUFFER, 0);
     GTime t = rnr_standard(fake_overlay, n_tiles, xi, yi);
     if (target) mTarget->Resolve();
     return t;
@@ -1439,7 +1438,7 @@ void Pupil::draw()
     // dump left out is drawn into the overlay's target first, when the pupil has one.
     if (target && (frames || bCopyToScreen))
     {
-      if ( ! fake && mDriver->BindRenderTarget(1, false)) rnr_fake_overlay(rnr_time);
+      if ( ! fake && frames) rnr_fake_overlay(rnr_time);
       copy_to_window();
     }
     bCopyToScreen = false;
@@ -1644,29 +1643,31 @@ void Pupil::rnr_fake_overlay(GTime& rnr_time)
   glDisable(GL_LIGHTING);
   glDisable(GL_COLOR_MATERIAL);
 
-  // Submits the fake overlay in an uncounted render of its own when the overlay's target is bound and the renderables
-  // are on. It draws the old way otherwise, and when that render does not take it.
-  if (mDriver->RenderablesOn() && mDriver->InTargetOver())
+  PupilInfo_GL_Rnr::FakeOverlay fo;
+  fo.fCross = mInfo->GetCHSize();
+  if (bMPIn && mInfo->GetMPSize() > 0)
   {
-    PupilInfo_GL_Rnr::FakeOverlay fo;
-    fo.fCross = mInfo->GetCHSize();
-    if (bMPIn && mInfo->GetMPSize() > 0)
-    {
-      fo.fPointer  = mInfo->GetMPSize();
-      fo.fPointerX = mMPX;
-      fo.fPointerY = h() - mMPY;
-    }
-    fo.fTextColor = ZColor(1,1,1) - mInfo->RefClearColor();
-    if (mInfo->GetShowRPS())
-      fo.fRows.push_back({ GForm("%.1frps", TMath::Min(1/rnr_time.ToDouble(), 999.9)), 2, 0 });
-    if (mInfo->GetShowView())
-    {
-      TString text1, text2;
-      fake_overlay_view_text(text1, text2);
-      fo.fRows.push_back({ text1, -2, 0 });
-      fo.fRows.push_back({ text2, -2, 1 });
-    }
-    if (fo.fCross <= 0 && fo.fPointer <= 0 && fo.fRows.empty()) return;
+    fo.fPointer  = mInfo->GetMPSize();
+    fo.fPointerX = mMPX;
+    fo.fPointerY = h() - mMPY;
+  }
+  fo.fTextColor = ZColor(1,1,1) - mInfo->RefClearColor();
+  if (mInfo->GetShowRPS())
+    fo.fRows.push_back({ GForm("%.1frps", TMath::Min(1/rnr_time.ToDouble(), 999.9)), 2, 0 });
+  if (mInfo->GetShowView())
+  {
+    TString text1, text2;
+    fake_overlay_view_text(text1, text2);
+    fo.fRows.push_back({ text1, -2, 0 });
+    fo.fRows.push_back({ text2, -2, 1 });
+  }
+  // With nothing to show it leaves the overlay's target alone, so a frame without an overlay skips its composite.
+  if (fo.fCross <= 0 && fo.fPointer <= 0 && fo.fRows.empty()) return;
+
+  // Submits the fake overlay into the overlay's target in an uncounted render of its own when the pupil has that
+  // target and the renderables are on. It draws the old way otherwise, and when that render does not take it.
+  if (mDriver->BindRenderTarget(1) && mDriver->RenderablesOn())
+  {
     PupilInfo_GL_Rnr* pupil_rnr = dynamic_cast<PupilInfo_GL_Rnr*>(mDriver->GetRnr(fImg));
     mDriver->SetSceneRender(false);
     mDriver->SetCountedRender(false);

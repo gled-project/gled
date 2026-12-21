@@ -177,6 +177,8 @@ protected:
   // The targets of a pupil's frame (SetRenderTargets), and the index of the one bound, -1 for none.
   std::vector<GLFrameTarget*> mRenderTargets;
   Int_t                       mRenderTarget;
+  // Whether each target was bound since the frame's target was; a target over the frame's holds draws only then.
+  std::vector<bool>           mTargetBound;
   ULong64_t             mStatsCounts[GLRenderQueue::RC_N]; // The queue's counts at the last GLED_RNR_STATS line.
 
   bool         count_fallback(Int_t reason);
@@ -358,12 +360,12 @@ public:
   // Sets the targets of a pupil's frame: the frame's first, then those composited over it in their order, as colour
   // premultiplied by alpha. A null entry is a target not in use, and an empty list clears them.
   void         SetRenderTargets(std::vector<GLFrameTarget*> targets);
-  // Flushes the listed draws and binds target i with a viewport of its size, and with clear clears a target over the
-  // frame's to transparent, with its depth. Returns false and binds nothing in picking or without target i.
-  bool         BindRenderTarget(Int_t i, bool clear);
+  // Flushes the listed draws and binds target i with a viewport of its size. A target over the frame's is cleared,
+  // with its depth, at its first bind since the frame's. Returns false in picking or without target i.
+  bool         BindRenderTarget(Int_t i);
   // True while a target over the frame's is bound.
   bool         InTargetOver() const { return mRenderTarget > 0; }
-  // Draws the frame's target and the targets over it into the bound framebuffer, w by h.
+  // Draws the frame's target, and the targets over it that the frame bound, into the bound framebuffer, w by h.
   void         CompositeRenderTargets(Int_t w, Int_t h);
   // Calls glBlendFunc, or in a target over the frame's glBlendFuncSeparate with the alpha factors of OverAlphaFactors.
   void         BlendFunc(GLenum src, GLenum dst);

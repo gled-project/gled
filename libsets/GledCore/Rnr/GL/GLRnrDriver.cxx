@@ -635,10 +635,11 @@ void GLRnrDriver::SetRenderTargets(std::vector<GLFrameTarget*> targets)
 {
   mRenderTargets = std::move(targets);
   mRenderTarget  = -1;
+  mTargetBound.assign(mRenderTargets.size(), false);
   bFloatRange    = false;
 }
 
-bool GLRnrDriver::BindRenderTarget(Int_t i, bool clear)
+bool GLRnrDriver::BindRenderTarget(Int_t i)
 {
   if (bInPicking || i < 0 || i >= (Int_t) mRenderTargets.size() || ! mRenderTargets[i]) return false;
   FlushBatch();
@@ -646,6 +647,10 @@ bool GLRnrDriver::BindRenderTarget(Int_t i, bool clear)
   t.Bind();
   glViewport(0, 0, t.GetW(), t.GetH());
   mRenderTarget = i;
+  // Binding the frame's target starts a frame, in which a target over it is cleared when first bound.
+  if (i == 0) mTargetBound.assign(mRenderTargets.size(), false);
+  const bool clear = i > 0 && ! mTargetBound[i];
+  mTargetBound[i]  = true;
   // The render block carries the flag of lit colours, so the queue writes the block anew for the next batch.
   bFloatRange   = t.GetFormat() == GL_RGBA16F;
   mGLRenderQueue.NewTarget();
@@ -654,7 +659,7 @@ bool GLRnrDriver::BindRenderTarget(Int_t i, bool clear)
   glGetIntegerv(GL_BLEND_SRC_RGB, &src);
   glGetIntegerv(GL_BLEND_DST_RGB, &dst);
   BlendFunc(src, dst);
-  if (clear && i > 0)
+  if (clear)
   {
     GLfloat   col[4];
     GLboolean mask;
@@ -675,7 +680,10 @@ bool GLRnrDriver::BindRenderTarget(Int_t i, bool clear)
 void GLRnrDriver::CompositeRenderTargets(Int_t w, Int_t h)
 {
   for (Int_t i = 0; i < (Int_t) mRenderTargets.size(); ++i)
-    if (mRenderTargets[i]) FullWindowPass(mRenderTargets[i]->ResultColor(), w, h, i > 0);
+  {
+    if (mRenderTargets[i] && (i == 0 || mTargetBound[i]))
+      FullWindowPass(mRenderTargets[i]->ResultColor(), w, h, i > 0);
+  }
 }
 
 void GLRnrDriver::OverAlphaFactors(GLenum src, GLenum dst, GLenum& alpha_src, GLenum& alpha_dst)
