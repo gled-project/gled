@@ -117,7 +117,7 @@ gled::ZGlClipPlane ver=1 cksum=989886941
 gled::ZGlColorFader ver=1 cksum=2762789294
 gled::ZGlLightModel ver=1 cksum=2931669504
 gled::ZGlMaterial ver=1 cksum=865059357
-gled::ZGlPerspective ver=1 cksum=1319280009
+gled::ZGlPerspective ver=1 cksum=1911692801
 gled::ZGlProgram ver=1 cksum=3114041653
 gled::ZGlShader ver=1 cksum=1672592137
 gled::ZGlass ver=1 cksum=1691163648

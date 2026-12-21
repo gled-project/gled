@@ -465,6 +465,8 @@ void GLRnrDriver::pop_to_base()
 void GLRnrDriver::UnwindStates()
 {
   FlushBatch();
+  // The pupil restored GL's matrices that the list-end restores would pop.
+  mListEndRestores.clear();
   // The rest of the render, as an overlay, draws with the render's camera.
   if ( ! mCameraStack.empty())
   {

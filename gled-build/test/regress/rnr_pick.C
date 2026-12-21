@@ -481,8 +481,8 @@ void rnr_pick()
   // A box under a ZGlPerspective, drawn with the camera it pushes, before a wall of the scene.
   ZGlPerspective *ortho = rp_lens<ZGlPerspective>("Ortho");
   ortho->StandardTrueAspect();
-  ortho->SetOrthoNear(-10);
-  ortho->SetOrthoFar(10);
+  ortho->SetNear(-10);
+  ortho->SetFar(10);
   ZNode *persp = rp_group("Perspective");
   persp->SetPos(200, 0, 0);
   Box   *wall  = rp_box(persp, "Wall", 0, 5, 2, 30, 1, 30);

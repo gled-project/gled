@@ -7,6 +7,8 @@
 
 #include <GL/glew.h>
 
+#include <TMath.h>
+
 using namespace gled;
 
 
@@ -21,12 +23,11 @@ void ZGlPerspective_GL_Rnr::_init()
 
 namespace
 {
-  // The frustum of the view mode, orthographic, and the offset, as setup_matrices hands them to GL; false for a mode
-  // without a frustum.
+  // Fills the frustum of the view mode and the offset, as push hands them to GL. Returns false for VM_Nop.
   bool frustum_and_offset(const ZGlPerspective& M, RnrDriver* rd, RnrFrustum& f, Float_t* o)
   {
     o[0] = M.GetOx(); o[1] = M.GetOy(); o[2] = M.GetOz();
-    f = RnrFrustum { 0, 0, 0, 0, M.GetOrthoNear(), M.GetOrthoFar(), true };
+    f = RnrFrustum { 0, 0, 0, 0, M.GetNear(), M.GetFar(), true };
     switch (M.GetViewMode())
     {
       case ZGlPerspective::VM_OrthoPixel:
@@ -58,69 +59,74 @@ namespace
         }
         return true;
       }
+      case ZGlPerspective::VM_Perspective:
+      {
+        f.bOrtho  = false;
+        // glFrustum needs a positive near distance, and the ortho modes' default is 0.
+        f.fNear   = TMath::Max(M.GetNear(), 1e-6f);
+        f.fFar    = M.GetFar();
+        f.fTop    = f.fNear * TMath::Tan(0.5 * TMath::DegToRad() * M.GetPerspZFov());
+        f.fBottom = -f.fTop;
+        f.fRight  = f.fTop * rd->GetWidth() / TMath::Max(rd->GetHeight(), 1);
+        f.fLeft   = -f.fRight;
+        return true;
+      }
       default:
         return false;
     }
   }
 }
 
-void ZGlPerspective_GL_Rnr::setup_matrices(RnrDriver* rd, bool push_p)
+bool ZGlPerspective_GL_Rnr::push(RnrDriver* rd)
 {
-  ZGlPerspective& M = *mZGlPerspective;
-  RnrFrustum      f;
-  Float_t         o[3];
-  const bool      ortho = frustum_and_offset(M, rd, f, o);
+  RnrCamera c;
+  Float_t   o[3];
+  if ( ! frustum_and_offset(*mZGlPerspective, rd, c.fFrustum, o)) return false;
 
-  if (M.mViewMode != ZGlPerspective::VM_Nop)
-  {
-    if (push_p)
-      glPushMatrix();
-    glLoadIdentity();
-
-    glMatrixMode(GL_PROJECTION);
-    if (push_p)
-      glPushMatrix();
-    glLoadMatrixd(rd->GetProjBase().Array());
-    if (ortho)
-      glOrtho(f.fLeft, f.fRight, f.fBottom, f.fTop, f.fNear, f.fFar);
-    glMatrixMode(GL_MODELVIEW);
-  }
-
+  const RnrFrustum &f = c.fFrustum;
+  glPushMatrix();
+  glLoadIdentity();
+  glMatrixMode(GL_PROJECTION);
+  glPushMatrix();
+  glLoadMatrixd(rd->GetProjBase().Array());
+  if (f.bOrtho) glOrtho  (f.fLeft, f.fRight, f.fBottom, f.fTop, f.fNear, f.fFar);
+  else          glFrustum(f.fLeft, f.fRight, f.fBottom, f.fTop, f.fNear, f.fFar);
+  glMatrixMode(GL_MODELVIEW);
   glTranslatef(o[0], o[1], o[2]);
+
+  // The renderables below draw with this camera. Its view is the offset times the inverse of the frame this mod is
+  // in, so that the global transforms below give GL's model-view.
+  c.fView = rd->ToGCS();
+  c.fView.Invert();
+  c.fView.Move3PF(o[0], o[1], o[2]);
+  rd->GL()->PushCamera(c);
+  return true;
+}
+
+void ZGlPerspective_GL_Rnr::pop(RnrDriver* rd)
+{
+  glMatrixMode(GL_PROJECTION); glPopMatrix();
+  glMatrixMode(GL_MODELVIEW);  glPopMatrix();
+  rd->GL()->PopCamera();
 }
 
 void ZGlPerspective_GL_Rnr::PreDraw(RnrDriver* rd)
 {
   PARENT::PreDraw(rd);
-  setup_matrices(rd, true);
-  // The renderables below draw with this camera. Its view is the offset times the inverse of the frame this mod is
-  // in, so that the global transforms below give GL's model-view.
-  ZGlPerspective& M = *mZGlPerspective;
-  if (M.mViewMode != ZGlPerspective::VM_Nop)
-  {
-    RnrCamera c;
-    Float_t   o[3];
-    frustum_and_offset(M, rd, c.fFrustum, o);
-    c.fView = rd->ToGCS();
-    c.fView.Invert();
-    c.fView.Move3PF(o[0], o[1], o[2]);
-    rd->GL()->PushCamera(c);
-  }
+  mPushed.push_back(push(rd));
 }
 
 void ZGlPerspective_GL_Rnr::Draw(RnrDriver* rd)
 {
-  setup_matrices(rd, false);
+  if (push(rd)) rd->RegisterRestoreDriverAtListEnd([this, rd]() { pop(rd); });
 }
 
 void ZGlPerspective_GL_Rnr::PostDraw(RnrDriver* rd)
 {
-  ZGlPerspective& M = *mZGlPerspective;
-  if (M.mViewMode != ZGlPerspective::VM_Nop)
+  if ( ! mPushed.empty())
   {
-    glMatrixMode(GL_PROJECTION); glPopMatrix();
-    glMatrixMode(GL_MODELVIEW);  glPopMatrix();
-    rd->GL()->PopCamera();
+    if (mPushed.back()) pop(rd);
+    mPushed.pop_back();
   }
   PARENT::PostDraw(rd);
 }

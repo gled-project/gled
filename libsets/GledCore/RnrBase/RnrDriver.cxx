@@ -335,6 +335,7 @@ void RnrDriver::Render(A_Rnr* rnr)
       Render(op.fRnr);
       continue;
     }
+    if ( ! mListEndRestores.empty()) run_list_end_restores(mCallDepth);
 
     GLensReadHolder _lck(op.fRnr->fImg->fLens);
     switch (op.fKind)
@@ -387,8 +388,20 @@ void RnrDriver::Render(A_Rnr* rnr)
     }
   }
 
+  // The outermost call also runs the restore of an element drawn alone.
+  if ( ! mListEndRestores.empty()) run_list_end_restores(mCallDepth == 1 ? 0 : mCallDepth);
   if (mTraceFile) --mRnrDepth;
   ++mMaxDepth;
+}
+
+void RnrDriver::run_list_end_restores(Int_t depth)
+{
+  while ( ! mListEndRestores.empty() && mListEndRestores.back().fDepth >= depth)
+  {
+    std::function<void()> restore = std::move(mListEndRestores.back().fRestore);
+    mListEndRestores.pop_back();
+    restore();
+  }
 }
 
 void RnrDriver::draw_op(A_Rnr* rnr)
@@ -559,6 +572,8 @@ void RnrDriver::BeginRender()
   mUnsafeOps    = 0;
   mOpPass       = TP_None;
   mCallDepth    = 0;
+  // Drops the restores that a render left when it threw, after its pupil restored GL and the cameras.
+  mListEndRestores.clear();
 }
 
 

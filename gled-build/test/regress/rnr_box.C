@@ -668,8 +668,8 @@ void rnr_box(const char* keep_dir = 0, const char* only = 0, const char* pov_dir
   rb_box(pglass, "Persp glass", 1, 1, 1, 0.9, 0.2, 0.2, 0.5)->SetPos(-1.73, -2.89, 3.25);
   ZGlPerspective *ortho = rb_lens<ZGlPerspective>("Ortho");
   ortho->StandardTrueAspect();
-  ortho->SetOrthoNear(-10);
-  ortho->SetOrthoFar(10);
+  ortho->SetNear(-10);
+  ortho->SetFar(10);
   ZNode *pscope = rb_node(persp, "PerspScope", ortho);
   Box *hud = rb_box(pscope, "Persp box", 0.4, 0.4, 0.4, 0.3, 0.8, 0.5);
   hud->SetPos(0.4, 0.3, 0);

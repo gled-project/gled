@@ -8,6 +8,8 @@
 #include <Glasses/ZGlPerspective.h>
 #include <Rnr/GL/ZRnrModBase_GL_Rnr.h>
 
+#include <vector>
+
 namespace gled {
 
 class ZGlPerspective_GL_Rnr : public ZRnrModBase_GL_Rnr
@@ -18,7 +20,12 @@ private:
 protected:
   ZGlPerspective*       mZGlPerspective;
 
-  void setup_matrices(RnrDriver* rd, bool push_p);
+  // Records whether each PreDraw pushed, for its PostDraw, as the mode can change in between.
+  std::vector<bool>     mPushed;
+
+  // Pushes GL's matrices and the driver's camera for the mode. Returns false for VM_Nop, which pushes nothing.
+  bool push(RnrDriver* rd);
+  void pop(RnrDriver* rd);
 
 public:
   ZGlPerspective_GL_Rnr(ZGlPerspective* idol) :
@@ -26,6 +33,7 @@ public:
   { _init(); }
 
   virtual void PreDraw(RnrDriver* rd);
+  // Pushes as PreDraw does, and pops after the last element of the lens's list.
   virtual void Draw(RnrDriver* rd);
   virtual void PostDraw(RnrDriver* rd);
 

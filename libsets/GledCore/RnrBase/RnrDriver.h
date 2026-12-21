@@ -12,6 +12,7 @@
 #include <Stones/ZTrans.h>
 #include <Stones/ZColor.h>
 
+#include <functional>
 #include <list>
 #include <map>
 #include <set>
@@ -110,6 +111,12 @@ protected:
   bool       find_rnrmod(FID_t fid);
 
   A_Rnr      *mOpRnr; // The renderer whose op runs, 0 outside the ops.
+
+  // The restores that RegisterRestoreDriverAtListEnd took, with the call depth of their list's ops.
+  struct ListEndRestore { Int_t fDepth; std::function<void()> fRestore; };
+  std::vector<ListEndRestore> mListEndRestores;
+  // Runs the restores of depth or deeper, the last registered first.
+  void run_list_end_restores(Int_t depth);
 
 #ifdef GLED_RNR_INSTRUMENTS
   // Validation: each mod read is checked against the uses rules of the reader's
@@ -318,6 +325,11 @@ public:
   { return img->fDefRnr ? img->fDefRnr : AssertDefRnr(img); }
 
   virtual void Render(A_Rnr* img);
+
+  // Takes restore from the Draw of a list element that pushed driver state the state tracker does not cover, an
+  // escape outside the lens contract. Runs it before the list's next op that is not an element, or when the ops end.
+  void RegisterRestoreDriverAtListEnd(std::function<void()> restore)
+  { mListEndRestores.push_back({ mCallDepth - 1, std::move(restore) }); }
 
   // For a renderer that calls PreDraw, Draw or PostDraw of another itself, outside the program:
   // the mod reads and mod applications of that call are then attributed to the called renderer.

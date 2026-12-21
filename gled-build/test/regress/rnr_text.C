@@ -933,8 +933,8 @@ void rnr_text(const char* keep_dir = 0, const char* only = 0, const char* pov_di
 
   ZGlPerspective *ortho = tt_lens<ZGlPerspective>("PixelCamera");
   ortho->SetViewMode(ZGlPerspective::VM_OrthoPixel);
-  ortho->SetOrthoNear(-10);
-  ortho->SetOrthoFar(10);
+  ortho->SetNear(-10);
+  ortho->SetFar(10);
   tt_pixels = tt_node(tt_scene, "Pixels", ortho);
   ZGlLightModel *unlit = tt_lens<ZGlLightModel>("Unlit");
   unlit->SetLightModelOp(ZRnrModBase::O_Off);
