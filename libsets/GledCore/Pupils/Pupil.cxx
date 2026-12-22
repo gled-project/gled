@@ -4,6 +4,7 @@
 
 #include "Pupil.h"
 #include "PupilXr.h"
+#include <RnrBase/RnrProfile.h>
 #include <Eye/Eye.h>
 #include <GledView/MTW_ClassView.h>
 #include <GledView/FTW_Shell.h>
@@ -808,6 +809,7 @@ void Pupil::Render(bool rnr_self, bool rnr_overlay)
 {
   // Calls rnr driver to perform actual rendering.
   // Used by draw() and Pick().
+  GLED_PROF_ZONE("pupil render");
 
   static const Exc_t _eh("Pupil::Render ");
 
@@ -1045,6 +1047,7 @@ Int_t Pupil::pick_at(int xpick, int ypick, bool rnr_self, bool rnr_overlay)
 Int_t Pupil::pick_render(bool rnr_self, bool rnr_overlay, Int_t target, bool pointer)
 {
   // Renders in GL_SELECT mode with the current matrices; the driver then picks the renderables by ID.
+  GLED_PROF_ZONE("pick");
 
   if (mPickBuff == 0) mPickBuff = new UInt_t[mPickBuffSize];
   glSelectBuffer((GLsizei)mPickBuffSize, (GLuint*)mPickBuff);

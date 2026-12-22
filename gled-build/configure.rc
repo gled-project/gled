@@ -35,6 +35,10 @@ debug		!	.	DEBUG		0
 # The render instruments: validation, the draw census and the state-change
 # statistics (GLED_RNR_VALIDATION and the others). After a change, make clean.
 rnrinstruments	!	.	RNR_INSTRUMENTS	1
+# The source directory of the Tracy profiler, whose client is then built into
+# GledCore, listens on localhost only and records only while a capture is
+# connected (RnrBase/RnrProfile.h). Empty for none. After a change, make clean.
+tracy		=s	.	TRACY_DIR	""
 # ':' separated directories where foreign software is installed.
 # These will be added to cpp/ld flags and to gled environmnet scripts.
 external	=s	.	EXTERNAL	""

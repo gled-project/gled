@@ -145,6 +145,21 @@ them, and their switches then do nothing. `rnr_frame.C`, `rnr_transparent.C`
 and `rnr_census.C` check the census's counts, so they need the instruments.
 After a change of the option, run `make clean` before `make`.
 
+The Tracy profiler's client (github.com/wolfpld/tracy) is built in with
+`--tracy=<Tracy's source directory>`. It records only while a capture is
+connected and listens on localhost only. With the macros of
+`RnrBase/RnrProfile.h`, gled marks the end of each headset frame and puts zones
+on the frame's steps, on `Pupil::Render`, on the picks and on the render's end.
+To capture 30 s and export the zones, use `tracy-capture` and
+`tracy-csvexport` built from the client's release:
+
+```sh
+tracy-capture -o frames.tracy -a 127.0.0.1 -s 30
+tracy-csvexport -u frames.tracy > zones.csv
+```
+
+After a change of the option, run `make clean` before `make`.
+
 Each pre op of a program is paired with the next post op of the same renderer.
 Validation prints `unpaired pre` or `unpaired post` when one has no partner;
 such a program is never culled. A renderer reached again inside its own

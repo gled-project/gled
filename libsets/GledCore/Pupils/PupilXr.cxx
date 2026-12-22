@@ -12,6 +12,7 @@
 #include <Eye/Eye.h>
 #include <RnrBase/YrRig.h>
 #include <RnrBase/Cortex.h>
+#include <RnrBase/RnrProfile.h>
 #include <Rnr/GL/GLFrameTarget.h>
 #include <Rnr/GL/GLRnrDriver.h>
 #include <Rnr/GL/GLTextNS.h>
@@ -876,6 +877,7 @@ void PupilXr::overlay_event(int ev, int x, int y)
 void PupilXr::render_panel()
 {
   // The overlay alone, as the pupil's window draws it, on a clear background.
+  GLED_PROF_ZONE("xr panel");
   Impl  &M = *m;
   Pupil &P = *M.fPupil;
   if ( ! M.fCur || ! M.fCur->bPanel) return;
@@ -915,6 +917,7 @@ void PupilXr::render_panel()
 
 void PupilXr::render_eye(int e)
 {
+  GLED_PROF_ZONE("xr eye");
   Impl      &M = *m;
   Impl::Eye &E = M.fEyes[e];
   Pupil     &P = *M.fPupil;
@@ -968,7 +971,10 @@ void PupilXr::render_eye(int e)
   P.rnr_default_init();
   // The placement scales, so normals need renormalising for lighting.
   glEnable(GL_NORMALIZE);
-  P.Render(true, false);
+  {
+    GLED_PROF_ZONE("eye scene");
+    P.Render(true, false);
+  }
   glDisable(GL_NORMALIZE);
 
   glLoadMatrixd(view.Array());
@@ -981,6 +987,7 @@ void PupilXr::render_eye(int e)
     look.fPanelUV[1] = (Float_t) M.fBox[1] / P.h();
     look.fPanelUV[2] = (Float_t) M.fBox[2] / P.w();
     look.fPanelUV[3] = (Float_t) M.fBox[3] / P.h();
+    GLED_PROF_ZONE("eye overlay");
     M.fOverlay.Draw(*now, M.fMemoria, look);
   }
 
@@ -1030,7 +1037,10 @@ void PupilXr::frame()
 
   XrFrameWaitInfo wi { XR_TYPE_FRAME_WAIT_INFO };
   XrFrameState    fs { XR_TYPE_FRAME_STATE };
-  if ( ! M.ok(xrWaitFrame(M.fSession, &wi, &fs), "xrWaitFrame")) return;
+  {
+    GLED_PROF_ZONE("xr wait");
+    if ( ! M.ok(xrWaitFrame(M.fSession, &wi, &fs), "xrWaitFrame")) return;
+  }
   const GTime t1 = GTime::Now();
   M.fWaitSum += (t1 - t0).ToDouble();
   M.fPeriod   = fs.predictedDisplayPeriod;
@@ -1084,8 +1094,14 @@ void PupilXr::frame()
     }
   }
 
-  read_input(t);
-  act(dt);
+  {
+    GLED_PROF_ZONE("xr input");
+    read_input(t);
+  }
+  {
+    GLED_PROF_ZONE("xr act");
+    act(dt);
+  }
 
   // Both eyes take the head as the rig placed it this frame, and one time.
   // A head not located keeps the last one, held here because the desktop
@@ -1133,6 +1149,7 @@ void PupilXr::frame()
   ei.layerCount           = n_layers;
   ei.layers               = layers;
   M.ok(xrEndFrame(M.fSession, &ei), "xrEndFrame");
+  GLED_PROF_FRAME();
   if (M.bMirror) P.redraw();
 
   M.fFrameEnd = GTime::Now();
@@ -1142,6 +1159,7 @@ void PupilXr::frame()
   // ridden guard clears the ridden chain, which the picks skip, on return.
   {
     const Double_t picking = M.fPickSum;
+    GLED_PROF_ZONE("xr after hand-over");
     try { M.fCortex.AfterHandOver(); }
     catch (Exc_t& exc) { printf("PupilXr: work after the hand-over failed: %s.\n", exc.Data()); }
     M.fPickSum   = picking;

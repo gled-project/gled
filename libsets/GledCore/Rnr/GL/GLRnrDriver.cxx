@@ -18,6 +18,7 @@
 #include <Eye/Eye.h>
 #include <RnrBase/PovWriter.h>
 #include <RnrBase/RnrRules.h>
+#include <RnrBase/RnrProfile.h>
 #include <Glasses/ZGlBlending.h>
 #include <Glasses/ZGlColorFader.h>
 #include <Glasses/ZGlLightModel.h>
@@ -322,6 +323,7 @@ void GLRnrDriver::BeginRender()
 
 void GLRnrDriver::EndRender()
 {
+  GLED_PROF_ZONE("render end");
   FlushBatch();
   if ( ! mCameraStack.empty())
   {
