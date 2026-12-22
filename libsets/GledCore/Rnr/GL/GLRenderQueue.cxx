@@ -89,7 +89,7 @@ GLRenderQueue::GLRenderQueue(GLRnrDriver& rd) : fRD(rd)
   mUniformRingPartSize = mUniformRingUsed = 0;
   mUniformRingPart     = -1;
   mUniformRingRender   = 0;
-  std::fill(mUniformRingFence, mUniformRingFence + 3, (GLsync) 0);
+  std::fill(mUniformRingFence, mUniformRingFence + UniformRingParts, (GLsync) 0);
   bUniformRingFailed   = false;
   mVAO                 = 0;
   std::fill(mUBO, mUBO + 5, 0);
@@ -1089,7 +1089,7 @@ Int_t GLRenderQueue::uniform_ring_alloc(Int_t n)
   if (mUniformRingRender != fRD.mRnrCount || mUniformRingPart < 0)
   {
     mUniformRingRender = fRD.mRnrCount;
-    mUniformRingPart   = (mUniformRingPart + 1) % 3;
+    mUniformRingPart   = (mUniformRingPart + 1) % UniformRingParts;
     mUniformRingUsed   = 0;
     GLsync &f = mUniformRingFence[mUniformRingPart];
     if (f)
@@ -1110,7 +1110,7 @@ Int_t GLRenderQueue::uniform_ring_alloc(Int_t n)
     const Int_t size = std::max(std::max(2 * mUniformRingPartSize, 2 * (mUniformRingUsed + n)), 64);
     free_uniform_ring();
     const GLbitfield flags = GL_MAP_WRITE_BIT | GL_MAP_PERSISTENT_BIT | GL_MAP_COHERENT_BIT;
-    const GLsizeiptr bytes = 3 * (GLsizeiptr) size * sizeof(BlockPerDraw);
+    const GLsizeiptr bytes = UniformRingParts * (GLsizeiptr) size * sizeof(BlockPerDraw);
     glCreateBuffers(1, &mUniformRing);
     glNamedBufferStorage(mUniformRing, bytes, 0, flags);
     mUniformRingPtr = static_cast<BlockPerDraw*>(glMapNamedBufferRange(mUniformRing, 0, bytes, flags));

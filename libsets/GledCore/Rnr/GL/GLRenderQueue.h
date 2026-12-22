@@ -201,12 +201,15 @@ private:
   bool                  bInstancingOn;
   Int_t                 mInstancingGL;  // -1 before the first batch, then whether the vertex stage reads an SSBO.
   // The uniform ring: a buffer mapped for good, which the instanced program reads by base instance. A render writes its
-  // per-draw blocks to one of three parts, which a fence at its end guards until the GPU has read them.
+  // per-draw blocks to one of UniformRingParts parts, which a fence at its end guards until the GPU has read them.
   GLuint                mUniformRing;
   GLShaderNS::BlockPerDraw *mUniformRingPtr;
   Int_t                 mUniformRingPartSize, mUniformRingPart, mUniformRingUsed; // In per-draw blocks.
   UInt_t                mUniformRingRender; // mRnrCount of the render the part is written by.
-  GLsync                mUniformRingFence[3];
+  // A part is reused when the GPU is done with the render that wrote it. A headset frame has several renders (the
+  // panel, the two eyes, picks), so with fewer parts an eye can wait for its own frame's GPU work.
+  static constexpr Int_t UniformRingParts = 8;
+  GLsync                mUniformRingFence[UniformRingParts];
   bool                  bUniformRingFailed; // The buffer could not be mapped; per-draw blocks go to the uniform buffer.
 
   ULong64_t             mCounts[RC_N];

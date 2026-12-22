@@ -605,9 +605,11 @@ renderables, each as one instanced call, one of a single renderable too. The
 per-draw block of every lit draw, instanced or alone, goes to the uniform
 ring, a buffer mapped once, persistent and coherent, which the instanced
 program reads by base instance; so instancing needs
-`GL_ARB_shader_draw_parameters`. A render writes to one of three parts of
+`GL_ARB_shader_draw_parameters`. A render writes to one of eight parts of
 the uniform ring, and a fence at its end guards the part until the GPU has
-read it. One instanced program serves meshes with a colour per vertex and
+read it; a headset frame makes several renders, and with three parts an eye
+could wait for the GPU work of its own frame. One instanced program serves
+meshes with a colour per vertex and
 without. The stats line of `GLED_RNR_STATS` gives the instanced draws, the
 draw calls, the uploads of per-draw blocks, which strokes and draws with
 index ranges still make, and the blocks written to the uniform ring and the
