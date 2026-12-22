@@ -1239,7 +1239,9 @@ took; a laser take on a hand whose grip carries the scene leaves the grip to
 the rig until it opens; B and Y work a hold, else the scene and the binding;
 a node the other hand holds, or the headset rides, is refused; losing focus
 lets go. A hovering laser ends where it hits the node and carries the
-node's name; it is 30 m long, with no name, when it hits nothing. A
+node's name; it is 30 m long, with no name, when it hits nothing. The hover
+pick runs after the frame is handed over (the test steps it as PupilXr does),
+and the next frame shows its result. A
 hold's readout goes beside the held point, on its side toward the head's
 line of sight, keeps that side within 5 degrees of the line, and goes
 outward when both hands hold. Attention: hover is suppressed unless

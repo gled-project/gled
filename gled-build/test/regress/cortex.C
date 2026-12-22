@@ -119,6 +119,7 @@ namespace
         imp.fData[Datum::S_Head].SetPose(0, fHead, true);
         fCx.Perceive(imp);
         fCx.Intend(imp, 1 / 90.0);
+        fCx.AfterHandOver();   // As PupilXr does after handing the frame over.
         fTime += 1000000000 / 90;
       }
       return *fImp;
@@ -378,7 +379,19 @@ void cortex()
   hs.Step(4);
   check("attention: let go, it hovers again",
         hs.Standing(R, Impressio::K_Hover) == Impressio::S_Normal && hs.H(R).fHover == id);
+  // The hover pick runs after the frame is handed over: the frame that asked
+  // still shows the old hover, and the next one shows what the pick found.
   fx.fPick = 0;
+  {
+    const int picks = fx.nPick;
+    int n = 0;
+    while (fx.nPick == picks && n < 40) { hs.Step(); ++n; }
+    const int h = (hs.fFrame - 1) % 4 == 0 ? L : R;
+    const bool asked_old = hs.H(h).fHover == id;
+    hs.Step();
+    check("hover: picked after the hand-over, shown the next frame",
+          fx.nPick == picks + 1 && asked_old && hs.H(h).fHover == 0);
+  }
   hs.Step(40);
   check("hover: nothing hit, re-picked within 40 frames, the lasers are 30 m long and unnamed",
         hs.H(L).fHover == 0 && hs.H(R).fHover == 0 && hs.H(L).fLaserLen == 30 && hs.H(R).fLaserLen == 30 &&

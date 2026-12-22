@@ -43,6 +43,9 @@ public:
 
   // imp has the frame's data; cx gives the effector's picks and the rig.
   virtual void Perceive(Impressio& imp, Cortex& cx) = 0;
+  // After the frame is handed over to the runtime: work that can wait a frame,
+  // such as a pick. The next Perceive takes its result.
+  virtual void AfterHandOver(Cortex& cx) {}
 
   Impressio::Kind_e Kind() const { return mKind; }
   int               Hand() const { return mHand; }

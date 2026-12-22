@@ -95,3 +95,11 @@ void Cortex::Intend(Impressio& imp, Double_t dt)
   for (auto &i : mIntentios) i->Act(imp, *this);
   fTabula.EndFrame(imp);
 }
+
+void Cortex::AfterHandOver()
+{
+  // Not for a suppressed percepto: what it asked for is stale, and it starts
+  // afresh when it runs again.
+  for (auto &p : mPerceptos)
+    if (p->Standing() != Impressio::S_Suppressed) p->AfterHandOver(*this);
+}

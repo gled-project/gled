@@ -199,7 +199,7 @@ struct PupilXr::Impl
   // between frames, when FLTK runs the desktop pupil and the Eye.
   Long64_t        fFrames   = 0;
   GTime           fRateStart, fFrameEnd;
-  Double_t        fWaitSum = 0, fWorkSum = 0, fGapSum = 0, fPickSum = 0;
+  Double_t        fWaitSum = 0, fWorkSum = 0, fGapSum = 0, fPickSum = 0, fAfterSum = 0;
   Double_t        fMarkSum = 0;   // Listing the markers, fMarkN times.
   Int_t           fMarkN   = 0;
   XrDuration      fPeriod = 0;
@@ -1137,18 +1137,29 @@ void PupilXr::frame()
 
   M.fFrameEnd = GTime::Now();
   M.fWorkSum += (M.fFrameEnd - t1).ToDouble();
+  // Work that can wait a frame, such as the hover picks, in time the next
+  // xrWaitFrame would spend waiting. Here, before returning, because the
+  // ridden guard clears the ridden chain, which the picks skip, on return.
+  {
+    const Double_t picking = M.fPickSum;
+    try { M.fCortex.AfterHandOver(); }
+    catch (Exc_t& exc) { printf("PupilXr: work after the hand-over failed: %s.\n", exc.Data()); }
+    M.fPickSum   = picking;
+    M.fAfterSum += (GTime::Now() - M.fFrameEnd).ToDouble();
+  }
   if (M.fFrames++ % 600 == 0)
   {
     if (M.fFrames > 1)
       printf("PupilXr: %.1f frames per second, display period %.2f ms; per frame: "
-             "wait %.2f ms, render %.2f ms (of it picking %.2f ms), between frames %.2f ms; "
+             "wait %.2f ms, render %.2f ms (of it picking %.2f ms), "
+             "between frames %.2f ms (of it after the hand-over %.2f ms); "
              "listing the markers %.2f ms, %d times.\n",
              600 / (M.fFrameEnd - M.fRateStart).ToDouble(), 1e-6 * M.fPeriod,
              1e3 * M.fWaitSum / 600, 1e3 * M.fWorkSum / 600, 1e3 * M.fPickSum / 600,
-             1e3 * M.fGapSum / 600, M.fMarkN ? 1e3 * M.fMarkSum / M.fMarkN : 0.0, M.fMarkN);
+             1e3 * M.fGapSum / 600, 1e3 * M.fAfterSum / 600, M.fMarkN ? 1e3 * M.fMarkSum / M.fMarkN : 0.0, M.fMarkN);
     fflush(stdout);
     M.fRateStart = M.fFrameEnd;
-    M.fWaitSum   = M.fWorkSum = M.fGapSum = M.fPickSum = M.fMarkSum = 0;
+    M.fWaitSum   = M.fWorkSum = M.fGapSum = M.fPickSum = M.fAfterSum = M.fMarkSum = 0;
     M.fMarkN     = 0;
   }
 }

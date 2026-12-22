@@ -55,6 +55,9 @@ public:
   // Then the intentios: all intend, then all act. dt is the time since the
   // last frame, s.
   void Intend(Impressio& imp, Double_t dt);
+  // After the frame is handed over: the work that can wait a frame, of the
+  // perceptos that are not suppressed.
+  void AfterHandOver();
 };
 
 } // endnamespace gled

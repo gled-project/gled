@@ -166,10 +166,13 @@ style's colours show on the handles and the lasers what the hands do: yellow
 free, glowing pale yellow when a laser points at it (what the trigger would
 take, with `XrPick` at `Hover`), blue held, cyan adjusting, red carried,
 purple adjusting a carried one. An idle laser is grey. For hover a free laser picks
-along itself when it moved by 3 mm or 0.3 degrees in the scene, or every 30
+along itself when it moved by 3 mm or 0.3 degrees in the scene, or every 32
 frames, and ends where it hits the node it would take, with a disk there and
-the node's name beside it; `PupilXr`'s frame-rate line gives the time the
-picks take.
+the node's name beside it. The pick runs after the frame is handed over to the
+runtime, in time `xrWaitFrame` would otherwise idle, and the next frame shows its
+result: a pick in the frame made the frame's hand-over late, and what moves
+with a hand then stepped. `PupilXr`'s frame-rate line gives that
+time as "after the hand-over", part of "between frames".
 
 **Adjusting.** With both of a holding hand's buttons down, the node stays
 put and the hand's motion works up to three members
