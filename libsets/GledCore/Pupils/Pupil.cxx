@@ -4,6 +4,7 @@
 
 #include "Pupil.h"
 #include "PupilXr.h"
+#include "RnrRecordWriter.h"
 #include <RnrBase/RnrProfile.h>
 #include <Eye/Eye.h>
 #include <GledView/MTW_ClassView.h>
@@ -19,6 +20,7 @@
 #include <Rnr/GL/GLFrameTarget.h>
 #include <Rnr/GL/GLRnrDriver.h>
 #include <Rnr/GL/PupilInfo_GL_Rnr.h>
+#include <Rnr/GL/RnrRecordScribe.h>
 #include <Rnr/GL/FTGL.h>
 
 #include <Gled/GThread.h>
@@ -94,6 +96,14 @@ FTW_SubShell* Pupil::Create_Pupil(FTW_Shell* sh, OS::ZGlassImg* img)
 }
 
 void *SubShellCreator_GledCore_Pupil = (void*)Pupil::Create_Pupil;
+
+void Pupil::CloseRecords()
+{
+  std::lock_guard<std::mutex> lock(pupils_mutex());
+  for (Pupil *p : pupils()) p->record_close(true);
+}
+
+void *RecordCloser_GledCore_Pupil = (void*)Pupil::CloseRecords;
 
 /**************************************************************************/
 /**************************************************************************/
@@ -230,6 +240,13 @@ void Pupil::_build()
   mCreationThread   = 0;
 
   _check_auto_redraw();
+
+  TString file;
+  {
+    GLensReadHolder rd_lck(mInfo);
+    file = mInfo->StrRnrRecordFile();
+  }
+  record_file(file);
 }
 
 void Pupil::_check_auto_redraw()
@@ -328,6 +345,10 @@ void Pupil::AbsorbRay(Ray& ray)
         delete [] mPickBuff;
         mPickBuff     = 0;
       }
+      // The record opens and closes after the ray, outside PupilInfo's lock, as a close waits for the writer's thread.
+      const TString file = mInfo->StrRnrRecordFile();
+      if (file != mRecordFile)
+        fImg->fEye->AfterRay([this, file]() { record_file(file); });
       break;
     }
 
@@ -1307,6 +1328,28 @@ void Pupil::serve_window_read(bool in_target)
 }
 
 /**************************************************************************/
+// The render record
+/**************************************************************************/
+
+void Pupil::record_file(const TString& file)
+{
+  if (file == mRecordFile) return;
+  record_close(true);
+  mRecordFile = file;
+  if ( ! file.IsNull()) RnrRecord::StartWriter(*mDriver, file, mInfo->GetName());
+}
+
+void Pupil::record_close(bool gl)
+{
+  if ( ! mDriver->GetScribe()) return;
+  // The GPU times are read in this window's context, unless the window is hidden or its context is new and lost the
+  // queries.
+  gl = gl && shown();
+  if (gl) make_current();
+  mDriver->StopScribe(gl && context_valid());
+}
+
+/**************************************************************************/
 
 void Pupil::PickMenu(int xpick, int ypick, bool rnr_self, bool rnr_overlay)
 {
@@ -1423,8 +1466,10 @@ void Pupil::draw()
     mTarget->NewContext();
     mOverlayTarget->NewContext();
     mDumpTarget->NewContext();
+    if (RnrRecord::Scribe *s = mDriver->GetScribe()) s->NewContext();
     ++mNewContexts;
   }
+  const GTime frame_start = GTime::Now();
 
   if (mCreationThread == 0)
     mCreationThread = GThread::Self();
@@ -1579,6 +1624,9 @@ void Pupil::draw()
 
   // Released, so that a headset's renders never see this frame's head and time.
   mDriver->ReleaseFrame();
+  // During a headset session the frames are PupilXr's. The picks served below belong to the next frame, as those
+  // made in handle() do.
+  if (RnrRecord::Scribe *s = mDriver->GetScribe(); s && ! mXr) s->EndFrame(false, frame_start);
   serve_pick_request();
   check_driver_redraw();
 }

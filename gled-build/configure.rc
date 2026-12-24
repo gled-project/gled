@@ -39,6 +39,10 @@ rnrinstruments	!	.	RNR_INSTRUMENTS	1
 # GledCore, listens on localhost only and records only while a capture is
 # connected (RnrBase/RnrProfile.h). Empty for none. After a change, make clean.
 tracy		=s	.	TRACY_DIR	""
+# The render record's writer (RnrRecord::Writer), which a pupil uses while its
+# PupilInfo::RnrRecordFile is set. The writer uses libROOTNTuple, so
+# libGledCore_Pupils then depends on it. After a change, make clean.
+rnr-record	!	.	RNR_RECORD	0
 # ':' separated directories where foreign software is installed.
 # These will be added to cpp/ld flags and to gled environmnet scripts.
 external	=s	.	EXTERNAL	""

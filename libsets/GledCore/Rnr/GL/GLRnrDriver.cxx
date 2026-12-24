@@ -13,6 +13,7 @@
 #include "GLShaderNS.h"
 #include "GLStateStats.h"
 #include "GLValidation.h"
+#include "RnrRecordScribe.h"
 #include "ZGlBlending_GL_Rnr.h"
 #include <RnrBase/Fl_Event_Enums.h>
 #include <Eye/Eye.h>
@@ -121,6 +122,7 @@ GLRnrDriver::GLRnrDriver(Eye* e, const TString& r) : RnrDriver(e, r), mStateTrac
   bRenderablesOn    = RnrEnvFlag("GLED_RNR_RENDERABLES", true);
   bSceneRender      = true;
   bCountedRender    = true;
+  mScribe           = 0;
   mInstancedDrawn   = 0;
   mRenderablesAsked = -1;
   mGL45             = -1;
@@ -161,6 +163,7 @@ GLRnrDriver::~GLRnrDriver()
   RNR_INSTRUMENT(delete mStateStats);
   RNR_INSTRUMENT(delete mCensus);
   RNR_INSTRUMENT(delete mValidation);
+  StopScribe(false);
 
   delete [] mLamps;
   delete [] mClipPlanes;
@@ -239,6 +242,7 @@ void GLRnrDriver::cull_by_top_camera()
 
 void GLRnrDriver::BeginRender()
 {
+  if (mScribe) mScribe->Open();
   if (mQuadricStd == 0)
   {
     mQuadricStd = gluNewQuadric();
@@ -318,11 +322,13 @@ void GLRnrDriver::BeginRender()
 
   RNR_INSTRUMENT(bMeasureDraws = mStateStats && mStateStats->BeginRender());
   RNR_INSTRUMENT(mCensus->BeginRender());
+  if (mScribe) mScribe->EndPhase(RnrRecord::P_Begin);
 }
 
 
 void GLRnrDriver::EndRender()
 {
+  if (mScribe) mScribe->EndPhase(RnrRecord::P_Overlay);
   GLED_PROF_ZONE("render end");
   FlushBatch();
   if ( ! mCameraStack.empty())
@@ -404,6 +410,7 @@ void GLRnrDriver::EndRender()
   }
 
   RNR_INSTRUMENT(if (bMeasureDraws) mStateStats->EndRender());
+  if (mScribe) mScribe->Close();
 }
 
 void GLRnrDriver::FlushTransparent()
@@ -416,14 +423,14 @@ void GLRnrDriver::FlushTransparent()
     GTime        fStart;
     ~PassTimer() { if (fRD->mStatsEvery > 0) fRD->mStatsPassMs += 1000 * fStart.TimeUntilNow().ToDouble(); }
   } _timer { this, GTime::Now() };
+  if (mScribe) mScribe->EndPhase(RnrRecord::P_Scene);
 
   FlushBatch();
   bDeferTransparent = false;
   RNR_INSTRUMENT(if (bMeasureDraws) mStateStats->CloseQueries());
   pop_to_base();
-  if (mTransparentCount == 0) return;
-
-  mGLRenderQueue.DrawTransparent();
+  if (mTransparentCount > 0) mGLRenderQueue.DrawTransparent();
+  if (mScribe) mScribe->EndPhase(RnrRecord::P_Transparent);
 }
 
 void GLRnrDriver::pop_to_base()
@@ -489,6 +496,23 @@ void GLRnrDriver::UnwindStates()
   // batch begins.
   mGLRenderQueue.UnbindUnits();
   mStateTracker.Unwind();
+}
+
+/**************************************************************************/
+// The render record
+/**************************************************************************/
+
+void GLRnrDriver::StartScribe(std::function<void(RnrRecord::Frame&&)> sink)
+{
+  if ( ! mScribe) mScribe = new RnrRecord::Scribe(*this, std::move(sink));
+}
+
+void GLRnrDriver::StopScribe(bool gl)
+{
+  if ( ! mScribe) return;
+  mScribe->Finish(gl);
+  delete mScribe;
+  mScribe = 0;
 }
 
 /**************************************************************************/

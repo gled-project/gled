@@ -161,6 +161,7 @@ protected:
   // Frustum culling
 
   Bool_t        bCulling;       // X{gs}
+  UInt_t        mWalkCount;     // X{g} Lenses the last render reached, culled ones included.
   UInt_t        mCullCount;     // X{g} Lenses culled in the last render.
   UInt_t        mCullPartCount; // X{g} Parts of lenses culled by their renderers.
   Bool_t        bFrustumOK;

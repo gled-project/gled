@@ -160,6 +160,59 @@ tracy-csvexport -u frames.tracy > zones.csv
 
 After a change of the option, run `make clean` before `make`.
 
+The render record writes what a pupil's renders cost, frame by frame, into an
+RNTuple. Its writer is built in with configure's `--rnr-record`. The writer
+uses libROOTNTuple, so libGledCore_Pupils then depends on it. Without the
+option, setting the record's file prints once that the build has no render
+record. After a change of the option, run `make clean` before `make`.
+
+`PupilInfo`'s `RnrRecordFile` names the record's file; empty is off, and a new
+name recreates the file. While it is set, the pupil writes an entry per frame,
+a draw outside a headset session or a headset frame, with every render made
+since the previous entry except the fake overlay's, which the GL driver does
+not count. A render has its kind (window, eye, panel or pick), the CPU time of
+each phase, the GPU time of each from timestamp queries, the lenses walked and
+culled, the render queue's counts, the fallbacks by reason, the time waited on
+the uniform ring and a pick's readback. The phases are the GL driver's
+`BeginRender`, the scene up to `FlushTransparent`, `FlushTransparent`, the
+overlay up to `EndRender`, and `EndRender`. `FlushTransparent` flushes the last
+opaque batch and then draws the transparent parts. The driver's
+`RnrRecord::Scribe` takes the renders down and hands the frames to the writer.
+The structs are `RnrRecord::Frame`, `Render` and `GL` in `Stones/RnrRecord.h`.
+A pick made between two draws belongs to the second draw's frame. The file is
+complete when it is closed: when the name is emptied, when gled exits, also
+after `timeout`'s SIGTERM, and when the pupil goes away. A pupil that goes away
+leaves its last few frames without their GPU times.
+
+When the headset's images cannot be drawn into, as with Mesa's llvmpipe against
+Monado on lavapipe, `PupilXr` renders the left eye for the window alone, and
+under `XrWindowSource` Own or None no eye at all. Render times from such runs
+under those sources are not comparable with runs under Eye.
+
+**`rnr_record.C`** draws a still scene with the record on for 13 redraws and a
+pick, then empties `RnrRecordFile` and reads the file back. The frames must be
+in order, one per redraw, each with one window render; the pick, served after a
+draw's frame ended, must be in the next frame, before its window render; the
+renderables and instanced draws must sum to what the GL drivers counted; each
+render's phases must end before the next render starts or its frame ends, and
+the window render must start inside its frame; and every render must have its
+GPU times. The macro's argument is the file, `rnr_record.root` in the temporary
+directory by default. The macro needs a build with `--rnr-record` and must
+print `rnr_record: all passed`:
+
+```sh
+cd $GLEDSYS/demos/GledCore
+gled --noprompt --auto-exit $GLEDSYS/test/regress/rnr_record.C
+```
+
+**`rnr_record_sum.C`**, in `test/`, prints a record's numbers: the frames and
+the intervals between their starts, the renders per kind, each phase's CPU and
+GPU time at the median and the 99th percentile, and the counts per render:
+
+```sh
+root -l -b -q "$GLEDSYS/test/rnr_record_sum.C(\"/tmp/rnr_record.root\")"
+```
+
 Each pre op of a program is paired with the next post op of the same renderer.
 Validation prints `unpaired pre` or `unpaired post` when one has no partner;
 such a program is never culled. A renderer reached again inside its own

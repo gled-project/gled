@@ -72,7 +72,7 @@ RnrDriver::RnrDriver(Eye* e, const TString& r) : mEye(e), mRnrName(r)
 #endif
 
   bCulling   = RnrEnvFlag("GLED_RNR_CULL", true);
-  mCullCount = mCullPartCount = 0;
+  mWalkCount = mCullCount = mCullPartCount = 0;
   bFrustumOK = false;
   mEyePos[0] = mEyePos[1] = mEyePos[3] = 0; mEyePos[2] = 1;
   mHeadPos[0] = mHeadPos[1] = mHeadPos[2] = 0;
@@ -283,6 +283,7 @@ void RnrDriver::Render(A_Rnr* rnr)
   }
 
   assert_program(rnr);
+  ++mWalkCount;
 
   if (bCulling && bFrustumOK)
   {
@@ -558,7 +559,7 @@ void RnrDriver::BeginRender()
   mRenderTime = GTime::Now().ToDouble();
   ++mRnrCount;
   ++sFrameCount;
-  mCullCount = mCullPartCount = 0;
+  mWalkCount = mCullCount = mCullPartCount = 0;
   bFrustumOK = false;
   mPMStack.push_back(&mBotPMSE);
   if ( ! mRetiredViews.empty() && mEye->GetCurrentRay() == 0)

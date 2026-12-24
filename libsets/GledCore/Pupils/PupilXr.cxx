@@ -16,6 +16,7 @@
 #include <Rnr/GL/GLFrameTarget.h>
 #include <Rnr/GL/GLRnrDriver.h>
 #include <Rnr/GL/GLTextNS.h>
+#include <Rnr/GL/RnrRecordScribe.h>
 #include <Rnr/GL/ZRlHandleStyle_GL_Rnr.h>
 #include <Gled/GTime.h>
 
@@ -49,14 +50,16 @@ using namespace gled;
 
 namespace
 {
-  // Draws a label in the middle of the black pupil window, saying that the headset session has the window.
-  void draw_black_label(FTFont*& font, int w, int h)
+  // Draws a label in the middle of the black pupil window, saying that the headset session has the window. While the
+  // render record is on, a second line says so.
+  void draw_black_label(FTFont*& font, bool recording, int w, int h)
   {
     const int size = 24;
     if ( ! font)
       font = GLTextNS::LoadTextureFont(GForm("%s/fonts/texgyreheros-regular.otf", gSystem->Getenv("ROOTSYS")), size);
     if ( ! font) return;
-    const TString line = "[ Headset casting in progress ]";
+    std::vector<TString> lines { "[ Headset casting in progress ]" };
+    if (recording) lines.push_back("[ Recording in progress ]");
 
     glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT | GL_COLOR_BUFFER_BIT | GL_TEXTURE_BIT | GL_VIEWPORT_BIT |
                  GL_TRANSFORM_BIT);
@@ -70,9 +73,14 @@ namespace
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     glEnable(GL_TEXTURE_2D);
     glColor3f(0.6f, 0.6f, 0.6f);
-    glLoadIdentity();
-    glTranslatef(0.5f * (w - GLTextNS::MeasureWidth(font, line)), 0.5f * h, 0);
-    GLTextNS::Render(font, line);
+    const int n = lines.size();
+    for (int i = 0; i < n; ++i)
+    {
+      glLoadIdentity();
+      const Float_t x = 0.5f * (w - GLTextNS::MeasureWidth(font, lines[i]));
+      glTranslatef(x, 0.5f * h + 1.5f * size * (0.5f * (n - 1) - i), 0);
+      GLTextNS::Render(font, lines[i]);
+    }
     glMatrixMode(GL_PROJECTION); glPopMatrix();
     glMatrixMode(GL_MODELVIEW);  glPopMatrix();
     glPopAttrib();
@@ -646,7 +654,7 @@ void PupilXr::DrawWindow(int w, int h)
   {
     glClearColor(0, 0, 0, 1);
     glClear(GL_COLOR_BUFFER_BIT);
-    draw_black_label(m->fLabelFont, w, h);
+    draw_black_label(m->fLabelFont, m->fPupil->mDriver->GetScribe() != 0, w, h);
     return;
   }
   // Its middle at the window's aspect; all of it when it was made at the window's size.
@@ -932,6 +940,7 @@ void PupilXr::render_panel()
   glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
   // Render draws the overlay into its target, the panel.
   P.mDriver->SetRenderTargets({ nullptr, &M.fPanel });
+  if (RnrRecord::Scribe *s = P.mDriver->GetScribe()) s->SetKind(RnrRecord::K_Panel);
   P.Render(false, true);
   P.mDriver->SetRenderTargets({});
 
@@ -1008,6 +1017,7 @@ void PupilXr::render_eye(int e)
   glEnable(GL_NORMALIZE);
   {
     GLED_PROF_ZONE("eye scene");
+    if (RnrRecord::Scribe *s = P.mDriver->GetScribe()) s->SetKind(RnrRecord::K_Eye, e);
     P.Render(true, false);
   }
   glDisable(GL_NORMALIZE);
@@ -1219,6 +1229,7 @@ void PupilXr::frame()
     M.fWaitSum   = M.fWorkSum = M.fGapSum = M.fPickSum = M.fAfterSum = M.fMarkSum = 0;
     M.fMarkN     = 0;
   }
+  if (RnrRecord::Scribe *s = P.mDriver->GetScribe()) s->EndFrame(true, t0);
 }
 
 void PupilXr::IdleCallback(void* pxr)

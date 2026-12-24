@@ -99,6 +99,12 @@ protected:
   PupilXr*      mXr;
   bool          bXrStartPending;
 
+  // The render record's file, from PupilInfo's RnrRecordFile. record_file, given a new file, closes the open record and
+  // opens one unless the file is empty; record_close with gl reads the GPU times of the last frames.
+  TString       mRecordFile;
+  void          record_file(const TString& file);
+  void          record_close(bool gl);
+
   GThread*      mCreationThread;
 
   std::set<int> mKeysDown;
@@ -122,6 +128,8 @@ protected:
 public:
 
   static FTW_SubShell* Create_Pupil(FTW_Shell* sh, OptoStructs::ZGlassImg* img);
+  // Closes the render records of all pupils, with their last GPU times. GledGUI calls it when its loop ends.
+  static void CloseRecords();
 
   Pupil(FTW_Shell* shell, OptoStructs::ZGlassImg* infoimg, int w, int h);
   Pupil(FTW_Shell* shell, OptoStructs::ZGlassImg* infoimg, int x, int y, int w, int h);

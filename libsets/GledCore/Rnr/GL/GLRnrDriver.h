@@ -18,6 +18,7 @@
 #include <array>
 #include <atomic>
 #include <deque>
+#include <functional>
 #include <map>
 #include <string>
 #include <unordered_map>
@@ -30,6 +31,7 @@ class GLFrameTarget;
 class GLDrawCensus;
 class GLStateStats;
 class GLValidation;
+namespace RnrRecord { struct Frame; class Scribe; }
 
 class GLRnrDriver : public RnrDriver
 {
@@ -201,6 +203,10 @@ protected:
   std::vector<bool>           mTargetBound;
   ULong64_t             mStatsCounts[GLRenderQueue::RC_N]; // The queue's counts at the last GLED_RNR_STATS line.
 
+  // The render record's scribe, 0 while the record is off. It reads the counts of each render.
+  friend class RnrRecord::Scribe;
+  RnrRecord::Scribe    *mScribe;
+
   bool         count_fallback(Int_t reason);
   // What GL 1 applies on unit 0 when a batch begins, from GL_TEXTURE_2D and the top of the stack.
   void         begin_batch_unit0(bool tex_2d);
@@ -248,6 +254,13 @@ public:
   // False before a render that the census, the render times and the counts of renderables leave out, such as the
   // pupil's fake overlay. It holds for that render only.
   void         SetCountedRender(bool counted) { bCountedRender = counted; }
+
+  // The render record: StartScribe makes a scribe that takes down this driver's renders and gives the pupil's frames
+  // to sink. StopScribe has it hand over the frames it holds, with their GPU times when gl says the pupil's context is
+  // current, and deletes it.
+  void               StartScribe(std::function<void(RnrRecord::Frame&&)> sink);
+  void               StopScribe(bool gl);
+  RnrRecord::Scribe* GetScribe() const { return mScribe; }
 
   // A ray in the camera-base frame that events use in place of the mouse's.
   void SetFixedMouseRay(const ZPoint& pos, const ZPoint& dir)

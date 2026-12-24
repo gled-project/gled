@@ -88,6 +88,9 @@ protected:
   // With CR_Float the frame target is RGBA16F, where the colours that the shaders light keep values above 1 until the
   // copy into the window clamps them to [0, 1].
   ColorRange_e  mColorRange;    // X{GS} 7 PhonyEnum()
+  // The file of the render record, RnrRecord; empty is off. The pupil records while the name is set, and a new name
+  // recreates the file.
+  TString       mRnrRecordFile; // X{GS} 7 Filor()
 
   // User interaction and feedback.
   Float_t       mMSRotFac;      // X{gS} 7 Value(-range=>[-1000,1000,1,100], -join=>1)

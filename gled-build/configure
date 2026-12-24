@@ -240,6 +240,7 @@ sub make_config_text
   my @user_cpp_elms;
   push @user_cpp_elms, "-DDEBUG" if($config->{DEBUG});
   push @user_cpp_elms, "-DGLED_RNR_INSTRUMENTS" if($config->{RNR_INSTRUMENTS});
+  push @user_cpp_elms, "-DGLED_RNR_RECORD" if($config->{RNR_RECORD});
   # Tracy records only while a capture is connected, listens on localhost only, announces nothing, sends no source
   # code, samples nothing, traces no kernel events and leaves the crash signals to gled.
   push @user_cpp_elms, "-DGLED_PROFILE",

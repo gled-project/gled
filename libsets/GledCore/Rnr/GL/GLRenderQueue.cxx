@@ -17,6 +17,7 @@
 
 #include <algorithm>
 #include <bit>
+#include <chrono>
 #include <cmath>
 #include <cstring>
 #include <exception>
@@ -113,6 +114,9 @@ GLRenderQueue::GLRenderQueue(GLRnrDriver& rd) : fRD(rd)
   bColNegative         = false;
   bLastColour          = false;
   std::fill(mCounts, mCounts + RC_N, 0);
+  mUniformRingWaitTime = 0;
+  mPickReadBytes       = 0;
+  mPickReadTime        = 0;
   bBoundColours        = false;
   mBoundPrim           = GL_TRIANGLES;
   mPickFBO             = mPickRecords = mPickDepths = 0;
@@ -1097,7 +1101,9 @@ Int_t GLRenderQueue::uniform_ring_alloc(Int_t n)
       if (glClientWaitSync(f, GL_SYNC_FLUSH_COMMANDS_BIT, 0) == GL_TIMEOUT_EXPIRED)
       {
         ++mCounts[RC_UniformRingWaits];
+        const auto t0 = std::chrono::steady_clock::now();
         glClientWaitSync(f, GL_SYNC_FLUSH_COMMANDS_BIT, 10000000000ull);
+        mUniformRingWaitTime += std::chrono::duration<Double_t>(std::chrono::steady_clock::now() - t0).count();
       }
       glDeleteSync(f);
       f = 0;
@@ -1564,6 +1570,7 @@ void GLRenderQueue::pick_alone(UInt_t slot, UInt_t what)
 
 void GLRenderQueue::read_pick(Int_t w, Int_t h, bool triangles)
 {
+  const auto t0 = std::chrono::steady_clock::now();
   mPickIds.resize((size_t) w * h);
   mPickZ.resize((size_t) w * h);
   mPickTriangles.resize(triangles ? (size_t) w * h : 0);
@@ -1586,6 +1593,8 @@ void GLRenderQueue::read_pick(Int_t w, Int_t h, bool triangles)
   }
   glPopClientAttrib();
   glBindBuffer(GL_PIXEL_PACK_BUFFER, pack);
+  mPickReadBytes += (ULong64_t) w * h * (triangles ? 3 : 2) * 4;
+  mPickReadTime  += std::chrono::duration<Double_t>(std::chrono::steady_clock::now() - t0).count();
 }
 
 bool GLRenderQueue::PickItems(Int_t w, Int_t h, bool list, std::vector<PickFound>& found)
@@ -1671,8 +1680,11 @@ bool GLRenderQueue::PickItems(Int_t w, Int_t h, bool list, std::vector<PickFound
   // One readback: the depth ranges of the list, or the visible item and its depth per pixel.
   if (list)
   {
+    const auto t0 = std::chrono::steady_clock::now();
     glMemoryBarrier(GL_BUFFER_UPDATE_BARRIER_BIT);
     glGetNamedBufferSubData(mPickDepths, 0, mPickIds.size() * sizeof(UInt_t), mPickIds.data());
+    mPickReadBytes += mPickIds.size() * sizeof(UInt_t);
+    mPickReadTime  += std::chrono::duration<Double_t>(std::chrono::steady_clock::now() - t0).count();
     for (UInt_t i : mPickOrder)
       if (mPickIds[2*i] != 0xffffffff)
         found.push_back({ i, std::bit_cast<Float_t>(mPickIds[2*i]), std::bit_cast<Float_t>(mPickIds[2*i + 1]) });

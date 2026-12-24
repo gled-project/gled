@@ -372,6 +372,11 @@ void GledGUI::Run()
     Fl::wait(10);
   }
 
+  // The pupils draw no more frames. Their render records are closed here, while ROOT is whole: deleting gled in main
+  // deletes the TApplication, which shuts ROOT down.
+  if (void **closer = (void**) GledNS::FindSymbol("RecordCloser_GledCore_Pupil"))
+    ((void(*)()) *closer)();
+
   Fl::unlock();
 
   if (bGuiUp)

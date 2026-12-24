@@ -121,6 +121,11 @@ public:
   const ULong64_t* Counts() const { return mCounts; }
   // Sets the counts, as the driver restores them after a render that is not counted.
   void             SetCounts(const ULong64_t* c) { std::copy(c, c + RC_N, mCounts); }
+  // CPU seconds waited for the GPU to free a part of the uniform ring, over the queue's life.
+  Double_t         UniformRingWaitTime() const { return mUniformRingWaitTime; }
+  // The bytes and CPU seconds of the ID pass's readbacks, over the queue's life.
+  ULong64_t        PickReadBytes() const { return mPickReadBytes; }
+  Double_t         PickReadTime() const { return mPickReadTime; }
   // From the next render.
   void             UseInstancing(bool on) { mInstancingAsked = on; }
   GLResourceCache* ResourceCache() const { return mResourceCache; }
@@ -213,6 +218,9 @@ private:
   bool                  bUniformRingFailed; // The buffer could not be mapped; per-draw blocks go to the uniform buffer.
 
   ULong64_t             mCounts[RC_N];
+  Double_t              mUniformRingWaitTime;
+  ULong64_t             mPickReadBytes;
+  Double_t              mPickReadTime;
 
   Int_t        pipeline_state(const Renderable& rable, const RenderState& L, bool depth_off);
   // The driver's values of a renderable: its render state, its camera, its global transform, the colour times the

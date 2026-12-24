@@ -8,6 +8,11 @@
 #pragma link C++ class gled::HTrans<Double_t>+;
 #pragma link C++ class gled::HTransF+;
 #pragma link C++ class gled::HTransD+;
+#pragma link C++ namespace gled::RnrRecord;
+#pragma link C++ class gled::RnrRecord::GL+;
+#pragma link C++ class gled::RnrRecord::Render+;
+#pragma link C++ class gled::RnrRecord::Frame+;
+#pragma link C++ class std::vector<gled::RnrRecord::Render>+;
 #pragma link C++ class gled::SEvTaskState+;
 #pragma link C++ class gled::SGridStepper+;
 #pragma link C++ class gled::SMessage+;
