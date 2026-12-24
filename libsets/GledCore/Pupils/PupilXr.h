@@ -18,7 +18,7 @@ class ZRlHandleStyle_GL_Rnr;
 // It polls the controllers into the data of each frame, which its Cortex
 // perceives and acts on (see RnrBase/Cortex.cxx for the intentios and their
 // order), draws the eyes and the aids, and ends at the left menu button.
-// The pupil's window mirrors the left eye, unless GLED_XR_DESKTOP is set.
+// PupilInfo::XrWindowSource chooses what the pupil's window shows meanwhile.
 class PupilXr
 {
   struct Impl;
@@ -52,8 +52,10 @@ public:
   // As holding A.
   void Recenter();
 
-  bool Mirroring() const;
-  void DrawMirror(int w, int h);
+  // True while the session takes the pupil's window, drawing a copy of the left eye or black in place of the pupil's
+  // own view.
+  bool TakesWindow() const;
+  void DrawWindow(int w, int h);
 
   static void IdleCallback(void* pxr);
 };

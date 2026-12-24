@@ -20,6 +20,7 @@
 #include <Gled/GTime.h>
 
 #include <TMath.h>
+#include <TSystem.h>
 
 #include <cstdio>
 
@@ -48,6 +49,35 @@ using namespace gled;
 
 namespace
 {
+  // Draws a label in the middle of the black pupil window, saying that the headset session has the window.
+  void draw_black_label(FTFont*& font, int w, int h)
+  {
+    const int size = 24;
+    if ( ! font)
+      font = GLTextNS::LoadTextureFont(GForm("%s/fonts/texgyreheros-regular.otf", gSystem->Getenv("ROOTSYS")), size);
+    if ( ! font) return;
+    const TString line = "[ Headset casting in progress ]";
+
+    glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT | GL_COLOR_BUFFER_BIT | GL_TEXTURE_BIT | GL_VIEWPORT_BIT |
+                 GL_TRANSFORM_BIT);
+    glUseProgram(0);
+    glViewport(0, 0, w, h);
+    glMatrixMode(GL_PROJECTION); glPushMatrix(); glLoadIdentity(); glOrtho(0, w, 0, h, -1, 1);
+    glMatrixMode(GL_MODELVIEW);  glPushMatrix();
+    glDisable(GL_LIGHTING);
+    glDisable(GL_DEPTH_TEST);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    glEnable(GL_TEXTURE_2D);
+    glColor3f(0.6f, 0.6f, 0.6f);
+    glLoadIdentity();
+    glTranslatef(0.5f * (w - GLTextNS::MeasureWidth(font, line)), 0.5f * h, 0);
+    GLTextNS::Render(font, line);
+    glMatrixMode(GL_PROJECTION); glPopMatrix();
+    glMatrixMode(GL_MODELVIEW);  glPopMatrix();
+    glPopAttrib();
+  }
+
   const XrSpaceLocationFlags kPoseValid =
     XR_SPACE_LOCATION_POSITION_VALID_BIT | XR_SPACE_LOCATION_ORIENTATION_VALID_BIT;
 
@@ -233,9 +263,11 @@ struct PupilXr::Impl
   GLFrameTarget   fPanel;
   Int_t           fBox[4] = { 0, 0, 0, 0 };   // x0, y0, x1, y1
 
-  // The pupil's window mirrors the left eye.
-  bool            bMirror = true;
-  Target          fMirror;
+  // The left eye is copied for the pupil's window, as PupilInfo::XrWindowSource says at the frame's start.
+  bool            bCopyEye = true;
+  Int_t           fWindowSource = -1;   // The last frame's source; the window is redrawn when it changes.
+  FTFont         *fLabelFont = 0;       // For the black window's label, loaded at its first draw.
+  Target          fEyeCopy;
   bool            bImagesBad = false;   // The swapchain images cannot be drawn into.
 
   bool ok(XrResult r, const char* what)
@@ -394,7 +426,6 @@ PupilXr::PupilXr(Pupil* pupil) : m(new Impl)
   for (auto &v : m->fViews) v = { XR_TYPE_VIEW };
   if (const char* s = getenv("GLED_XR_SCALE")) m->fCortex.fRig = YrRig(atof(s));
   if (const char* s = getenv("GLED_XR_FLY"))   m->fCortex.fRig.fFlyAccel = atof(s);
-  m->bMirror = ! RnrEnvFlag("GLED_XR_DESKTOP", false);
 }
 
 PupilXr::~PupilXr()
@@ -404,7 +435,8 @@ PupilXr::~PupilXr()
   if (m->fDrawable) glXSwapIntervalEXT(fl_display, m->fDrawable, 1);
   if (ZRlHandleStyle_GL_Rnr *hs = handle_style()) hs->SetActive(false);
   m->fPanel.Release();
-  m->fMirror.destroy();
+  m->fEyeCopy.destroy();
+  if (m->fLabelFont) GLTextNS::DeleteFont(m->fLabelFont);
   for (auto &e : m->fEyes)
   {
     if (e.fFBO)   glDeleteFramebuffers(1, &e.fFBO);
@@ -601,21 +633,24 @@ bool PupilXr::RequestExit()
   return XR_SUCCEEDED(xrRequestExitSession(m->fSession));
 }
 
-bool PupilXr::Mirroring() const
+bool PupilXr::TakesWindow() const
 {
-  return m->bMirror;
+  return m->fPupil->mInfo->GetXrWindowSource() != PupilInfo::XWS_Own;
 }
 
-void PupilXr::DrawMirror(int w, int h)
+void PupilXr::DrawWindow(int w, int h)
 {
-  if (m->fMirror.fFBO == 0)
+  // The window is also black between a switch to XWS_Eye and the next frame's copy, as bCopyEye is set at the
+  // frame's start.
+  if (m->fEyeCopy.fFBO == 0 || ! m->bCopyEye)
   {
     glClearColor(0, 0, 0, 1);
     glClear(GL_COLOR_BUFFER_BIT);
+    draw_black_label(m->fLabelFont, w, h);
     return;
   }
   // Its middle at the window's aspect; all of it when it was made at the window's size.
-  const Target &T = m->fMirror;
+  const Target &T = m->fEyeCopy;
   Int_t sw = T.fW, sh = T.fH;
   if ((Double_t) w / h > (Double_t) sw / sh) sh = sw * h / w; else sw = sh * w / h;
   const Int_t sx = (T.fW - sw) / 2, sy = (T.fH - sh) / 2;
@@ -943,15 +978,15 @@ void PupilXr::render_eye(int e)
       fflush(stdout);
       M.bImagesBad = true;
     }
-    if (e != 0 || ! M.bMirror)
+    if (e != 0 || ! M.bCopyEye)
     {
       glBindFramebuffer(GL_FRAMEBUFFER, 0);
       XrSwapchainImageReleaseInfo ri { XR_TYPE_SWAPCHAIN_IMAGE_RELEASE_INFO };
       xrReleaseSwapchainImage(E.fSwapchain, &ri);
       return;
     }
-    M.fMirror.ensure(E.fW, E.fH, true);
-    glBindFramebuffer(GL_FRAMEBUFFER, M.fMirror.fFBO);
+    M.fEyeCopy.ensure(E.fW, E.fH, true);
+    glBindFramebuffer(GL_FRAMEBUFFER, M.fEyeCopy.fFBO);
   }
   glViewport(0, 0, E.fW, E.fH);
 
@@ -991,16 +1026,16 @@ void PupilXr::render_eye(int e)
     M.fOverlay.Draw(*now, M.fMemoria, look);
   }
 
-  if (e == 0 && M.bMirror && ! direct)
+  if (e == 0 && M.bCopyEye && ! direct)
   {
     // The middle of the left eye, at the window's aspect, for the desktop.
     const Int_t w = P.w(), h = P.h();
-    M.fMirror.ensure(w, h, false);
+    M.fEyeCopy.ensure(w, h, false);
     Int_t sw = E.fW, sh = E.fH;
     if ((Double_t) w / h > (Double_t) sw / sh) sh = sw * h / w; else sw = sh * w / h;
     const Int_t sx = (E.fW - sw) / 2, sy = (E.fH - sh) / 2;
     glBindFramebuffer(GL_READ_FRAMEBUFFER, E.fFBO);
-    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, M.fMirror.fFBO);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, M.fEyeCopy.fFBO);
     glBlitFramebuffer(sx, sy, sx + sw, sy + sh, 0, 0, w, h, GL_COLOR_BUFFER_BIT, GL_LINEAR);
   }
 
@@ -1032,6 +1067,10 @@ void PupilXr::frame()
 
   const GTime t0 = GTime::Now();
   if (M.fFrames > 0) M.fGapSum += (t0 - M.fFrameEnd).ToDouble();
+  const Int_t source = P.mInfo->GetXrWindowSource();
+  M.bCopyEye = source == PupilInfo::XWS_Eye;
+  if (source != M.fWindowSource) P.redraw();
+  M.fWindowSource = source;
 
   P.make_current();
 
@@ -1150,7 +1189,7 @@ void PupilXr::frame()
   ei.layers               = layers;
   M.ok(xrEndFrame(M.fSession, &ei), "xrEndFrame");
   GLED_PROF_FRAME();
-  if (M.bMirror) P.redraw();
+  if (M.bCopyEye) P.redraw();
 
   M.fFrameEnd = GTime::Now();
   M.fWorkSum += (M.fFrameEnd - t1).ToDouble();
@@ -1204,8 +1243,8 @@ bool PupilXr::Init()
 
 bool PupilXr::RequestExit()          { return false; }
 void PupilXr::Recenter()             {}
-bool PupilXr::Mirroring() const      { return false; }
-void PupilXr::DrawMirror(int, int)   {}
+bool PupilXr::TakesWindow() const    { return false; }
+void PupilXr::DrawWindow(int, int)   {}
 void PupilXr::IdleCallback(void*)    {}
 
 #endif

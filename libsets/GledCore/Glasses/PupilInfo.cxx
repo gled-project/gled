@@ -60,6 +60,7 @@ void PupilInfo::_init()
   mProjMode = P_Perspective;
   mXrTilt   = XT_Ride;
   mXrPick   = XP_Press;
+  mXrWindowSource = XWS_Eye;
   mXrDialZone = mXrDialRate = 1;
   mZFov     = 90;   mZSize    = 20;
   mYFac     = 1;    mXDist    = 10;

@@ -28,6 +28,7 @@ public:
   enum Projection_e { P_Perspective, P_Orthographic };
   enum XrTilt_e     { XT_Ride, XT_Level };
   enum XrPick_e     { XP_Off, XP_Press, XP_Hover };
+  enum XrWindowSource_e { XWS_Eye, XWS_Own, XWS_None };
   enum ColorRange_e { CR_Clamped, CR_Float };
   enum PrivRayQN_e  { PRQN_offset = RayNS::RQN_user_0,
                       PRQN_resize_window,
@@ -131,6 +132,9 @@ protected:
   // In a headset, whether the lasers and grips take nodes, on a press, or
   // also show what the lasers point at, which picks every few frames.
   XrPick_e      mXrPick;               // X{GS} 7 PhonyEnum()
+  // What the pupil's window shows during a headset session: a copy of the left eye, its own camera's render, or
+  // black.
+  XrWindowSource_e mXrWindowSource;    // X{GS} 7 PhonyEnum()
   // Members of a held node that the hand's height, tilt and roll change while
   // adjusting, eg "W S T"; "-" skips one.
   TString       mXrKnobs;              // X{GS} 7 Textor()

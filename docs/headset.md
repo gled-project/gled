@@ -26,9 +26,17 @@ the `openxr_wivrn.json` inside the Flatpak's `share/openxr/1`.
 - `PupilInfo` has the buttons **XrStart** and **XrStop**, which start and end
   the session of that pupil at any time.
 
-While the session runs, the pupil's window shows the middle of the left eye.
-It ignores the mouse, whose picks would not match the picture; keys still go
-to the pupil.
+While the session runs, `PupilInfo::XrWindowSource` chooses what the pupil's
+window shows. The source can be changed at any time:
+
+- **Eye** (the default): the middle of the left eye.
+- **Own**: the window's own camera view, drawn as without a headset.
+- **None**: no picture. The window stays black with the label
+  "[ Headset casting in progress ]". The headset's frames neither copy the eye
+  nor redraw the window after the switch.
+
+Under Eye and None the window ignores the mouse, whose picks would not match
+the picture; keys still go to the pupil.
 
 Environment variables, read when a session starts:
 
@@ -37,10 +45,8 @@ Environment variables, read when a session starts:
 | `GLED_XR` | start a session for the first pupil drawn |
 | `GLED_XR_SCALE` | metres per gled unit (default 0.2) |
 | `GLED_XR_FLY` | flying acceleration of a fully pushed stick, m/s² (default 3) |
-| `GLED_XR_DESKTOP` | keep the window's own camera view instead of the mirror |
 
-`GLED_XR` and `GLED_XR_DESKTOP` are switches: unset, empty or `0` is off,
-any other value on.
+`GLED_XR` is a switch: unset, empty or `0` is off, any other value on.
 
 ## Riding the camera base
 

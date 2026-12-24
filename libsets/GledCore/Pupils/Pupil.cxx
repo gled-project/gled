@@ -1452,11 +1452,11 @@ void Pupil::draw()
   }
   bXrStartPending = false;
 
-  // During a headset session the window mirrors the left eye. A redraw that
-  // was asked to signal is still signalled: an eventor may wait for it.
-  if (mXr && mXr->Mirroring())
+  // During a headset session the window shows a copy of the left eye, or black, unless PupilInfo::XrWindowSource
+  // asks for its own camera's view. A redraw that was asked to signal is still signalled: an eventor may wait for it.
+  if (mXr && mXr->TakesWindow())
   {
-    mXr->DrawMirror(w(), h());
+    mXr->DrawWindow(w(), h());
     if (bSignalDumpFinish)
     {
       mInfo->ReceiveDumpFinishedSignal();
@@ -2085,8 +2085,8 @@ int Pupil::handle(int ev)
     take_focus();
   }
 
-  // A mirroring window shows the headset's view, which the mouse does not pick in.
-  if (mXr && mXr->Mirroring() &&
+  // A window that does not show its own camera's view ignores the mouse, whose picks would not match the picture.
+  if (mXr && mXr->TakesWindow() &&
       (ev == FL_PUSH || ev == FL_RELEASE || ev == FL_DRAG || ev == FL_MOVE || ev == FL_MOUSEWHEEL))
   {
     return 1;
