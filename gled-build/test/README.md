@@ -213,6 +213,42 @@ GPU time at the median and the 99th percentile, and the counts per render:
 root -l -b -q "$GLEDSYS/test/rnr_record_sum.C(\"/tmp/rnr_record.root\")"
 ```
 
+A headset frame also has a headset part, `RnrRecord::Headset`. The part holds
+OpenXR's predicted display time and period and whether the frame should render;
+the record's times at the start of the wait for the frame and at the ends of
+the frame's steps (the wait, reading the input, the intentios, the panel, the
+eyes, handing the frame over and the work after it); the rig's metres per unit;
+the frame's three `Datum`s, of the hands and the head; the panel's frame and
+whether it was shown; and an `RnrRecord::Held` for each held node. A `Held` has
+the node's ID and hand, whether it is held on the laser, the transform the hold
+last set (`Impressio::Hand::fHeldLocal`), whether the hold sent that transform
+in this frame (`bHeldSent`), and the transform each eye drew the node with.
+ZNode's GL renderer hands the scribe the transform it draws a node with. For
+the nodes that `PupilXr` watches, the held ones, the scribe keeps the transform
+from each eye render. The frame keeps its headset part in a vector, which is
+empty in a desktop frame.
+
+**`rnr_record_held.C`**, in `test/`, prints how the held nodes follow the hands.
+It counts the missed displays, as steps of the predicted display time over 1.5
+periods. A kink is the distance of a grip position from the point between its
+neighbours at its time. For each hand, the macro counts the kinks over 1 mm and
+over 2 mm, also per second of motion, while the hand moves faster than 2 cm/s;
+a kink over 20 mm counts as a jump. For each held node and eye, in the frames
+with a send, it gives the lag in frames, how often the lag changes, and which
+eye is behind when the eyes differ. The lag is the smallest j for which the
+drawn transform equals the one sent j sends before. The macro also gives the
+drawn error, the distance between the drawn and the sent position, at the
+median, the 95th percentile and the maximum, in mm and in percent of the step
+between the last two sends. The error in mm goes through the rig's metres per
+unit and assumes a parent not scaled against the world. The macro first checks
+its inputs: a display time in every headset frame, rigid sent transforms, and a
+drawn transform for every eye that rendered. When the headset's images cannot
+be drawn into, the right eye does not render and gets no numbers:
+
+```sh
+root -l -b -q "$GLEDSYS/test/rnr_record_held.C(\"record.root\")"
+```
+
 Each pre op of a program is paired with the next post op of the same renderer.
 Validation prints `unpaired pre` or `unpaired post` when one has no partner;
 such a program is never culled. A renderer reached again inside its own
@@ -1312,7 +1348,9 @@ pick runs after the frame is handed over (the test steps it as PupilXr does),
 and the next frame shows its result. A
 hold's readout goes beside the held point, on its side toward the head's
 line of sight, keeps that side within 5 degrees of the line, and goes
-outward when both hands hold. Attention: hover is suppressed unless
+outward when both hands hold. A hold says in which frames it sent the node's
+transform, and gives the transform as it set it, which equals the node's once
+the test applies each transform sent. Attention: hover is suppressed unless
 XrPick is at hover, and on a laser a hold or the panel has; X suppresses
 the panel's percepto; a suppressed percepto reports nothing and, running
 again, no false press.

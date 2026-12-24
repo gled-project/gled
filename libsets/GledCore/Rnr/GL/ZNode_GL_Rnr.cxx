@@ -6,6 +6,7 @@
 #include <Glasses/ZRlNodeMarkup.h>
 #include <Rnr/GL/GLRnrDriver.h>
 #include <Rnr/GL/GLTextNS.h>
+#include <Rnr/GL/RnrRecordScribe.h>
 #include <Rnr/GL/ZRlFont_GL_Rnr.h>
 #include <Ephra/Saturn.h>
 
@@ -69,6 +70,7 @@ void ZNode_GL_Rnr::PreDraw(RnrDriver* rd)
     mExDOM = dom;
     mStampTrans  = ridden ? 0 : mNode->mTimeStamp;
   }
+  if (RnrRecord::Scribe *s = rd->GL()->GetScribe()) s->Drew(mNode, mPMSE.fLocal);
   glPushMatrix();
   glMultMatrixd(mPMSE.fLocal.Array());
   if(bNormP) {

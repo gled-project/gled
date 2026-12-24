@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -56,14 +57,24 @@ namespace
     bool       bTaken = false;             // Whether the scene's handlers take a laser event.
     bool       bOverlay = false;
     ZTrans     fLook;
-    int        nSend = 0, nPick = 0, nBuzz[2] = { 0, 0 }, nRefuse[2] = { 0, 0 }, nMarkers = 0;
+    int        nSend = 0, nTrans = 0, nPick = 0, nBuzz[2] = { 0, 0 }, nRefuse[2] = { 0, 0 }, nMarkers = 0;
     std::vector<std::string> fEvents;
     std::vector<Marker>      fMarkers;   // What the pupil's scenes have.
+    std::set<ID_t>           fTransTo;   // The nodes sent a transform since the headset's step cleared it.
 
     PupilInfo* Info() override  { return fInfo; }
     bool Spirit() override      { return false; }
     ZGlass* Lens(ID_t id) override { return Gled::theOne->GetSaturn()->DemangleID(id); }
-    void Send(ZMIR&) override   { ++nSend; }
+    // A transform sent to a node is counted and applied at once through Saturn.
+    void Send(ZMIR& mir) override
+    {
+      ++nSend;
+      static const MID_t set_trans = GledNS::FindClassInfo(ZNode::FID())->FindMethodInfo("SetTrans", false)->fMid;
+      if ( ! mir.IsMatching(ZNode::FID(), set_trans)) return;
+      ++nTrans;
+      fTransTo.insert(mir.fAlphaID);
+      g_saturn->PostMIR(&mir);
+    }
     ZNode* Pick(const ZTrans&, bool, ZNode** refused, Double_t* dist) override
     { ++nPick; if (refused) *refused = fSkipped; if (dist) *dist = fDist; return fPick; }
     void Buzz(int h, float, Long64_t) override { ++nBuzz[h]; }
@@ -93,6 +104,8 @@ namespace
     Float_t  fTrigger[2] = { 0, 0 }, fSqueeze[2] = { 0, 0 };
     UInt_t   fButtons[2] = { 0, 0 };
     std::shared_ptr<Impressio> fImp;
+    // Frames with a transform sent, and how often the holds disagreed with the effector or the node.
+    int      nSentFrames = 0, nSentWrong = 0;
 
     Headset() { fCx.SetEffector(&fFx); }
 
@@ -118,7 +131,19 @@ namespace
         }
         imp.fData[Datum::S_Head].SetPose(0, fHead, true);
         fCx.Perceive(imp);
+        fFx.fTransTo.clear();
         fCx.Intend(imp, 1 / 90.0);
+        // Each hold says whether it sent its node a transform in this frame, and gives the transform as it set it.
+        // The nodes the holds flag must be the nodes sent a transform.
+        std::set<ID_t> flagged;
+        for (const Impressio::Hand &h : imp.fHand)
+        {
+          if (h.bHeldSent) flagged.insert(h.fHeld);
+          if (ZNode *n = h.fHeld ? dynamic_cast<ZNode*>(fFx.Lens(h.fHeld)) : 0)
+            if ( ! std::equal(h.fHeldLocal.Array(), h.fHeldLocal.Array() + 16, n->RefTrans().Array())) ++nSentWrong;
+        }
+        if (flagged != fFx.fTransTo) ++nSentWrong;
+        nSentFrames += ! flagged.empty();
         fCx.AfterHandOver();   // As PupilXr does after handing the frame over.
         fTime += 1000000000 / 90;
       }
@@ -215,6 +240,7 @@ void cortex()
   check("adjust: the trigger is the hold's, the scene gets nothing",
         hs.H(R).fState == ZRlHandleStyle::S_Adjust && hs.Holder(R, Impressio::P_Trigger) == HoldR &&
         fx.fEvents.empty());
+  check("adjust: no transform sent", ! hs.H(R).bHeldSent);
   hs.fTrigger[R] = 0; hs.fSqueeze[R] = 0;
   hs.Step();
   check("let go: given back, still the hold's in this frame",
@@ -529,5 +555,7 @@ void cortex()
   hs.Step();
   check("focus: nothing held when back", hs.H(R).fHeld == 0);
 
+  check("sent: flagged in the frames with a transform sent; the held transform is the node's",
+        hs.nSentFrames > 0 && hs.nSentWrong == 0);
   printf("cortex: %s\n", n_failed ? "FAILED" : "all passed");
 }

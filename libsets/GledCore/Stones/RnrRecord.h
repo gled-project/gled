@@ -5,6 +5,7 @@
 #ifndef GledCore_RnrRecord_H
 #define GledCore_RnrRecord_H
 
+#include <Stones/Datum.h>
 #include <Rtypes.h>
 
 #include <vector>
@@ -65,12 +66,44 @@ namespace RnrRecord
     GL        fGL;
   };
 
+  // A node held by a hand in a headset frame. The eyes draw it with ZNode's GL renderer's copy of its transform, which
+  // the renderer refreshes when the node's transform changes.
+  struct Held
+  {
+    UInt_t    fId    = 0;         // The node's Saturn ID.
+    UChar_t   fHand  = 0;         // 0 left, 1 right.
+    Bool_t    bLaser = false;     // Held on the laser, else at the hand.
+    Bool_t    bSent  = false;     // The hold sent fSent in this frame.
+    ZTrans    fSent;              // The transform as the hold last set it.
+    Bool_t    bDrawn[2] = {};     // Each eye drew the node,
+    ZTrans    fDrawn[2];          // with this transform.
+  };
+
+  // A headset frame's own part: OpenXR's frame state, the times of the frame's steps, the data the cortex perceived,
+  // the panel and the held nodes.
+  struct Headset
+  {
+    Long64_t  fDisplayTime   = 0; // The predicted display time, ns on the runtime's clock.
+    Long64_t  fDisplayPeriod = 0; // ns.
+    Bool_t    bShouldRender  = false;
+    // Seconds since the record opened: xrWaitFrame called and returned, the input read, the intentios done, the panel
+    // and the eyes rendered, xrEndFrame returned, the work after the hand-over done. A step the frame skipped ends
+    // where the one before it ended.
+    Double_t  fWaitStart = 0, fWaitEnd = 0, fInputEnd = 0, fActEnd = 0, fPanelEnd = 0, fEyesEnd = 0;
+    Double_t  fHandOver = 0, fAfterEnd = 0;
+    Double_t  fMetresPerUnit = 1; // The rig's scale, from gled's world to the reference space.
+    Datum     fData[3];           // As perceived, by Datum::Sensor_e; the poses in the reference space, in metres.
+    Bool_t    bPanel = false;     // The panel was shown,
+    ZTrans    fPanelFrame;        // here, in the reference space.
+    std::vector<Held> fHeld;
+  };
+
   struct Frame
   {
-    Long64_t            fFrame = 0;          // The frame's number in the record, from 0.
-    Double_t            fStart = 0, fEnd = 0; // Seconds since the record opened.
-    Bool_t              bHeadset = false;
-    std::vector<Render> fRenders;            // In the order made.
+    Long64_t             fFrame = 0;          // The frame's number in the record, from 0.
+    Double_t             fStart = 0, fEnd = 0; // Seconds since the record opened.
+    std::vector<Headset> fHeadset;            // One in a headset frame, none otherwise.
+    std::vector<Render>  fRenders;            // In the order made.
   };
 }
 

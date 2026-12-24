@@ -39,6 +39,7 @@ class HoldIntentio : public Intentio
     bool   bTake   = false;              // Take it from the lens at the next move,
     bool   bRetake = false;              // or again from fLocal.
     ZTrans fLocal;                       // Its transform as last sent.
+    bool   bSent   = false;              // The transform was sent in this frame.
     Double_t fLen  = 0;                  // From the hand, for the laser.
     ZPoint   fAt;                        // The hand, or the laser's end,
     Char_t   fSide[2] = { 1, 1 };        // and the readout's side of it.

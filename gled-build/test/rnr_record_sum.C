@@ -111,7 +111,8 @@ void rnr_record_sum(const char* file)
   // result, and fills them all.
   auto starts  = df.Take<double>("frame.fStart");
   auto ends    = df.Take<double>("frame.fEnd");
-  auto headset = df.Filter([](bool h) { return h; }, {"frame.bHeadset"}).Count();
+  auto headset = df.Filter([](const RVec<Long64_t>& t) { return ! t.empty(); },
+                           {"frame.fHeadset.fDisplayTime"}).Count();
 
   // For each kind of render, the floats are taken as values and the counts as sums over the kind's renders.
   const char *kinds[] = { "window", "eye", "panel", "pick" };

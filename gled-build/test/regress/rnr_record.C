@@ -100,7 +100,7 @@ namespace
     {
       const RnrRecord::Frame &f = frames[i];
       const Double_t prev_end = i > 0 ? frames[i - 1].fEnd : 0;
-      if (f.bHeadset || f.fStart > f.fEnd || f.fStart < prev_end ||
+      if ( ! f.fHeadset.empty() || f.fStart > f.fEnd || f.fStart < prev_end ||
           (i > 0 && f.fFrame != frames[i - 1].fFrame + 1))
         ++bad_order;
       sum_span += 1000 * (f.fEnd - f.fStart);

@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
 #include "RnrRecordScribe.h"
+#include <Glasses/ZNode.h>
 
 #include <GL/glew.h>
 
@@ -158,7 +159,31 @@ void Scribe::settle_pick()
   bLast      = false;
 }
 
-void Scribe::EndFrame(bool headset, const GTime& start)
+Double_t Scribe::Clock(const GTime& t) const
+{
+  return now() - (GTime::Now() - t).ToDouble();
+}
+
+void Scribe::Watch(const std::vector<const ZNode*>& nodes)
+{
+  mWatched = nodes;
+  mDrawn.assign(nodes.size(), Held());
+  for (size_t i = 0; i < nodes.size(); ++i) mDrawn[i].fId = nodes[i]->GetSaturnID();
+}
+
+void Scribe::drew(const ZNode* node, const ZTrans& local)
+{
+  // Only the recorded eye renders count; the panel and the picks draw the nodes too.
+  if ( ! bOpen || mDepth != 1 || mRender.fKind != K_Eye || mRender.fEye > 1) return;
+  for (size_t i = 0; i < mWatched.size(); ++i)
+  {
+    if (mWatched[i] != node) continue;
+    mDrawn[i].bDrawn[mRender.fEye] = true;
+    mDrawn[i].fDrawn[mRender.fEye] = local;
+  }
+}
+
+void Scribe::EndFrame(const GTime& start, Headset* part)
 {
   settle_pick();
   const Double_t end = now();
@@ -167,7 +192,16 @@ void Scribe::EndFrame(bool headset, const GTime& start)
   p.fFrame.fFrame   = mFrames++;
   p.fFrame.fStart   = end - (GTime::Now() - start).ToDouble();
   p.fFrame.fEnd     = end;
-  p.fFrame.bHeadset = headset;
+  if (part)
+  {
+    Headset &h = p.fFrame.fHeadset.emplace_back(std::move(*part));
+    for (Held &x : h.fHeld)
+      for (const Held &d : mDrawn)
+        if (d.fId == x.fId)
+          for (int e = 0; e < 2; ++e) { x.bDrawn[e] = d.bDrawn[e]; x.fDrawn[e] = d.fDrawn[e]; }
+  }
+  mWatched.clear();
+  mDrawn.clear();
   p.fFrame.fRenders.swap(mRenders);
   p.fQueries.swap(mRenderQueries);
   read_pending(false);

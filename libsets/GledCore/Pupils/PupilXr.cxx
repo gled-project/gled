@@ -278,6 +278,58 @@ struct PupilXr::Impl
   Target          fEyeCopy;
   bool            bImagesBad = false;   // The swapchain images cannot be drawn into.
 
+  // While the render record is on: the stamps of the frame's steps, in the order of RnrRecord::Headset's times. A
+  // step's stamp stands for the later steps until they are stamped.
+  GTime           fSteps[8];
+
+  void step(int i)
+  {
+    if ( ! fPupil->mDriver->GetScribe()) return;
+    const GTime t = GTime::Now();
+    for (int j = i; j < 8; ++j) fSteps[j] = t;
+  }
+
+  // Watches the frame's held nodes, so that the record keeps the transforms the eyes draw them with.
+  void watch()
+  {
+    RnrRecord::Scribe *s = fPupil->mDriver->GetScribe();
+    if ( ! s || ! fCur) return;
+    std::vector<const ZNode*> nodes;
+    for (const Impressio::Hand &H : fCur->fHand)
+      if (ZNode *n = H.fHeld ? dynamic_cast<ZNode*>(fPupil->fImg->fEye->DemangleID2Lens(H.fHeld)) : 0)
+        nodes.push_back(n);
+    s->Watch(nodes);
+  }
+
+  // Makes the frame's headset part for the record from OpenXR's frame state, the stamps, the rig and the impressio.
+  RnrRecord::Headset headset(const RnrRecord::Scribe& s, const XrFrameState& fs)
+  {
+    RnrRecord::Headset h;
+    h.fDisplayTime   = fs.predictedDisplayTime;
+    h.fDisplayPeriod = fs.predictedDisplayPeriod;
+    h.bShouldRender  = fs.shouldRender;
+    Double_t *t[8] = { &h.fWaitStart, &h.fWaitEnd, &h.fInputEnd, &h.fActEnd, &h.fPanelEnd, &h.fEyesEnd,
+                       &h.fHandOver, &h.fAfterEnd };
+    for (int i = 0; i < 8; ++i) *t[i] = s.Clock(fSteps[i]);
+    h.fMetresPerUnit = fCortex.fRig.Scale();
+    if ( ! fCur) return h;
+    std::copy(fCur->fData, fCur->fData + 3, h.fData);
+    h.bPanel      = fCur->bPanel;
+    h.fPanelFrame = fCur->fPanelFrame;
+    for (int k = 0; k < 2; ++k)
+    {
+      const Impressio::Hand &H = fCur->fHand[k];
+      if ( ! H.fHeld) continue;
+      RnrRecord::Held &x = h.fHeld.emplace_back();
+      x.fId    = H.fHeld;
+      x.fHand  = k;
+      x.bLaser = H.bLaser;
+      x.bSent  = H.bHeldSent;
+      x.fSent  = H.fHeldLocal;
+    }
+    return h;
+  }
+
   bool ok(XrResult r, const char* what)
   {
     if (XR_SUCCEEDED(r)) return true;
@@ -1086,10 +1138,12 @@ void PupilXr::frame()
 
   XrFrameWaitInfo wi { XR_TYPE_FRAME_WAIT_INFO };
   XrFrameState    fs { XR_TYPE_FRAME_STATE };
+  M.step(0);
   {
     GLED_PROF_ZONE("xr wait");
     if ( ! M.ok(xrWaitFrame(M.fSession, &wi, &fs), "xrWaitFrame")) return;
   }
+  M.step(1);
   const GTime t1 = GTime::Now();
   M.fWaitSum += (t1 - t0).ToDouble();
   M.fPeriod   = fs.predictedDisplayPeriod;
@@ -1147,10 +1201,12 @@ void PupilXr::frame()
     GLED_PROF_ZONE("xr input");
     read_input(t);
   }
+  M.step(2);
   {
     GLED_PROF_ZONE("xr act");
     act(dt);
   }
+  M.step(3);
 
   // Both eyes take the head as the rig placed it this frame, and one time.
   // A head not located keeps the last one, held here because the desktop
@@ -1170,11 +1226,13 @@ void PupilXr::frame()
   XrCompositionLayerProjection     layer { XR_TYPE_COMPOSITION_LAYER_PROJECTION };
   const XrCompositionLayerBaseHeader *layers[1];
   uint32_t n_layers = 0;
+  M.watch();
   if (M.bViewsOk)
   {
     // Every xrBeginFrame needs its xrEndFrame.
     try { render_panel(); }
     catch (Exc_t& exc) { printf("PupilXr: panel render failed: %s.\n", exc.Data()); }
+    M.step(4);
     for (int e = 0; e < 2; ++e)
     {
       try { render_eye(e); }
@@ -1186,6 +1244,7 @@ void PupilXr::frame()
       pv[e].subImage.swapchain        = M.fEyes[e].fSwapchain;
       pv[e].subImage.imageRect.extent = { M.fEyes[e].fW, M.fEyes[e].fH };
     }
+    M.step(5);
     layer.space     = M.fSpace;
     layer.viewCount = 2;
     layer.views     = pv;
@@ -1198,6 +1257,7 @@ void PupilXr::frame()
   ei.layerCount           = n_layers;
   ei.layers               = layers;
   M.ok(xrEndFrame(M.fSession, &ei), "xrEndFrame");
+  M.step(6);
   GLED_PROF_FRAME();
   if (M.bCopyEye) P.redraw();
 
@@ -1214,6 +1274,7 @@ void PupilXr::frame()
     M.fPickSum   = picking;
     M.fAfterSum += (GTime::Now() - M.fFrameEnd).ToDouble();
   }
+  M.step(7);
   if (M.fFrames++ % 600 == 0)
   {
     if (M.fFrames > 1)
@@ -1229,7 +1290,11 @@ void PupilXr::frame()
     M.fWaitSum   = M.fWorkSum = M.fGapSum = M.fPickSum = M.fAfterSum = M.fMarkSum = 0;
     M.fMarkN     = 0;
   }
-  if (RnrRecord::Scribe *s = P.mDriver->GetScribe()) s->EndFrame(true, t0);
+  if (RnrRecord::Scribe *s = P.mDriver->GetScribe())
+  {
+    RnrRecord::Headset h = M.headset(*s, fs);
+    s->EndFrame(t0, &h);
+  }
 }
 
 void PupilXr::IdleCallback(void* pxr)

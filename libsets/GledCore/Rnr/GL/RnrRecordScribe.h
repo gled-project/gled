@@ -16,6 +16,8 @@
 
 namespace gled {
 
+class ZNode;
+
 namespace RnrRecord
 {
   // Takes down a GL driver's counted renders for the render record, with the GPU times of their phases from
@@ -30,9 +32,16 @@ namespace RnrRecord
 
     // Sets the kind and eye of the next render that is recorded and not a pick; the renders after it are K_Window.
     void SetKind(UChar_t kind, UChar_t eye = 0) { mKind = kind; mEye = eye; }
-    // Ends a frame of the pupil that began at start: the renders closed since the last frame go into it. Frames go to
-    // the sink in order, when their GPU times are read or a few frames later without them.
-    void EndFrame(bool headset, const GTime& start);
+    // Ends a frame of the pupil that began at start: the renders closed since the last frame and a headset frame's part
+    // go into it. Frames go to the sink in order, when their GPU times are read or a few frames later without them.
+    void EndFrame(const GTime& start, Headset* part = 0);
+    // Watches nodes until the frame ends. The transform each eye draws a watched node with goes into the node's Held
+    // in the frame's headset part.
+    void Watch(const std::vector<const ZNode*>& nodes);
+    // ZNode's GL renderer calls Drew with the transform it draws a node with. Drew is inert while no node is watched.
+    void Drew(const ZNode* node, const ZTrans& local) { if ( ! mWatched.empty()) drew(node, local); }
+    // Converts a time of the GTime clock to the record's clock, in seconds since the record opened.
+    Double_t Clock(const GTime& t) const;
     // Forgets the queries after the pupil's context was made anew, as they belonged to the old one.
     void NewContext();
     // Gives the frames still held to the sink and drops the renders after the last frame. With gl, the queries'
@@ -91,6 +100,9 @@ namespace RnrRecord
     std::deque<Pending>  mPending;
     std::vector<UInt_t>  mFree;     // Queries made and free for a render.
     UInt_t               mMade;
+    // The nodes watched in this frame, and their IDs and the transforms each eye drew them with.
+    std::vector<const ZNode*> mWatched;
+    std::vector<Held>         mDrawn;
 
     Double_t now() const;
     UInt_t   query();
@@ -98,6 +110,7 @@ namespace RnrRecord
     void     read(Render& r, Queries& qs);
     void     read_pending(bool give_up);
     void     settle_pick();
+    void     drew(const ZNode* node, const ZTrans& local);
   };
 }
 

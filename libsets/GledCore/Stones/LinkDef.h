@@ -13,6 +13,11 @@
 #pragma link C++ class gled::RnrRecord::Render+;
 #pragma link C++ class gled::RnrRecord::Frame+;
 #pragma link C++ class std::vector<gled::RnrRecord::Render>+;
+#pragma link C++ class gled::Datum+;
+#pragma link C++ class gled::RnrRecord::Held+;
+#pragma link C++ class gled::RnrRecord::Headset+;
+#pragma link C++ class std::vector<gled::RnrRecord::Held>+;
+#pragma link C++ class std::vector<gled::RnrRecord::Headset>+;
 #pragma link C++ class gled::SEvTaskState+;
 #pragma link C++ class gled::SGridStepper+;
 #pragma link C++ class gled::SMessage+;

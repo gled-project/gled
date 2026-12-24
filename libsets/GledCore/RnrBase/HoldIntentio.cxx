@@ -136,6 +136,9 @@ void HoldIntentio::Act(Impressio& imp, Cortex& cx)
   I.fHeld  = H.fId;
   I.fState = H.HandleState();
   I.bLaser = H.bLaser;
+  I.fHeldLocal = H.fLocal;
+  I.bHeldSent  = H.bSent;
+  H.bSent      = false;
   for (int i = 0; i < 3; ++i)
   {
     I.fValue[i]     = H.fLocal.CM(i, 3);
@@ -284,7 +287,7 @@ bool HoldIntentio::take(Cortex& cx, const ZTrans& pose)
   find_knobs(cx, node);
   H.fUndo.clear();
   push_state();
-  H.bTake = H.bRetake = false;
+  H.bTake = H.bRetake = H.bSent = false;
   return true;
 }
 
@@ -304,6 +307,7 @@ void HoldIntentio::move(Cortex& cx, const ZTrans& pose)
   H.fLocal = H.fGrab.Local(pose, rfw, *pw, &H.fLen);
   std::unique_ptr<ZMIR> mir(node->S_SetTrans(H.fLocal));
   cx.Fx().Send(*mir);
+  H.bSent = true;
 }
 
 void HoldIntentio::adjust(Cortex& cx, const ZTrans& aim, bool aim_valid)
@@ -346,6 +350,7 @@ void HoldIntentio::upper(Cortex& cx, const Impressio::Press& p)
     const Hold::State &s = H.fUndo.back();
     std::unique_ptr<ZMIR> mir(node->S_SetTrans(s.fLocal));
     cx.Fx().Send(*mir);
+    H.bSent   = true;
     H.fLocal  = s.fLocal;
     H.bRetake = true;
     for (int i = 0; i < 3; ++i)

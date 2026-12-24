@@ -1626,7 +1626,7 @@ void Pupil::draw()
   mDriver->ReleaseFrame();
   // During a headset session the frames are PupilXr's. The picks served below belong to the next frame, as those
   // made in handle() do.
-  if (RnrRecord::Scribe *s = mDriver->GetScribe(); s && ! mXr) s->EndFrame(false, frame_start);
+  if (RnrRecord::Scribe *s = mDriver->GetScribe(); s && ! mXr) s->EndFrame(frame_start);
   serve_pick_request();
   check_driver_redraw();
 }
