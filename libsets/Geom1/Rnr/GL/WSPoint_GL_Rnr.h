@@ -9,7 +9,11 @@
 #include <Rnr/GL/ZNode_GL_Rnr.h>
 #include <Rnr/GL/ZRlHandleStyle_GL_Rnr.h>
 
+#include <memory>
+
 namespace gled {
+
+struct WSCollarMesh;
 
 class WSPoint_GL_Rnr : public ZNode_GL_Rnr {
 private:
@@ -17,6 +21,8 @@ private:
 protected:
   WSPoint*      mWSPoint;
   RnrModStoreT<ZRlHandleStyle, ZRlHandleStyle_GL_Rnr> mHandleRMS;
+  // The shared mesh of the collar, kept per pair of radii.
+  std::shared_ptr<WSCollarMesh> mCollar;
 
 public:
   WSPoint_GL_Rnr(WSPoint* idol);
