@@ -542,8 +542,9 @@ does. A point's y and z scales, which the old tube ignores, make the sheath
 an ellipse. `EvalStroke` evaluates the same on the CPU. A textured seed's U
 and V are interpolated from those its points reached, V a turn further
 around, times the seed's scale plus its offset, as the old draw's texture
-matrix has them. Thin seeds are drawn the old way, and only then is the old
-tube built. **`rnr_stroke.C`** compares strokes with the old tube scene by
+matrix has them. A thin seed is drawn as a renderable line strip
+(`rnr_lines.C`). The old tube is built only when a seed is drawn the old way.
+**`rnr_stroke.C`** compares strokes with the old tube scene by
 scene (widths and opening angles, also at points with unequal distances to
 their neighbours, curves, tensions, `UpFromPoints`, a scaled parent, lamps
 and materials, blending, a row of seeds, a seed under a scope of line width
@@ -1283,13 +1284,16 @@ grid as lines lit with the plane's normal, shared by rects of one shape; a
 and its balls' velocity lines; a `CosmicBall` its history from its
 `PostDraw`, in the frame around the ball; an `Amphitheatre` (Geom1) the
 stage and chairs that its quadric draws as silhouettes, lit with GLU's
-normal. Lines without a normal of their own are unlit in both ways.
+normal; a thin `WSSeed` (Geom1) its line strip, with the old draw's vertices
+and texture coordinates. Lines without a normal of their own are unlit in
+both ways.
 **`rnr_lines.C`** compares the two ways: a lit grid, a wide one, smoothed,
 under a fader of colour, unlit; rects sharing a shape, an instanced draw; two
 systems of rings; balls with velocity lines, then one ball moved; balls
-with histories, one gone round its ring; an amphitheatre. Each scene must
-make its number of renderables and of instanced draws per render. The arguments
-are those of `rnr_box.C`; the last scene, unlit, goes to POV-Ray. A pixel
+with histories, one gone round its ring; an amphitheatre; two thin seeds,
+textured, then a point of one moved. Each scene must make its number of
+renderables and of instanced draws per render. The arguments are those of
+`rnr_box.C`; the last scene, unlit, goes to POV-Ray. A pixel
 in one picture only counts when the other has none within a pixel; the
 dashed rings, whose dashes llvmpipe places a little apart from GL's count
 of fragments, must have their number of pixels within 25% of GL's:

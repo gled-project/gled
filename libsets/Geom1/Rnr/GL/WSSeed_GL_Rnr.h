@@ -16,11 +16,14 @@ class WSSeed_GL_Rnr : public ZNode_GL_Rnr
 protected:
   WSSeed*       mWSSeed;
 
-  // A fat seed as a stroke: its StrokePoints, and the seed's request stamp and UpFromPoints they were filled at.
+  // A fat seed is drawn as a stroke of StrokePoints and a thin one as a line strip. mStrokeStamp, bStrokeUp and
+  // bStrokeFat keep the seed's request stamp, UpFromPoints and Fat at the last fill.
   REveRenderData mStroke;
+  REveRenderData mLine;
   TimeStamp_t    mStrokeStamp;
   TimeStamp_t    mStrokeSerial; // The renderable's mesh stamp: unique in the process, as backends key by address.
   Bool_t         bStrokeUp;
+  Bool_t         bStrokeFat;
   // The request stamp moved since the old tube was built; the old Draw builds it.
   Bool_t         bTubeStale;
 

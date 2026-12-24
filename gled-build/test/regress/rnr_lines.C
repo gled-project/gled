@@ -1,6 +1,6 @@
 // Lines as renderables of the GL driver (GLED_RNR_RENDERABLES) and the old way, in still scenes: Rect, SolarSystem's
-// rings and velocity lines, CosmicBall's history, Amphitheatre; compares the pictures and counts the renderables and
-// instanced draws. See test/README.md.
+// rings and velocity lines, CosmicBall's history, Amphitheatre, thin WSSeeds; compares the pictures and counts the
+// renderables and instanced draws. See test/README.md.
 #include <Gled/GledNS.h>
 #include <gl_defines.h>
 
@@ -111,6 +111,26 @@ namespace
     s->GetBalls()->Add(b);
     b->SetParent(s);
     return b;
+  }
+
+  // Adds to the seed a point at (x, y, z), with its x axis along (dx, dy, 0) and its z axis up.
+  WSPoint* ln_point(WSSeed* s, Double_t x, Double_t y, Double_t z, Double_t dx, Double_t dy, Float_t stretch,
+                    Float_t twist)
+  {
+    ZPoint dir(dx, dy, 0), up(0, 0, 1);
+    dir.Normalize();
+    ZTrans t;
+    t.SetBaseVec(1, dir);
+    t.SetBaseVec(2, up.Cross(dir));
+    t.SetBaseVec(3, up);
+    t.SetPos(x, y, z);
+    WSPoint *p = new WSPoint(GForm("%s P%d", s->GetName(), s->GetSize()));
+    p->SetTrans(t);
+    p->SetStretch(stretch);
+    p->SetTwist(twist);
+    g_queen->CheckIn(p);
+    s->Add(p);
+    return p;
   }
 
   ZNode* ln_group(const char* name, Float_t x)
@@ -542,6 +562,48 @@ void rnr_lines(const char* keep_dir = 0, const char* only = 0, const char* pov_d
   amphi->CreateChairs(2.5, 0, 0, 120, 7);
   amphi_g->Add(amphi);
 
+  // The first thin seed has stretch and twist at its points, an offset and a scale of U and V, and a renormalised
+  // length, which Render ignores for a thin seed. The second has two points and a DECAL image, as WS_demo.C's tubes.
+  ZNode *seed_g = ln_group("Seed", 1100);
+  ZImage *checker = ln_lens<ZImage>("Seed image");
+  checker->SetFile(GForm("%s/demos/Geom1/checker_8.png", gSystem->Getenv("GLEDSYS")));
+  checker->SetEnvMode(GL_MODULATE);
+  checker->SetMagFilter(GL_LINEAR);
+  checker->SetMinFilter(GL_LINEAR);
+  checker->Load();
+  WSSeed *wave = ln_lens<WSSeed>("Textured seed");
+  wave->SetFat(false);
+  wave->SetTLevel(12);
+  wave->SetLineW(4);
+  wave->SetColor(0.9, 0.9, 0.8);
+  wave->SetTexture(checker);
+  wave->SetTexUScale(1.7);
+  wave->SetTexVScale(0.6);
+  wave->SetTexUOffset(0.3);
+  wave->SetTexVOffset(0.25);
+  wave->SetRenormLen(true);
+  wave->SetLength(7);
+  seed_g->Add(wave);
+  std::vector<WSPoint*> wave_pts;
+  for (int i = 0; i < 6; ++i)
+  {
+    const Double_t x = -2.2 + 0.88 * i;
+    wave_pts.push_back(ln_point(wave, x, 0.8 * std::sin(1.3 * x), 0.1 * i, 1, 1.04 * std::cos(1.3 * x), 0.5 + 0.3 * i,
+                                0.15 * i - 0.3));
+  }
+  WSSeed *tube = ln_lens<WSSeed>("Two-point seed");
+  tube->SetFat(false);
+  tube->SetTLevel(30);
+  tube->SetLineW(2);
+  tube->SetColor(0.4, 0.8, 1);
+  ZImage *decal = ln_lens<ZImage>("Tube image");
+  decal->SetFile(GForm("%s/demos/Geom1/checker_4.png", gSystem->Getenv("GLEDSYS")));
+  decal->Load();
+  tube->SetTexture(decal);
+  seed_g->Add(tube);
+  ln_point(tube, -2, -1.3, 0, 1, 1, 1, 0);
+  ln_point(tube, 2, -1.2, 0.5, 1, -1, 1, 0);
+
   // The scene for POV-Ray is unlit: a grid, rings and a history whose ball is not drawn.
   ZNode *pov_g = ln_group("Pov", 1000);
   ZNode *pov = ln_node(pov_g, "Pov scope", unlit);
@@ -573,6 +635,11 @@ void rnr_lines(const char* keep_dir = 0, const char* only = 0, const char* pov_d
           6, 2);
   ln_both("history",  [=]() { ln_show(history); ln_look(800, -4, 2.5, 90, -25); }, 6, 6);
   ln_both("amphi",    [=]() { ln_show(amphi_g); ln_look(900, -4.5, 4, 90, -45); }, 8, 2);
+  ln_both("seed",     [=]() { ln_show(seed_g); look(1100); }, 2, 2);
+  // Moving a point moves the seed's request stamp, so the strip is filled again.
+  WSPoint *moved_pt = wave_pts[2];
+  auto move = [=]() { GLensWriteHolder wlck(moved_pt); moved_pt->SetPos(-0.4, 1, 0.6); };
+  ln_both("seedmoved", [=]() { ln_show(seed_g); look(1100); move(); }, 2, 2);
   // The last scene goes to POV-Ray.
   ln_both("pov",      [=]() { ln_show(pov_g); look(1000); }, 4, 2);
 

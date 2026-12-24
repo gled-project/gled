@@ -88,6 +88,37 @@ namespace
     Z[1] = X[2]*Y[0] - X[0]*Y[2];
     Z[2] = X[0]*Y[1] - X[1]*Y[0];
   }
+
+  // Fills the line strip as Render draws it: each segment from t = 0 in steps of 1 / t_level, then at t = 1, so inner
+  // points come twice. The arithmetic uses Render's float and double types, so both ways compute the same values.
+  void fill_line(REveRenderData& line, const std::vector<PointCopy>& pts, const std::vector<Segment>& segs,
+                 Int_t t_level)
+  {
+    REveRenderData::Entry &pos = *line.Find("pos"), &uv = *line.Find("uv");
+    pos.ResizeElements(0);
+    uv.ResizeElements(0);
+    const Float_t delta = 1.0 / t_level, max = 1 - delta / 2;
+    Float_t utex = 0, vtex = 0;
+    for (size_t k = 0; k < segs.size(); ++k)
+    {
+      const Segment &s = segs[k];
+      const Double_t *A = pts[k].fTrans.ArrT();
+      const Float_t stretch = pts[k].fStretch, twist = pts[k].fTwist;
+      auto vertex = [&](Float_t t, Float_t u, Float_t v)
+      {
+        const Double_t t2 = t * t, t3 = t2 * t;
+        for (int i = 0; i < 3; ++i) pos.Push(Float_t(A[i] + s.fQ[i] * t + s.fC[i] * t2 + s.fR[i] * t3));
+        uv.Push(u, v);
+      };
+      for (Float_t t = 0; t < max; t += delta) vertex(t, utex + t * stretch, vtex + t * twist);
+      utex += stretch;
+      vtex += twist;
+      vertex(1, utex, vtex);
+    }
+    for (REveRenderData::Entry *e : { &pos, &uv })
+      for (Float_t *f = e->DataAs<Float_t>(), *end = f + e->NElements(); f != end; ++f)
+        if ( ! std::isfinite(*f)) *f = 0;
+  }
 }
 
 ULong64_t gled::WSSeedTubesBuilt()
@@ -98,10 +129,13 @@ ULong64_t gled::WSSeedTubesBuilt()
 /**************************************************************************/
 
 WSSeed_GL_Rnr::WSSeed_GL_Rnr(WSSeed* idol) :
-  ZNode_GL_Rnr(idol), mWSSeed(idol), mStroke("stroke"),
-  mStrokeStamp(0), mStrokeSerial(0), bStrokeUp(false), bTubeStale(true)
+  ZNode_GL_Rnr(idol), mWSSeed(idol), mStroke("stroke"), mLine("line"),
+  mStrokeStamp(0), mStrokeSerial(0), bStrokeUp(false), bStrokeFat(false), bTubeStale(true)
 {
-  mStroke.NewEntry("points", REveRenderData::EType::kF32, 16).Role(REveRenderData::ERole::kInstance);
+  typedef REveRenderData RD;
+  mStroke.NewEntry("points", RD::EType::kF32, 16).Role(RD::ERole::kInstance);
+  mLine.NewEntry("pos", RD::EType::kF32, 3).Role(RD::ERole::kVertex).Prim(RD::EPrim::kLineStrip);
+  mLine.NewEntry("uv", RD::EType::kF32, 2).Role(RD::ERole::kVertex);
   // ZNode_GL_Rnr's PreDraw and PostDraw draw nothing, but the node markup, which flushes first.
   bBatchSafe = true;
 }
@@ -155,6 +189,8 @@ void WSSeed_GL_Rnr::Render(RnrDriver* rd)
   if(mWSSeed->bFat) {
     if(mWSSeed->pTuber) TubeTvor_GL_Rnr::Render(mWSSeed->pTuber);
   } else {
+    // The strip has no normal of its own, so it is drawn unlit, as the renderable is.
+    glDisable(GL_LIGHTING);
     GMutexHolder lstlck(mWSSeed->mListMutex);
     AList::Stepper<WSPoint> s(mWSSeed);
     s.step();
@@ -209,6 +245,11 @@ bool WSSeed_GL_Rnr::fill_stroke()
   std::vector<Segment> segs;
   segs.reserve(n - 1);
   for (Int_t k = 0; k < n - 1; ++k) segs.emplace_back(pts[k], pts[k + 1]);
+  if ( ! mWSSeed->bFat)
+  {
+    fill_line(mLine, pts, segs, mWSSeed->mTLevel);
+    return true;
+  }
 
   // The up vector of a point is the frame's z axis there: the point's own, or the one WSSeed::Triangulate's
   // slide reaches with its steps, so that the stroke meets the old tube at the points.
@@ -276,33 +317,42 @@ bool WSSeed_GL_Rnr::fill_stroke()
 
 bool WSSeed_GL_Rnr::Fabricate(RnrDriver* rd)
 {
-  // Thin seeds are line strips, drawn the old way.
   WSSeed &s = *mWSSeed;
-  if ( ! s.bFat || s.m_num_points < 2 || s.mTLevel < 1 || s.mPLevel < 1) return false;
+  if (s.m_num_points < 2 || s.mTLevel < 1 || (s.bFat && s.mPLevel < 1)) return false;
 
   // The stamp is taken before the points are read: a change while they are read is filled at the next render.
   const TimeStamp_t stamp = s.mStampReqTring;
-  if (mStrokeSerial == 0 || stamp > mStrokeStamp || s.bUpFromPoints != bStrokeUp)
+  if (mStrokeSerial == 0 || stamp > mStrokeStamp || s.bUpFromPoints != bStrokeUp || s.bFat != bStrokeFat)
   {
     if (fill_stroke())
     {
       mStrokeStamp  = stamp;
       bStrokeUp     = s.bUpFromPoints;
+      bStrokeFat    = s.bFat;
       mStrokeSerial = NewMeshStamp();
     }
-    else if (mStrokeSerial == 0)
+    else if (mStrokeSerial == 0 || s.bFat != bStrokeFat)
     {
       return false;
     }
   }
-  Renderable rable(&mStroke, Renderable::K_Stroke, this);
+  Renderable rable(bStrokeFat ? &mStroke : &mLine, bStrokeFat ? Renderable::K_Stroke : Renderable::K_LitTriangles,
+                   this);
   rable.fMeshStamp = mStrokeSerial;
-  rable.fAlong   = s.mTLevel;
-  rable.fAround  = s.mPLevel;
-  // A pick gives the segment from point k to point k + 1 as instance k.
-  rable.bPickSubIds = true;
-  rable.fColor   = s.mColor;
-  // The old draw sets it for its faces drawn in line mode, as the pupil draws back faces.
+  if (bStrokeFat)
+  {
+    rable.fAlong = s.mTLevel;
+    rable.fAround = s.mPLevel;
+    // A pick gives the segment from point k to point k + 1 as instance k.
+    rable.bPickSubIds = true;
+  }
+  else
+  {
+    rable.bUnlit = true;
+  }
+  rable.fColor = s.mColor;
+  // The old draw sets it for a thin seed's line and for a fat one's faces drawn in line mode, as the pupil draws back
+  // faces.
   rable.fLineWidth = s.mLineW;
   // Draw puts the offset and scale of U and V in GL's texture matrix.
   if (s.mTexture.is_set())
