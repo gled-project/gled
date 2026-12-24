@@ -9,6 +9,7 @@
 #include <Ephra/Saturn.h>
 
 #include <algorithm>
+#include <typeinfo>
 
 using namespace gled;
 
@@ -143,6 +144,12 @@ void ZGlass_GL_Rnr::Draw(RnrDriver* rd)
 void ZGlass_GL_Rnr::PostDraw(RnrDriver* rd)
 {
   if (mGlass->bUseNameStack) rd->GL()->PopName();
+}
+
+bool ZGlass_GL_Rnr::Fabricate(RnrDriver* rd)
+{
+  if (typeid(*this) != typeid(ZGlass_GL_Rnr)) return A_Rnr::Fabricate(rd);
+  return true;
 }
 
 //------------------------------------------------------------------------------

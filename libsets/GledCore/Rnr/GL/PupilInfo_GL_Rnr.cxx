@@ -12,6 +12,8 @@
 
 #include <TMath.h>
 
+#include <typeinfo>
+
 #include "FTGL.h"
 
 using namespace gled;
@@ -87,6 +89,12 @@ void PupilInfo_GL_Rnr::PreDraw(RnrDriver* rd)
 
 void PupilInfo_GL_Rnr::Draw(RnrDriver* rd)
 {}
+
+bool PupilInfo_GL_Rnr::Fabricate(RnrDriver* rd)
+{
+  if (typeid(*this) != typeid(PupilInfo_GL_Rnr)) return ZGlass_GL_Rnr::Fabricate(rd);
+  return true;
+}
 
 void PupilInfo_GL_Rnr::PostDraw(RnrDriver* rd)
 {

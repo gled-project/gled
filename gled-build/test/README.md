@@ -997,12 +997,13 @@ gled --noprompt --auto-exit "$GLEDSYS/test/regress/rnr_text.C(\"/tmp/rt\", \"\",
 `GLED_RNR_CENSUS=<n>` counts what became of every draw op of a render, by
 the class of the lens, and prints the counts per render every n renders and,
 at exit, over all renders. A draw op is taken when `Fabricate` returned
-true, with the renderables the driver drew, as is the empty draw of a plain
-node, with none; fallback when a renderable it was handed fell back, counted
-by reason; declined when `Fabricate` returned false without handing one, as
-a box with a side of 0 does; without when the renderer has no `Fabricate`;
-off when the renderable draws are off; and in a list compile when it ran
-while a display list was compiled, which draws nothing then: the list's
+true, with the renderables the driver drew, as is an empty draw, with none:
+that of a plain node, a scene, a pupil's info or a lens that `ZGlass_GL_Rnr`
+draws, such as a list; fallback when a renderable it was handed fell back,
+counted by reason; declined when `Fabricate` returned false without handing
+one, as a box with a side of 0 does; without when the renderer has no
+`Fabricate`; off when the renderable draws are off; and in a list compile when
+it ran while a display list was compiled, which draws nothing then: the list's
 owner draws it, and is counted. The renderables listed for the transparent
 pass are counted as transparent too. Fallback, declined, without and off
 draws are old draws. A `GL_PRIMITIVES_GENERATED` query around each old draw,
@@ -1026,10 +1027,11 @@ GLED_RNR_CENSUS=5 timeout 22 gled --noprompt coaster.C
 ```
 
 **`rnr_census.C`** checks the census in still scenes, each count exactly per
-render: a sphere and a box, taken, among the empty draws of nodes, taken
-too, in pure renders; a sphere under an image in scope, falling back, a box
-with a side of 0, declined, and a `GLTesterOne`, without `Fabricate`, each
-emitting; a blended sphere, taken, and a blended `GLTesterOne`, whose draw is old
+render: a sphere and a box, taken, among the empty draws of nodes, the
+scene, the pupil's info and a list, taken too, in pure renders without old
+draws; a sphere under an image in scope, falling back, a box with a side
+of 0, declined, and a `GLTesterOne`, without `Fabricate`, each emitting; a
+blended sphere, taken, and a blended `GLTesterOne`, whose draw is old
 in the transparent pass; and the first scene again while pointer moves over
 the pupil, which has a sphere in its overlay, make pick renders, none of
 which may be counted. Each scene also counts the items of the render queue

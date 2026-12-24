@@ -20,6 +20,10 @@ protected:
 public:
   Scene_GL_Rnr(Scene* idol) : ZNode_GL_Rnr(idol), mScene(idol) { _init(); }
 
+  // A scene's Draw draws nothing, so Fabricate returns true and the driver skips Draw. A derived renderer without a
+  // Fabricate of its own draws by its Draw.
+  virtual bool Fabricate(RnrDriver* rd);
+
   //virtual void PreDraw(RnrDriver* rd);
   //virtual void Draw(RnrDriver* rd);
   //virtual void PostDraw(RnrDriver* rd);

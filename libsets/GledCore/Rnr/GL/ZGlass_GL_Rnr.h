@@ -37,6 +37,9 @@ public:
   virtual void PreDraw(RnrDriver* rd);
   virtual void Draw(RnrDriver* rd);
   virtual void PostDraw(RnrDriver* rd);
+  // Render is empty in this class, so Fabricate returns true and the driver skips Draw. A derived renderer without a
+  // Fabricate of its own draws by its Draw.
+  virtual bool Fabricate(RnrDriver* rd);
 
   virtual int  Handle(RnrDriver* rd, Fl_Event& ev);
 

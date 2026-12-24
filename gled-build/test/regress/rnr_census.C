@@ -1,6 +1,6 @@
 // The census of the GL driver (GLED_RNR_CENSUS) in still scenes of known content: the draws taken through Fabricate,
-// falling back by reason, declined and without Fabricate, the old draws that emit, the transparent pass, a pure render,
-// and pick renders left out, each count checked exactly per render. See test/README.md.
+// empty ones too, falling back by reason, declined and without Fabricate, the old draws that emit, the transparent
+// pass, a pure render, and pick renders left out, each count checked exactly per render. See test/README.md.
 #include <Gled/GledNS.h>
 #include <gl_defines.h>
 
@@ -298,11 +298,12 @@ void rnr_census(bool pick = true)
   rc_cam = rc_lens<ZNode>("Cam");
   rc_scene->Add(rc_cam);
 
-  // Through Fabricate only.
+  // Through Fabricate only. An empty list, the scene and the pupil's info draw nothing, and their draws are taken.
   ZNode *pure = rc_node(rc_scene, "Pure");
   rc_groups.push_back(pure);
   rc_sphere(pure, "Pure sphere", -1.5);
   rc_box(pure, "Pure box", 1.5, 1.4);
+  pure->Add(rc_lens<ZList>("Empty list"));
 
   // Taken, falling back under an image in scope, declined by a box with a side of 0, a glass without Fabricate.
   ZImage *img = rc_lens<ZImage>("Checker");
@@ -346,6 +347,8 @@ void rnr_census(bool pick = true)
     { "Box", "draws", 1 }, { "Box", "taken", 1 }, { "Box", "renderables", 1 }, { "GLTesterOne", "draws", 0 },
     { "ZNode", "draws", 5 }, { "ZNode", "taken", 5 }, { "ZNode", "old", 0 }, { "ZNode", "emitting", 0 },
     { "Lamp", "draws", 1 }, { "Lamp", "taken", 1 }, { "Lamp", "renderables", 0 }, { "Lamp", "emitting", 0 },
+    { "Scene", "draws", 1 }, { "Scene", "taken", 1 }, { "PupilInfo", "draws", 1 }, { "PupilInfo", "taken", 1 },
+    { "ZList", "draws", 1 }, { "ZList", "taken", 1 }, { "", "without", 0 }, { "", "old", 0 },
     { "", "fallback", 0 }, { "", "declined", 0 }, { "", "off", 0 }, { "", "listed", 0 }, { "", "mixed", 0 },
     { "", "emitting", 0 }, { "", "prims", 0 }, { "", "other", 0 }, { "", "other-prims", 0 },
     { "", "pure", 1 }, { "", "items", 3 }, { "", "batches", 2 }

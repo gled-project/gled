@@ -50,6 +50,9 @@ public:
   virtual void PreDraw(RnrDriver* rd);
   virtual void Draw(RnrDriver* rd);
   virtual void PostDraw(RnrDriver* rd);
+  // Draw is empty, so Fabricate returns true and the driver skips Draw. A derived renderer without a Fabricate of its
+  // own draws by its Draw.
+  virtual bool Fabricate(RnrDriver* rd);
 
   // Submits the fake overlay as renderables in pixels, with the text in distance fields of the font in scope. Returns
   // false when it submitted nothing and must draw the old way, as when a glyph's field is not made yet.

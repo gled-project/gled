@@ -5,6 +5,8 @@
 #include "Scene_GL_Rnr.h"
 #include <GL/glew.h>
 
+#include <typeinfo>
+
 using namespace gled;
 
 
@@ -14,6 +16,12 @@ void Scene_GL_Rnr::_init()
 {
   // From ZGlass_GL_Rnr:
   bSuppressNameLabel = true;
+}
+
+bool Scene_GL_Rnr::Fabricate(RnrDriver* rd)
+{
+  if (typeid(*this) != typeid(Scene_GL_Rnr)) return ZNode_GL_Rnr::Fabricate(rd);
+  return true;
 }
 
 /**************************************************************************/
