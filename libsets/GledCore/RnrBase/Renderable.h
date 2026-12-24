@@ -128,6 +128,9 @@ struct Renderable
   Int_t                 fNRanges;
   ZTrans                fLocal;    // From the mesh to the lens's frame.
   ZColor                fColor;
+  // The material colours that take fColor besides those its render state tracks, by RnrRenderState::fTracked's bits.
+  // A cheap stand-in for highlights, such as a hovered handle's glow.
+  UChar_t               fExtraTrackedColorBits;
   Float_t               fLineWidth; // Of its lines, as of faces in line mode; 0 leaves the width as it is.
   Float_t               fPointSize; // Of its points, in pixels; 0 leaves the size as the mods set it.
   // By role, 0 for none. A texture is sampled at the vertex entry uv, two floats a vertex, times the scale plus the
@@ -150,11 +153,14 @@ struct Renderable
   Int_t                 fCameraIndex;
 
   Renderable(const REveRenderData* mesh, Kind_e kind, A_Rnr* rnr, void* ud = 0) :
-    fMesh(mesh), fMeshStamp(0), fKind(kind), fShade(S_RenderState), bUnlit(false), bOpen(false), fPlace(P_Lens),
-    fAnchorDepth(1), fCull(C_RenderState), fBlend(B_RenderState), fDepthWrite(D_RenderState), bFilled(false),
-    fPolygonOffset(0), fStippleFactor(0), fStipplePattern(0xffff), fAlong(0), fAround(0), fRanges(0),
-    fNRanges(0), fLineWidth(0), fPointSize(0), fTex{}, fUVScale{1, 1}, fUVOffset{0, 0}, fText(0), fRnr(rnr),
-    fUserData(ud), bPickSubIds(false), fRenderState(-1), fCameraIndex(0) {}
+    fMesh(mesh), fMeshStamp(0), fKind(kind), fShade(S_RenderState), bUnlit(false), bOpen(false),
+    fPlace(P_Lens), fAnchorDepth(1),
+    fCull(C_RenderState), fBlend(B_RenderState), fDepthWrite(D_RenderState),
+    bFilled(false), fPolygonOffset(0), fStippleFactor(0), fStipplePattern(0xffff), fAlong(0), fAround(0),
+    fRanges(0), fNRanges(0),
+    fExtraTrackedColorBits(0), fLineWidth(0), fPointSize(0), fTex{}, fUVScale{1, 1}, fUVOffset{0, 0}, fText(0),
+    fRnr(rnr), fUserData(ud), bPickSubIds(false),
+    fRenderState(-1), fCameraIndex(0) {}
 
   bool OwnState() const
   {

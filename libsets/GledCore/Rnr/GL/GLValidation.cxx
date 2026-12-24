@@ -621,7 +621,8 @@ void GLValidation::CheckItem(const Renderable& rable, const UInt_t* ranges, ULon
   }
   // Only an op that is not BatchSafe changes the state, and it flushes before it does. The transparent pass sets GL
   // from the pipeline states, not from the state stacks.
-  if ( ! fRD.mGLRenderQueue.bInTransparentPass && rable.fRenderState != fRD.mStateTracker.CurrentRenderState())
+  if ( ! fRD.mGLRenderQueue.bInTransparentPass &&
+       rable.fRenderState != fRD.mStateTracker.CurrentRenderState(rable.fExtraTrackedColorBits))
   {
     const TString msg = TString::Format("GLRnrDriver::draw_batch the render state of %s when it was submitted differs "
                                         "from GL's state at its draw.", glass_name(rable.fRnr));
@@ -631,6 +632,10 @@ void GLValidation::CheckItem(const Renderable& rable, const UInt_t* ranges, ULon
 
 void GLValidation::CheckInstancedDraw(Int_t rs, Int_t now)
 {
+  // A render state with a renderable's extra tracked colours has a number of its own, so GL's state is numbered with
+  // them.
+  if (const UChar_t t = fRD.mGLRenderQueue.mRenderStates[rs].fExtraTrackedColorBits; t && now >= 0)
+    now = fRD.mStateTracker.CurrentRenderState(t);
   if (fRD.mGLRenderQueue.bInTransparentPass || (rs == now && ! fRD.bInPicking && ! fRD.bInDLRebuild)) return;
   const TString msg = TString::Format("GLRnrDriver::flush_instanced the render state of an instanced draw "
                                       "differs from GL's state at its draw: render state %d, now %d, picking %d, "

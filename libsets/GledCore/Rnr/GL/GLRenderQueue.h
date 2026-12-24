@@ -71,14 +71,17 @@ public:
     // faces lie on each other, so its renderables join instanced draws.
     bool           bOpaque   = false;
     GLuint         fUBO[2]   = {}; // The render-state uniform buffers, the scope and lights blocks.
+    // The Renderable::fExtraTrackedColorBits that CurrentRenderState numbered this state with.
+    UChar_t        fExtraTrackedColorBits = 0;
   };
 
   // The switch of instancing asked for, and the render's items and pipeline states cleared.
   void         BeginRender();
   // Fences this render's part of the uniform ring.
   void         EndRender();
-  // The GL data of a render state of this render, made at its first renderable.
-  RenderState& GetRenderState(Int_t rs);
+  // The GL data of a render state of this render, made at its first renderable; extra_bits holds the
+  // Renderable::fExtraTrackedColorBits that CurrentRenderState numbered rs with.
+  RenderState& GetRenderState(Int_t rs, UChar_t extra_bits = 0);
   // A part's fallback reason, -1 for none; its program, texture and per-draw block. Before any batch begins, so that
   // the traversal can call Draw. With depth_off, judged with depth writes off, as the transparent pass draws the part.
   int          CheckPart(Renderable& rable, const RenderState& L, GLDrawPart& p, bool depth_off);

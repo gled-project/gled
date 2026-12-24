@@ -259,7 +259,7 @@ void GLStateTracker::reset_stacks_to_base()
   }
 }
 
-Int_t GLStateTracker::CurrentRenderState()
+Int_t GLStateTracker::CurrentRenderState(UChar_t extra_bits)
 {
   // Only what changed since the last call is made again: a stack's top entry that changed, the lights.
   if ( ! bStacksActive) return -1;
@@ -310,7 +310,12 @@ Int_t GLStateTracker::CurrentRenderState()
                              mRenderStateKey.size() * sizeof(Int_t));
     mRenderState = mRenderStateIds.emplace(mRenderStateBytes, mRenderStateIds.size()).first->second;
   }
-  return mRenderState;
+  if (extra_bits == 0) return mRenderState;
+  // The extra bits add a byte to the key of whole Int_ts, so the key never equals one without them.
+  mRenderStateBytes.assign(reinterpret_cast<const char*>(mRenderStateKey.data()),
+                           mRenderStateKey.size() * sizeof(Int_t));
+  mRenderStateBytes += (char) extra_bits;
+  return mRenderStateIds.emplace(mRenderStateBytes, mRenderStateIds.size()).first->second;
 }
 
 //==============================================================================

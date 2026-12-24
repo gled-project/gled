@@ -64,8 +64,9 @@ public:
   // The lenses on top of the state stack of the class, fNLenses of them; 0 outside a render.
   ZGlass* const* StateTop(GledNS::ClassInfo* ci);
   // Equal within a render exactly when the stack tops have equal content and equal lamps and clip planes
-  // are on; -1 outside a render. Not the colour fader.
-  Int_t CurrentRenderState();
+  // are on; -1 outside a render. Not the colour fader. Non-zero extra_bits (Renderable::fExtraTrackedColorBits) give
+  // the state with those colours a number of its own.
+  Int_t CurrentRenderState(UChar_t extra_bits = 0);
   // The values of the current render state: copies of the stack tops, and the lamps and clip planes as read for its
   // number.
   void  RenderStateValues(RnrRenderState& st);

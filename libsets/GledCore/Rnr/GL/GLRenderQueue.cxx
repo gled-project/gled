@@ -313,7 +313,7 @@ const RnrRenderState* GLRenderQueue::RenderStateOf(Int_t rs)
   return &mRenderStates[rs].fState;
 }
 
-GLRenderQueue::RenderState& GLRenderQueue::GetRenderState(Int_t rs)
+GLRenderQueue::RenderState& GLRenderQueue::GetRenderState(Int_t rs, UChar_t extra_bits)
 {
   // The values at the render state's first renderable in this render: the later ones have equal stack tops and lamps.
   while ((Int_t) mRenderStates.size() <= rs) mRenderStates.emplace_back();
@@ -329,6 +329,10 @@ GLRenderQueue::RenderState& GLRenderQueue::GetRenderState(Int_t rs)
   ZGlass* const *mat = st.Lenses(ZGlMaterial::GlassInfo());
   st.fTracked[0] = st.fTracked[1] = 0;
   if (mat) TrackedColours(mat, st.fTracked);
+  // The extra bits join the colours of the faces the material tracks, or of both faces when the material tracks none.
+  L.fExtraTrackedColorBits = extra_bits;
+  const bool none = ! (st.fTracked[0] | st.fTracked[1]);
+  for (int k = 0; k < 2; ++k) if (none || st.fTracked[k]) st.fTracked[k] |= extra_bits;
   L.fFallback = -1;
   L.bUnfilled = L.bUnfilledOpen = false;
   L.bOpaque   = false;
@@ -848,6 +852,13 @@ void GLRenderQueue::bind_draw(GLuint prog, Int_t rs, const REveRenderData* mesh,
       ScopeBlock(*static_cast<ZGlBlending*>(st.Lenses(ZGlBlending::GlassInfo())[0]),
                  *static_cast<ZGlLightModel*>(st.Lenses(ZGlLightModel::GlassInfo())[0]),
                  st.Lenses(ZGlMaterial::GlassInfo()), bs, frozen);
+      // The scope block takes colour material from st.fTracked, which can hold more colours than GL's mode.
+      if (L.fExtraTrackedColorBits)
+      {
+        bs.fCmFlags[0] = 1;
+        bs.fCmFlags[1] = (st.fTracked[0] ? 1 : 0) | (st.fTracked[1] ? 2 : 0);
+        bs.fCmFlags[2] = st.fTracked[0] | st.fTracked[1];
+      }
       scope_planes(st, fRD.mCameraOrigin, bs.fClipPlanes);
       LightsBlock(st.fLamps, bli);
       glNamedBufferSubData(L.fUBO[0], 0, sizeof(bs),  &bs);

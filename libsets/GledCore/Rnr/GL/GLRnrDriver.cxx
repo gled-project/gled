@@ -577,7 +577,11 @@ bool GLRnrDriver::SubmitRenderables(Renderable* const* parts, Int_t n)
   if ( ! bBatchOpen) q.BeginBatch();
   for (Int_t i = 0; i < n; ++i)
   {
-    q.ListPart(*parts[i], rs, L.bOpaque, P[i], pass, depth_off);
+    // A part that tracks colours of its own gets a render state of its own, which differs from L only in those colours.
+    const UChar_t xb  = parts[i]->fExtraTrackedColorBits;
+    const Int_t   rsi = xb ? mStateTracker.CurrentRenderState(xb) : rs;
+    if (rsi != rs) q.GetRenderState(rsi, xb);
+    q.ListPart(*parts[i], rsi, L.bOpaque, P[i], pass, depth_off);
     if (mReceiver) q.FeedReceiver(mRenderQueue.back().fRenderable);
     if (bInPicking) record_pick_stack();
   }
