@@ -4,7 +4,6 @@
 
 #include "HoverPercepto.h"
 #include "Cortex.h"
-#include <Glasses/ZNode.h>
 
 #include <TMath.h>
 #include <cmath>
@@ -18,15 +17,16 @@ void HoverPercepto::Perceive(Impressio& imp, Cortex& cx)
   {
     mHover = 0;
     bAsk = bGot = false;
+    mAsked.reset();
     return;
   }
   if ( ! imp.Located()) return;
 
   if (bGot)
   {
-    mHover = mGotHover;
-    mName  = mGotName;
-    mDist  = mGotDist;
+    mHover = mGot.fNode;
+    mName  = mGot.fName;
+    mDist  = mGot.fDist;
     bGot   = false;
   }
   if (imp.fFrame % 4 == 2 * mHand)
@@ -70,8 +70,8 @@ void HoverPercepto::AfterHandOver(Cortex& cx)
 {
   if ( ! bAsk) return;
   bAsk = false;
-  ZNode *node = cx.Fx().Pick(mAskAim, false, 0, &mGotDist);
-  mGotHover = node ? node->GetSaturnID() : 0;
-  if (node) { GLensReadHolder _lck(node); mGotName = node->GetName(); }
-  bGot = true;
+  // A new ask drops the last one, whose answer may still be pending. The
+  // answer may come before AskPick returns, so the lambda does not use mAsked.
+  mAsked.reset();
+  mAsked = cx.Fx().AskPick(mAskAim, [this](const PickAnswer& a) { mGot = a; bGot = true; });
 }

@@ -7,6 +7,8 @@
 
 #include <Stones/Impressio.h>
 
+#include <functional>
+#include <memory>
 #include <vector>
 
 namespace gled {
@@ -16,6 +18,17 @@ class PupilInfo;
 class ZGlass;
 class ZNode;
 class ZMIR;
+
+// What a pick asked for with Effector::AskPick found, as Pick gives it.
+struct PickAnswer
+{
+  ID_t     fNode    = 0;   // The node, 0 for none;
+  ID_t     fRefused = 0;   // the node skipped as ridden, when fNode is 0;
+  Double_t fDist    = 0;   // how far along the laser it was hit, in metres;
+  TString  fName;          // the node's name.
+};
+using PickDelivery_t = std::function<void(const PickAnswer&)>;
+using PickHandle     = std::shared_ptr<void>;
 
 // Acts on what the perceptos recognised. It possesses the parts of a hand it
 // uses while its act lasts, one intentio per part, taken in the Cortex's
@@ -39,6 +52,10 @@ public:
     // gets one skipped because the headset rides it, dist how far along the
     // laser the node was hit, in metres.
     virtual ZNode*     Pick(const ZTrans& pose, bool box, ZNode** refused, Double_t* dist) = 0;
+    // Asks for a pick along the laser and gives its answer to deliver at most
+    // once, before AskPick returns or before a later Perceive. Letting go of
+    // the returned handle drops the ask. deliver must only store the answer.
+    virtual PickHandle AskPick(const ZTrans& pose, PickDelivery_t deliver);
     virtual void       Buzz(int hand, float amplitude=0.4f, Long64_t ns=15000000) = 0;
     virtual void       Refuse(int hand) = 0;   // Three short pulses.
     // The ridden frame's view, which the headset follows.

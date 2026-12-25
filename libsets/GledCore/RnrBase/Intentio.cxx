@@ -5,11 +5,31 @@
 #include "Intentio.h"
 #include "Cortex.h"
 #include <Glasses/PupilInfo.h>
+#include <Glasses/ZNode.h>
 
 using namespace gled;
 
 ZTrans* Intentio::Effector::ToPupilFrame(ZNode* node)
 { return Info()->ToPupilFrame(node); }
+
+PickHandle Intentio::Effector::AskPick(const ZTrans& pose, PickDelivery_t deliver)
+{
+  // Picked and delivered at once.
+  PickAnswer a;
+  ZNode *refused = 0;
+  if (ZNode *node = Pick(pose, false, &refused, &a.fDist))
+  {
+    a.fNode = node->GetSaturnID();
+    GLensReadHolder _lck(node);
+    a.fName = node->GetName();
+  }
+  else if (refused)
+  {
+    a.fRefused = refused->GetSaturnID();
+  }
+  deliver(a);
+  return std::make_shared<char>(0);
+}
 
 bool Intentio::Take(Cortex& cx, int hand, Impressio::Part_e p)
 { return cx.fTabula.Take(hand, p, mPlace); }

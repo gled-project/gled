@@ -77,6 +77,35 @@ namespace
     }
     ZNode* Pick(const ZTrans&, bool, ZNode** refused, Double_t* dist) override
     { ++nPick; if (refused) *refused = fSkipped; if (dist) *dist = fDist; return fPick; }
+
+    // AskPick answers at once, or nLate frames later, before that frame's
+    // Perceive. It delivers only to asks whose handle is still held.
+    int      nLate = 0, nAsk = 0;
+    Long64_t fFrame = 0;                     // The frame being stepped,
+    Long64_t fAskFrame = -1;                 // and the one of the last ask.
+    struct Late { Long64_t fDue; PickAnswer fAnswer; PickDelivery_t fDeliver; std::weak_ptr<void> fHandle; };
+    std::vector<Late> fLate;
+    PickHandle AskPick(const ZTrans& pose, PickDelivery_t deliver) override
+    {
+      ++nAsk;
+      fAskFrame = fFrame;
+      if (nLate == 0) return Intentio::Effector::AskPick(pose, deliver);
+      PickAnswer a;
+      ZNode *refused = 0;
+      if (ZNode *n = Pick(pose, false, &refused, &a.fDist)) { a.fNode = n->GetSaturnID(); a.fName = n->GetName(); }
+      PickHandle h = std::make_shared<char>(0);
+      fLate.push_back({ fFrame + nLate, a, deliver, h });
+      return h;
+    }
+    void Deliver()
+    {
+      for (auto i = fLate.begin(); i != fLate.end(); )
+      {
+        if (i->fDue > fFrame) { ++i; continue; }
+        if ( ! i->fHandle.expired()) i->fDeliver(i->fAnswer);
+        i = fLate.erase(i);
+      }
+    }
     void Buzz(int h, float, Long64_t) override { ++nBuzz[h]; }
     void Refuse(int h) override { ++nRefuse[h]; }
     const ZTrans& Look() override { return fLook; }
@@ -130,6 +159,8 @@ namespace
           d.fAxis[3] = fSqueeze[h];
         }
         imp.fData[Datum::S_Head].SetPose(0, fHead, true);
+        fFx.fFrame = imp.fFrame;
+        fFx.Deliver();
         fCx.Perceive(imp);
         fFx.fTransTo.clear();
         fCx.Intend(imp, 1 / 90.0);
@@ -422,6 +453,95 @@ void cortex()
   check("hover: nothing hit, re-picked within 40 frames, the lasers are 30 m long and unnamed",
         hs.H(L).fHover == 0 && hs.H(R).fHover == 0 && hs.H(L).fLaserLen == 30 && hs.H(R).fLaserLen == 30 &&
         hs.H(L).fHoverName.IsNull() && hs.H(R).fHoverName.IsNull());
+  // Answers that come frames after the ask: shown from the frame they come
+  // in, unless the hover has let go of the ask.
+  {
+    const ID_t other_id = other->GetSaturnID();
+    // Steps, moving the right laser a centimetre or more between its slots,
+    // until the right hover asks; true when it did within 40 frames.
+    auto ask_right = [&]() {
+      const int asks = fx.nAsk;
+      for (int n = 0; n < 40; ++n)
+      {
+        hs.fAim[R] = at(0.2 + 0.01 * (hs.fFrame % 7), 1.2, -0.3);
+        hs.Step();
+        if (fx.nAsk > asks && fx.fAskFrame % 4 == 2) return true;
+      }
+      return false;
+    };
+    fx.nLate = 1;
+    fx.fPick = node;
+    bool asked = ask_right();
+    const bool before = hs.H(R).fHover == 0;
+    hs.Step();
+    check("hover, answered before the next Perceive: shown in that frame",
+          asked && before && hs.H(R).fHover == id);
+
+    fx.nLate = 2;
+    fx.fPick = 0;
+    asked = ask_right();
+    hs.Step();
+    const bool kept = hs.H(R).fHover == id;
+    hs.Step();
+    check("hover, answered a frame later: the old hover until it comes", asked && kept && hs.H(R).fHover == 0);
+
+    // The second ask comes 4 frames after the first, before its answer.
+    fx.nLate = 6;
+    fx.fPick = node;
+    asked = ask_right();
+    fx.fPick = other;
+    asked = ask_right() && asked;
+    bool shown = false;
+    for (int n = 0; n < 6; ++n) { hs.Step(); shown |= hs.H(R).fHover == id; }
+    check("hover: the answer to an ask replaced by a newer one is not shown",
+          asked && ! shown && hs.H(R).fHover == other_id);
+
+    // A grip takes the node a frame after the ask, and its hold suppresses the
+    // hover. The answer comes while it is suppressed, or after it resumes.
+    fx.nLate = 2;
+    fx.fPick = node;
+    asked = ask_right();
+    hs.fSqueeze[R] = 1;
+    hs.Step();
+    const bool took = hs.H(R).fHeld == id;
+    hs.Step();   // The answer comes; the frame's standings show the suppression.
+    const bool held = took && hs.Standing(R, Impressio::K_Hover) == Impressio::S_Suppressed;
+    fx.fPick = 0;
+    hs.fSqueeze[R] = 0;
+    shown = false;
+    for (int n = 0; n < 4; ++n) { hs.Step(); shown |= hs.H(R).fHover == id; }
+    check("hover: an answer that came while a hold had the laser is not shown",
+          asked && held && hs.Standing(R, Impressio::K_Hover) == Impressio::S_Normal && ! shown);
+
+    // Taken and let go at once: the hover resumes 3 frames after the ask, and
+    // the answer is due in the next frame, before the hover asks again.
+    fx.nLate = 4;
+    fx.fPick = node;
+    asked = ask_right();
+    hs.fSqueeze[R] = 1;
+    hs.Step();
+    hs.fSqueeze[R] = 0;
+    hs.Step();
+    fx.fPick = 0;
+    shown = false;
+    for (int n = 0; n < 8; ++n) { hs.Step(); shown |= hs.H(R).fHover == id; }
+    check("hover: an answer due after a hold had the laser is not shown",
+          asked && hs.Standing(R, Impressio::K_Hover) == Impressio::S_Normal && ! shown);
+
+    fx.nLate = 2;
+    fx.fPick = node;
+    asked = ask_right();
+    hs.bFocused = false;
+    hs.Step();
+    hs.bFocused = true;
+    fx.fPick = 0;
+    shown = false;
+    for (int n = 0; n < 4; ++n) { hs.Step(); shown |= hs.H(R).fHover == id; }
+    check("hover: an answer due after focus was lost is not shown", asked && ! shown);
+
+    fx.nLate = 0;
+    hs.fAim[R] = at(0.2, 1.2, -0.3);
+  }
   fx.fPick = node;
   pupil->SetXrPick(PupilInfo::XP_Press);
 
