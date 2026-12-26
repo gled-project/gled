@@ -52,6 +52,9 @@ namespace RnrRecord
     void Open();
     void EndPhase(Int_t phase);
     void Close();
+    // Called by GLQueuePick around an ask, recorded as a render of kind K_QueuePick into a target of w by h pixels.
+    void OpenQueuePick(Short_t w, Short_t h);
+    void CloseQueuePick();
 
   private:
     // A render's queries at its start and at the end of each phase; a skipped phase ends with the query before it.
@@ -105,6 +108,7 @@ namespace RnrRecord
     std::vector<Held>         mDrawn;
 
     Double_t now() const;
+    void     open(UChar_t kind, UChar_t eye);
     UInt_t   query();
     void     stamp(Int_t p);
     void     read(Render& r, Queries& qs);

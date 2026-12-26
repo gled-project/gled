@@ -187,6 +187,9 @@ public:
   Int_t PickLensesInView(std::list<pick_lens_data>& result,
                          bool sort_z,        bool fill_stack,
                          bool rnr_self=true, bool rnr_overlay=false);
+  // Picks as a headset does, through the camera GLQueuePick::PickCamera makes of view: it lists every hit of the scene
+  // without the overlay and chooses by GLQueuePick::Choose. Gives Saturn IDs, 0 for none.
+  void  PickLaser(const ZTrans& view, bool box, ID_t& node, ID_t& refused, Double_t& dist);
 
   OptoStructs::ZGlassImg* PickTopLens(int xpick, int ypick,
                                       bool rnr_self=true, bool rnr_overlay=true);
@@ -260,8 +263,9 @@ public:
   Int_t named_records(Int_t n) const;
   // With pointer, the driver picks the renderables by the pointer rule (GLRnrDriver::PickById).
   Int_t pick_render(bool rnr_self, bool rnr_overlay, Int_t target, bool pointer = false);
-  // The picks of the test hook RequestPick, when one is asked for.
+  // The picks of the test hooks RequestPick and RequestQueuePicks, when one is asked for.
   void  serve_pick_request();
+  void  serve_queue_picks();
   // The read of the test hook RequestWindowRead, when one is asked for; in_target when the frame went through the
   // frame target.
   void  serve_window_read(bool in_target);

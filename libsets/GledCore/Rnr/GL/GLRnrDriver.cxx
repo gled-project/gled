@@ -9,6 +9,7 @@
 #include "GLRnrDriver.h"
 #include "GLDrawCensus.h"
 #include "GLFrameTarget.h"
+#include "GLQueuePick.h"
 #include "GLResourceCache.h"
 #include "GLShaderNS.h"
 #include "GLStateStats.h"
@@ -60,6 +61,18 @@ namespace
     TString    fResult;
   };
   PickRequest& pick_request() { static PickRequest r; return r; }
+
+  // RequestQueuePicks's request and the result of the last one done.
+  struct QueuePicks
+  {
+    std::mutex            fMutex;
+    bool                  bPending = false;
+    std::vector<Double_t> fRays;
+    ID_t                  fRidden = 0;
+    ULong64_t             fDone = 0;
+    TString               fResult;
+  };
+  QueuePicks& queue_picks() { static QueuePicks r; return r; }
 
   // RequestWindowRead's request and the result of the last one done.
   struct WindowRead
@@ -124,6 +137,7 @@ GLRnrDriver::GLRnrDriver(Eye* e, const TString& r) : RnrDriver(e, r), mStateTrac
   bSceneRender      = true;
   bCountedRender    = true;
   mScribe           = 0;
+  mQueuePick        = new GLQueuePick(*this);
   mInstancedDrawn   = 0;
   mRenderablesAsked = -1;
   mGL45             = -1;
@@ -166,6 +180,7 @@ GLRnrDriver::~GLRnrDriver()
   RNR_INSTRUMENT(delete mCensus);
   RNR_INSTRUMENT(delete mValidation);
   StopScribe(false);
+  delete mQueuePick;
 
   delete [] mLamps;
   delete [] mClipPlanes;
@@ -210,16 +225,22 @@ void GLRnrDriver::PopCamera()
   cull_by_top_camera();
 }
 
-void GLRnrDriver::add_render_camera(const RnrCamera& c)
+GLRnrDriver::RenderCamera GLRnrDriver::render_camera(const RnrCamera& c, const ZTrans& proj_base) const
 {
-  RenderCamera &r = mRenderCameras.emplace_back();
+  RenderCamera r;
   r.fCamera     = c;
-  r.fProjBase   = mProjBase;
-  r.fProj       = mProjBase * c.fFrustum.ProjectionMatrix();
+  r.fProjBase   = proj_base;
+  r.fProj       = r.fProjBase * c.fFrustum.ProjectionMatrix();
   r.fOriginView = c.fView;
   for (int i = 0; i < 3; ++i)
     r.fOriginView.CM(i,3) = c.fView.CM(i,0) * mCameraOrigin[0] + c.fView.CM(i,1) * mCameraOrigin[1] +
                             c.fView.CM(i,2) * mCameraOrigin[2] + c.fView.CM(i,3);
+  return r;
+}
+
+void GLRnrDriver::add_render_camera(const RnrCamera& c)
+{
+  mRenderCameras.push_back(render_camera(c, mProjBase));
 }
 
 Int_t GLRnrDriver::pixel_camera()
@@ -424,6 +445,7 @@ void GLRnrDriver::EndRender()
   }
 
   RNR_INSTRUMENT(if (bMeasureDraws) mStateStats->EndRender());
+  if (bQueuePickable && ! bInPicking) mQueuePick->NoteRender();
   bCullPlanes = false;
   if (mScribe) mScribe->Close();
 }
@@ -629,6 +651,7 @@ void GLRnrDriver::begin_batch_unit0(bool tex_2d)
 void GLRnrDriver::FreeGLResources()
 {
   FlushBatch();
+  mQueuePick->DropAll();
   mGLRenderQueue.FreeGLResources();
   if (mFullWindowProgram) glDeleteProgram(mFullWindowProgram);
   mFullWindowProgram = 0;
@@ -860,6 +883,45 @@ void GLRnrDriver::PutPickResult(const TString& result)
   std::lock_guard<std::mutex> lock(r.fMutex);
   r.fResult = result;
   ++r.fDone;
+}
+
+bool GLRnrDriver::TakeQueuePicks(std::vector<Double_t>& rays, ID_t& ridden)
+{
+  QueuePicks &r = queue_picks();
+  std::lock_guard<std::mutex> lock(r.fMutex);
+  if ( ! r.bPending) return false;
+  r.bPending = false;
+  rays = r.fRays;
+  ridden = r.fRidden;
+  return true;
+}
+
+void GLRnrDriver::PutQueuePickResult(const TString& result)
+{
+  QueuePicks &r = queue_picks();
+  std::lock_guard<std::mutex> lock(r.fMutex);
+  r.fResult = result;
+  ++r.fDone;
+}
+
+ULong64_t gled::RequestQueuePicks(Int_t n, const Double_t* rays, UInt_t ridden)
+{
+  QueuePicks &r = queue_picks();
+  std::lock_guard<std::mutex> lock(r.fMutex);
+  if (n >= 0)
+  {
+    r.bPending = true;
+    r.fRays.assign(rays, rays + 6 * n);
+    r.fRidden = ridden;
+  }
+  return r.fDone;
+}
+
+TString gled::QueuePickResult()
+{
+  QueuePicks &r = queue_picks();
+  std::lock_guard<std::mutex> lock(r.fMutex);
+  return r.fResult;
 }
 
 bool GLRnrDriver::TakeWindowRead(TString& file)
@@ -1173,15 +1235,14 @@ void GLRnrDriver::record_pick_stack()
   mItemStacks.back() = mPickStacks.size() - 1;
 }
 
+UInt_t GLRnrDriver::SelectDepth(Float_t z)
+{
+  const Double_t d = std::round((Double_t) z * 4294967295.0);
+  return d <= 0 ? 0 : d >= 4294967295.0 ? 0xffffffffu : (UInt_t) d;
+}
+
 namespace
 {
-  // A window depth in [0, 1] as GL_SELECT writes it, scaled to the unsigned integers.
-  UInt_t select_depth(Float_t z)
-  {
-    const Double_t d = std::round((Double_t) z * 4294967295.0);
-    return d <= 0 ? 0 : d >= 4294967295.0 ? 0xffffffffu : (UInt_t) d;
-  }
-
   // Points to a name stack's names, outermost first. Two are equal when their names are.
   struct NameRun
   {
@@ -1248,7 +1309,7 @@ Int_t GLRnrDriver::PickById(UInt_t* buf, UInt_t size, Int_t n, Int_t w, Int_t h,
     const Int_t s = f.fSlot < mItemStacks.size() ? mItemStacks[f.fSlot] : -1;
     if (s < 0) continue;
     Hit &x = hits[s];
-    const UInt_t zmin = select_depth(f.fZMin), zmax = select_depth(f.fZMax);
+    const UInt_t zmin = SelectDepth(f.fZMin), zmax = SelectDepth(f.fZMax);
     if (zmin < x.fZMin)
     {
       x.fZMin    = zmin;

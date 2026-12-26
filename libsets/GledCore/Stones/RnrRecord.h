@@ -17,8 +17,9 @@ namespace gled {
 // monotonic clock.
 namespace RnrRecord
 {
-  // What a render drew: the pupil's window, a headset eye, the headset's panel, or a pick.
-  enum Kind_e  { K_Window, K_Eye, K_Panel, K_Pick };
+  // What a render drew: the pupil's window, a headset eye, the headset's panel, a pick, or a pick from the last
+  // render's queue (GLQueuePick), which walks no lenses and whose scene phase is its ask.
+  enum Kind_e  { K_Window, K_Eye, K_Panel, K_Pick, K_QueuePick };
   // The phases of a render in order, each from the end of the one before: GLRnrDriver::BeginRender, the scene up to
   // FlushTransparent, FlushTransparent, the overlay up to EndRender, and EndRender. FlushTransparent flushes the last
   // opaque batch and then draws the transparent parts.
@@ -92,6 +93,9 @@ namespace RnrRecord
     Double_t  fWaitStart = 0, fWaitEnd = 0, fInputEnd = 0, fActEnd = 0, fPanelEnd = 0, fEyesEnd = 0;
     Double_t  fHandOver = 0, fAfterEnd = 0;
     Double_t  fMetresPerUnit = 1; // The rig's scale, from gled's world to the reference space.
+    // The collects of picks from the queue in the frame's input step: their CPU ms and the bytes they read back.
+    Float_t   fCollectTime  = 0;
+    UInt_t    fCollectBytes = 0;
     Datum     fData[3];           // As perceived, by Datum::Sensor_e; the poses in the reference space, in metres.
     Bool_t    bPanel = false;     // The panel was shown,
     ZTrans    fPanelFrame;        // here, in the reference space.

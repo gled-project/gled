@@ -178,7 +178,15 @@ the node's name beside it. The pick runs after the frame is handed over to the
 runtime, in time `xrWaitFrame` would otherwise idle, and the next frame shows its
 result: a pick in the frame made the frame's hand-over late, and what moves
 with a hand then stepped. `PupilXr`'s frame-rate line gives that
-time as "after the hand-over", part of "between frames".
+time as "after the hand-over", part of "between frames". The pick draws
+again, with the laser as the camera, the parts the right eye's render
+listed, each with the node it belongs to, so it does not walk the scene;
+its answer is read back in the next frame, without waiting for the
+graphics card. When that list cannot serve, for instance because a
+renderer drew with GL directly, the pick walks the scene as before.
+`GLED_XR_QUEUE_PICK=0` makes it always walk; `GLED_XR_PICK_CHECK=1` makes
+both picks and prints where they differ. A line after the frame-rate line
+counts these picks and why any were refused.
 
 **Adjusting.** With both of a holding hand's buttons down, the node stays
 put and the hand's motion works up to three members

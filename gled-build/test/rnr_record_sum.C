@@ -17,6 +17,7 @@ R__LOAD_LIBRARY(libGledCore)
 #include <cstdint>
 #include <cstdio>
 #include <exception>
+#include <iterator>
 #include <string>
 #include <vector>
 
@@ -115,7 +116,8 @@ void rnr_record_sum(const char* file)
                            {"frame.fHeadset.fDisplayTime"}).Count();
 
   // For each kind of render, the floats are taken as values and the counts as sums over the kind's renders.
-  const char *kinds[] = { "window", "eye", "panel", "pick" };
+  const char *kinds[] = { "window", "eye", "panel", "pick", "queue pick" };
+  const int nk = std::size(kinds);
   // The booked results of one kind of render.
   struct Kind
   {
@@ -123,9 +125,9 @@ void rnr_record_sum(const char* file)
     std::vector<RrsResult<std::vector<RVec<float>>>> fCpu, fGpu, fTimes;
     std::vector<RrsResult<ULong64_t>> fCounts;
   };
-  std::vector<Kind> ks(4);
+  std::vector<Kind> ks(nk);
   int col = 0;
-  for (int k = 0; k < 4; ++k)
+  for (int k = 0; k < nk; ++k)
   {
     const std::string kc = "frame.fRenders.fKind";
     // Each Define adds a column, which needs a name of its own. v[kind == k] keeps the elements of kind k.
@@ -176,7 +178,7 @@ void rnr_record_sum(const char* file)
          "%.2f ms\n", nf, *headset, ends->back() - starts->front(), rrs_quantile(intervals, 0.5),
          rrs_quantile(intervals, 0.99), rrs_quantile(work, 0.5), rrs_quantile(work, 0.99));
 
-  for (int k = 0; k < 4; ++k)
+  for (int k = 0; k < nk; ++k)
   {
     Kind &K = ks[k];
     const size_t n = *K.fN;

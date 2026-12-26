@@ -14,6 +14,7 @@
 #include <RnrBase/Cortex.h>
 #include <RnrBase/RnrProfile.h>
 #include <Rnr/GL/GLFrameTarget.h>
+#include <Rnr/GL/GLQueuePick.h>
 #include <Rnr/GL/GLRnrDriver.h>
 #include <Rnr/GL/GLTextNS.h>
 #include <Rnr/GL/RnrRecordScribe.h>
@@ -131,6 +132,33 @@ namespace
     return t;
   }
 
+  // An eye's camera. OpenXR's view space has GL's eye axes, so the view is the inverse eye pose, then the scene's
+  // placement and the ridden frame's view. Near and far are in metres, as the scene can be scaled by hand.
+  RnrCamera eye_camera(const XrView& v, const ZTrans& ref_from_world)
+  {
+    ZTrans view = pose_to_trans(v.pose);
+    view.Invert();
+    const XrFovf &fov = v.fov;
+    const Double_t n = 0.05, f = 1000;
+    return { view * ref_from_world, { n*std::tan(fov.angleLeft), n*std::tan(fov.angleRight),
+                                      n*std::tan(fov.angleDown), n*std::tan(fov.angleUp), n, f, false } };
+  }
+
+  // Global planes about both eyes' views: the left eye's left plane, the right eye's right plane, the top and the
+  // bottom of the eye that sees farther up or down, and the right eye's near and far.
+  void both_eyes_planes(const XrView v[2], const ZTrans& ref_from_world, Double_t planes[6][4])
+  {
+    Double_t p[2][6][4];
+    for (int e = 0; e < 2; ++e)
+    {
+      const RnrCamera c = eye_camera(v[e], ref_from_world);
+      RnrDriver::ClipPlanes(c.fFrustum.ProjectionMatrix() * c.fView, p[e]);
+    }
+    const int from[6] = { 0, 1, v[0].fov.angleDown < v[1].fov.angleDown ? 0 : 1,
+                          v[0].fov.angleUp > v[1].fov.angleUp ? 0 : 1, 1, 1 };
+    for (int i = 0; i < 6; ++i) std::copy(p[from[i]][i], p[from[i]][i] + 4, planes[i]);
+  }
+
   ZPoint pos_of(const ZTrans& t) { return ZPoint(t.CM(0, 3), t.CM(1, 3), t.CM(2, 3)); }
   ZPoint axis_of(const ZTrans& t, int i) { return ZPoint(t.CM(0, i), t.CM(1, i), t.CM(2, i)); }
 
@@ -220,6 +248,10 @@ struct PupilXr::Impl
   };
 
   Pupil          *fPupil;
+  // GLED_XR_QUEUE_PICK=0 gives the hover the old pick, and the eyes cull by their own frusta.
+  // GLED_XR_PICK_CHECK=1 makes the old pick too at each ask, and prints where the two differ.
+  bool            bQueuePick = RnrEnvFlag("GLED_XR_QUEUE_PICK", true);
+  bool            bPickCheck = RnrEnvFlag("GLED_XR_PICK_CHECK", false);
 
   // The session.
   XrInstance      fInstance = XR_NULL_HANDLE;
@@ -241,6 +273,11 @@ struct PupilXr::Impl
   Double_t        fWaitSum = 0, fWorkSum = 0, fGapSum = 0, fPickSum = 0, fAfterSum = 0;
   Double_t        fMarkSum = 0;   // Listing the markers, fMarkN times.
   Int_t           fMarkN   = 0;
+  // The asks along a laser whose first collect found the readback not done, those let go before an answer, those
+  // the check compared and those it found to differ; the frame's collects, in seconds and bytes, for the record.
+  ULong64_t       fPickLate = 0, fPickExpired = 0, fPickChecked = 0, fPickDiffer = 0;
+  Double_t        fCollectTime  = 0;
+  UInt_t          fCollectBytes = 0;
   XrDuration      fPeriod = 0;
 
   // The controllers: left and right subactions.
@@ -312,6 +349,8 @@ struct PupilXr::Impl
                        &h.fHandOver, &h.fAfterEnd };
     for (int i = 0; i < 8; ++i) *t[i] = s.Clock(fSteps[i]);
     h.fMetresPerUnit = fCortex.fRig.Scale();
+    h.fCollectTime   = 1000 * fCollectTime;
+    h.fCollectBytes  = fCollectBytes;
     if ( ! fCur) return h;
     std::copy(fCur->fData, fCur->fData + 3, h.fData);
     h.bPanel      = fCur->bPanel;
@@ -442,12 +481,54 @@ struct PupilXr::Fx : public Intentio::Effector
   Fx(PupilXr* p) : x(p) {}
   Pupil& P() { return *x->m->fPupil; }
 
+  // An ask along a laser: the render queue's ask, 0 when refused; whether the old pick runs after the hand-over, and
+  // whether its answer is in fOld; whether a collect found the readback not done.
+  struct PickAsk
+  {
+    Long64_t            fFrame  = 0;
+    UInt_t              fId     = 0;
+    bool                bOld    = false, bOldDone = false, bLate = false;
+    ZTrans              fPose;
+    std::weak_ptr<void> fHandle;
+    PickDelivery_t      fDeliver;
+    PickAnswer          fOld;
+  };
+  std::vector<PickAsk> fAsks;
+
+  GLQueuePick& QP() { return P().mDriver->QueuePick(); }
+  // Drops the asks that were let go and, when frame is given, those asked in it or before.
+  void drop_asks(Long64_t frame = -1);
+  // Makes the old pick for each ask the queue refused, or for every ask with the check. Called after the frame's asks.
+  void OldPicks();
+  // Gives each ask its answer once it has one. Called before Cortex::Perceive.
+  void Deliver();
+  PickAnswer answer(const GLQueuePick::Answer& q);
+
   PupilInfo* Info() override  { return P().mInfo; }
   bool Spirit() override      { return P().mEventHandlerImg && P().bUseEventHandler; }
   ZGlass* Lens(ID_t id) override { return P().fImg->fEye->DemangleID2Lens(id); }
   void Send(ZMIR& mir) override  { P().fImg->fEye->Send(mir); }
   ZNode* Pick(const ZTrans& pose, bool box, ZNode** refused, Double_t* dist) override
   { return x->pick_node(pose, box, refused, dist); }
+  PickHandle AskPick(const ZTrans& pose, PickDelivery_t deliver) override
+  {
+    Impl &M = *x->m;
+    if ( ! M.bQueuePick) return Intentio::Effector::AskPick(pose, std::move(deliver));
+    drop_asks();
+    PickHandle handle = std::make_shared<char>(0);
+    PickAsk &a = fAsks.emplace_back();
+    a.fFrame = M.fFrames;
+    a.fPose = pose;
+    a.fHandle = handle;
+    a.fDeliver = std::move(deliver);
+    ZTrans view = pose;
+    view.Invert();
+    view *= M.fCortex.fRig.RefFromWorld();
+    Int_t why;
+    a.fId = QP().Ask(view, why);
+    a.bOld = ! a.fId || M.bPickCheck;
+    return handle;
+  }
   void Buzz(int hand, float amplitude, Long64_t ns) override { x->m->buzz(hand, amplitude, ns); }
   void Refuse(int hand) override
   {
@@ -476,6 +557,112 @@ struct PupilXr::Fx : public Intentio::Effector
   }
 };
 
+void PupilXr::Fx::drop_asks(Long64_t frame)
+{
+  for (auto i = fAsks.begin(); i != fAsks.end(); )
+  {
+    const bool gone = i->fHandle.expired();
+    if ( ! gone && i->fFrame > frame)
+    {
+      ++i;
+      continue;
+    }
+    if (gone) ++x->m->fPickExpired;
+    QP().Drop(i->fId);
+    i = fAsks.erase(i);
+  }
+}
+
+void PupilXr::Fx::OldPicks()
+{
+  for (PickAsk &a : fAsks)
+  {
+    if ( ! a.bOld || a.bOldDone || a.fHandle.expired()) continue;
+    ZNode *refused = 0;
+    if (ZNode *node = x->pick_node(a.fPose, false, &refused, &a.fOld.fDist))
+    {
+      a.fOld.fNode = node->GetSaturnID();
+      GLensReadHolder _lck(node);
+      a.fOld.fName = node->GetName();
+    }
+    else if (refused)
+    {
+      a.fOld.fRefused = refused->GetSaturnID();
+    }
+    a.bOldDone = true;
+  }
+}
+
+PickAnswer PupilXr::Fx::answer(const GLQueuePick::Answer& q)
+{
+  // A node gone since the ask counts as a miss.
+  PickAnswer a;
+  ZNode *node = q.fNode ? dynamic_cast<ZNode*>(Lens(q.fNode)) : 0;
+  if (node)
+  {
+    a.fNode = q.fNode;
+    a.fDist = q.fDist;
+    GLensReadHolder _lck(node);
+    a.fName = node->GetName();
+  }
+  else if ( ! q.fNode && q.fRefused && Lens(q.fRefused))
+  {
+    a.fRefused = q.fRefused;
+  }
+  return a;
+}
+
+void PupilXr::Fx::Deliver()
+{
+  Impl &M = *x->m;
+  drop_asks();
+  // The lambdas run after the loop, as they could ask again.
+  std::vector<std::pair<PickDelivery_t, PickAnswer>> out;
+  for (auto i = fAsks.begin(); i != fAsks.end(); )
+  {
+    PickAsk &a = *i;
+    if ( ! a.fId)
+    {
+      if (a.bOldDone) out.emplace_back(std::move(a.fDeliver), a.fOld);
+      i = fAsks.erase(i);
+      continue;
+    }
+    GLQueuePick::Answer q;
+    UInt_t bytes;
+    const GTime t0 = GTime::Now();
+    const Int_t r = QP().Collect(a.fId, q, false, bytes);
+    M.fCollectTime += (GTime::Now() - t0).ToDouble();
+    M.fCollectBytes += bytes;
+    if (r == 0)
+    {
+      if ( ! a.bLate) ++M.fPickLate;
+      a.bLate = true;
+      ++i;
+      continue;
+    }
+    if (r == 1)
+    {
+      const PickAnswer n = answer(q);
+      if (a.bOldDone)
+      {
+        const PickAnswer &o = a.fOld;
+        ++M.fPickChecked;
+        if (n.fNode != o.fNode || n.fRefused != o.fRefused ||
+            std::abs(n.fDist - o.fDist) > 0.005 * std::max(n.fDist, o.fDist))
+        {
+          ++M.fPickDiffer;
+          printf("PupilXr: pick check at frame %lld: queue %u '%s' refused %u at %.4f m, old %u '%s' refused %u at "
+                 "%.4f m.\n", a.fFrame, n.fNode, n.fName.Data(), n.fRefused, n.fDist, o.fNode, o.fName.Data(),
+                 o.fRefused, o.fDist);
+        }
+      }
+      out.emplace_back(std::move(a.fDeliver), n);
+    }
+    i = fAsks.erase(i);
+  }
+  for (auto &[deliver, a] : out) deliver(a);
+}
+
 //==============================================================================
 
 PupilXr::PupilXr(Pupil* pupil) : m(new Impl)
@@ -492,6 +679,9 @@ PupilXr::~PupilXr()
 {
   Fl::remove_idle(IdleCallback, this);
   m->fPupil->make_current();
+  // Drops the pending asks without delivering, and the queue pick's buffers and fences.
+  m->fFx->fAsks.clear();
+  m->fPupil->mDriver->QueuePick().DropAll();
   if (m->fDrawable) glXSwapIntervalEXT(fl_display, m->fDrawable, 1);
   if (ZRlHandleStyle_GL_Rnr *hs = handle_style()) hs->SetActive(false);
   m->fPanel.Release();
@@ -792,6 +982,7 @@ void PupilXr::read_input(long long t)
   head.fTime   = t;
   head.fSensor = Datum::S_Head;
   head.SetPose(0, M.fHead, M.bViewsOk);
+  M.fFx->Deliver();
   M.fCortex.Perceive(*imp);
 
   // The grip's closing, felt.
@@ -847,65 +1038,25 @@ ZColor PupilXr::hold_color(int state)
 ZNode* PupilXr::pick_node(const ZTrans& pose, bool box, ZNode** refused, Double_t* dist_hit)
 {
   // Picks along the laser from pose, in a frustum 1 degree across, or in a
-  // 10 cm box about a hand, and returns a node that has a parent: of the
-  // hits within 5 cm of the nearest, the one deepest in the hierarchy, so a
-  // WSPoint's collar wins over its seed's tube. Without one, refused gets the
-  // first node it skipped as ridden.
+  // 10 cm box about a hand, and returns a node that has a parent, by the rule
+  // of 5 cm (GLQueuePick::Choose), so a WSPoint's collar wins over its seed's
+  // tube. Without one, refused gets the first node it skipped as ridden.
   Impl  &M = *m;
   Pupil &P = *M.fPupil;
   const GTime t0 = GTime::Now();
   struct Timer { Double_t &s; const GTime &t0; ~Timer() { s += (GTime::Now() - t0).ToDouble(); } } timer { M.fPickSum, t0 };
 
-  const Double_t n = 0.05, f = 100, a = n * std::tan(0.5 * TMath::DegToRad());
   ZTrans mv = pose;
   mv.Invert();
   mv *= M.fCortex.fRig.RefFromWorld();
-  P.mDriver->SetProjBase(ZTrans());
-  if (box) P.mDriver->SetCamera({ mv, { -n, n, -n, n, -n, n, true } });
-  else     P.mDriver->SetCamera({ mv, { -a, a, -a, a, n, f, false } });
-
-  // Every hit, for the rule of 5 cm below; the default mode back after the pick.
-  struct ListMode { GLRnrDriver *d; ~ListMode() { d->SetPickMode(GLRnrDriver::PM_Top); } } list_mode { P.mDriver };
-  P.mDriver->SetPickMode(GLRnrDriver::PM_List);
-  std::list<Pupil::pick_lens_data> picks;
-  try { P.PickLensesInView(picks, true, true, true, false); }
+  ID_t node, skipped;
+  Double_t dist;
+  try { P.PickLaser(mv, box, node, skipped, dist); }
   catch (Exc_t& exc) { printf("PupilXr: pick failed: %s.\n", exc.Data()); return 0; }
-
-  // Not the camera base or its parents: the headset rides them, so moving
-  // them would move the hand's place and them again.
-  const std::vector<RnrRiddenNode> &ridden = P.mDriver->Ridden();
-  auto is_ridden = [&](ZGlass* g) { for (auto &r : ridden) if (r.fNode == g) return true; return false; };
-
-  // Selection depths are in [0, 2]; to metres from the pose.
-  auto dist = [&](float z) { return box ? (0.5 * z - 0.5) * 2 * n : n * f / (f - 0.5 * z * (f - n)); };
-  ZNode   *best = 0, *skipped = 0;
-  size_t   best_depth = 0;
-  Double_t near = 0, best_dist = 0;
-  bool     first = true;
-  for (auto &pld : picks)
-  {
-    if (first) { near = dist(pld.z); first = false; }
-    if (dist(pld.z) > near + 0.05) break;
-    // The name stack runs from the hit renderer up to the scene.
-    size_t depth = pld.name_stack.size();
-    for (auto &nse : pld.name_stack)
-    {
-      ZNode *node = dynamic_cast<ZNode*>(nse.fRnr->fImg->fLens);
-      if (node && node->GetParent())
-      {
-        if ( ! is_ridden(node))
-        {
-          if ( ! best || depth > best_depth) { best = node; best_depth = depth; best_dist = dist(pld.z); }
-          break;
-        }
-        if ( ! skipped) skipped = node;
-      }
-      --depth;
-    }
-  }
-  if (refused)  *refused  = best ? 0 : skipped;
-  if (dist_hit) *dist_hit = best_dist;
-  return best;
+  auto lens = [&](ID_t id) { return id ? dynamic_cast<ZNode*>(P.fImg->fEye->DemangleID2Lens(id)) : (ZNode*) 0; };
+  if (refused)  *refused  = lens(skipped);
+  if (dist_hit) *dist_hit = dist;
+  return lens(node);
 }
 
 void PupilXr::Recenter()
@@ -1051,18 +1202,10 @@ void PupilXr::render_eye(int e)
   }
   glViewport(0, 0, E.fW, E.fH);
 
-  // OpenXR's view space has GL's eye axes: the inverse eye pose, then the
-  // scene's placement and the ridden frame's view.
   ZTrans view = pose_to_trans(M.fViews[e].pose);
   view.Invert();
-  ZTrans mv = view * M.fCortex.fRig.RefFromWorld();
-
-  // Near and far in metres, as the scene can be scaled by hand.
-  const XrFovf  &fov = M.fViews[e].fov;
-  const Double_t n = 0.05, f = 1000;
   P.mDriver->SetProjBase(ZTrans());
-  P.mDriver->SetCamera({ mv, { n*std::tan(fov.angleLeft), n*std::tan(fov.angleRight),
-                               n*std::tan(fov.angleDown), n*std::tan(fov.angleUp), n, f, false } });
+  P.mDriver->SetCamera(eye_camera(M.fViews[e], M.fCortex.fRig.RefFromWorld()));
 
   P.rnr_default_init();
   // The placement scales, so normals need renormalising for lighting.
@@ -1070,6 +1213,19 @@ void PupilXr::render_eye(int e)
   {
     GLED_PROF_ZONE("eye scene");
     if (RnrRecord::Scribe *s = P.mDriver->GetScribe()) s->SetKind(RnrRecord::K_Eye, e);
+    // The last eye drawn leaves its render queue for the hover's pick: the right eye, culled by planes about both eyes'
+    // views, or the left one when the images cannot be drawn into.
+    struct Pickable { GLRnrDriver *d; ~Pickable() { d->SetQueuePickable(false); } } pickable { P.mDriver };
+    if (M.bQueuePick && (e == 1 || M.bImagesBad))
+    {
+      P.mDriver->SetQueuePickable(true);
+      if (e == 1)
+      {
+        Double_t both[6][4];
+        both_eyes_planes(M.fViews, M.fCortex.fRig.RefFromWorld(), both);
+        P.mDriver->SetCullPlanes(both);
+      }
+    }
     P.Render(true, false);
   }
   glDisable(GL_NORMALIZE);
@@ -1135,6 +1291,10 @@ void PupilXr::frame()
   M.fWindowSource = source;
 
   P.make_current();
+  // The Eye may have deleted renderers since the last frame's eyes, whose queue no pick may read now.
+  P.mDriver->QueuePick().Forget();
+  M.fCollectTime = 0;
+  M.fCollectBytes = 0;
 
   XrFrameWaitInfo wi { XR_TYPE_FRAME_WAIT_INFO };
   XrFrameState    fs { XR_TYPE_FRAME_STATE };
@@ -1269,8 +1429,13 @@ void PupilXr::frame()
   {
     const Double_t picking = M.fPickSum;
     GLED_PROF_ZONE("xr after hand-over");
-    try { M.fCortex.AfterHandOver(); }
+    try
+    {
+      M.fCortex.AfterHandOver();
+      M.fFx->OldPicks();
+    }
     catch (Exc_t& exc) { printf("PupilXr: work after the hand-over failed: %s.\n", exc.Data()); }
+    M.fFx->drop_asks(M.fFrames - 2);
     M.fPickSum   = picking;
     M.fAfterSum += (GTime::Now() - M.fFrameEnd).ToDouble();
   }
@@ -1285,6 +1450,19 @@ void PupilXr::frame()
              600 / (M.fFrameEnd - M.fRateStart).ToDouble(), 1e-6 * M.fPeriod,
              1e3 * M.fWaitSum / 600, 1e3 * M.fWorkSum / 600, 1e3 * M.fPickSum / 600,
              1e3 * M.fGapSum / 600, 1e3 * M.fAfterSum / 600, M.fMarkN ? 1e3 * M.fMarkSum / M.fMarkN : 0.0, M.fMarkN);
+    if (M.fFrames > 1 && M.bQueuePick)
+    {
+      GLQueuePick &qp = P.mDriver->QueuePick();
+      const GLQueuePick::Counts &c = qp.GetCounts();
+      TString refused;
+      for (int r = 0; r < GLQueuePick::R_N; ++r)
+        refused += TString::Format("%s %s %llu", r ? "," : "", GLQueuePick::RefusalName(r), c.fRefused[r]);
+      printf("PupilXr: picks from the queue: asked %llu, served %llu, late %llu, dropped %llu, let go %llu; "
+             "refused:%s; not wholly in view %llu; checked %llu, differing %llu.\n", c.fAsked, c.fServed, M.fPickLate,
+             c.fDropped, M.fPickExpired, refused.Data(), c.fNotWhole, M.fPickChecked, M.fPickDiffer);
+      qp.ResetCounts();
+      M.fPickLate = M.fPickExpired = M.fPickChecked = M.fPickDiffer = 0;
+    }
     fflush(stdout);
     M.fRateStart = M.fFrameEnd;
     M.fWaitSum   = M.fWorkSum = M.fGapSum = M.fPickSum = M.fAfterSum = M.fMarkSum = 0;

@@ -245,6 +245,35 @@ void Scribe::Open()
 {
   settle_pick();
   if (mDepth++ > 0 || ! mRD.bCountedRender) return;
+  if (mRD.bInPicking)
+  {
+    open(K_Pick, 0);
+    return;
+  }
+  open(mKind, mEye);
+  mKind = K_Window;
+  mEye = 0;
+}
+
+void Scribe::OpenQueuePick(Short_t w, Short_t h)
+{
+  settle_pick();
+  if (mDepth++ > 0) return;
+  open(K_QueuePick, 0);
+  mRender.bScene = false;
+  mRender.fW = w;
+  mRender.fH = h;
+  stamp(P_Begin);
+}
+
+void Scribe::CloseQueuePick()
+{
+  EndPhase(P_Scene);
+  Close();
+}
+
+void Scribe::open(UChar_t kind, UChar_t eye)
+{
   bOpen    = true;
   mRender  = Render();
   mQueries = Queries();
@@ -253,18 +282,9 @@ void Scribe::Open()
   mQueries.fQ[0] = query();
   Render &r = mRender;
   r.fStart  = mStamp[0];
-  if (mRD.bInPicking)
-  {
-    r.fKind = K_Pick;
-  }
-  else
-  {
-    r.fKind = mKind;
-    r.fEye  = mEye;
-    mKind   = K_Window;
-    mEye    = 0;
-  }
-  r.bScene = mRD.bSceneRender;
+  r.fKind   = kind;
+  r.fEye    = eye;
+  r.bScene  = mRD.bSceneRender;
   GLint vp[4];
   glGetIntegerv(GL_VIEWPORT, vp);
   r.fW = vp[2];
@@ -293,10 +313,13 @@ void Scribe::Close()
   Render &r = mRender;
   Float_t *cpu[P_N] = { &r.fBegin, &r.fScene, &r.fTransparent, &r.fOverlay, &r.fEnd };
   for (Int_t i = 0; i < P_N; ++i) *cpu[i] = 1000 * (mStamp[i + 1] - mStamp[i]);
-  r.fWalked           = mRD.mWalkCount;
-  r.fCulled           = mRD.mCullCount;
-  r.fCulledParts      = mRD.mCullPartCount;
-  r.fTransparentParts = mRD.mTransparentCount;
+  if (r.fKind != K_QueuePick)
+  {
+    r.fWalked           = mRD.mWalkCount;
+    r.fCulled           = mRD.mCullCount;
+    r.fCulledParts      = mRD.mCullPartCount;
+    r.fTransparentParts = mRD.mTransparentCount;
+  }
   const GLRenderQueue &q = mRD.mGLRenderQueue;
   const ULong64_t     *c = q.Counts();
   for (size_t k = 0; k < std::size(s_counts); ++k) r.fGL.*s_counts[k] = c[k] - mCounts[k];

@@ -31,6 +31,7 @@ class GLFrameTarget;
 class GLDrawCensus;
 class GLStateStats;
 class GLValidation;
+class GLQueuePick;
 namespace RnrRecord { struct Frame; class Scribe; }
 
 class GLRnrDriver : public RnrDriver
@@ -191,6 +192,8 @@ protected:
   Double_t                  mCullPlanes[6][4];
   bool                      bCullPlanes;
   Int_t        top_camera() const { return mCameraStack.empty() ? 0 : mCameraStack.back(); }
+  // A camera as the render block takes it, on the projection base proj_base and relative to the camera origin.
+  RenderCamera render_camera(const RnrCamera& c, const ZTrans& proj_base) const;
   void         add_render_camera(const RnrCamera& c);
   // The camera of draws placed in pixels: orthographic over the window, z the window depth, without the camera origin.
   Int_t        pixel_camera();
@@ -213,6 +216,9 @@ protected:
   // The render record's scribe, 0 while the record is off. It reads the counts of each render.
   friend class RnrRecord::Scribe;
   RnrRecord::Scribe    *mScribe;
+  // Picks from the render queue that a render left with SetQueuePickable.
+  friend class GLQueuePick;
+  GLQueuePick          *mQueuePick;
 
   bool         count_fallback(Int_t reason);
   // What GL 1 applies on unit 0 when a batch begins, from GL_TEXTURE_2D and the top of the stack.
@@ -271,6 +277,7 @@ public:
   void               StartScribe(std::function<void(RnrRecord::Frame&&)> sink);
   void               StopScribe(bool gl);
   RnrRecord::Scribe* GetScribe() const { return mScribe; }
+  GLQueuePick&       QueuePick() { return *mQueuePick; }
 
   // A ray in the camera-base frame that events use in place of the mouse's.
   void SetFixedMouseRay(const ZPoint& pos, const ZPoint& dir)
@@ -321,6 +328,8 @@ public:
   // Gives the point on a renderable that the last pick by the pointer rule found, as Fl_Event::fPickHitPoint has it:
   // under the pointer, or at the element's pixel nearest it. False when the last pick gave no point.
   bool       HitPoint(ZPoint& p) const { p = mHitPoint; return bHitPoint; }
+  // A window depth in [0, 1] as GL_SELECT writes it, scaled to the unsigned integers.
+  static UInt_t SelectDepth(Float_t z);
 
   // Event handling
   void  PreEventHandling(A_Rnr::Fl_Event& e);
@@ -411,6 +420,10 @@ public:
   // Taken by the first pupil that draws, which hands back the result as PickResult gives it.
   static bool  TakePickRequest(Int_t& x, Int_t& y, Int_t& n, bool& list);
   static void  PutPickResult(const TString& result);
+  // The request of RequestQueuePicks, false for none: six numbers a ray, and the node taken as ridden. Taken by the
+  // first pupil that draws, which hands back the result as QueuePickResult gives it.
+  static bool  TakeQueuePicks(std::vector<Double_t>& rays, ID_t& ridden);
+  static void  PutQueuePickResult(const TString& result);
   // The request of RequestWindowRead, false for none: the file to write the window's pixels to. Taken by the first
   // pupil that draws a frame other than a dump, which hands back the result as WindowReadResult gives it.
   static bool  TakeWindowRead(TString& file);
@@ -474,6 +487,15 @@ ULong64_t RequestPick(Int_t x, Int_t y, Int_t n = 1, Bool_t list = false);
 // name stack, innermost first, each entry as the lens's Saturn ID, the user data, and the part's instance and
 // triangle, -1 for none, separated by colons.
 TString   PickResult();
+// For a test macro: after its next draw, a pupil picks along n rays, six numbers each in rays, a point and a direction
+// in the global frame, as a headset's laser picks: first from the queue of a render of its view made for such picks,
+// waiting for the readback, then the old way. The node of Saturn ID ridden, when not 0, is taken as ridden. Returns the
+// requests done by then; n < 0 only asks.
+ULong64_t RequestQueuePicks(Int_t n, const Double_t* rays, UInt_t ridden = 0);
+// For a test macro: the result of the last request done, a line per ray, its fields separated by semicolons: the
+// queue's refusal (GLQueuePick::RefusalName), or served; 0 when the render culled and the laser's volume is not wholly
+// in its view, else 1; the queue's node, refused node and distance in metres; the old pick's.
+TString   QueuePickResult();
 // For a test macro: the next frame a pupil draws that is not a dump writes the window's pixels to file as a dump writes
 // them, after the copy from the frame target and before the swap. Returns the reads done by then; a null file only
 // asks.

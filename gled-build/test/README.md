@@ -170,7 +170,7 @@ record. After a change of the option, run `make clean` before `make`.
 name recreates the file. While it is set, the pupil writes an entry per frame,
 a draw outside a headset session or a headset frame, with every render made
 since the previous entry except the fake overlay's, which the GL driver does
-not count. A render has its kind (window, eye, panel or pick), the CPU time of
+not count. A render has its kind (window, eye, panel, pick or queue pick), the CPU time of
 each phase, the GPU time of each from timestamp queries, the lenses walked and
 culled, the render queue's counts, the fallbacks by reason, the time waited on
 the uniform ring and a pick's readback. The phases are the GL driver's
@@ -179,6 +179,9 @@ overlay up to `EndRender`, and `EndRender`. `FlushTransparent` flushes the last
 opaque batch and then draws the transparent parts. The driver's
 `RnrRecord::Scribe` takes the renders down and hands the frames to the writer.
 The structs are `RnrRecord::Frame`, `Render` and `GL` in `Stones/RnrRecord.h`.
+A pick from the render queue (`GLQueuePick`) has no `BeginRender`: its scene
+phase is its ask, which runs the ID pass and finds each drawn item's node, and
+it walks no lenses.
 A pick made between two draws belongs to the second draw's frame. The file is
 complete when it is closed: when the name is emptied, when gled exits, also
 after `timeout`'s SIGTERM, and when the pupil goes away. A pupil that goes away
@@ -218,6 +221,8 @@ OpenXR's predicted display time and period and whether the frame should render;
 the record's times at the start of the wait for the frame and at the ends of
 the frame's steps (the wait, reading the input, the intentios, the panel, the
 eyes, handing the frame over and the work after it); the rig's metres per unit;
+the CPU time and the bytes of the frame's collects of picks from the render
+queue (`fCollectTime`, `fCollectBytes`);
 the frame's three `Datum`s, of the hands and the head; the panel's frame and
 whether it was shown; and an `RnrRecord::Held` for each held node. A `Held` has
 the node's ID and hand, whether it is held on the laser, the transform the hold
@@ -1088,6 +1093,41 @@ segment, and the terrain's a triangle of the cell
 ```sh
 cd $GLEDSYS/demos/GledCore
 GLED_RNR_VALIDATION=1 gled --noprompt --auto-exit $GLEDSYS/test/regress/rnr_pick.C
+```
+
+A headset's hover takes its pick from the render queue of the last eye render (`GLQueuePick`), made with
+`GLRnrDriver::SetQueuePickable`. It is the right eye, which culls by planes about both eyes' views, or the left eye when
+only it is drawn.
+After the frame is handed over, the ID pass draws the queue's items again with the laser's camera in place of the
+eye's, into a buffer of the ask, and a fence follows. The next frame's input step reads the buffer when the fence is
+signalled, without waiting, and the hover gets the answer before the cortex perceives. The answer follows the old pick's
+rule: of the hits within 5 cm of the nearest, the node deepest in the tree, the nodes the headset rides skipped. A
+hit's node comes from the lens of the item's renderer and that lens's parents, where the old pick reads the name stack.
+The queue refuses an ask when no render to pick from is noted, when a render ran since, when that render drew the old
+way, when no part of the laser's volume is in the view it culled by, when its readback slots are all pending, or when
+the ID pass cannot run. The old pick then runs, after every other ask of the frame. An answer not read back by the
+second input step after its ask is dropped. In the eye render made for these picks, `WSPoint`'s disk and sphere and
+`WGlMarker`'s pick sphere are listed and not drawn (`Renderable::bPickOnly`), and the marker's drawn parts are never
+picked (`bNoPick`).
+`GLED_XR_QUEUE_PICK=0` gives the hover the old pick. `GLED_XR_PICK_CHECK=1` makes the old pick too at each ask, and
+prints each ask whose node, refused node or distance, by more than 0.5%, differ. Every 600 frames `PupilXr` prints the
+queue's asks: served, late, dropped, let go before their answer, refused by reason, not wholly in view, and those the
+check compared and found to differ.
+
+`RequestQueuePicks(n, rays, ridden)`, declared in a macro as `RequestPick` is, makes a pupil pick along n rays after its
+next draw, as a headset's laser picks. Per ray it renders its view for such picks, picks from that render's queue and
+waits for the readback, then picks the old way. `QueuePickResult` returns a line per ray. **`rnr_queue_pick.C`** asks
+along 24 rays: at the collars of a seed and through their holes, at its tube, at a thin tube, at a marker and its
+region's wall, at a blended puff, at the floor's grid and at a ridden sphere, into empty space, from a hand below the
+view, and two out of the view. Where the queue serves, both picks must give the same node, refused node and distance
+within 0.5%, and the queue the node expected. The two rays out of view must be refused. With a glass drawn the old way
+shown, every ray must be refused for it, and the old pick must give what it gave before. With a box under a
+`ZGlPerspective` shown, the queue must give what it gave before; the old pick draws that box into its whole target with
+the camera the perspective pushes, and takes it along every ray. It must print `rnr_queue_pick: all passed`:
+
+```sh
+cd $GLEDSYS/demos/GledCore
+GLED_RNR_VALIDATION=1 gled --noprompt --auto-exit $GLEDSYS/test/regress/rnr_queue_pick.C
 ```
 
 A pupil renders each mono frame into its frame target (`GLFrameTarget`), a framebuffer of colour and depth textures at

@@ -113,6 +113,12 @@ public:
   // widens its item's depth range, hidden or not; else the depth test leaves the visible item per pixel. False when it
   // drew nothing.
   bool         PickItems(Int_t w, Int_t h, bool list, std::vector<PickFound>& found);
+  // The ID pass in list mode over the queue of the last render, for GLQueuePick. Unlike PickItems it takes the
+  // items of the transparent pass and leaves out those of pushed cameras and in pixels. It writes two depths per slot
+  // into buffer, made anew when cap is smaller, and returns the items drawn, 0 for none, -1 when the pass cannot run.
+  Int_t        PickQueue(Int_t w, Int_t h, GLuint& buffer, GLsizeiptr& cap);
+  // The slots the last ID pass drew.
+  const std::vector<UInt_t>& PickedSlots() const { return mPickOrder; }
   // Gives the slot of the item visible at pixel (x, y) of the target, or 0xffffffff for none, and its depth in z. Valid
   // after PickItems without list and before pass 2.
   UInt_t       PickedAt(Int_t x, Int_t y, Float_t& z) const;
@@ -302,6 +308,9 @@ private:
   PickKey               mPickLast;
 
   PickKey      pick_key(UInt_t i);
+  // Draws the ID pass of PickItems, or of PickQueue when depths is not 0; then the depth ranges go into depths.
+  // It leaves the target bound. Returns 1 when it drew, 0 without items, -1 when it cannot draw.
+  Int_t        pick_draws(Int_t w, Int_t h, bool list, GLuint depths = 0);
   // Binds the target, cleared, and sets the GL state of the ID pass; false when there is no target.
   bool         begin_pick(Int_t w, Int_t h, UInt_t what);
   void         end_pick();

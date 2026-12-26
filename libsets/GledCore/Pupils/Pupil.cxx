@@ -19,6 +19,7 @@
 
 #include <Rnr/GL/GLFrameTarget.h>
 #include <Rnr/GL/GLRnrDriver.h>
+#include <Rnr/GL/GLQueuePick.h>
 #include <Rnr/GL/PupilInfo_GL_Rnr.h>
 #include <Rnr/GL/RnrRecordScribe.h>
 #include <Rnr/GL/FTGL.h>
@@ -1148,6 +1149,31 @@ Int_t Pupil::PickLensesInView(std::list<pick_lens_data>& result,
   return n;
 }
 
+void Pupil::PickLaser(const ZTrans& view, bool box, ID_t& node, ID_t& refused, Double_t& dist)
+{
+  mDriver->SetProjBase(ZTrans());
+  mDriver->SetCamera(GLQueuePick::PickCamera(view, box));
+  // Lists every hit for the rule of 5 cm, and sets the default mode back after the pick.
+  struct ListMode { GLRnrDriver *d; ~ListMode() { d->SetPickMode(GLRnrDriver::PM_Top); } } list_mode { mDriver };
+  mDriver->SetPickMode(GLRnrDriver::PM_List);
+  std::list<pick_lens_data> picks;
+  PickLensesInView(picks, true, true, true, false);
+  // The name stack runs from the hit renderer up to the scene.
+  std::vector<GLQueuePick::Hit> hits;
+  std::vector<ZGlass*> lenses;
+  for (pick_lens_data &pld : picks)
+  {
+    lenses.clear();
+    for (A_Rnr::NSE_t &nse : pld.name_stack) lenses.push_back(nse.fRnr->fImg->fLens);
+    hits.push_back(GLQueuePick::StackHit(lenses, mDriver->Ridden()));
+    hits.back().fDist = GLQueuePick::PickDist(pld.z, box);
+  }
+  const GLQueuePick::Answer a = GLQueuePick::Choose(hits);
+  node = a.fNode;
+  refused = a.fRefused;
+  dist = a.fDist;
+}
+
 void Pupil::fill_pick_lenses(Int_t n, std::list<pick_lens_data>& result,
                              bool sort_z, bool fill_stack)
 {
@@ -1258,6 +1284,68 @@ void Pupil::serve_pick_request()
     res += "\n";
   }
   GLRnrDriver::PutPickResult(res);
+}
+
+void Pupil::serve_queue_picks()
+{
+  // For each ray, renders the window's view as rnr_standard does but with SetQueuePickable, picks from that render's
+  // queue and waits for the answer, then makes the old pick. A headset makes both picks the same way along its laser.
+  std::vector<Double_t> rays;
+  ID_t ridden;
+  if ( ! GLRnrDriver::TakeQueuePicks(rays, ridden)) return;
+  ZNode *rnode = ridden ? dynamic_cast<ZNode*>(fImg->fEye->DemangleID2Lens(ridden)) : 0;
+  if (rnode)
+  {
+    GLensReadHolder _lck(rnode);
+    mDriver->SetRidden({ { rnode, rnode->RefTrans() } });
+  }
+  GLQueuePick &qp = mDriver->QueuePick();
+  TString res;
+  for (size_t r = 0; r + 6 <= rays.size(); r += 6)
+  {
+    glViewport(0, 0, w(), h());
+    mDriver->SetProjBase(ZTrans());
+    SetProjection();
+    try
+    {
+      SetAbsRelCamera();
+      SetCameraView();
+    }
+    catch (Exc_t& exc) { printf("Pupil::serve_queue_picks camera setup failed: %s.\n", exc.Data()); }
+    mDriver->SetFrameHead(mCamAbsTrans.ArrT());
+    mDriver->SetCamera(mRnrCamera);
+    rnr_default_init();
+    mDriver->SetQueuePickable(true);
+    Render(true, false);
+    mDriver->SetQueuePickable(false);
+
+    // The laser's pose at the ray's point, its -z along the ray.
+    ZPoint o(rays[r], rays[r + 1], rays[r + 2]), z(-rays[r + 3], -rays[r + 4], -rays[r + 5]);
+    z.Normalize();
+    ZPoint x = (std::abs(z.z) < 0.9 ? ZPoint(0, 0, 1) : ZPoint(1, 0, 0)).Cross(z);
+    x.Normalize();
+    ZTrans view;
+    view.SetBaseVec(1, x);
+    view.SetBaseVec(2, z.Cross(x));
+    view.SetBaseVec(3, z);
+    view.SetBaseVec(4, o);
+    view.Invert();
+    const ULong64_t not_whole = qp.GetCounts().fNotWhole;
+    Int_t why = -1;
+    UInt_t bytes;
+    GLQueuePick::Answer q;
+    if (const UInt_t id = qp.Ask(view, why)) qp.Collect(id, q, true, bytes);
+    const bool whole = qp.GetCounts().fNotWhole == not_whole;
+    ID_t node = 0, refused = 0;
+    Double_t dist = 0;
+    try { PickLaser(view, false, node, refused, dist); }
+    catch (Exc_t& exc) { printf("Pupil::serve_queue_picks pick failed: %s.\n", exc.Data()); }
+    res += TString::Format("%s;%d;%u %u %.6f;%u %u %.6f\n", why < 0 ? "served" : GLQueuePick::RefusalName(why),
+                           whole, q.fNode, q.fRefused, q.fDist, node, refused, dist);
+  }
+  mDriver->ReleaseFrame();
+  mDriver->SetRidden({});
+  GLRnrDriver::PutQueuePickResult(res);
 }
 
 void Pupil::serve_window_read(bool in_target)
@@ -1467,6 +1555,7 @@ void Pupil::draw()
     mOverlayTarget->NewContext();
     mDumpTarget->NewContext();
     if (RnrRecord::Scribe *s = mDriver->GetScribe()) s->NewContext();
+    mDriver->QueuePick().DropAll();
     ++mNewContexts;
   }
   const GTime frame_start = GTime::Now();
@@ -1628,6 +1717,7 @@ void Pupil::draw()
   // made in handle() do.
   if (RnrRecord::Scribe *s = mDriver->GetScribe(); s && ! mXr) s->EndFrame(frame_start);
   serve_pick_request();
+  serve_queue_picks();
   check_driver_redraw();
 }
 

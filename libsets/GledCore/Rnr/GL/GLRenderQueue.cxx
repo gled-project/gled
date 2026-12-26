@@ -1613,19 +1613,23 @@ void GLRenderQueue::read_pick(Int_t w, Int_t h, bool triangles)
   mPickReadTime  += std::chrono::duration<Double_t>(std::chrono::steady_clock::now() - t0).count();
 }
 
-bool GLRenderQueue::PickItems(Int_t w, Int_t h, bool list, std::vector<PickFound>& found)
+Int_t GLRenderQueue::pick_draws(Int_t w, Int_t h, bool list, GLuint depths)
 {
-  found.clear();
-  const UInt_t n = fRD.mRenderQueue.size();
+  const bool   queue = depths != 0;
+  const UInt_t n     = fRD.mRenderQueue.size();
   mPickOrder.clear();
   for (UInt_t i = 0; i < n; ++i)
   {
     const RnrRenderItem &it = fRD.mRenderQueue[i];
-    if ( ! it.bFallback && it.fPass == RnrDriver::TP_None && it.fRenderable.fPlace != Renderable::P_Sky &&
-         ! it.fRenderable.bNoPick)
-      mPickOrder.push_back(i);
+    const Renderable &r = it.fRenderable;
+    if (it.bFallback || r.fPlace == Renderable::P_Sky || r.bNoPick) continue;
+    // The queue's pick replaces only the render's own camera. It has no transparent pass of its own, so it takes the
+    // items listed for that pass too.
+    if (queue ? r.fCameraIndex != 0 || r.InPixels() : it.fPass != RnrDriver::TP_None) continue;
+    mPickOrder.push_back(i);
   }
-  if (mPickOrder.empty() || ! mResourceCache || mVAO == 0) return false;
+  if (mPickOrder.empty()) return 0;
+  if ( ! mResourceCache || mVAO == 0) return -1;
   const bool   instanced = mInstancingGL > 0;
   const GLuint prog      = instanced ? mResourceCache->Program(false, 32 | 8) : 0;
   if ( ! mResourceCache->Program(false, 32) || ! mResourceCache->Program(true, 32) || (instanced && ! prog))
@@ -1633,7 +1637,7 @@ bool GLRenderQueue::PickItems(Int_t w, Int_t h, bool list, std::vector<PickFound
     static bool s_warned = false;
     if ( ! s_warned) printf("GLRnrDriver picking by ID: the pick programs do not build; renderables are not picked.\n");
     s_warned = true;
-    return false;
+    return -1;
   }
 
   // The items in the order of their keys; the draws of one key, but for those drawn alone, make one instanced draw.
@@ -1660,7 +1664,7 @@ bool GLRenderQueue::PickItems(Int_t w, Int_t h, bool list, std::vector<PickFound
   }
 
   const UInt_t what = list ? PW_DepthRange : PW_Slot;
-  if ( ! begin_pick(w, h, what)) return false;
+  if ( ! begin_pick(w, h, what)) return -1;
   if ( ! mPickRecordData.empty())
     glNamedBufferData(mPickRecords, mPickRecordData.size() * sizeof(BlockPerDraw), mPickRecordData.data(),
                       GL_STREAM_DRAW);
@@ -1669,7 +1673,15 @@ bool GLRenderQueue::PickItems(Int_t w, Int_t h, bool list, std::vector<PickFound
     // Per slot the least depth from the greatest unsigned integer, the greatest from 0.
     mPickIds.assign(2 * n, 0);
     for (UInt_t i = 0; i < n; ++i) mPickIds[2*i] = 0xffffffff;
-    glNamedBufferData(mPickDepths, mPickIds.size() * sizeof(UInt_t), mPickIds.data(), GL_STREAM_READ);
+    if (depths)
+    {
+      glNamedBufferSubData(depths, 0, mPickIds.size() * sizeof(UInt_t), mPickIds.data());
+      glBindBufferBase(GL_SHADER_STORAGE_BUFFER, PickDepthBinding, depths);
+    }
+    else
+    {
+      glNamedBufferData(mPickDepths, mPickIds.size() * sizeof(UInt_t), mPickIds.data(), GL_STREAM_READ);
+    }
   }
   Int_t first = 0;
   for (size_t g = 0, e = 0; g < mPickOrder.size(); g = e)
@@ -1693,7 +1705,14 @@ bool GLRenderQueue::PickItems(Int_t w, Int_t h, bool list, std::vector<PickFound
       glDrawArraysInstancedBaseInstance(mBoundPrim, 0, mBoundVertexCount, m, first);
     first += m;
   }
+  return 1;
+}
 
+bool GLRenderQueue::PickItems(Int_t w, Int_t h, bool list, std::vector<PickFound>& found)
+{
+  found.clear();
+  if (pick_draws(w, h, list) <= 0) return false;
+  const UInt_t n = fRD.mRenderQueue.size();
   // One readback: the depth ranges of the list, or the visible item and its depth per pixel.
   if (list)
   {
@@ -1733,6 +1752,24 @@ bool GLRenderQueue::PickItems(Int_t w, Int_t h, bool list, std::vector<PickFound
   }
   end_pick();
   return true;
+}
+
+Int_t GLRenderQueue::PickQueue(Int_t w, Int_t h, GLuint& buffer, GLsizeiptr& cap)
+{
+  const GLsizeiptr size = 2 * fRD.mRenderQueue.size() * sizeof(UInt_t);
+  if (size > 0 && (buffer == 0 || cap < size))
+  {
+    if (buffer) glDeleteBuffers(1, &buffer);
+    glCreateBuffers(1, &buffer);
+    glNamedBufferData(buffer, size, 0, GL_STREAM_READ);
+    cap = size;
+  }
+  const Int_t drawn = size > 0 ? pick_draws(w, h, true, buffer) : 0;
+  if (drawn <= 0) return drawn;
+  // So that the collect's read sees the pass's writes.
+  glMemoryBarrier(GL_BUFFER_UPDATE_BARRIER_BIT);
+  end_pick();
+  return mPickOrder.size();
 }
 
 UInt_t GLRenderQueue::PickedAt(Int_t x, Int_t y, Float_t& z) const
