@@ -55,6 +55,7 @@ RnrDriver::RnrDriver(Eye* e, const TString& r) : mEye(e), mRnrName(r)
   mQueueFlushed  = 0;
   mReceiver      = 0;
   mUnsafeOps     = 0;
+  mOldDraws      = 0;
   RNR_INSTRUMENT(bCensus = bNoFabricate = false);
 #ifdef GLED_RNR_INSTRUMENTS
   bValidation = RnrEnvFlag("GLED_RNR_VALIDATION", false);
@@ -412,6 +413,7 @@ void RnrDriver::draw_op(A_Rnr* rnr)
   if (bFabricate && rnr->Fabricate(this)) return;
   OpGuard _op_flush(this, true);
   RNR_INSTRUMENT(if (bValidation) check_flushed(rnr));
+  ++mOldDraws;
   rnr->Draw(this);
 }
 
@@ -427,6 +429,7 @@ void RnrDriver::census_draw_op(A_Rnr* rnr)
   OpGuard _op_flush(this, true);
   census_outcome(o);
   if (bValidation) check_flushed(rnr);
+  ++mOldDraws;
   rnr->Draw(this);
 }
 #endif
@@ -453,16 +456,21 @@ void RnrDriver::op_sort_point(A_Rnr* rnr, PMSEntry* entry)
 
 void RnrDriver::SetFrustum(const ZTrans& m)
 {
+  ClipPlanes(m, mFrustum);
+  bFrustumOK = true;
+}
+
+void RnrDriver::ClipPlanes(const ZTrans& m, Double_t planes[6][4])
+{
   // Gribb and Hartmann: plane = row 3 +- row i of the clip matrix.
   for (int i = 0; i < 3; ++i)
   {
     for (int j = 0; j < 4; ++j)
     {
-      mFrustum[2*i    ][j] = m.CM(3, j) + m.CM(i, j);
-      mFrustum[2*i + 1][j] = m.CM(3, j) - m.CM(i, j);
+      planes[2*i    ][j] = m.CM(3, j) + m.CM(i, j);
+      planes[2*i + 1][j] = m.CM(3, j) - m.CM(i, j);
     }
   }
-  bFrustumOK = true;
 }
 
 bool RnrDriver::IsVisible(const Float_t* ce)
@@ -571,6 +579,7 @@ void RnrDriver::BeginRender()
   bDeferTransparent = bTransparentPass;
   mTransparentCount = 0;
   mUnsafeOps    = 0;
+  mOldDraws     = 0;
   mOpPass       = TP_None;
   mCallDepth    = 0;
   // Drops the restores that a render left when it threw, after its pupil restored GL and the cameras.

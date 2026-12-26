@@ -90,6 +90,7 @@ GLRnrDriver::GLRnrDriver(Eye* e, const TString& r) : RnrDriver(e, r), mStateTrac
   mPickVector.resize(mPickSize);
   mPickMode       = PM_Top;
   bNamesRecorded  = false;
+  bQueuePickable  = false;
   bPickQueue      = false;
 
   mFocus = 0;
@@ -127,6 +128,7 @@ GLRnrDriver::GLRnrDriver(Eye* e, const TString& r) : RnrDriver(e, r), mStateTrac
   mRenderablesAsked = -1;
   mGL45             = -1;
   mPixelCamera      = -1;
+  bCullPlanes       = false;
   std::fill(mFallbacks, mFallbacks + FR_N, 0);
   std::fill(mStatsCounts, mStatsCounts + GLRenderQueue::RC_N, 0);
   mRenderablesDrawn = 0;
@@ -234,8 +236,20 @@ Int_t GLRnrDriver::pixel_camera()
   return mPixelCamera;
 }
 
+void GLRnrDriver::SetCullPlanes(const Double_t planes[6][4])
+{
+  std::memcpy(mCullPlanes, planes, sizeof(mCullPlanes));
+  bCullPlanes = true;
+}
+
 void GLRnrDriver::cull_by_top_camera()
 {
+  if (top_camera() == 0 && bCullPlanes)
+  {
+    std::memcpy(mFrustum, mCullPlanes, sizeof(mFrustum));
+    bFrustumOK = true;
+    return;
+  }
   RenderCamera &r = mRenderCameras[top_camera()];
   SetFrustum(r.fProj * r.fCamera.fView);
 }
@@ -410,6 +424,7 @@ void GLRnrDriver::EndRender()
   }
 
   RNR_INSTRUMENT(if (bMeasureDraws) mStateStats->EndRender());
+  bCullPlanes = false;
   if (mScribe) mScribe->Close();
 }
 
@@ -582,7 +597,7 @@ bool GLRnrDriver::SubmitRenderables(Renderable* const* parts, Int_t n)
     const Int_t   rsi = xb ? mStateTracker.CurrentRenderState(xb) : rs;
     if (rsi != rs) q.GetRenderState(rsi, xb);
     q.ListPart(*parts[i], rsi, L.bOpaque, P[i], pass, depth_off);
-    if (mReceiver) q.FeedReceiver(mRenderQueue.back().fRenderable);
+    if (mReceiver && ! parts[i]->bPickOnly) q.FeedReceiver(mRenderQueue.back().fRenderable);
     if (bInPicking) record_pick_stack();
   }
   // Flushes at once, so that the state-change statistics count each op's own draws.

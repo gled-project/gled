@@ -143,6 +143,9 @@ struct Renderable
   // When set, a pick that finds it nearest gives its renderer its SubIds, the instance and the triangle under the
   // pick, in the name-stack entry as fSubIdInstance and fSubIdTriangle.
   bool                  bPickSubIds;
+  // A bPickOnly part is listed for picks and never drawn; the flush, the transparent pass and a receiver skip it.
+  // A bNoPick part is drawn and never picked.
+  bool                  bPickOnly, bNoPick;
   // Set by the driver: fLocal in the global frame (a sky's and a P_Pixels draw's is fLocal, a P_Anchored draw's is its
   // anchor's frame), the colour, the line width and the point size times the fader, the render state. A receiver gets
   // a point size of 0 as the size the backend draws with.
@@ -159,7 +162,7 @@ struct Renderable
     bFilled(false), fPolygonOffset(0), fStippleFactor(0), fStipplePattern(0xffff), fAlong(0), fAround(0),
     fRanges(0), fNRanges(0),
     fExtraTrackedColorBits(0), fLineWidth(0), fPointSize(0), fTex{}, fUVScale{1, 1}, fUVOffset{0, 0}, fText(0),
-    fRnr(rnr), fUserData(ud), bPickSubIds(false),
+    fRnr(rnr), fUserData(ud), bPickSubIds(false), bPickOnly(false), bNoPick(false),
     fRenderState(-1), fCameraIndex(0) {}
 
   bool OwnState() const

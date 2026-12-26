@@ -241,6 +241,8 @@ protected:
 
   // The draw of a renderer without outside effects: its renderable, or else its Draw.
   void draw_op(A_Rnr* rnr);
+  // The number of Draws that draw_op called in this render, plus the old-way draws that renderers noted.
+  UInt_t        mOldDraws;
 
   //----------------------------------------------------------------
   // Census of a render (GLED_RNR_CENSUS for GL): the traversal tells the backend each op and what became of each
@@ -344,6 +346,9 @@ public:
   };
 
   void SetFrustum(const ZTrans& clip_from_global);
+  // The planes of clip_from_global's view volume in the global frame, normals inwards: left, right, bottom, top, near
+  // and far.
+  static void ClipPlanes(const ZTrans& clip_from_global, Double_t planes[6][4]);
   bool IsVisible(const Float_t* ctr_ext);
 
   bool CullingActive() const { return bCulling && bFrustumOK; }
@@ -409,6 +414,9 @@ public:
   // Called by A_Rnr::Fabricate, the default: the renderer has no Fabricate of its own.
   void         NoteNoFabricate() { bNoFabricate = true; }
 #endif
+  // Called by a renderer that draws the old way outside its Draw, such as ZNode's GL renderer in PostDraw.
+  void         NoteOldDraw() { ++mOldDraws; }
+  UInt_t       OldDraws() const { return mOldDraws; }
 
   // Position Matrix Stack
   void PushPM(PMSEntry& pmse) { pmse.fPrev = mPMStack.back(); mPMStack.push_back(&pmse); }

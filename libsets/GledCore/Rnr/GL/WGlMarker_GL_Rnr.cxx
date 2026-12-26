@@ -143,13 +143,24 @@ bool WGlMarker_GL_Rnr::Fabricate(RnrDriver* rd)
   ZColor  c;
   marker_state(rd, inside, s, c);
 
+  // Picks and renders made with SetQueuePickable list a pick-only sphere of the marker's radius, because the drawn
+  // sphere pulses. The drawn parts are never picked.
+  R pick(UnitSphereMesh(M.mLOD), R::K_LitTriangles, this);
+  pick.fLocal.Scale(M.mRadius, M.mRadius, M.mRadius);
+  pick.bPickOnly = true;
+  const Int_t first = rd->GL()->PickPartsP() ? 0 : 1;
   R sphere(UnitSphereMesh(M.mLOD), R::K_LitTriangles, this);
   const Double_t r = M.mRadius * (1 + 0.15 * s);
   sphere.fLocal.Scale(r, r, r);
   sphere.fColor      = c;
   sphere.fCull       = R::C_Back;
   sphere.fDepthWrite = R::D_On;
-  if ( ! region_shows()) return rd->SubmitRenderable(sphere);
+  sphere.bNoPick     = true;
+  if ( ! region_shows())
+  {
+    R *parts[2] = { &pick, &sphere };
+    return rd->SubmitRenderables(parts + first, 2 - first);
+  }
 
   R wall(region_mesh(M.mLOD, false), R::K_LitTriangles, this), ring(region_mesh(M.mLOD, true), R::K_LitTriangles, this);
   for (R *x : { &wall, &ring })
@@ -158,6 +169,7 @@ bool WGlMarker_GL_Rnr::Fabricate(RnrDriver* rd)
     x->bOpen       = true;
     x->fBlend      = R::B_Alpha;
     x->fDepthWrite = R::D_Off;
+    x->bNoPick     = true;
     x->fLocal.MoveLF(3, -M.mRegionBelow);
   }
   wall.fCull = R::C_Back;
@@ -167,6 +179,6 @@ bool WGlMarker_GL_Rnr::Fabricate(RnrDriver* rd)
   ring.bFilled = true;
   ring.fLocal.Scale(M.mRegion, M.mRegion, 1);
   ring.fColor.rgba(c.r(), c.g(), c.b(), std::min(1.0f, M.mRegionAlpha * (inside ? 6 : 4)) * (0.8 + 0.2 * s));
-  R *parts[3] = { &sphere, &wall, &ring };
-  return rd->SubmitRenderables(parts, 3);
+  R *parts[4] = { &pick, &sphere, &wall, &ring };
+  return rd->SubmitRenderables(parts + first, 4 - first);
 }

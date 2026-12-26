@@ -142,11 +142,13 @@ bool WSPoint_GL_Rnr::Fabricate(RnrDriver* rd)
     ZColor c = seed->GetColor();
     collar.fColor.rgba(0.5f + 0.5f*c.r(), 0.5f + 0.5f*c.g(), 0.5f + 0.5f*c.b(), 1);
   }
-  if ( ! rd->GL()->GetInPicking()) return rd->SubmitRenderable(collar);
+  if ( ! rd->GL()->PickPartsP()) return rd->SubmitRenderable(collar);
 
   // A pick also takes the point through the collar's hole and just around it, ahead of the seed's tube, as in Render.
+  // A render made with SetQueuePickable lists the disk and the sphere and does not draw them.
   const PickMeshes &pm = pick_meshes();
   Renderable disk(&pm.fDisk, Renderable::K_LitTriangles, this), sphere(&pm.fSphere, Renderable::K_LitTriangles, this);
+  disk.bPickOnly = sphere.bPickOnly = ! rd->GL()->GetInPicking();
   // The ID pass draws the faces of every part filled. With bFilled, the pupil's back faces in line mode never send
   // the disk to the old way.
   disk.bFilled = true;

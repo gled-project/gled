@@ -89,7 +89,11 @@ void ZNode_GL_Rnr::PostDraw(RnrDriver* rd)
     const bool label = nrc_lens->GetRnrNames() && bSuppressNameLabel == false && mNode->mName != "";
     const bool taken = label && rd->IsFabricating() && fabricate_label(rd, mNode->GetName());
     // What draws the old way flushes first.
-    if ((label && ! taken) || nrc_lens->GetRnrAxes()) rd->FlushBatch();
+    if ((label && ! taken) || nrc_lens->GetRnrAxes())
+    {
+      rd->FlushBatch();
+      rd->NoteOldDraw();
+    }
     GL_Capability_Switch light_off(GL_LIGHTING, 0);
 
     if(label && ! taken)

@@ -54,6 +54,9 @@ protected:
   PickMode_e                mPickMode;
   std::vector<UInt_t>       mGLNames;
   bool                      bNamesRecorded;
+  // When set, a render that is not a pick lists the parts that only picks take and records its items' line widths, so
+  // that its queue can be picked from after it.
+  bool                      bQueuePickable;
   // The render queue holds the items of a pick render, and each its name stack when it was listed, an index into
   // mPickStacks; a stack is a run of names in mPickNames, outermost first.
   struct PickStack { UInt_t fFirst, fCount; };
@@ -183,6 +186,10 @@ protected:
   std::vector<RenderCamera> mRenderCameras;
   std::vector<Int_t>        mCameraStack; // The pushed cameras, as indices into mRenderCameras.
   Int_t                     mPixelCamera; // -1 before a draw of this render asked for it.
+  // With bCullPlanes, the next render culls the draws of its own camera by these global planes, as RnrDriver's
+  // mFrustum holds them.
+  Double_t                  mCullPlanes[6][4];
+  bool                      bCullPlanes;
   Int_t        top_camera() const { return mCameraStack.empty() ? 0 : mCameraStack.back(); }
   void         add_render_camera(const RnrCamera& c);
   // The camera of draws placed in pixels: orthographic over the window, z the window depth, without the camera origin.
@@ -246,6 +253,9 @@ public:
   // and culled by the camera on top. GL is left to the mod.
   void PushCamera(const RnrCamera& c);
   void PopCamera();
+  // The next render culls by these planes in the global frame, in place of its camera's frustum; pushed cameras cull by
+  // their own.
+  void SetCullPlanes(const Double_t planes[6][4]);
   virtual void BeginRender();
   virtual void EndRender();
   virtual void FlushTransparent();
@@ -290,6 +300,10 @@ public:
   Bool_t PickingP()                     { return bInPicking && bDoPickOps; }
   void PushName(A_Rnr* rnr, void* ud=0) { if (PickingP()) push_name(rnr, ud); }
   void PopName()                        { if (PickingP()) pop_name(); }
+  // Until turned off, every render that is not a pick leaves a queue that can be picked from after it.
+  void SetQueuePickable(bool on)        { bQueuePickable = on; }
+  // True while picking or making a queue to pick from: renderers then submit the parts that only picks take.
+  Bool_t PickPartsP() const             { return bInPicking || bQueuePickable; }
 
   void ClearNameStack();
   void RestoreNameStack();

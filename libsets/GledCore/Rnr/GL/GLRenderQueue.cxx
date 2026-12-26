@@ -402,6 +402,7 @@ bool GLRenderQueue::FallBack(Renderable* const* parts, Int_t n, Int_t reason)
     const Int_t rs = fRD.mStateTracker.CurrentRenderState();
     for (Int_t i = 0; rs >= 0 && i < n; ++i)
     {
+      if (parts[i]->bPickOnly) continue;
       // Places a copy, so that the renderer's renderable stays as the renderer made it.
       Renderable r(*parts[i]);
       set_world_transform(r, rs, r.fKind == Renderable::K_Stroke || ! r.fMesh->Find("col"));
@@ -482,6 +483,7 @@ int GLRenderQueue::CheckPart(Renderable& rable, const RenderState& L, GLDrawPart
 
 void GLRenderQueue::ListPart(Renderable& rable, Int_t rs, bool opaque, GLDrawPart& p, UChar_t pass, bool depth_off)
 {
+  if (rable.bPickOnly) pass = RnrDriver::TP_None;
   GLDrawCommand r {};
   if (p.fOwn)
   {
@@ -498,12 +500,12 @@ void GLRenderQueue::ListPart(Renderable& rable, Int_t rs, bool opaque, GLDrawPar
   bd.fColor[3] = rable.fColor.a();
   RNR_INSTRUMENT(if (fRD.mValidation) fRD.mValidation->CheckListed(rable));
   // A pick render's items are not drawn in it, but by the ID pass after it.
-  if ( ! fRD.bInPicking) ++mCounts[RC_Drawn];
+  if ( ! fRD.bInPicking && ! rable.bPickOnly) ++mCounts[RC_Drawn];
   RNR_INSTRUMENT(if (fRD.bCensus) fRD.mCensus->CountRenderable());
   r.fPart   = p;
   r.bOpaque = opaque && pass == RnrDriver::TP_None;
   RNR_INSTRUMENT(if (fRD.mValidation) r.fHash = GLValidation::ItemHash(*rable.fMesh, rable.fRanges, rable.fNRanges));
-  if (pass != RnrDriver::TP_None || fRD.bInPicking)
+  if (pass != RnrDriver::TP_None || fRD.bInPicking || fRD.bQueuePickable)
   {
     // GL's widths as the state stack has them, which validation confirms at each draw.
     const ZGlBlending   &b = fRD.mStateTracker.BlendTop();
@@ -649,8 +651,11 @@ void GLRenderQueue::draw_batch()
   if (fRD.bInPicking) return;
   // A traversal that throws ends with its batch undrawn. An item that fell back was drawn by its renderer and went to
   // a receiver at once; an item of the transparent pass waits for FlushTransparent.
-  auto here  = [this](Int_t i)
-               { return ! fRD.mRenderQueue[i].bFallback && fRD.mRenderQueue[i].fPass == RnrDriver::TP_None; };
+  auto here = [this](Int_t i)
+  {
+    const RnrRenderItem &it = fRD.mRenderQueue[i];
+    return ! it.bFallback && it.fPass == RnrDriver::TP_None && ! it.fRenderable.bPickOnly;
+  };
   Int_t drawn = 0;
   for (Int_t i = first; i < n; ++i) drawn += here(i);
   if (drawn == 0 || std::uncaught_exceptions() > 0) return;
@@ -1616,7 +1621,8 @@ bool GLRenderQueue::PickItems(Int_t w, Int_t h, bool list, std::vector<PickFound
   for (UInt_t i = 0; i < n; ++i)
   {
     const RnrRenderItem &it = fRD.mRenderQueue[i];
-    if ( ! it.bFallback && it.fPass == RnrDriver::TP_None && it.fRenderable.fPlace != Renderable::P_Sky)
+    if ( ! it.bFallback && it.fPass == RnrDriver::TP_None && it.fRenderable.fPlace != Renderable::P_Sky &&
+         ! it.fRenderable.bNoPick)
       mPickOrder.push_back(i);
   }
   if (mPickOrder.empty() || ! mResourceCache || mVAO == 0) return false;
