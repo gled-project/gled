@@ -79,6 +79,8 @@ public:
 /**************************************************************************/
 // GLensRead/WriteHolders
 /**************************************************************************/
+// A holder locks the given lens from construction to destruction, and nothing when the lens is null. A write holder
+// also takes the subject write lock of the lens's queen (ZGlass::WriteLock).
 
 class GLensReadHolder
 {

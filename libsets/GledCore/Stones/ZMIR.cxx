@@ -57,16 +57,6 @@ void ZMIR::_init()
   fLockAlpha = false;
 }
 
-ZMIR::AlphaLock::AlphaLock(ZMIR& mir) : mLens(mir.fLockAlpha ? mir.fAlpha : 0)
-{
-  if (mLens) mLens->WriteLock();
-}
-
-ZMIR::AlphaLock::~AlphaLock()
-{
-  if (mLens) mLens->WriteUnlock();
-}
-
 /**************************************************************************/
 
 ZMIR::ZMIR(ID_t a, ID_t b, ID_t g) :

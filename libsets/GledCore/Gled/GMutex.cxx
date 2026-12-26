@@ -82,13 +82,13 @@ GMutex::Lock_e GMutex::Unlock()
 /**************************************************************************/
 
 GLensReadHolder::GLensReadHolder(ZGlass* lens) : mLens(lens)
-{ mLens->ReadLock(); }
+{ if (mLens) mLens->ReadLock(); }
 
 GLensReadHolder::~GLensReadHolder()
-{ mLens->ReadUnlock(); }
+{ if (mLens) mLens->ReadUnlock(); }
 
 GLensWriteHolder::GLensWriteHolder(ZGlass* lens) : mLens(lens)
-{ mLens->WriteLock(); }
+{ if (mLens) mLens->WriteLock(); }
 
 GLensWriteHolder::~GLensWriteHolder()
-{ mLens->WriteUnlock(); }
+{ if (mLens) mLens->WriteUnlock(); }

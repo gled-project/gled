@@ -9,6 +9,8 @@
 
 #include <TMessage.h>
 
+#include <type_traits>
+
 /*
   TBuffer annotations:
   int Length()          current pos
@@ -76,15 +78,41 @@ public:
   // Saturn::ExecMIR sets this when the generated ExecuteMir is to write-lock fAlpha.
   Bool_t                fLockAlpha;       //!
 
-  // Write-locks fAlpha from construction to destruction when fLockAlpha is set. The generated ExecuteMir creates an
-  // AlphaLock after reading the method's arguments, because reading an object argument may wait for ROOT's lock.
-  class AlphaLock
+  // A non-polymorphic class, such as ZTrans, streams without a class tag, so the reader does not look up the class by
+  // name under ROOT's lock. A polymorphic class keeps its tag, because the object written may be of a derived class.
+  template<class T> void WriteArg(const T* x)
   {
-    ZGlass *mLens;
-  public:
-    AlphaLock(ZMIR& mir);
-    ~AlphaLock();
-  };
+    if constexpr (std::is_polymorphic_v<T>)
+    {
+      WriteObjectAny(x, T::Class());
+    }
+    else
+    {
+      *this << (Bool_t) (x != nullptr);
+      if (x) const_cast<T*>(x)->Streamer(*this);
+    }
+  }
+  // Returns the argument as a new object, or nullptr when it reads as null. Throws instead when nullable is false.
+  template<class T> T* ReadArg(bool nullable)
+  {
+    T *x = nullptr;
+    if constexpr (std::is_polymorphic_v<T>)
+    {
+      x = (T*) ReadObjectAny(T::Class());
+    }
+    else
+    {
+      Bool_t present;
+      *this >> present;
+      if (present)
+      {
+        x = new T;
+        x->Streamer(*this);
+      }
+    }
+    if ( ! x && ! nullable) throw Exc_t("ZMIR::ReadArg an object argument did not read.");
+    return x;
+  }
 
   ZMIR(ID_t a=0, ID_t b=0, ID_t g=0);
   ZMIR(ZGlass* a, ZGlass* b=0, ZGlass* g=0);

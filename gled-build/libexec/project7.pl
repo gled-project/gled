@@ -295,7 +295,7 @@ sub BeamArgs
     }
 
     # A TObject
-    $ret .= "   ${bufp}->WriteObjectAny(${addrp}$r->[2], $r->[4]::Class());\n";
+    $ret .= "  ${bufp}->WriteArg(${addrp}$r->[2]);\n";
   }
   return $ret;
 }
@@ -349,7 +349,7 @@ sub QeamArgs
     }
 
     # A TObject
-    $ret .= "std::unique_ptr<$r->[4]> $r->[2](($r->[4]*)${bufvar}.ReadObjectAny($r->[4]::Class()));\n";
+    $ret .= "std::unique_ptr<$r->[4]> $r->[2](${bufvar}.ReadArg<$r->[4]>(" . ($pointerp ? "true" : "false") . "));\n";
     if ($pointerp) {
       $r->[5] = "$r->[2].get()";
     } else {
@@ -1362,7 +1362,7 @@ fnord
     $r->{LinkType}* _beta = dynamic_cast<$r->{LinkType}*>(mir.fBeta);
     if (mir.fBeta != 0 && _beta == 0)
       throw(_eh + "[$r->{Methodname}] " + _bad_ctx);
-    ZMIR::AlphaLock _wlck(mir);
+    GLensWriteHolder _wlck(mir.fLockAlpha ? mir.fAlpha : nullptr);
     ${CLASSNAME}::$r->{Methodname}(_beta);
     break;
   }
@@ -1373,7 +1373,7 @@ fnordlink
 	print C7 "  case $r->{ID}: {\n";
 	print C7 QeamArgs($r->{Args}, "mir", "    ");
 	my @ca = map { $_->[5] } (@{$r->{Args}});
-	print C7 "    ZMIR::AlphaLock _wlck(mir);\n";
+	print C7 "    GLensWriteHolder _wlck(mir.fLockAlpha ? mir.fAlpha : nullptr);\n";
 	print C7 "    ${CLASSNAME}::$r->{Methodname}(" . join(", ", @ca) .");\n";
 	print C7 "    break;\n  }\n";
       }
@@ -1384,7 +1384,7 @@ fnordlink
       print C7 "  case $r->{DeltaID}: {\n";
       print C7 QeamArgs($r->{Args}, "mir", "    ");
       my @ca = map { $_->[5] } (@{$r->{Args}});
-      print C7 "    ZMIR::AlphaLock _wlck(mir);\n";
+      print C7 "    GLensWriteHolder _wlck(mir.fLockAlpha ? mir.fAlpha : nullptr);\n";
       print C7 "    ${CLASSNAME}::Delta$r->{Methodbase}(" . join(", ", @ca) .");\n";
       print C7 "    break;\n  }\n";
     }
@@ -1416,8 +1416,8 @@ fnord
       print C7 QeamArgs($r->{Args}, "mir", "    ");
     }
     my @ca = map { $_->[5] } (@{$r->{Args}});
-    # The arguments are read before the lens is locked: reading an object may wait for ROOT's lock.
-    print C7 "    ZMIR::AlphaLock _wlck(mir);\n";
+    # The generated code reads the arguments before it locks the lens, because ReadArg may wait for ROOT's lock.
+    print C7 "    GLensWriteHolder _wlck(mir.fLockAlpha ? mir.fAlpha : nullptr);\n";
     if ($r->{Virtual})
     {
       print C7 "    // Allow virtual method execution via parent FID,MID.\n";
