@@ -54,6 +54,17 @@ void ZMIR::_init()
   // Set demangled info to null
   fCaller = 0; fRecipient = fResultRecipient = 0;
   fAlpha = fBeta = fGamma = 0;
+  fLockAlpha = false;
+}
+
+ZMIR::AlphaLock::AlphaLock(ZMIR& mir) : mLens(mir.fLockAlpha ? mir.fAlpha : 0)
+{
+  if (mLens) mLens->WriteLock();
+}
+
+ZMIR::AlphaLock::~AlphaLock()
+{
+  if (mLens) mLens->WriteUnlock();
 }
 
 /**************************************************************************/

@@ -2043,8 +2043,8 @@ void Saturn::ExecMIR(ZMIR* mir, bool lockp)
   GThread::OwnerChanger _chown(mir->fCaller);
   GThread::MIRChanger   _chmor(mir);
 
-  std::unique_ptr<GLensWriteHolder> _wlck(lockp ? new GLensWriteHolder(lens) : 0);
-
+  // ZMIR::AlphaLock in the generated ExecuteMir write-locks the lens after the method's arguments are read.
+  mir->fLockAlpha = lockp;
   (lsi->fLME_Foo)(lens, *mir);
 }
 
