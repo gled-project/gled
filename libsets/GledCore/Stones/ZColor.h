@@ -19,7 +19,6 @@ public:
   ZColor(Float_t gray) { mC[0] = mC[1] = mC[2] = gray; mC[3]=1; }
   ZColor(Float_t r, Float_t g, Float_t b, Float_t a = 1)
   { mC[0]=r; mC[1]=g; mC[2]=b; mC[3]=a; }
-  virtual ~ZColor() {}
 
   Float_t r() const { return mC[0]; }
   Float_t g() const { return mC[1]; }
