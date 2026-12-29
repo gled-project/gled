@@ -1417,6 +1417,34 @@ cd $GLEDSYS/demos/GledCore
 timeout 30 saturn --noprompt $GLEDSYS/test/regress/cortex.C < /dev/null
 ```
 
+**`member_offsets.C`** checks the member offsets that project7 writes into the
+glass catalog. It loads every libset that has a manifest in `$GLEDSYS/lib`.
+Each data member's `fOffset`, where it has one, must equal ROOT's
+`TDataMember::GetOffset`, and `ZGlass` must start every glass
+(`TClass::GetBaseClassOffset` 0), as `DataMemberInfo::Address` assumes. For
+a data member with an offset, `fType` without const and `&` must name the
+member's type. A data member
+without an offset must be a reference, a static member, or have a set method
+that takes another type, as `Spheror`'s `SetColor(r, g, b, a)` does. A link
+has no offset. The macro prints the counts. It shows that `GetOffset` is
+relative to the class that declares the member, with `ZHisto`,
+`GledMonitor`'s second base. For `WSPoint`'s `W`, `OM` from `ZNode`,
+`Cylinder`'s `LodH`, `CameraInfo`'s `UpRefAxis`, `MetaWeedInfo`'s `ALtRt`,
+`MonopodialTree`'s `TrunkAngle` and `Eventor`'s `EventID`, it checks the
+type code and the range, reads the member at its address after a direct set,
+sets it through a MIR shot through the Saturn and reads it back. For each of
+them with a range, it checks that a MIR beyond the range reads the range's
+upper end. It checks the special cases: a range that ends at `MAX_ID`, a
+range whose ends name members of the lens, `Spheror`'s two entries for
+`Color`, a reference and a static member. It checks `numeric_type` and
+`numeric_type_limits`, and prints the time of a first lookup and read. It
+must print `member_offsets: all passed`:
+
+```sh
+cd $GLEDSYS/demos/GledCore
+timeout 40 saturn --noprompt $GLEDSYS/test/regress/member_offsets.C < /dev/null
+```
+
 **`znode_move.C`** checks `ZNode`'s `Move` and `Move3` along the axes of a
 sibling and of a cousin, both turned a quarter about z, `Move` along the
 parent's axes, and `Rotate` about the sibling's z. A move along a node in no
