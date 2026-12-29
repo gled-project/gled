@@ -21,6 +21,7 @@
 #include <Rnr/GL/ZRlHandleStyle_GL_Rnr.h>
 #include <Gled/GTime.h>
 
+#include <TBufferFile.h>
 #include <TMath.h>
 #include <TSystem.h>
 
@@ -673,6 +674,13 @@ PupilXr::PupilXr(Pupil* pupil) : m(new Impl)
   for (auto &v : m->fViews) v = { XR_TYPE_VIEW };
   if (const char* s = getenv("GLED_XR_SCALE")) m->fCortex.fRig = YrRig(atof(s));
   if (const char* s = getenv("GLED_XR_FLY"))   m->fCortex.fRig.fFlyAccel = atof(s);
+  // The holds send SetTrans MIRs. Streaming a ZTrans now makes ROOT build its StreamerInfo at the session's start,
+  // and not in the frame of the first hold.
+  {
+    TBufferFile b(TBuffer::kWrite);
+    ZTrans t;
+    t.Streamer(b);
+  }
 }
 
 PupilXr::~PupilXr()
