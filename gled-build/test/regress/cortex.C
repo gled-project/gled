@@ -7,10 +7,12 @@
 #include <Glasses/ZNode.h>
 #include <Glasses/ZRlHandleStyle.h>
 #include <Glasses/WGlMarker.h>
+#include <Glasses/Sphere.h>
 
 #include "sun_demos.C"
 
 #include <algorithm>
+#include <cmath>
 #include <memory>
 #include <set>
 #include <string>
@@ -65,11 +67,14 @@ namespace
     PupilInfo* Info() override  { return fInfo; }
     bool Spirit() override      { return false; }
     ZGlass* Lens(ID_t id) override { return Gled::theOne->GetSaturn()->DemangleID(id); }
-    // A transform sent to a node is counted and applied at once through Saturn.
+    // A transform sent to a node, and a Sphere's LOD set by a knob, are
+    // applied at once through Saturn; the transforms are counted.
     void Send(ZMIR& mir) override
     {
       ++nSend;
       static const MID_t set_trans = GledNS::FindClassInfo(ZNode::FID())->FindMethodInfo("SetTrans", false)->fMid;
+      static const MID_t set_lod = GledNS::FindClassInfo(Sphere::FID())->FindMethodInfo("SetLOD", false)->fMid;
+      if (mir.IsMatching(Sphere::FID(), set_lod)) { g_saturn->PostMIR(&mir); return; }
       if ( ! mir.IsMatching(ZNode::FID(), set_trans)) return;
       ++nTrans;
       fTransTo.insert(mir.fAlphaID);
@@ -282,6 +287,47 @@ void cortex()
   check("let go: free from the next frame", ! hs.Holder(R, Impressio::P_Squeeze) &&
         ! hs.Holder(R, Impressio::P_Trigger) && ! hs.Holder(R, Impressio::P_Aim));
 
+  // Adjusting works the numeric members that XrKnobs names and the node can
+  // set: here a Sphere's LOD, an integer from 1 to 100.
+  {
+    Sphere *ball = new Sphere("Ball");
+    g_queen->CheckIn(ball);
+    scene->Add(ball);
+    ball->SetLOD(90);
+    pupil->SetXrKnobs("LOD Nothing");
+    fx.fPick = ball;
+    hs.fSqueeze[R] = 1;
+    hs.Step();
+    check("knobs: the member's name and value at the take, none for a member it lacks",
+          hs.H(R).fHeld == ball->GetSaturnID() && hs.H(R).fName[0] == "LOD" && hs.H(R).fValue[3] == 90 &&
+          hs.H(R).fName[1].IsNull());
+    hs.fTrigger[R] = 1;
+    hs.Step();
+    bool whole = true;
+    for (int n = 1; n <= 30; ++n)
+    {
+      hs.fAim[R] = at(0.2, 1.2 + 0.02 * n, -0.3);
+      hs.Step();
+      whole = whole && hs.H(R).fValue[3] == std::round(hs.H(R).fValue[3]);
+    }
+    check("knobs: raising the hand raises LOD in whole steps, up to its range's 100",
+          whole && hs.H(R).fValue[3] == 100 && ball->GetLOD() == 100);
+    // The dial turns round within a few frames; a value run past the range's
+    // top would keep LOD at 100 for many more.
+    for (int n = 1; n <= 6; ++n)
+    {
+      hs.fAim[R] = at(0.2, 1.8 - 0.02 * n, -0.3);
+      hs.Step();
+    }
+    check("knobs: lowering the hand after the top lowers LOD at once",
+          hs.H(R).fValue[3] < 100 && ball->GetLOD() == hs.H(R).fValue[3]);
+    hs.fTrigger[R] = 0; hs.fSqueeze[R] = 0;
+    hs.Step(2);
+    hs.fAim[R] = at(0.2, 1.2, -0.3);
+    pupil->SetXrKnobs("");
+    fx.fPick = node;
+  }
+
   // A grip with nothing to take carries the scene.
   fx.fPick = 0;
   hs.fSqueeze[L] = 1;
@@ -420,7 +466,7 @@ void cortex()
   // Hovering: a free laser names what it points at.
   pupil->SetXrPick(PupilInfo::XP_Hover);
   fx.fPick = node;
-  hs.Step(4);
+  hs.Step(5);   // Each hand's slot comes within 4 frames, its answer in the frame after.
   check("hover: both free lasers", hs.H(L).fHover == id && hs.H(R).fHover == id);
   check("hover: the lasers end at the hit", hs.H(L).fLaserLen == fx.fDist && hs.H(R).fLaserLen == fx.fDist);
   check("hover: the node's name", hs.H(L).fHoverName == node->GetName() && hs.H(R).fHoverName == node->GetName());

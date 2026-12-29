@@ -192,8 +192,11 @@ counts these picks and why any were refused.
 put and the hand's motion works up to three members
 of the node that `PupilInfo::XrKnobs` names, eg `"W S T"`: the height of
 the hand the first, the laser's tilt up or down the second, and its roll the
-third, clockwise up; `-` leaves one out. Moved slowly, 20 cm, 60 and 90
-degrees double a value; faster motion changes it up to three times as much.
+third, clockwise up; `-` leaves one out. A knob works a numeric member that
+has a set method. A knob's value stays within the range of the member's
+widget, when the widget has one. An integral member moves in whole steps.
+Moved slowly, 20 cm, 60 and 90 degrees double a value; faster motion changes
+it up to three times as much.
 Small motions, 8 mm and 2 degrees, do nothing, and slow drift is absorbed.
 `PupilInfo::XrDialZone` and `XrDialRate` scale the dead zones and the speed,
 from the next grab. With the other button already down at the grab, the

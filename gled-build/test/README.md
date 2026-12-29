@@ -1394,7 +1394,9 @@ pick runs after the frame is handed over (the test steps it as PupilXr does),
 and the next frame shows its result. An answer that an effector gives later
 shows from the frame it comes in. An answer is not shown when its ask was
 replaced by a newer one, or when the hover was suppressed or lost focus
-since the ask. A
+since the ask. Adjusting works the members that XrKnobs names: a Sphere's LOD
+moves in whole steps up to its range's top of 100, and lowering the hand
+from there lowers it at once; a name the class lacks gives no knob. A
 hold's readout goes beside the held point, on its side toward the head's
 line of sight, keeps that side within 5 degrees of the line, and goes
 outward when both hands hold. A hold says in which frames it sent the node's

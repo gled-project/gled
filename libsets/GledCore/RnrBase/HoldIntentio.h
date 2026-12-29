@@ -23,9 +23,13 @@ class HoldIntentio : public Intentio
   // A member of the held node that the hand's motion works; see PupilInfo::XrKnobs.
   struct Knob
   {
-    GledNS::DataMemberInfo *fInfo = 0;
-    Int_t                   fType = 0;
-    Double_t                fValue = 0;   // As last sent.
+    GledNS::DataMemberInfo *fInfo = 0;          // 0 for none.
+    Int_t                   fType = 0;          // As GledNS::numeric_type gives it.
+    Double_t                fMin = 0, fMax = 0; // The member's range, else its type's limits.
+    bool                    bIntegral = false;
+    Double_t                fValue = 0;         // The value the dial works; within the range once the dial moves it.
+
+    Double_t Shown(Double_t v) const;           // v as the member takes it: rounded for an integral member.
   };
 
   struct Hold

@@ -10,8 +10,6 @@
 #include <Stones/ZMIR.h>
 
 #include <TMath.h>
-#include <TDataMember.h>
-#include <TDataType.h>
 #include <TPRegexp.h>
 
 #include <cmath>
@@ -141,15 +139,15 @@ void HoldIntentio::Act(Impressio& imp, Cortex& cx)
   H.bSent      = false;
   for (int i = 0; i < 3; ++i)
   {
-    I.fValue[i]     = H.fLocal.CM(i, 3);
-    I.fValue[3 + i] = H.fKnobs[i].fValue;
+    I.fValue[i] = H.fLocal.CM(i, 3);
+    I.fValue[3 + i] = H.fKnobs[i].Shown(H.fKnobs[i].fValue);
     if (H.fKnobs[i].fInfo) I.fName[i] = H.fKnobs[i].fInfo->fName;
   }
   if ( ! H.fUndo.empty())
   {
     const Hold::State &b = H.fUndo.back();
     I.bBack = true;
-    for (int i = 0; i < 3; ++i) { I.fBack[i] = b.fLocal.CM(i, 3); I.fBack[3 + i] = b.fValue[i]; }
+    for (int i = 0; i < 3; ++i) { I.fBack[i] = b.fLocal.CM(i, 3); I.fBack[3 + i] = H.fKnobs[i].Shown(b.fValue[i]); }
   }
   place_readout(imp);
   I.fHeldAt = H.fAt;
@@ -326,8 +324,11 @@ void HoldIntentio::adjust(Cortex& cx, const ZTrans& aim, bool aim_valid)
     Knob &k = H.fKnobs[i];
     const Double_t v = H.fDials[i].Step(q[i], cx.Dt(), k.fValue);
     if ( ! k.fInfo || v == k.fValue) continue;
-    k.fValue = v;
-    send_knob(cx, lens, k);
+    // The value stays within the range, so that turning back acts at once.
+    // It is sent when the value the member takes changes.
+    const Double_t was = k.fValue;
+    k.fValue = TMath::Range(k.fMin, k.fMax, v);
+    if (k.Shown(k.fValue) != k.Shown(was)) send_knob(cx, lens, k);
   }
 }
 
@@ -378,14 +379,19 @@ void HoldIntentio::send_knob(Cortex& cx, ZGlass* lens, const Knob& k)
 {
   ZMIR mir(lens);
   k.fInfo->fSetMethod->ImprintMir(mir);
-  GledNS::stream_value(mir, k.fType, k.fValue);
+  GledNS::stream_value(mir, k.fType, k.Shown(k.fValue));
   cx.Fx().Send(mir);
+}
+
+Double_t HoldIntentio::Knob::Shown(Double_t v) const
+{
+  return bIntegral ? std::round(v) : v;
 }
 
 void HoldIntentio::find_knobs(Cortex& cx, ZGlass* lens)
 {
-  // The members named in PupilInfo::XrKnobs that the lens has and can set,
-  // and their values; called with the lens read-locked.
+  // Finds the numeric members named in PupilInfo::XrKnobs that the lens has
+  // and can set, with their ranges and values. Called with the lens read-locked.
   Hold      &H  = mHold;
   PupilInfo *pi = cx.Fx().Info();
   TString names;
@@ -400,13 +406,13 @@ void HoldIntentio::find_knobs(Cortex& cx, ZGlass* lens)
     Knob &k = H.fKnobs[i];
     k = Knob();
     if (i >= n || re[i] == "-") continue;
-    // DeduceDataMemberInfo throws for a member the lens does not have.
-    GledNS::DataMemberInfo *dmi = 0;
-    try { dmi = GledNS::DeduceDataMemberInfo(lens, re[i]); } catch (Exc_t&) {}
-    TDataMember            *dm  = dmi ? dmi->GetTDataMember() : 0;
-    if ( ! dm || ! dmi->fSetMethod || ! dm->GetDataType() || (dm->Property() & kIsReference)) continue;
-    k.fInfo  = dmi;
-    k.fType  = dm->GetDataType()->GetType();
-    k.fValue = GledNS::peek_value((char*) lens + dm->GetOffset(), k.fType);
+    GledNS::DataMemberInfo *dmi = lens->VGlassInfo()->FindDataMemberInfo(re[i], true, false);
+    const Int_t type = dmi ? GledNS::numeric_type(dmi->fType) : 0;
+    if ( ! type || ! dmi->fSetMethod || dmi->fOffset < 0) continue;
+    k.fInfo = dmi;
+    k.fType = type;
+    GledNS::numeric_type_limits(type, k.fMin, k.fMax, k.bIntegral);
+    if (dmi->fMin != 0 || dmi->fMax != 0) { k.fMin = dmi->fMin; k.fMax = dmi->fMax; }
+    k.fValue = GledNS::peek_value(dmi->Address(lens), type);
   }
 }
