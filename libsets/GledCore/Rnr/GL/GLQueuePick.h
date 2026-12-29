@@ -33,7 +33,8 @@ public:
   // What a pick finds, as Intentio::Effector::Pick gives it, by Saturn IDs.
   struct Answer { ID_t fNode = 0, fRefused = 0; Double_t fDist = 0; };
   // Since ResetCounts: asks, answers given, asks dropped without one, refusals by reason, and the asks whose volume
-  // is not wholly in view, which a test of the whole volume would refuse.
+  // is not wholly in view, which a test of the whole volume would refuse. The asks are the served, dropped, refused
+  // and pending ones together.
   struct Counts { ULong64_t fAsked = 0, fServed = 0, fDropped = 0, fRefused[R_N] = {}, fNotWhole = 0; };
 
   GLQueuePick(GLRnrDriver& rd);
@@ -54,7 +55,10 @@ public:
   void   DropAll();
 
   const Counts& GetCounts() const { return mCounts; }
-  void          ResetCounts()     { mCounts = Counts(); }
+  // Starts new counts, in which the asks still pending count as asked.
+  void          ResetCounts()     { mCounts = Counts(); mCounts.fAsked = Pending(); }
+  // Counts the asks that were not refused and are not yet served or dropped.
+  UInt_t        Pending() const;
   static const char* RefusalName(Int_t why);
 
   // The camera of a headset's pick with this view: the laser's frustum, 1 degree across from 0.05 to 100 m, or with

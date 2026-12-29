@@ -274,8 +274,9 @@ struct PupilXr::Impl
   Double_t        fWaitSum = 0, fWorkSum = 0, fGapSum = 0, fPickSum = 0, fAfterSum = 0;
   Double_t        fMarkSum = 0;   // Listing the markers, fMarkN times.
   Int_t           fMarkN   = 0;
-  // The asks along a laser whose first collect found the readback not done, those let go before an answer, those
-  // the check compared and those it found to differ; the frame's collects, in seconds and bytes, for the record.
+  // The asks along a laser whose first collect found the readback not done, those the queue held and that were let
+  // go before an answer, those the check compared and those it found to differ; the frame's collects, in seconds and
+  // bytes, for the record.
   ULong64_t       fPickLate = 0, fPickExpired = 0, fPickChecked = 0, fPickDiffer = 0;
   Double_t        fCollectTime  = 0;
   UInt_t          fCollectBytes = 0;
@@ -568,7 +569,7 @@ void PupilXr::Fx::drop_asks(Long64_t frame)
       ++i;
       continue;
     }
-    if (gone) ++x->m->fPickExpired;
+    if (gone && i->fId) ++x->m->fPickExpired;
     QP().Drop(i->fId);
     i = fAsks.erase(i);
   }
@@ -1463,11 +1464,17 @@ void PupilXr::frame()
       GLQueuePick &qp = P.mDriver->QueuePick();
       const GLQueuePick::Counts &c = qp.GetCounts();
       TString refused;
+      ULong64_t n_refused = 0;
       for (int r = 0; r < GLQueuePick::R_N; ++r)
+      {
         refused += TString::Format("%s %s %llu", r ? "," : "", GLQueuePick::RefusalName(r), c.fRefused[r]);
-      printf("PupilXr: picks from the queue: asked %llu, served %llu, late %llu, dropped %llu, let go %llu; "
-             "refused:%s; not wholly in view %llu; checked %llu, differing %llu.\n", c.fAsked, c.fServed, M.fPickLate,
-             c.fDropped, M.fPickExpired, refused.Data(), c.fNotWhole, M.fPickChecked, M.fPickDiffer);
+        n_refused += c.fRefused[r];
+      }
+      // The asked ones are the served, dropped, refused and pending ones; the dropped include those let go.
+      printf("PupilXr: picks from the queue: asked %llu, served %llu, dropped %llu (let go %llu), refused %llu, "
+             "pending %u; late %llu; refused by reason:%s; not wholly in view %llu; checked %llu, differing %llu.\n",
+             c.fAsked, c.fServed, c.fDropped, M.fPickExpired, n_refused, qp.Pending(), M.fPickLate, refused.Data(),
+             c.fNotWhole, M.fPickChecked, M.fPickDiffer);
       qp.ResetCounts();
       M.fPickLate = M.fPickExpired = M.fPickChecked = M.fPickDiffer = 0;
     }

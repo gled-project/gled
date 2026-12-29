@@ -251,6 +251,16 @@ void GLQueuePick::Drop(UInt_t id)
   free_slot(*s);
 }
 
+UInt_t GLQueuePick::Pending() const
+{
+  UInt_t n = 0;
+  for (const Slot &s : mSlots)
+  {
+    if (s.fId) ++n;
+  }
+  return n;
+}
+
 void GLQueuePick::DropAll()
 {
   for (Slot &s : mSlots)
