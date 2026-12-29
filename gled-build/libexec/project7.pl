@@ -372,6 +372,14 @@ sub produce_tags
   return $ret;
 }
 
+# A range end goes into the static _gled_catalog_init only when it is a
+# number or a name such as MAX_ID. An expression such as mThrottle.GetMin()
+# needs a lens, which the static function does not have.
+sub range_end_ok
+{
+  return $_[0] =~ /^(?:[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?|[A-Za-z_]\w*)$/;
+}
+
 ########################################################################
 # Set method for stones
 ########################################################################
@@ -558,15 +566,16 @@ while ($c !~ m!\G\s*$!osgc)
   ################################
   # Data members
   ################################
-  if ($c =~ m!\G\s*(?:static\s+)?(?:mutable\s+)?
+  if ($c =~ m!\G\s*(static\s+)?(?:mutable\s+)?
              ((?:const\s+)?[\w:<>]+\*?\&?)\s+  # type
              (\*?\w+)\s*;                      # varname
             !mgcx)
   {
     my $comment = SlurpComments();
-    print "Member\t$1 $2 $comment\n" if $DEBUG;
-    my $type = $1;
-    my $varname = $2;
+    print "Member\t$2 $3 $comment\n" if $DEBUG;
+    my $static = $1;
+    my $type = $2;
+    my $varname = $3;
     $type =~ s/$/*/ if $varname =~ s/^\*//; # move * sign to type field (if needed)
     # strip beginning of varname for method base [like Get<methodbase>]
     #   strips 1st character and optional number; think h1
@@ -604,7 +613,8 @@ while ($c !~ m!\G\s*$!osgc)
 
       # If a reference, parse '&' off the type.
       # Reference data-members are only used in Var1/Dynamico.
-      $type =~ s/&$//;
+      $member->{Reference} = 1 if $type =~ s/&$//;
+      $member->{Static} = 1 if $static;
 
       $member->{Type} = $type;
       $member->{Methodbase} = $methodbase;
@@ -993,6 +1003,7 @@ goto gen3_end if not $IsGlass;
 print C7 "#include <Ephra/Saturn.h>\n";
 print C7 "#include <Gled/GledNS.h>\n";
 print C7 "#include <Stones/ZMIR.h>\n";
+print C7 "#include <cstddef>\n";
 print C7 "\n";
 
 unless($CLASSNAME eq $BASECLASS)
@@ -1440,8 +1451,13 @@ fnord
 
 print C7 "\n// Catalog\n//" . '-' x 72 . "\n\n";
 
+# g++ and clang warn about offsetof on a polymorphic class, and compute it
+# right when the class has no virtual base. The .c7 is included in the .cxx,
+# so the pragmas wrap this function only.
 print C7 <<"fnord";
 
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Winvalid-offsetof"
 void ${CLASSNAME}::_gled_catalog_init() {
   using namespace GledNS;
 
@@ -1508,6 +1524,17 @@ for $r (@Members)
     print C7 "    ${Mtype}MemberInfo* dmip = new ${Mtype}MemberInfo(\"$r->{Methodbase}\");\n";
     print C7 "    dmip->fPrefix = \"$r->{Prefix}\";\n";
     print C7 "    dmip->fType = \"$r->{Args}[0][0]\";\n";
+    # The offset goes in only when the set method takes one argument whose type, with const and & removed,
+    # is the member's type. Spheror's SetColor(r, g, b, a) and Crawler's SetThrottle(x) take other arguments.
+    my $argtype = $r->{Args}[0][0];
+    $argtype =~ s/^const\s+//;
+    $argtype =~ s/\s*&$//;
+    print C7 "    dmip->fOffset = offsetof($CLASSNAME, $r->{Varname});\n"
+      unless exists $r->{Link} or $r->{Reference} or $r->{Static} or @{$r->{Args}} != 1 or $argtype ne $r->{Type};
+    if (exists $r->{Range} and range_end_ok($r->{Range}[0]) and range_end_ok($r->{Range}[1]))
+    {
+      print C7 "    dmip->fMin = $r->{Range}[0]; dmip->fMax = $r->{Range}[1];\n";
+    }
     print C7 "    dmip->fSetMethod = mip;\n";
     print C7 "    dmip->fDeltaMethod = deltamip;\n" if ($isdelta);
     print C7 "    dmip->fClassInfo = _ci;\n";
@@ -1568,7 +1595,7 @@ for $e (sort keys %$Enums)
   print C7 "  }\n";
 }
 
-print C7 "  GledNS::BootstrapClass(_ci);\n}\n\n";
+print C7 "  GledNS::BootstrapClass(_ci);\n}\n#pragma GCC diagnostic pop\n\n";
 
 gen3_end:
 close C7 unless *C7 eq *STDOUT;

@@ -19,6 +19,7 @@
 #include <TClass.h>
 #include <TRealData.h>
 #include <TDataMember.h>
+#include <TDataType.h>
 #include <TPRegexp.h>
 
 
@@ -30,6 +31,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <limits>
 #include <mutex>
 #include <string>
 #include <vector>
@@ -898,6 +900,7 @@ GledNS::ClassInfo* GledNS::LibSetInfo::FirstClassInfo()
 Double_t GledNS::peek_value(void* addr, Int_t type)
 {
   switch(type) {
+  case  1: return *((Char_t*)addr);
   case  2: return *((Short_t*)addr);
   case  3: return *((Int_t*)addr);
   case  4: return *((Long_t*)addr);
@@ -921,6 +924,7 @@ void GledNS::stream_value(TBuffer& b, Int_t type, Double_t value)
 {
   assert(b.IsWriting());
   switch(type) {
+  case  1: b << (Char_t)value;     break;
   case  2: b << (Short_t)value;    break;
   case  3: b << (Int_t)value;      break;
   case  4: b << (Long_t)value;     break;
@@ -937,6 +941,45 @@ void GledNS::stream_value(TBuffer& b, Int_t type, Double_t value)
   case 17: b << (ULong64_t)value;  break;
   case 18: b << (Bool_t)value;     break;
   default: b << Int_t(0);          break;
+  };
+}
+
+Int_t GledNS::numeric_type(const TString& type)
+{
+  static const std::unordered_map<TString, Int_t> codes = {
+    { "Char_t", kChar_t }, { "UChar_t", kUChar_t }, { "Short_t", kShort_t }, { "UShort_t", kUShort_t },
+    { "Int_t", kInt_t }, { "UInt_t", kUInt_t }, { "int", kInt_t }, { "Float_t", kFloat_t }, { "float", kFloat_t },
+    { "Double_t", kDouble_t }, { "Double32_t", kDouble32_t }, { "double", kDouble_t }
+  };
+  auto i = codes.find(type);
+  return i != codes.end() ? i->second : 0;
+}
+
+namespace
+{
+  template<typename T>
+  void limits_of(Double_t& min, Double_t& max, bool& integral)
+  {
+    min = std::numeric_limits<T>::lowest();
+    max = std::numeric_limits<T>::max();
+    integral = std::numeric_limits<T>::is_integer;
+  }
+}
+
+void GledNS::numeric_type_limits(Int_t type, Double_t& min, Double_t& max, bool& integral)
+{
+  // Gives 0, 0 and false for a code that numeric_type does not give.
+  switch(type) {
+  case kChar_t: limits_of<Char_t>(min, max, integral); break;
+  case kUChar_t: limits_of<UChar_t>(min, max, integral); break;
+  case kShort_t: limits_of<Short_t>(min, max, integral); break;
+  case kUShort_t: limits_of<UShort_t>(min, max, integral); break;
+  case kInt_t: limits_of<Int_t>(min, max, integral); break;
+  case kUInt_t: limits_of<UInt_t>(min, max, integral); break;
+  case kFloat_t: limits_of<Float_t>(min, max, integral); break;
+  case kDouble_t:
+  case kDouble32_t: limits_of<Double_t>(min, max, integral); break;
+  default: min = max = 0; integral = false; break;
   };
 }
 

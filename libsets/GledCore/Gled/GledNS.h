@@ -82,13 +82,22 @@ namespace GledNS
     MethodInfo*         fSetMethod;
     MethodInfo*         fDeltaMethod;
     TRealData*          fTRealData;
+    Long_t              fOffset;        // The member's offset in the class that declares it, when a value of type
+                                        // fType, without const and &, lives there; else -1.
+    Double_t            fMin, fMax;     // The ends of the member's -range, when both are constants; else 0.
+                                        // A generated set method clamps to them; a hand-written one may not.
 
     DataMemberInfo(const TString& s) :
-      InfoBase(s), fSetMethod(0), fDeltaMethod(0), fTRealData(0) {}
+      InfoBase(s), fSetMethod(0), fDeltaMethod(0), fTRealData(0),
+      fOffset(-1), fMin(0), fMax(0) {}
 
     TString CName();
     TString FullName();
     TString FullCName();
+
+    // The member's address in the lens; valid only when fOffset >= 0. A glass inherits from one glass, as its
+    // first base, so ZGlass and every glass a lens is made of start where the lens does.
+    void*   Address(ZGlass* lens) const;
 
     TRealData*   GetTRealData();
     TDataMember* GetTDataMember();
@@ -372,6 +381,12 @@ namespace GledNS
   Double_t peek_value(void* addr, Int_t type);
   void     stream_value(TBuffer& b, Int_t type, Double_t value);
 
+  // Gives peek_value's type code when type, a DataMemberInfo's fType, is Float_t, int or another name in its
+  // table of number types that a Double_t holds exactly. Gives 0 for any other, such as Bool_t or ID_t.
+  Int_t    numeric_type(const TString& type);
+  // Gives the limits of a type code from numeric_type, and whether the type is integral.
+  void     numeric_type_limits(Int_t type, Double_t& min, Double_t& max, bool& integral);
+
   /**************************************************************************/
   // Simple TString parser
   /**************************************************************************/
@@ -443,6 +458,11 @@ inline void* CastID2VoidPtr(ID_t id)
 inline ID_t CastVoidPtr2ID(void* ptr)
 {
   return (ID_t) ((char*)ptr - (char*)0);
+}
+
+inline void* DataMemberInfo::Address(ZGlass* lens) const
+{
+  return (char*) lens + fOffset;
 }
 
 } // namespace GledNS
