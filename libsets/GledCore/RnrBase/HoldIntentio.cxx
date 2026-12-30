@@ -218,9 +218,20 @@ void HoldIntentio::let_go(Cortex& cx)
 bool HoldIntentio::take_on_laser(const Impressio& imp, Cortex& cx)
 {
   const Datum &d = imp.fData[mHand];
+  const Impressio::Hand &I = imp.fHand[mHand];
   if ( ! d.Valid(1)) return false;
-  ZNode *refused = 0;
-  ZNode *node = cx.Fx().Pick(d.fPose[1], false, &refused, 0);
+  // When the hover's answer stands for this aim, take the node the laser shows
+  // lit; else pick.
+  ZNode *refused = 0, *node = 0;
+  if (I.bHoverCurrent)
+  {
+    if (I.fHover) node = dynamic_cast<ZNode*>(cx.Fx().Lens(I.fHover));
+    else if (I.fHoverRefused) refused = dynamic_cast<ZNode*>(cx.Fx().Lens(I.fHoverRefused));
+  }
+  else
+  {
+    node = cx.Fx().Pick(d.fPose[1], false, &refused, 0);
+  }
   if ( ! node && refused) refuse(cx, true, refused, "the headset rides it or a node in it");
   return node && start(cx, node, true, imp.fHand[mHand].bGrab && d.Valid(0) &&
                                       Free(cx, mHand, Impressio::P_Squeeze));

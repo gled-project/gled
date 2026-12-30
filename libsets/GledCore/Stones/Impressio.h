@@ -51,7 +51,9 @@ struct Impressio
     HTransD  fHeldLocal;         // The held node's transform in its parent, as the hold last set it.
     bool     bHeldSent = false;  // The hold sent fHeldLocal in this frame.
     ID_t     fHover    = 0;      // The node a free laser points at,
-    TString  fHoverName;         // and its name.
+    TString  fHoverName;         // and its name;
+    ID_t     fHoverRefused = 0;  // else the node it skipped because the headset rides it.
+    bool     bHoverCurrent = false;  // The hover stands for this frame's aim, so a take may use it.
     bool     bTrigger  = false;  // The trigger is held,
     bool     bTriggerChanged = false;
     Double_t fLaserLen = 30;     // The laser's length, m.

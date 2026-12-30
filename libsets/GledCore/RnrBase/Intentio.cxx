@@ -16,6 +16,7 @@ PickHandle Intentio::Effector::AskPick(const HTransD& pose, PickDelivery_t deliv
 {
   // Picked and delivered at once.
   PickAnswer a;
+  a.bWalked = true;
   ZNode *refused = 0;
   if (ZNode *node = Pick(pose, false, &refused, &a.fDist))
   {

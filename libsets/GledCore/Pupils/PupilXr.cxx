@@ -591,6 +591,7 @@ void PupilXr::Fx::OldPicks()
     {
       a.fOld.fRefused = refused->GetSaturnID();
     }
+    a.fOld.bWalked = true;
     a.bOldDone = true;
   }
 }

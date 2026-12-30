@@ -84,8 +84,10 @@ namespace
     { ++nPick; if (refused) *refused = fSkipped; if (dist) *dist = fDist; return fPick; }
 
     // AskPick answers at once, or nLate frames later, before that frame's
-    // Perceive. It delivers only to asks whose handle is still held.
+    // Perceive. It delivers only to asks whose handle is still held. With
+    // bCheap its answers did not walk the scene, as the eye's queue answers.
     int      nLate = 0, nAsk = 0;
+    bool     bCheap = false;
     Long64_t fFrame = 0;                     // The frame being stepped,
     Long64_t fAskFrame = -1;                 // and the one of the last ask.
     struct Late { Long64_t fDue; PickAnswer fAnswer; PickDelivery_t fDeliver; std::weak_ptr<void> fHandle; };
@@ -94,12 +96,15 @@ namespace
     {
       ++nAsk;
       fAskFrame = fFrame;
-      if (nLate == 0) return Intentio::Effector::AskPick(pose, deliver);
+      if (nLate == 0 && ! bCheap) return Intentio::Effector::AskPick(pose, deliver);
       PickAnswer a;
+      a.bWalked = ! bCheap;
       ZNode *refused = 0;
       if (ZNode *n = Pick(pose, false, &refused, &a.fDist)) { a.fNode = n->GetSaturnID(); a.fName = n->GetName(); }
+      else if (refused) a.fRefused = refused->GetSaturnID();
       PickHandle h = std::make_shared<char>(0);
-      fLate.push_back({ fFrame + nLate, a, deliver, h });
+      if (nLate == 0) deliver(a);
+      else fLate.push_back({ fFrame + nLate, a, deliver, h });
       return h;
     }
     void Deliver()
@@ -587,6 +592,79 @@ void cortex()
 
     fx.nLate = 0;
     hs.fAim[R] = at(0.2, 1.2, -0.3);
+  }
+
+  // Cheap answers, as from the eye's queue: a moving laser asks in every
+  // frame, a still one after 8 frames, and an answer still to come is waited
+  // for. Moving lasers get their first cheap answers within 5 frames, after
+  // asks in their slots.
+  {
+    auto move = [&](int n) { hs.fAim[L] = at(-0.2 + 0.01 * n, 1.2, -0.3); hs.fAim[R] = at(0.2 + 0.01 * n, 1.2, -0.3); };
+    fx.bCheap = true;
+    fx.nLate = 1;
+    fx.fPick = node;
+    for (int n = -6; n < 0; ++n) { move(n); hs.Step(); }
+    int asks = fx.nAsk;
+    for (int n = 1; n <= 8; ++n) { move(n); hs.Step(); }
+    check("hover, cheap answers: moving lasers ask in every frame", fx.nAsk - asks == 16);
+    asks = fx.nAsk;
+    hs.Step(16);
+    check("hover, cheap answers: still lasers ask again after 8 frames", fx.nAsk - asks == 4);
+    fx.nLate = 2;
+    asks = fx.nAsk;
+    for (int n = 9; n <= 20; ++n) { move(n); hs.Step(); }
+    check("hover, answers 2 frames late: a moving laser asks again once its answer came", fx.nAsk - asks == 12);
+    fx.nLate = 1;
+    hs.fAim[L] = at(-0.2, 1.2, -0.3);
+    hs.fAim[R] = at(0.2, 1.2, -0.3);
+    hs.Step(3);
+
+    // A trigger take takes what the hover shows when the hover stands for the
+    // laser's aim, without a pick of its own.
+    fx.fPick = other;
+    int picks = fx.nPick;
+    asks = fx.nAsk;
+    hs.fTrigger[R] = 1;
+    hs.Step();
+    check("take: the trigger takes the node the hover shows, without a pick",
+          hs.H(R).fHeld == id && fx.nPick - picks == fx.nAsk - asks);
+    hs.fTrigger[R] = 0;
+    hs.Step(2);
+
+    // The laser moved and the hover's answer for it is still to come: the
+    // trigger picks.
+    fx.fPick = node;
+    fx.nLate = 3;
+    hs.fAim[R] = at(0.25, 1.2, -0.3);
+    hs.Step();
+    fx.fPick = other;
+    picks = fx.nPick;
+    asks = fx.nAsk;
+    hs.fTrigger[R] = 1;
+    hs.Step();
+    check("take: with the hover's answer for a moved laser to come, the trigger picks",
+          hs.H(R).fHeld == other->GetSaturnID() && fx.nPick - picks == fx.nAsk - asks + 1);
+    hs.fTrigger[R] = 0;
+    hs.Step(5);
+
+    // What the hover skipped as ridden is refused without a pick.
+    fx.nLate = 1;
+    fx.fPick = 0;
+    fx.fSkipped = node;
+    hs.fAim[R] = at(0.2, 1.2, -0.3);
+    hs.Step(3);
+    picks = fx.nPick;
+    asks = fx.nAsk;
+    const int refusals = fx.nRefuse[R];
+    hs.fTrigger[R] = 1;
+    hs.Step();
+    check("take: the trigger refuses what the hover skipped as ridden, without a pick",
+          hs.H(R).fHeld == 0 && fx.nRefuse[R] == refusals + 1 && fx.nPick - picks == fx.nAsk - asks);
+    hs.fTrigger[R] = 0;
+    hs.Step(2);
+    fx.fSkipped = 0;
+    fx.bCheap = false;
+    fx.nLate = 0;
   }
   fx.fPick = node;
   pupil->SetXrPick(PupilInfo::XP_Press);

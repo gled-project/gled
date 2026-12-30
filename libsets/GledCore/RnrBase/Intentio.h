@@ -26,6 +26,7 @@ struct PickAnswer
   ID_t     fRefused = 0;   // the node skipped as ridden, when fNode is 0;
   Double_t fDist    = 0;   // how far along the laser it was hit, in metres;
   TString  fName;          // the node's name.
+  bool     bWalked  = false;   // The pick walked the scene, as a render does; else it was cheap.
 };
 using PickDelivery_t = std::function<void(const PickAnswer&)>;
 using PickHandle     = std::shared_ptr<void>;
