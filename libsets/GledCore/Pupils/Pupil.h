@@ -45,10 +45,20 @@ private:
   void _check_auto_redraw();
 
 protected:
+  //--------------------------------------------------------------
+  // The PupilInfo shown, and the driver that renders it
+
   PupilInfo*    mInfo;
   Bool_t        bAutoRedraw;
 
   GLRnrDriver*  mDriver;
+
+  GThread*      mCreationThread;
+
+  //--------------------------------------------------------------
+  // The camera
+  // mCamera, moved by the mouse, sits on the camera base mCamBase; SetAbsRelCamera combines them into mCamAbsTrans.
+  // SetProjection keeps the frustum in the mF values.
 
   Camera*       mCamera;
   MTW_View*     mCameraView;
@@ -56,26 +66,48 @@ protected:
   ZNode*        mCamBase;
   HTransD       mCamBaseTrans; // Transformation of camera-base in absolute space
   HTransD       mCamAbsTrans;  // Camera transformation in absolute space
+
   // The camera the pupil hands the driver: SetProjection sets its frustum, SetCameraView its view.
   RnrCamera     mRnrCamera;
+
+  Bool_t        bStereo;
+  Double_t      mFAspect, mFNear, mFFar, mFTop, mFBot, mFLft, mFRgt;
+
+  //--------------------------------------------------------------
+  // The lenses that PupilInfo links
+  // The overlay lens draws widgets over the scene, and is not the fake overlay that rnr_fake_overlay draws. Tab toggles
+  // bShowOverlay, and Ctrl-` bUseEventHandler.
 
   OptoStructs::ZGlassImgHandle mOverlayImg;
   OptoStructs::ZGlassImgHandle mEventHandlerImg;
   OptoStructs::ZGlassImgHandle mBigSkyImg;
 
-  UInt_t        mPickBuffSize;
-  UInt_t*       mPickBuff;
+  bool          bShowOverlay;
+  bool          bUseEventHandler;
+
+  //--------------------------------------------------------------
+  // The mouse, the keys and full screen
 
   int           mMouseX, mMouseY;
   int           mMPX,    mMPY;    // MousePointer
   bool          bMPIn;            // MousePointer in window
 
+  std::set<int> mKeysDown;
+
   bool          bFullScreen;
   Fl_Window*    mFullScreenWin;
   int           mFSx, mFSy, mFSw, mFSh;
 
-  bool          bShowOverlay;
-  bool          bUseEventHandler;
+  //--------------------------------------------------------------
+  // The selection buffer that every pick renders into
+
+  UInt_t        mPickBuffSize;
+  UInt_t*       mPickBuff;
+
+  //--------------------------------------------------------------
+  // The frame's targets and image dumps
+  // A mono frame renders into mTarget, the overlay and the fake overlay into mOverlayTarget, and draw() composites
+  // them into the window. A dump, which the PRQN_dump_image ray asks for, reads the composite in mDumpTarget.
 
   bool          bDumpImage;
   bool          bCopyToScreen;
@@ -92,14 +124,16 @@ protected:
   // The box x0, y0, x1, y1 of window pixels, from the bottom left, that the last render's overlay covers. It is the
   // whole window when the extents are not known and empty without an overlay. A pick leaves it as it is.
   Int_t         mOverlayBox[4];
-  // The box of each element of the last render's overlay, by its lens's ID and user data, kept while a window read is
-  // asked for. The boxes are ItemWindowBox's without widths and leave out text, whose quads reach past its glyphs.
-  struct OverlayElement { ID_t fLensID; void* fUserData; Double_t fBox[4]; };
-  std::vector<OverlayElement> mOverlayElements;
-  // The new contexts that draw() met and the GL errors it found at its start, which RequestWindowRead reports.
-  Int_t         mNewContexts, mErrorsBefore;
+
+  //--------------------------------------------------------------
+  // The headset session
+  // mXr is 0 without a session. A session that ends deletes itself and clears mXr.
+
   PupilXr*      mXr;
   bool          bXrStartPending;
+
+  //--------------------------------------------------------------
+  // The render record
 
   // The render record's file, from PupilInfo's RnrRecordFile. record_file, given a new file, closes the open record and
   // opens one unless the file is empty; record_close with gl reads the GPU times of the last frames.
@@ -107,17 +141,12 @@ protected:
   void          record_file(const TString& file);
   void          record_close(bool gl);
 
-  GThread*      mCreationThread;
-
-  std::set<int> mKeysDown;
-
-  Bool_t        bStereo;
-  Double_t      mFAspect, mFNear, mFFar, mFTop, mFBot, mFLft, mFRgt;
+  //--------------------------------------------------------------
+  // The steps of a frame, called from draw()
 
   // Writes the pixels of framebuffer fb, the window's back buffer for 0, as a TGA.
   void          dump_image(const TString& fname, GLuint fb);
 
-  // rendering elements
   // Sets GL's state as a frame starts, and clears the bound framebuffer with clear.
   void rnr_default_init(bool clear = true);
   // Draws the fake overlay: the crosshair, the mouse pointer, the renders per second and the view text that
@@ -128,6 +157,23 @@ protected:
   // Renders a frame, and the fake overlay after it with rnr_overlay_p; returns the time Render took.
   GTime rnr_standard(bool rnr_overlay_p, Int_t n_tiles=1, Int_t x_i=0, Int_t y_i=0);
   void rnr_stereo(bool rnr_overlay_p);
+
+  //--------------------------------------------------------------
+  // Test hooks, served by draw() after its frame
+
+  // The box of each element of the last render's overlay, by its lens's ID and user data, kept while a window read is
+  // asked for. The boxes are ItemWindowBox's without widths and leave out text, whose quads reach past its glyphs.
+  struct OverlayElement { ID_t fLensID; void* fUserData; Double_t fBox[4]; };
+  std::vector<OverlayElement> mOverlayElements;
+  // The new contexts that draw() met and the GL errors it found at its start, which RequestWindowRead reports.
+  Int_t         mNewContexts, mErrorsBefore;
+
+  // The picks of the test hooks RequestPick and RequestQueuePicks, when one is asked for.
+  void  serve_pick_request();
+  void  serve_queue_picks();
+  // The read of the test hook RequestWindowRead, when one is asked for; in_target when the frame went through the
+  // frame target.
+  void  serve_window_read(bool in_target);
 
 public:
 
@@ -141,6 +187,10 @@ public:
 
   virtual void AbsorbRay(Ray& ray);
 
+  //--------------------------------------------------------------
+  // The camera
+  // RideFrame serves only the headset.
+
   void SetProjection(Int_t n_tiles=1, Int_t x_i=0, Int_t y_i=0);
   void SetAbsRelCamera();
   void SetCameraView();
@@ -152,7 +202,10 @@ public:
 
   void TurnCamTowards(ZGlass* lens, Float_t max_dist);
 
-  void FullScreen(Fl_Window* fsw);
+  float default_distance();
+
+  //--------------------------------------------------------------
+  // Rendering
 
   void Render(bool rnr_self=true, bool rnr_overlay=true);
   // The pupil's ZBigSky, by the GL matrices loaded, between the driver's BeginRender and the scene; Render calls it
@@ -205,6 +258,8 @@ public:
   //--------------------------------------------------------------
   // Fltk interface
 
+  void FullScreen(Fl_Window* fsw);
+
   virtual void label_window(const char* l=0);
   virtual void draw();
   virtual void flush();
@@ -252,14 +307,10 @@ public:
   void check_driver_redraw();
   static void redraw_timeout(Pupil* pup);
 
-
-  //--------------------------------------------------------------
-  // Hacks
-  //--------------------------------------------------------------
-
-  float default_distance();
-
  protected:
+
+  //--------------------------------------------------------------
+  // Picking's internals
 
   // Picks in one render at window pixel (xpick, ypick), y down.
   Int_t pick_at(int xpick, int ypick, bool rnr_self, bool rnr_overlay);
@@ -267,14 +318,12 @@ public:
   Int_t named_records(Int_t n) const;
   // With pointer, the driver picks the renderables by the pointer rule (GLRnrDriver::PickById).
   Int_t pick_render(bool rnr_self, bool rnr_overlay, Int_t target, bool pointer = false);
-  // The picks of the test hooks RequestPick and RequestQueuePicks, when one is asked for.
-  void  serve_pick_request();
-  void  serve_queue_picks();
-  // The read of the test hook RequestWindowRead, when one is asked for; in_target when the frame went through the
-  // frame target.
-  void  serve_window_read(bool in_target);
   void  fill_pick_lenses(Int_t n, std::list<pick_lens_data>& result,
                          bool sort_z, bool fill_stack);
+
+  //--------------------------------------------------------------
+  // Camera helpers
+  // camera_stamp_cb refreshes the camera's view on its rays; the smooth home takes the camera home in steps.
 
   class camera_stamp_cb : public ZGlass::RayAbsorber
   {

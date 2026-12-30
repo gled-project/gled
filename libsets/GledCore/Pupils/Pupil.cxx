@@ -109,48 +109,6 @@ void Pupil::CloseRecords()
 void *RecordCloser_GledCore_Pupil = (void*)Pupil::CloseRecords;
 
 /**************************************************************************/
-/**************************************************************************/
-
-namespace
-{
-  struct tga_header
-  {
-    typedef unsigned char byte;
-
-    byte  identsize;          // size of ID field that follows 18 byte header (0 usually)
-    byte  colourmaptype;      // type of colour map 0=none, 1=has palette
-    byte  imagetype;          // type of image 0=none,1=indexed,2=rgb,3=grey,+8=rle packed
-
-    short colourmapstart;     // first colour map entry in palette
-    short colourmaplength;    // number of colours in palette
-    byte  colourmapbits;      // number of bits per palette entry 15,16,24,32
-
-    short xstart;             // image x origin
-    short ystart;             // image y origin
-    short width;              // image width in pixels
-    short height;             // image height in pixels
-    byte  bits;               // image bits per pixel 8,16,24,32
-    byte  descriptor;         // image descriptor bits (vh flip bits)
-
-    // pixel data follows header
-
-    tga_header(short w, short h) {
-      memset(this, 0, sizeof(tga_header));
-      imagetype = 2;
-      width = w; height = h; bits = 24;
-    }
-    void dump(FILE* fp) {
-      TBufferFile b(TBuffer::kWrite);
-      b << identsize << colourmaptype << imagetype;
-      b << host2net(colourmapstart) << host2net(colourmaplength) << colourmapbits;
-      b << host2net(xstart) << host2net(ystart) << host2net(width) << host2net(height);
-      b << bits << descriptor;
-      fwrite(b.Buffer(), 1, b.Length(), fp);
-    }
-  };
-}
-
-/**************************************************************************/
 // Construction
 /**************************************************************************/
 // A pupil is an FLTK GL window that shows one PupilInfo through its own GLRnrDriver and Camera. A 1x1 window without
@@ -786,22 +744,6 @@ void Pupil::TurnCamTowards(ZGlass* lens, Float_t max_dist)
 }
 
 /**************************************************************************/
-
-void Pupil::FullScreen(Fl_Window* fsw)
-{
-  if(bFullScreen) {
-    if(fsw == mFullScreenWin)
-       fsw->fullscreen_off(mFSx, mFSy, mFSw, mFSh);
-    mFullScreenWin = 0;
-  } else {
-    mFSx = fsw->x(); mFSy = fsw->y(); mFSw = fsw->w(); mFSh = fsw->h();
-    fsw->fullscreen();
-    mFullScreenWin = fsw;
-  }
-  bFullScreen = !bFullScreen;
-}
-
-/**************************************************************************/
 // Render
 /**************************************************************************/
 // Frames, picks and the headset's eyes and panel all render through Render. When a renderer throws, GLStackDepths
@@ -1032,6 +974,66 @@ void Pupil::fill_pick_menu(A_Rnr::lNSE_t& ns, A_Rnr::lNSE_i nsi,
            0, (Fl_Callback*)cam_at_cb, mcdl.back(), 0);
   menu.add(GForm("%sDeliver Event", prefix.Data()),
            0, (Fl_Callback*)deliver_event_cb, mcdl.back(), FL_MENU_DIVIDER);
+}
+
+void Pupil::PickMenu(int xpick, int ypick, bool rnr_self, bool rnr_overlay)
+{
+  // Perform picking via PickLenses() and construct context menu for
+  // intersected lenses.
+
+  std::list<pick_lens_data> gdl;
+  Int_t n = PickLenses(gdl, true, true, xpick, ypick, rnr_self, rnr_overlay);
+
+  if (n > 0)
+  {
+    Fl_Menu_Button menu(Fl::event_x(), Fl::event_y(), 0, 0, 0);
+    menu.textsize(mShell->cell_fontsize());
+    FTW_Shell::mir_call_data_list mcdl;
+
+    int loc = 1;
+    for (std::list<pick_lens_data>::iterator gdi = gdl.begin();
+         gdi != gdl.end(); ++gdi)
+    {
+      if (mInfo->GetPickDisp() != 0)
+      {
+        Float_t z_near = mInfo->GetNearClip();
+        Float_t z_far  = mInfo->GetFarClip();
+        Float_t zdist = z_near*z_far/(z_far - gdi->z/2*(z_far - z_near));
+        if (mInfo->GetPickDisp() == 1)
+          gdi->name = GForm("%2d. (%6.3f)  %s/",  loc, zdist, gdi->name.Data());
+        else
+          gdi->name = GForm("%2d. (%6.3f%%)  %s/", loc, 100*(zdist/z_far), gdi->name.Data());
+      }
+      else
+      {
+        gdi->name = GForm("%2d. %s/", loc, gdi->name.Data());
+      }
+
+      fill_pick_menu(gdi->name_stack, gdi->name_stack.begin(), gdi->img,
+                     menu, mcdl, gdi->name);
+      mShell->FillLensMenu(gdi->img, menu, mcdl, gdi->name);
+      mShell->FillShellVarsMenu(gdi->img, menu, mcdl, gdi->name);
+
+      // iterate through the list of parents
+      menu.add(GForm("%sParents", gdi->name.Data()), 0, 0, 0, FL_SUBMENU | FL_MENU_DIVIDER);
+      A_Rnr::lNSE_i pe = gdi->name_stack.begin();
+      ++pe; // skip top entry
+      while (pe != gdi->name_stack.end())
+      {
+        OS::ZGlassImg *img = pe->fRnr->fImg;
+        TString entry(GForm("%sParents/%s/", gdi->name.Data(), img->fLens->GetName()));
+        fill_pick_menu(gdi->name_stack, pe, img, menu, mcdl, entry);
+        mShell->FillLensMenu(img, menu, mcdl, entry);
+        mShell->FillShellVarsMenu(img, menu, mcdl, entry);
+        ++pe;
+      }
+
+      ++loc;
+      if (loc > mInfo->GetPickMaxN()) break;
+    }
+
+    menu.popup();
+  }
 }
 
 
@@ -1279,171 +1281,6 @@ OS::ZGlassImg* Pupil::PickTopLens(int xpick, int ypick,
 }
 
 /**************************************************************************/
-// Test hooks
-/**************************************************************************/
-// A test macro asks for these through gled::RequestPick, RequestQueuePicks and RequestWindowRead (GLRnrDriver.h)
-// from its own thread. draw() serves them after its frame and puts the result back as text for the macro.
-
-void Pupil::serve_pick_request()
-{
-  // Picks as the pointer does: between frames, with the whole window as the viewport.
-  Int_t x, y, n;
-  bool  list;
-  if ( ! GLRnrDriver::TakePickRequest(x, y, n, list)) return;
-  glViewport(0, 0, w(), h());
-  const GLRnrDriver::PickMode_e mode = mDriver->GetPickMode();
-  mDriver->SetPickMode(list ? GLRnrDriver::PM_List : GLRnrDriver::PM_Top);
-  std::list<pick_lens_data> gdl;
-  const GTime t0 = GTime::Now();
-  for (Int_t i = 0; i < n; ++i)
-  {
-    gdl.clear();
-    PickLenses(gdl, true, true, x, y);
-  }
-  const Double_t secs = (GTime::Now() - t0).ToDouble();
-  mDriver->SetPickMode(mode);
-  TString res = TString::Format("seconds %.6f size %d %d\n", secs, w(), h());
-  for (pick_lens_data &p : gdl)
-  {
-    res += TString::Format("%.7f", p.z);
-    for (A_Rnr::NSE_t &e : p.name_stack)
-      res += TString::Format(" %u:%ld:%d:%d", (unsigned) e.fRnr->fImg->fLens->GetSaturnID(), (long) e.fUserData,
-                             e.fSubIdInstance, e.fSubIdTriangle);
-    res += "\n";
-  }
-  GLRnrDriver::PutPickResult(res);
-}
-
-void Pupil::serve_queue_picks()
-{
-  // For each ray, renders the window's view as rnr_standard does but with SetQueuePickable, picks from that render's
-  // queue and waits for the answer, then makes the old pick. A headset makes both picks the same way along its laser.
-  std::vector<Double_t> rays;
-  ID_t ridden;
-  if ( ! GLRnrDriver::TakeQueuePicks(rays, ridden)) return;
-  ZNode *rnode = ridden ? dynamic_cast<ZNode*>(fImg->fEye->DemangleID2Lens(ridden)) : 0;
-  if (rnode)
-  {
-    GLensReadHolder _lck(rnode);
-    mDriver->SetRidden({ { rnode, rnode->RefTrans() } });
-  }
-  GLQueuePick &qp = mDriver->QueuePick();
-  TString res;
-  for (size_t r = 0; r + 6 <= rays.size(); r += 6)
-  {
-    glViewport(0, 0, w(), h());
-    mDriver->SetProjBase(HTransD());
-    SetProjection();
-    try
-    {
-      SetAbsRelCamera();
-      SetCameraView();
-    }
-    catch (Exc_t& exc) { printf("Pupil::serve_queue_picks camera setup failed: %s.\n", exc.Data()); }
-    mDriver->SetFrameHead(mCamAbsTrans.ArrT());
-    mDriver->SetCamera(mRnrCamera);
-    rnr_default_init();
-    mDriver->SetQueuePickable(true);
-    Render(true, false);
-    mDriver->SetQueuePickable(false);
-
-    // The laser's pose at the ray's point, its -z along the ray.
-    HVectorD o(rays[r], rays[r + 1], rays[r + 2]), z(-rays[r + 3], -rays[r + 4], -rays[r + 5]);
-    z.Normalize();
-    HVectorD x = (std::abs(z.z) < 0.9 ? HVectorD(0, 0, 1) : HVectorD(1, 0, 0)).Cross(z);
-    x.Normalize();
-    HTransD view;
-    view.SetBaseVec(1, x);
-    view.SetBaseVec(2, z.Cross(x));
-    view.SetBaseVec(3, z);
-    view.SetBaseVec(4, o);
-    view.Invert();
-    const ULong64_t not_whole = qp.GetCounts().fNotWhole;
-    Int_t why = -1;
-    UInt_t bytes;
-    GLQueuePick::Answer q;
-    if (const UInt_t id = qp.Ask(view, why)) qp.Collect(id, q, true, bytes);
-    const bool whole = qp.GetCounts().fNotWhole == not_whole;
-    ID_t node = 0, refused = 0;
-    Double_t dist = 0;
-    try { PickLaser(view, false, node, refused, dist); }
-    catch (Exc_t& exc) { printf("Pupil::serve_queue_picks pick failed: %s.\n", exc.Data()); }
-    res += TString::Format("%s;%d;%u %u %.6f;%u %u %.6f\n", why < 0 ? "served" : GLQueuePick::RefusalName(why),
-                           whole, q.fNode, q.fRefused, q.fDist, node, refused, dist);
-  }
-  mDriver->ReleaseFrame();
-  mDriver->SetRidden({});
-  GLRnrDriver::PutQueuePickResult(res);
-}
-
-void Pupil::serve_window_read(bool in_target)
-{
-  TString file;
-  if ( ! GLRnrDriver::TakeWindowRead(file)) return;
-  dump_image(file, 0);
-  Double_t max  = 0;
-  Long64_t over = 0;
-  if (in_target)
-  {
-    std::vector<Float_t> px((size_t) mTarget->GetW() * mTarget->GetH() * 4);
-    glGetTextureImage(mTarget->ResultColor(), 0, GL_RGBA, GL_FLOAT, px.size() * sizeof(Float_t), px.data());
-    for (size_t i = 0; i < px.size(); i += 4)
-    {
-      const Float_t m = std::max({ px[i], px[i + 1], px[i + 2] });
-      max = std::max<Double_t>(max, m);
-      if (m > 1) ++over;
-    }
-  }
-  // Finds the box of the overlay target's pixels with alpha, for a test to compare with mOverlayBox.
-  Int_t a[4] = { 0, 0, 0, 0 };
-  if (in_target && mOverlayBox[2] > mOverlayBox[0])
-  {
-    const Int_t tw = mOverlayTarget->GetW(), th = mOverlayTarget->GetH();
-    std::vector<UChar_t> alpha((size_t) tw * th);
-    glPixelStorei(GL_PACK_ALIGNMENT, 1);
-    glGetTextureImage(mOverlayTarget->ResultColor(), 0, GL_ALPHA, GL_UNSIGNED_BYTE, alpha.size(), alpha.data());
-    Int_t x0 = tw, y0 = th, x1 = -1, y1 = -1;
-    for (Int_t y = 0; y < th; ++y)
-    {
-      for (Int_t x = 0; x < tw; ++x)
-      {
-        if ( ! alpha[(size_t) y * tw + x]) continue;
-        x0 = std::min(x0, x); x1 = std::max(x1, x);
-        y0 = std::min(y0, y); y1 = std::max(y1, y);
-      }
-    }
-    if (x1 >= 0)
-    {
-      a[0] = x0; a[1] = y0; a[2] = x1 + 1; a[3] = y1 + 1;
-    }
-  }
-  // Lists the pairs of the overlay's elements whose boxes overlap, each by its two keys.
-  Int_t   n_overlaps = 0;
-  TString overlaps;
-  for (size_t i = 0; i < mOverlayElements.size(); ++i)
-  {
-    for (size_t j = i + 1; j < mOverlayElements.size(); ++j)
-    {
-      const OverlayElement &p = mOverlayElements[i], &q = mOverlayElements[j];
-      if (std::min(p.fBox[2], q.fBox[2]) <= std::max(p.fBox[0], q.fBox[0]) ||
-          std::min(p.fBox[3], q.fBox[3]) <= std::max(p.fBox[1], q.fBox[1]))
-        continue;
-      ++n_overlaps;
-      overlaps += TString::Format(" %u:%ld/%u:%ld", (unsigned) p.fLensID, (long) p.fUserData, (unsigned) q.fLensID,
-                                  (long) q.fUserData);
-    }
-  }
-  GLRnrDriver::PutWindowReadResult(
-    TString::Format("size %d %d target %d %d %d samples %d float %d made %llu contexts %d errors %d max %.4f over %lld "
-                    "alpha %d %d %d %d extents %d %d %d %d elements %d overlaps %d%s\n",
-                    w(), h(), in_target, in_target ? mTarget->GetW() : 0, in_target ? mTarget->GetH() : 0,
-                    in_target ? mTarget->GetSamples() : 1, in_target && mTarget->GetFormat() == GL_RGBA16F,
-                    (unsigned long long) mTarget->FramebuffersMade(), mNewContexts, mErrorsBefore, max,
-                    (long long) over, a[0], a[1], a[2], a[3], mOverlayBox[0], mOverlayBox[1], mOverlayBox[2],
-                    mOverlayBox[3], (int) mOverlayElements.size(), n_overlaps, overlaps.Data()));
-}
-
-/**************************************************************************/
 // The render record
 /**************************************************************************/
 // A file name in PupilInfo::RnrRecordFile starts a record. The driver's scribe takes down each render and hands the
@@ -1469,68 +1306,6 @@ void Pupil::record_close(bool gl)
 }
 
 /**************************************************************************/
-
-void Pupil::PickMenu(int xpick, int ypick, bool rnr_self, bool rnr_overlay)
-{
-  // Perform picking via PickLenses() and construct context menu for
-  // intersected lenses.
-
-  std::list<pick_lens_data> gdl;
-  Int_t n = PickLenses(gdl, true, true, xpick, ypick, rnr_self, rnr_overlay);
-
-  if (n > 0)
-  {
-    Fl_Menu_Button menu(Fl::event_x(), Fl::event_y(), 0, 0, 0);
-    menu.textsize(mShell->cell_fontsize());
-    FTW_Shell::mir_call_data_list mcdl;
-
-    int loc = 1;
-    for (std::list<pick_lens_data>::iterator gdi = gdl.begin();
-         gdi != gdl.end(); ++gdi)
-    {
-      if (mInfo->GetPickDisp() != 0)
-      {
-        Float_t z_near = mInfo->GetNearClip();
-        Float_t z_far  = mInfo->GetFarClip();
-        Float_t zdist = z_near*z_far/(z_far - gdi->z/2*(z_far - z_near));
-        if (mInfo->GetPickDisp() == 1)
-          gdi->name = GForm("%2d. (%6.3f)  %s/",  loc, zdist, gdi->name.Data());
-        else
-          gdi->name = GForm("%2d. (%6.3f%%)  %s/", loc, 100*(zdist/z_far), gdi->name.Data());
-      }
-      else
-      {
-        gdi->name = GForm("%2d. %s/", loc, gdi->name.Data());
-      }
-
-      fill_pick_menu(gdi->name_stack, gdi->name_stack.begin(), gdi->img,
-                     menu, mcdl, gdi->name);
-      mShell->FillLensMenu(gdi->img, menu, mcdl, gdi->name);
-      mShell->FillShellVarsMenu(gdi->img, menu, mcdl, gdi->name);
-
-      // iterate through the list of parents
-      menu.add(GForm("%sParents", gdi->name.Data()), 0, 0, 0, FL_SUBMENU | FL_MENU_DIVIDER);
-      A_Rnr::lNSE_i pe = gdi->name_stack.begin();
-      ++pe; // skip top entry
-      while (pe != gdi->name_stack.end())
-      {
-        OS::ZGlassImg *img = pe->fRnr->fImg;
-        TString entry(GForm("%sParents/%s/", gdi->name.Data(), img->fLens->GetName()));
-        fill_pick_menu(gdi->name_stack, pe, img, menu, mcdl, entry);
-        mShell->FillLensMenu(img, menu, mcdl, entry);
-        mShell->FillShellVarsMenu(img, menu, mcdl, entry);
-        ++pe;
-      }
-
-      ++loc;
-      if (loc > mInfo->GetPickMaxN()) break;
-    }
-
-    menu.popup();
-  }
-}
-
-/**************************************************************************/
 // The window
 /**************************************************************************/
 
@@ -1538,6 +1313,20 @@ void Pupil::label_window(const char* l)
 {
   if(l == 0) l = GForm("pupil: %s '%s'", mInfo->GetName(), mInfo->GetTitle());
   FTW_SubShell::label_window(l);
+}
+
+void Pupil::FullScreen(Fl_Window* fsw)
+{
+  if(bFullScreen) {
+    if(fsw == mFullScreenWin)
+       fsw->fullscreen_off(mFSx, mFSy, mFSw, mFSh);
+    mFullScreenWin = 0;
+  } else {
+    mFSx = fsw->x(); mFSy = fsw->y(); mFSw = fsw->w(); mFSh = fsw->h();
+    fsw->fullscreen();
+    mFullScreenWin = fsw;
+  }
+  bFullScreen = !bFullScreen;
 }
 
 /**************************************************************************/
@@ -2034,6 +1823,76 @@ void Pupil::fake_overlay_view_text(TString& text1, TString& text2)
                 mInfo->GetNearClip(), mInfo->GetFarClip());
   text2 = GForm("base='%1$s' pos=(%2$.*5$f,%3$.*5$f,%4$.*5$f)",
                 base, z(1,4), z(2,4), z(3,4), omw);
+}
+
+/**************************************************************************/
+// Image dumps
+/**************************************************************************/
+// dump_image writes a framebuffer as a TGA file, for PupilInfo's image dumps and for the test hook RequestWindowRead.
+
+namespace
+{
+  struct tga_header
+  {
+    typedef unsigned char byte;
+
+    byte  identsize;          // size of ID field that follows 18 byte header (0 usually)
+    byte  colourmaptype;      // type of colour map 0=none, 1=has palette
+    byte  imagetype;          // type of image 0=none,1=indexed,2=rgb,3=grey,+8=rle packed
+
+    short colourmapstart;     // first colour map entry in palette
+    short colourmaplength;    // number of colours in palette
+    byte  colourmapbits;      // number of bits per palette entry 15,16,24,32
+
+    short xstart;             // image x origin
+    short ystart;             // image y origin
+    short width;              // image width in pixels
+    short height;             // image height in pixels
+    byte  bits;               // image bits per pixel 8,16,24,32
+    byte  descriptor;         // image descriptor bits (vh flip bits)
+
+    // pixel data follows header
+
+    tga_header(short w, short h) {
+      memset(this, 0, sizeof(tga_header));
+      imagetype = 2;
+      width = w; height = h; bits = 24;
+    }
+    void dump(FILE* fp) {
+      TBufferFile b(TBuffer::kWrite);
+      b << identsize << colourmaptype << imagetype;
+      b << host2net(colourmapstart) << host2net(colourmaplength) << colourmapbits;
+      b << host2net(xstart) << host2net(ystart) << host2net(width) << host2net(height);
+      b << bits << descriptor;
+      fwrite(b.Buffer(), 1, b.Length(), fp);
+    }
+  };
+}
+
+void Pupil::dump_image(const TString& fname, GLuint fb)
+{
+  static const Exc_t _eh("Pupil::dump_image ");
+
+  printf("%sdumping '%s'.\n", _eh.Data(), fname.Data());
+
+  FILE* img = fopen(fname.Data(), "w");
+  if(img == 0) {
+    printf("%scan't open screenshot file '%s'.\n", _eh.Data(), fname.Data());
+    return;
+  }
+
+  tga_header header(w(), h());
+  header.dump(img);
+
+  unsigned char* xx = new unsigned char[w()*h()*3];
+  glBindFramebuffer(GL_READ_FRAMEBUFFER, fb);
+  if (fb == 0) glReadBuffer(GL_BACK);
+  glPixelStorei(GL_PACK_ALIGNMENT, 1);
+  glReadPixels(0, 0, w(), h(), GL_BGR, GL_UNSIGNED_BYTE, xx);
+  fwrite(xx, 3, w()*h(), img);
+  delete [] xx;
+
+  fclose(img);
 }
 
 /**************************************************************************/
@@ -2545,37 +2404,6 @@ void Pupil::release_keys()
 }
 
 /**************************************************************************/
-// Image dumps
-/**************************************************************************/
-// dump_image writes a framebuffer as a TGA file, for PupilInfo's image dumps and for the test hook RequestWindowRead.
-
-void Pupil::dump_image(const TString& fname, GLuint fb)
-{
-  static const Exc_t _eh("Pupil::dump_image ");
-
-  printf("%sdumping '%s'.\n", _eh.Data(), fname.Data());
-
-  FILE* img = fopen(fname.Data(), "w");
-  if(img == 0) {
-    printf("%scan't open screenshot file '%s'.\n", _eh.Data(), fname.Data());
-    return;
-  }
-
-  tga_header header(w(), h());
-  header.dump(img);
-
-  unsigned char* xx = new unsigned char[w()*h()*3];
-  glBindFramebuffer(GL_READ_FRAMEBUFFER, fb);
-  if (fb == 0) glReadBuffer(GL_BACK);
-  glPixelStorei(GL_PACK_ALIGNMENT, 1);
-  glReadPixels(0, 0, w(), h(), GL_BGR, GL_UNSIGNED_BYTE, xx);
-  fwrite(xx, 3, w()*h(), img);
-  delete [] xx;
-
-  fclose(img);
-}
-
-/**************************************************************************/
 // Driver redraw
 /**************************************************************************/
 // A renderer asks for another frame by setting the driver's redraw flag. With auto-redraw on, a timeout then redraws
@@ -2650,4 +2478,169 @@ void Pupil::smooth_camera_home_cb(smooth_camera_home_data* data)
     }
   }
   P->redraw();
+}
+
+/**************************************************************************/
+// Test hooks
+/**************************************************************************/
+// A test macro asks for these through gled::RequestPick, RequestQueuePicks and RequestWindowRead (GLRnrDriver.h)
+// from its own thread. draw() serves them after its frame and puts the result back as text for the macro.
+
+void Pupil::serve_pick_request()
+{
+  // Picks as the pointer does: between frames, with the whole window as the viewport.
+  Int_t x, y, n;
+  bool  list;
+  if ( ! GLRnrDriver::TakePickRequest(x, y, n, list)) return;
+  glViewport(0, 0, w(), h());
+  const GLRnrDriver::PickMode_e mode = mDriver->GetPickMode();
+  mDriver->SetPickMode(list ? GLRnrDriver::PM_List : GLRnrDriver::PM_Top);
+  std::list<pick_lens_data> gdl;
+  const GTime t0 = GTime::Now();
+  for (Int_t i = 0; i < n; ++i)
+  {
+    gdl.clear();
+    PickLenses(gdl, true, true, x, y);
+  }
+  const Double_t secs = (GTime::Now() - t0).ToDouble();
+  mDriver->SetPickMode(mode);
+  TString res = TString::Format("seconds %.6f size %d %d\n", secs, w(), h());
+  for (pick_lens_data &p : gdl)
+  {
+    res += TString::Format("%.7f", p.z);
+    for (A_Rnr::NSE_t &e : p.name_stack)
+      res += TString::Format(" %u:%ld:%d:%d", (unsigned) e.fRnr->fImg->fLens->GetSaturnID(), (long) e.fUserData,
+                             e.fSubIdInstance, e.fSubIdTriangle);
+    res += "\n";
+  }
+  GLRnrDriver::PutPickResult(res);
+}
+
+void Pupil::serve_queue_picks()
+{
+  // For each ray, renders the window's view as rnr_standard does but with SetQueuePickable, picks from that render's
+  // queue and waits for the answer, then makes the old pick. A headset makes both picks the same way along its laser.
+  std::vector<Double_t> rays;
+  ID_t ridden;
+  if ( ! GLRnrDriver::TakeQueuePicks(rays, ridden)) return;
+  ZNode *rnode = ridden ? dynamic_cast<ZNode*>(fImg->fEye->DemangleID2Lens(ridden)) : 0;
+  if (rnode)
+  {
+    GLensReadHolder _lck(rnode);
+    mDriver->SetRidden({ { rnode, rnode->RefTrans() } });
+  }
+  GLQueuePick &qp = mDriver->QueuePick();
+  TString res;
+  for (size_t r = 0; r + 6 <= rays.size(); r += 6)
+  {
+    glViewport(0, 0, w(), h());
+    mDriver->SetProjBase(HTransD());
+    SetProjection();
+    try
+    {
+      SetAbsRelCamera();
+      SetCameraView();
+    }
+    catch (Exc_t& exc) { printf("Pupil::serve_queue_picks camera setup failed: %s.\n", exc.Data()); }
+    mDriver->SetFrameHead(mCamAbsTrans.ArrT());
+    mDriver->SetCamera(mRnrCamera);
+    rnr_default_init();
+    mDriver->SetQueuePickable(true);
+    Render(true, false);
+    mDriver->SetQueuePickable(false);
+
+    // The laser's pose at the ray's point, its -z along the ray.
+    HVectorD o(rays[r], rays[r + 1], rays[r + 2]), z(-rays[r + 3], -rays[r + 4], -rays[r + 5]);
+    z.Normalize();
+    HVectorD x = (std::abs(z.z) < 0.9 ? HVectorD(0, 0, 1) : HVectorD(1, 0, 0)).Cross(z);
+    x.Normalize();
+    HTransD view;
+    view.SetBaseVec(1, x);
+    view.SetBaseVec(2, z.Cross(x));
+    view.SetBaseVec(3, z);
+    view.SetBaseVec(4, o);
+    view.Invert();
+    const ULong64_t not_whole = qp.GetCounts().fNotWhole;
+    Int_t why = -1;
+    UInt_t bytes;
+    GLQueuePick::Answer q;
+    if (const UInt_t id = qp.Ask(view, why)) qp.Collect(id, q, true, bytes);
+    const bool whole = qp.GetCounts().fNotWhole == not_whole;
+    ID_t node = 0, refused = 0;
+    Double_t dist = 0;
+    try { PickLaser(view, false, node, refused, dist); }
+    catch (Exc_t& exc) { printf("Pupil::serve_queue_picks pick failed: %s.\n", exc.Data()); }
+    res += TString::Format("%s;%d;%u %u %.6f;%u %u %.6f\n", why < 0 ? "served" : GLQueuePick::RefusalName(why),
+                           whole, q.fNode, q.fRefused, q.fDist, node, refused, dist);
+  }
+  mDriver->ReleaseFrame();
+  mDriver->SetRidden({});
+  GLRnrDriver::PutQueuePickResult(res);
+}
+
+void Pupil::serve_window_read(bool in_target)
+{
+  TString file;
+  if ( ! GLRnrDriver::TakeWindowRead(file)) return;
+  dump_image(file, 0);
+  Double_t max  = 0;
+  Long64_t over = 0;
+  if (in_target)
+  {
+    std::vector<Float_t> px((size_t) mTarget->GetW() * mTarget->GetH() * 4);
+    glGetTextureImage(mTarget->ResultColor(), 0, GL_RGBA, GL_FLOAT, px.size() * sizeof(Float_t), px.data());
+    for (size_t i = 0; i < px.size(); i += 4)
+    {
+      const Float_t m = std::max({ px[i], px[i + 1], px[i + 2] });
+      max = std::max<Double_t>(max, m);
+      if (m > 1) ++over;
+    }
+  }
+  // Finds the box of the overlay target's pixels with alpha, for a test to compare with mOverlayBox.
+  Int_t a[4] = { 0, 0, 0, 0 };
+  if (in_target && mOverlayBox[2] > mOverlayBox[0])
+  {
+    const Int_t tw = mOverlayTarget->GetW(), th = mOverlayTarget->GetH();
+    std::vector<UChar_t> alpha((size_t) tw * th);
+    glPixelStorei(GL_PACK_ALIGNMENT, 1);
+    glGetTextureImage(mOverlayTarget->ResultColor(), 0, GL_ALPHA, GL_UNSIGNED_BYTE, alpha.size(), alpha.data());
+    Int_t x0 = tw, y0 = th, x1 = -1, y1 = -1;
+    for (Int_t y = 0; y < th; ++y)
+    {
+      for (Int_t x = 0; x < tw; ++x)
+      {
+        if ( ! alpha[(size_t) y * tw + x]) continue;
+        x0 = std::min(x0, x); x1 = std::max(x1, x);
+        y0 = std::min(y0, y); y1 = std::max(y1, y);
+      }
+    }
+    if (x1 >= 0)
+    {
+      a[0] = x0; a[1] = y0; a[2] = x1 + 1; a[3] = y1 + 1;
+    }
+  }
+  // Lists the pairs of the overlay's elements whose boxes overlap, each by its two keys.
+  Int_t   n_overlaps = 0;
+  TString overlaps;
+  for (size_t i = 0; i < mOverlayElements.size(); ++i)
+  {
+    for (size_t j = i + 1; j < mOverlayElements.size(); ++j)
+    {
+      const OverlayElement &p = mOverlayElements[i], &q = mOverlayElements[j];
+      if (std::min(p.fBox[2], q.fBox[2]) <= std::max(p.fBox[0], q.fBox[0]) ||
+          std::min(p.fBox[3], q.fBox[3]) <= std::max(p.fBox[1], q.fBox[1]))
+        continue;
+      ++n_overlaps;
+      overlaps += TString::Format(" %u:%ld/%u:%ld", (unsigned) p.fLensID, (long) p.fUserData, (unsigned) q.fLensID,
+                                  (long) q.fUserData);
+    }
+  }
+  GLRnrDriver::PutWindowReadResult(
+    TString::Format("size %d %d target %d %d %d samples %d float %d made %llu contexts %d errors %d max %.4f over %lld "
+                    "alpha %d %d %d %d extents %d %d %d %d elements %d overlaps %d%s\n",
+                    w(), h(), in_target, in_target ? mTarget->GetW() : 0, in_target ? mTarget->GetH() : 0,
+                    in_target ? mTarget->GetSamples() : 1, in_target && mTarget->GetFormat() == GL_RGBA16F,
+                    (unsigned long long) mTarget->FramebuffersMade(), mNewContexts, mErrorsBefore, max,
+                    (long long) over, a[0], a[1], a[2], a[3], mOverlayBox[0], mOverlayBox[1], mOverlayBox[2],
+                    mOverlayBox[3], (int) mOverlayElements.size(), n_overlaps, overlaps.Data()));
 }

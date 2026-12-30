@@ -50,6 +50,10 @@ private:
   void _init();
 
 protected:
+  //----------------------------------------------------------------
+  // The driver and its render's size
+  // The Eye whose renderers this driver uses, their backend's name, and the size and field of view of the render.
+
   Eye*          mEye;           // X{g}
 
   TString       mRnrName;       // X{RGs}
@@ -61,6 +65,13 @@ protected:
   // How many levels of Render calls are left; Pupil::Render sets it before each render. Until set again.
   Int_t         mMaxDepth;      // X{gs}
 
+  Int_t           mWidth;        // X{g}
+  Int_t           mHeight;       // X{g}
+  Float_t         mAspect;       // X{g}
+  Float_t         mZFov;         // X{g}
+  Float_t         mNearClip;     // X{gs} The pupil's near clip, for the mouse ray. Until set again.
+  Float_t         mFarClip;      // X{gs} The pupil's far clip. Until set again.
+
   //----------------------------------------------------------------
   // PositionMatrix stack & viewing transforms
 
@@ -71,15 +82,22 @@ protected:
   HTransD*         mCamFixTrans;  // X{gs} Transformation from camera to camera-base.
   HTransD*         mCamBaseTrans; // X{gs} CameraBase transformation in abs ref-frame.
   HTransD*         mCamAbsTrans;  // X{gs} Camera transformation in abs ref-frame.
+
   // The projection that the frustum is multiplied on: the pick matrix in a pick, else the identity. Until set again.
   HTransD         mProjBase;     // X{GsQ}
 
-  Int_t           mWidth;        // X{g}
-  Int_t           mHeight;       // X{g}
-  Float_t         mAspect;       // X{g}
-  Float_t         mZFov;         // X{g}
-  Float_t         mNearClip;     // X{gs} The pupil's near clip, for the mouse ray. Until set again.
-  Float_t         mFarClip;      // X{gs} The pupil's far clip. Until set again.
+  //----------------------------------------------------------------
+  // The walk
+  // Render walks a renderer's program and the programs it calls.
+
+  A_Rnr      *mOpRnr; // The renderer whose op runs, 0 outside the ops.
+  Int_t    mCallDepth;    // Of the Render calls of the traversal; 0 outside them.
+
+  // The restores that RegisterRestoreDriverAtListEnd took, with the call depth of their list's ops.
+  struct ListEndRestore { Int_t fDepth; std::function<void()> fRestore; };
+  std::vector<ListEndRestore> mListEndRestores;
+  // Runs the restores of depth or deeper, the last registered first.
+  void run_list_end_restores(Int_t depth);
 
   //----------------------------------------------------------------
   // RnrMod stack: gives a renderer the innermost mod of a class, as pushed (GetRnrMod).
@@ -113,14 +131,6 @@ protected:
   hRMStack_i  mRMI;
   FID_t       mRMFid;
   bool       find_rnrmod(FID_t fid);
-
-  A_Rnr      *mOpRnr; // The renderer whose op runs, 0 outside the ops.
-
-  // The restores that RegisterRestoreDriverAtListEnd took, with the call depth of their list's ops.
-  struct ListEndRestore { Int_t fDepth; std::function<void()> fRestore; };
-  std::vector<ListEndRestore> mListEndRestores;
-  // Runs the restores of depth or deeper, the last registered first.
-  void run_list_end_restores(Int_t depth);
 
 #ifdef GLED_RNR_INSTRUMENTS
   // Validation: each mod read is checked against the uses rules of the reader's
@@ -170,15 +180,6 @@ protected:
   UInt_t        mCullPartCount; // X{g} Parts of lenses culled by their renderers.
   Bool_t        bFrustumOK;
   Double_t      mFrustum[6][4]; // Planes in the global frame, normals inwards.
-  Double_t      mEyePos[4];     // Global; a point, or with w = 0 the direction to the viewer.
-  // The frame's head and time, set by the pupil for all its renders; when unset, each render's eye and start time.
-  Double_t      mHeadPos[3];    // Global.
-  bool          bHeadSet;
-  Double_t      mFrameTime;     // GTime's seconds.
-  bool          bFrameTimeSet;
-  Double_t      mRenderTime;
-
-  std::vector<RnrRiddenNode> mRidden; // From the camera base up to its scene; empty outside a headset frame.
 
   static UInt_t sFrameCount;
 
@@ -196,11 +197,25 @@ protected:
 #endif
 
   //----------------------------------------------------------------
+  // The viewer: eye, head and frame time
+
+  Double_t      mEyePos[4];     // Global; a point, or with w = 0 the direction to the viewer.
+  // The frame's head and time, set by the pupil for all its renders; when unset, each render's eye and start time.
+  Double_t      mHeadPos[3];    // Global.
+  bool          bHeadSet;
+  Double_t      mFrameTime;     // GTime's seconds.
+  bool          bFrameTimeSet;
+  Double_t      mRenderTime;
+
+  std::vector<RnrRiddenNode> mRidden; // From the camera base up to its scene; empty outside a headset frame.
+
+  //----------------------------------------------------------------
   // Renderables and the batch
   // Renderables wait in the backend's open batch. A pre or post op that is not BatchSafe, a draw with outside effects
   // and a draw the old way flush it before they run; so do the end of the walk and of a Render called inside them.
 
   bool                   bRenderablesOn; // Set by the backend; the GL driver turns it on unless GLED_RNR_RENDERABLES=0.
+
   // bRenderablesOn, or a receiver set: the traversal asks the renderers to Fabricate.
   bool                   bFabricate;
   RnrRenderableReceiver *mReceiver;      // Set by the backend for a render; gets its renderables.
@@ -304,11 +319,11 @@ protected:
   Bool_t   bTransparentPass;  // X{gs} The transparent pass; GLED_RNR_TRANSPARENT=0 turns it off.
   Bool_t   bDeferTransparent; // From BeginRender until FlushTransparent.
   UInt_t   mTransparentCount; // X{g} Parts listed for the transparent pass in the last render.
+
   // The transparent pass of the draw op running, set before its Fabricate: its parts are listed for it with the op's
   // sort point, global, and drawn by FlushTransparent; TP_None draws them at the flush.
   UChar_t  mOpPass;
   Double_t mOpPoint[3];
-  Int_t    mCallDepth;    // Of the Render calls of the traversal; 0 outside them.
 
   // The pass of a blended draw by the backend's state; TP_None draws it in place.
   virtual UChar_t transparent_pass() { return TP_None; }
