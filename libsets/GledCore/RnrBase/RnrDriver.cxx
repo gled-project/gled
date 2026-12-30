@@ -5,7 +5,8 @@
 //__________________________________________________________________________
 // RnrDriver
 //
-// Generic RnrDriver implementation.
+// The part of a render that does not depend on the backend: RnrDriver walks the renderers' programs, culls, keeps
+// the position-matrix stack and the render mods, and chooses the transparent pass of each draw.
 // GL was its only backend from 1999 to 2026. PovWriter now writes a render
 // as a POV-Ray scene, from the renderables that a GL driver hands it.
 
@@ -36,6 +37,8 @@ namespace
 }
 #endif
 
+/**************************************************************************/
+// Construction and the render's size
 /**************************************************************************/
 
 RnrDriver::RnrDriver(Eye* e, const TString& r) : mEye(e), mRnrName(r)
@@ -134,6 +137,10 @@ void RnrDriver::SetZFov(Float_t zfov)
 }
 
 /**************************************************************************/
+// Renderers and their programs
+/**************************************************************************/
+// A lens has one renderer per Eye, or one per driver when the renderer asks for it (bOnePerRnrDriver). A renderer's
+// program, its list of ops, is rebuilt when a ray marks it dirty; subtree_clean says whether culling may skip it.
 
 void RnrDriver::ImageDeath(OS::ZGlassImg* img)
 {
@@ -148,10 +155,6 @@ void RnrDriver::ImageDeath(OS::ZGlassImg* img)
     mOwnRnrs.erase(oi);
   }
 }
-
-/**************************************************************************/
-
-/**************************************************************************/
 
 A_Rnr* RnrDriver::GetLensRnr(ZGlass* lens)
 {
@@ -247,6 +250,13 @@ bool RnrDriver::subtree_clean(A_Rnr* rnr)
   return prog.bClean = true;
 }
 
+/**************************************************************************/
+// The walk
+/**************************************************************************/
+// Render walks a renderer's program and the programs it calls. When an op throws, the guards still clear the
+// renderer's in-render flag, restore the call depth and the op's renderer, and flush the batch. Pupil::Render catches
+// the throw and sets the depth left, mMaxDepth, again.
+
 namespace
 {
   // Cleared also when a renderer throws; Pupil::Render catches.
@@ -269,6 +279,9 @@ namespace
 
 void RnrDriver::Render(A_Rnr* rnr)
 {
+  // A call op walks another renderer's program; every other op runs under its lens's read lock. A draw with outside
+  // effects runs Draw after a flush, and any other draw submits renderables or draws the old way (draw_op). The lines
+  // with RNR_INSTRUMENT or mTraceFile only observe the walk.
   if (mMaxDepth <= 0) { if (mTraceFile) trace_op(rnr, "cut"); return; }
 
   // Reached again inside its own subtree: its position entry would be pushed twice.
@@ -437,6 +450,8 @@ void RnrDriver::census_draw_op(A_Rnr* rnr)
 /**************************************************************************/
 // Transparent pass
 /**************************************************************************/
+// A blended draw's parts are listed for the transparent pass with its op's sort point, and drawn after the scene. The
+// walk chooses the pass, and op_sort_point gives the point.
 
 void RnrDriver::op_sort_point(A_Rnr* rnr, PMSEntry* entry)
 {
@@ -453,6 +468,12 @@ void RnrDriver::op_sort_point(A_Rnr* rnr, PMSEntry* entry)
     for (int i = 0; i < 3; ++i) mOpPoint[i] = t.CM(i,3);
   }
 }
+
+/**************************************************************************/
+// Culling
+/**************************************************************************/
+// A lens is skipped when its cull box is outside one of the six frustum planes and skipping its subtree changes
+// nothing outside it (subtree_clean). The planes are global, with normals inwards.
 
 void RnrDriver::SetFrustum(const HTransD& m)
 {
@@ -497,6 +518,12 @@ bool RnrDriver::IsVisible(const Float_t* ce)
   }
   return true;
 }
+
+/**************************************************************************/
+// The viewer: eye, head and frame time
+/**************************************************************************/
+// Renderers ask for the viewer's place and time. The pupil sets one head and one time per frame for all its renders,
+// and a test macro can hold both for every driver (SetRnrHead, SetRnrFrameTime).
 
 void RnrDriver::GetLocalEyePos(Double_t* e)
 {
@@ -552,6 +579,12 @@ Double_t RnrDriver::FrameTime() const
   return s_test_time >= 0 ? s_test_time : bFrameTimeSet ? mFrameTime : mRenderTime;
 }
 
+/**************************************************************************/
+// Frame trace
+/**************************************************************************/
+// The trace is written when GLED_RNR_TRACE gives a file prefix. EndRender writes a frame only when its trace differs
+// from every earlier frame's.
+
 void RnrDriver::trace_op(A_Rnr* rnr, const char* op)
 {
   ZGlass *lens = rnr->fImg->fLens;
@@ -560,7 +593,10 @@ void RnrDriver::trace_op(A_Rnr* rnr, const char* op)
 }
 
 /**************************************************************************/
+// Begin and end of a render
 /**************************************************************************/
+// A pupil's render calls BeginRender, renders the sky and the scene, calls FlushTransparent, renders the overlay and
+// calls EndRender. A pick render does the same in GL_SELECT mode, and GLRnrDriver::PickById follows it.
 
 void RnrDriver::BeginRender()
 {
@@ -598,8 +634,10 @@ void RnrDriver::EndRender()
 }
 
 /**************************************************************************/
-// RnrMods interface
+// Render mods
 /**************************************************************************/
+// GetRnrMod gives a renderer the mod of a class in scope: the top of its stack, else the default from SetDefRnrMod,
+// as a mod drawn as a list element sets it, else one made on demand.
 
 void RnrDriver::SetDefRnrMod(FID_t fid, RnrMod* ud)
 {
@@ -673,6 +711,8 @@ RnrMod* RnrDriver::GetRnrMod(FID_t fid)
   }
 }
 
+// With GLED_RNR_VALIDATION each mod read is counted by reader, mod and source, and checked against the reader's
+// declared uses. The counts are printed when the driver is deleted, or at exit.
 #ifdef GLED_RNR_INSTRUMENTS
 void RnrDriver::check_rnrmod_read(FID_t fid, const RMStack& s)
 {

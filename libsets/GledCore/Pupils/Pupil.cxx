@@ -57,8 +57,10 @@ extern "C" GLenum glewContextInit();
 namespace OS = OptoStructs;
 
 /**************************************************************************/
-// creator foo
+// Creation, and all pupils of the process
 /**************************************************************************/
+// FTW_Shell finds SubShellCreator_GledCore_Pupil by name, and GledGUI finds RecordCloser_GledCore_Pupil. The set of
+// all pupils serves CloseRecords and the redraw after the producer of distance fields made glyphs.
 
 Fl_Gl_Window* Pupil::gl_ctx_holder = 0;
 bool          Pupil::glew_init_needed = true;
@@ -149,6 +151,10 @@ namespace
 }
 
 /**************************************************************************/
+// Construction
+/**************************************************************************/
+// A pupil is an FLTK GL window that shows one PupilInfo through its own GLRnrDriver and Camera. A 1x1 window without
+// a border keeps a GL context of the pupils' share group open all the time.
 
 void Pupil::_build()
 {
@@ -169,7 +175,7 @@ void Pupil::_build()
 #endif
 
   // Hack to keep the same GL context opened all the time.
-  // GLEW init is done in the draw() of the context holder.
+  // GLEW starts in the first Pupil::draw(); the holder's draw() does nothing.
 
   if(gl_ctx_holder == 0) {
     Fl_Group *cur = Fl_Group::current();
@@ -264,7 +270,6 @@ void Pupil::_check_auto_redraw()
 }
 
 /**************************************************************************/
-/**************************************************************************/
 
 Pupil::Pupil(FTW_Shell* shell, OS::ZGlassImg* infoimg, int w, int h) :
   Fl_Gl_Window(w,h),
@@ -315,6 +320,10 @@ Pupil::~Pupil()
 }
 
 /**************************************************************************/
+// Rays from PupilInfo
+/**************************************************************************/
+// PupilInfo's changes and requests, such as a redraw, an image dump, the camera's return home and the headset's start
+// and stop, arrive as rays. Work that draws, or that waits for a thread, runs after the ray, outside PupilInfo's lock.
 
 void Pupil::AbsorbRay(Ray& ray)
 {
@@ -467,9 +476,12 @@ void Pupil::AbsorbRay(Ray& ray)
 }
 
 
-//==============================================================================
-// Projection / Model-View matrix methods
-//==============================================================================
+/**************************************************************************/
+// The camera
+/**************************************************************************/
+// mCamera is the pupil's own camera, moved by the mouse, on top of PupilInfo's camera base. Before a render,
+// SetAbsRelCamera combines the two, with PupilInfo's LookAt and UpReference, into mCamAbsTrans. SetProjection sets
+// mRnrCamera's frustum from PupilInfo, SetCameraView its view from mCamAbsTrans, and the driver's SetCamera takes it.
 
 void Pupil::SetProjection(Int_t n_tiles, Int_t x_i, Int_t y_i)
 {
@@ -507,6 +519,7 @@ void Pupil::SetAbsRelCamera()
     up_ref   = mInfo->GetUpReference();
   }
 
+  // When PupilInfo's camera base changed, keeps the camera where it was by expressing it relative to the new base.
   if (mCamBase != cam_base)
   {
     if (mCamBase != 0)
@@ -791,6 +804,8 @@ void Pupil::FullScreen(Fl_Window* fsw)
 /**************************************************************************/
 // Render
 /**************************************************************************/
+// Frames, picks and the headset's eyes and panel all render through Render. When a renderer throws, GLStackDepths
+// unwinds GL's stacks, so that the rest of the render still runs.
 
 namespace
 {
@@ -829,8 +844,8 @@ namespace
 
 void Pupil::Render(bool rnr_self, bool rnr_overlay)
 {
-  // Calls rnr driver to perform actual rendering.
-  // Used by draw() and Pick().
+  // Renders the sky and the scene for rnr_self, then the transparent pass, then the overlay for rnr_overlay, into the
+  // overlay's target when the pupil has one. Outside picking it also sets mOverlayBox.
   GLED_PROF_ZONE("pupil render");
 
   static const Exc_t _eh("Pupil::Render ");
@@ -905,13 +920,14 @@ void Pupil::Render(bool rnr_self, bool rnr_overlay)
       std::cout << _eh << "overlay exception: '" << exc << "'.\n";
       gl_depths.Restore(mDriver);
     }
-    // Without renderables the old draws give no extents.
+    // The box is the whole window when the overlay's extents are not known, as without renderables.
     if ( ! picking && ( ! mDriver->RenderablesOn() || ! mDriver->ItemsWindowBox(first, mOverlayBox)))
     {
       mOverlayBox[0] = mOverlayBox[1] = 0;
       mOverlayBox[2] = w();
       mOverlayBox[3] = h();
     }
+    // The boxes of the overlay's elements serve only the test hook RequestWindowRead.
     if ( ! picking && GLRnrDriver::WindowReadAsked())
     {
       for (Int_t i = first; i < mDriver->RenderQueueSize(); ++i)
@@ -971,7 +987,13 @@ void Pupil::RenderBigSky()
 /**************************************************************************/
 // Picking
 /**************************************************************************/
+// The picks below render the view in GL_SELECT mode (pick_render), and GLRnrDriver::PickById then adds the hits of
+// the renderables after GL_SELECT's in mPickBuff. Pick, through pick_at, picks about a window pixel with the window's
+// camera, the overlay first. PickLensesInView picks with the camera that the caller gave the driver. PickLaser, for
+// the headset's laser, makes the camera from the view it is given (GLQueuePick::PickCamera). The driver's side is
+// mapped at the top of the picking section of GLRnrDriver.cxx.
 
+// The callbacks of the entries of PickMenu, the menu of the right mouse button. No entry uses copy_to_clipboard_cb.
 void Pupil::cam_towards_cb(Fl_Widget* w, Pupil::pick_menu_data* ud)
 {
   ud->pupil->TurnCamTowards(ud->img->fLens, ud->pupil->default_distance());
@@ -1129,7 +1151,7 @@ Int_t Pupil::PickLenses(std::list<pick_lens_data>& result,
 {
   // Fill the 'result' list with data obtained from GL.
   // See definition of the struct pick_lens_data in the header file.
-  // The user-data information passed to the GL-render driver is lost.
+  // With fill_stack, each entry's name stack keeps the user data that the renderers gave with their names.
 
   Int_t n = Pick(xpick, ypick, rnr_self, rnr_overlay);
   fill_pick_lenses(n, result, sort_z, fill_stack);
@@ -1140,8 +1162,8 @@ Int_t Pupil::PickLensesInView(std::list<pick_lens_data>& result,
                               bool sort_z,   bool fill_stack,
                               bool rnr_self, bool rnr_overlay)
 {
-  // As PickLenses(), with the projection and modelview the caller has set. The renderables are picked in a target of
-  // 32 by 32 pixels.
+  // As PickLenses(), with the camera that the caller gave the driver's SetCamera, on the projection base of
+  // SetProjBase. The renderables are picked in a target of 32 by 32 pixels.
 
   make_current();
   Int_t n = pick_render(rnr_self, rnr_overlay, 32);
@@ -1179,7 +1201,7 @@ void Pupil::fill_pick_lenses(Int_t n, std::list<pick_lens_data>& result,
 {
   static const Exc_t _eh("Pupil::PickLenses ");
 
-  // The driver's visible mode gives the nearest hit alone, with its parents; its list mode every hit.
+  // In the driver's PM_Top only the nearest record that has names is kept, with its parents; in PM_List every one.
   const bool top_only = mDriver->GetPickMode() == GLRnrDriver::PM_Top;
   UInt_t    *top      = 0;
   if (n > 0 && top_only)
@@ -1255,6 +1277,12 @@ OS::ZGlassImg* Pupil::PickTopLens(int xpick, int ypick,
   Int_t n = PickLenses(gdl, true, false, xpick, ypick, rnr_self, rnr_overlay);
   return (n > 0) ? gdl.front().img : 0;
 }
+
+/**************************************************************************/
+// Test hooks
+/**************************************************************************/
+// A test macro asks for these through gled::RequestPick, RequestQueuePicks and RequestWindowRead (GLRnrDriver.h)
+// from its own thread. draw() serves them after its frame and puts the result back as text for the macro.
 
 void Pupil::serve_pick_request()
 {
@@ -1418,6 +1446,9 @@ void Pupil::serve_window_read(bool in_target)
 /**************************************************************************/
 // The render record
 /**************************************************************************/
+// A file name in PupilInfo::RnrRecordFile starts a record. The driver's scribe takes down each render and hands the
+// frames to the record's writer, whose thread writes them to an RNTuple. draw() ends a frame of the record; during a
+// headset session PupilXr::frame does.
 
 void Pupil::record_file(const TString& file)
 {
@@ -1500,7 +1531,7 @@ void Pupil::PickMenu(int xpick, int ypick, bool rnr_self, bool rnr_overlay)
 }
 
 /**************************************************************************/
-// fltk stuff
+// The window
 /**************************************************************************/
 
 void Pupil::label_window(const char* l)
@@ -1510,8 +1541,10 @@ void Pupil::label_window(const char* l)
 }
 
 /**************************************************************************/
-// fltk draw
+// The frame
 /**************************************************************************/
+// FLTK calls draw() through flush(), and the PRQN_redraw ray calls it directly. draw() sets up the frame's targets
+// and renders through rnr_standard or rnr_stereo, each of which sets the camera and calls Render.
 
 void Pupil::flush()
 {
@@ -1524,6 +1557,7 @@ void Pupil::draw()
 {
   static const Exc_t _eh("Pupil::draw ");
 
+  // --- Before the frame ---
   if(glew_init_needed) {
 #ifdef __APPLE__
     // We use GLEW from ROOT which would also try to init GLX -- avoid that.
@@ -1563,6 +1597,7 @@ void Pupil::draw()
   if (mCreationThread == 0)
     mCreationThread = GThread::Self();
 
+  // --- The headset ---
   // With GLED_XR set, the first pupil drawn takes the headset.
   static bool s_xr_env = RnrEnvFlag("GLED_XR", false);
   if (s_xr_env)
@@ -1600,6 +1635,7 @@ void Pupil::draw()
     return;
   }
 
+  // --- The frame's time and targets ---
   // All renders of this frame, both stereo eyes and every tile, share one time and one head.
   mDriver->SetFrameTime(GTime::Now().ToDouble());
 
@@ -1650,6 +1686,7 @@ void Pupil::draw()
     mDriver->CompositeRenderTargets(w(), h());
   };
 
+  // --- The frame, as a dump, through the frame target, in stereo or into the window ---
   const bool dump = bDumpImage;
   if (bDumpImage)
   {
@@ -1699,6 +1736,7 @@ void Pupil::draw()
   {
     rnr_standard(true);
   }
+  // --- After the frame ---
   mDriver->SetRenderTargets({});
   // FLTK's flush calls glDrawBuffer(GL_BACK) on whatever is bound, so draw() must return with framebuffer 0 bound.
   glBindFramebuffer(GL_FRAMEBUFFER, 0);
@@ -1999,8 +2037,10 @@ void Pupil::fake_overlay_view_text(TString& text1, TString& text2)
 }
 
 /**************************************************************************/
-// fltk handle
+// Events
 /**************************************************************************/
+// handle() gets FLTK's events, and deliver_rnr_event passes each to PupilInfo's renderer, the overlay and the event
+// handler in turn, until one takes it. The driver keeps the overlay's element below the mouse and the pushed one.
 
 void Pupil::setup_rnr_event(int ev, A_Rnr::Fl_Event& e)
 {
@@ -2175,6 +2215,8 @@ int Pupil::handle(int ev)
   int x = Fl::event_x(); int y = Fl::event_y();
   // printf("PupilEvent %d (%d, %d)\n", ev, x, y);
 
+  // The checks up to make_current() track the pointer, the focus and the keys held, and filter the events. An event
+  // that one of them returns on reaches no renderer.
   if (ev == FL_ENTER)
   {
     // Button events also cause enter/leave due to pointer grab (at least on X)
@@ -2264,6 +2306,7 @@ int Pupil::handle(int ev)
     return 1;
   }
 
+  // The renderers get the event before the pupil's own controls do.
   A_Rnr::Fl_Event e;
   setup_rnr_event(ev, e);
   if (deliver_rnr_event(e))
@@ -2282,6 +2325,7 @@ int Pupil::handle(int ev)
     return 1;
   }
 
+  // The events that no renderer took drive the pupil's own controls: the camera, the zoom, the pick menu and the keys.
   switch(ev)
   {
     case FL_PUSH:
@@ -2501,8 +2545,9 @@ void Pupil::release_keys()
 }
 
 /**************************************************************************/
-// Protected methods.
+// Image dumps
 /**************************************************************************/
+// dump_image writes a framebuffer as a TGA file, for PupilInfo's image dumps and for the test hook RequestWindowRead.
 
 void Pupil::dump_image(const TString& fname, GLuint fb)
 {
@@ -2533,6 +2578,8 @@ void Pupil::dump_image(const TString& fname, GLuint fb)
 /**************************************************************************/
 // Driver redraw
 /**************************************************************************/
+// A renderer asks for another frame by setting the driver's redraw flag. With auto-redraw on, a timeout then redraws
+// the pupil.
 
 void Pupil::check_driver_redraw()
 {
@@ -2547,8 +2594,10 @@ void Pupil::redraw_timeout(Pupil* pup)
 }
 
 /**************************************************************************/
-// Hacks.
+// Camera helpers
 /**************************************************************************/
+// default_distance is how far the pick menu's Jump Towards stops from a lens. camera_stamp_cb refreshes the camera's
+// view window when the camera changes, and the smooth home moves the camera home in steps of a timeout.
 
 float Pupil::default_distance()
 {

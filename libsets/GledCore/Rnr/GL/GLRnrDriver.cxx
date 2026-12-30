@@ -5,6 +5,8 @@
 //______________________________________________________________________
 // GLRnrDriver
 //
+// The GL backend of the render driver. It sets the cameras and targets of a render, hands renderables to its render
+// queue, keeps the GL state in scope, picks, and handles events. Helper classes in this directory do much of it.
 
 #include "GLRnrDriver.h"
 #include "GLDrawCensus.h"
@@ -92,6 +94,10 @@ namespace
 #endif
 }
 
+
+/**************************************************************************/
+// Construction
+/**************************************************************************/
 
 GLRnrDriver::GLRnrDriver(Eye* e, const TString& r) : RnrDriver(e, r), mStateTracker(*this), mGLRenderQueue(*this)
 {
@@ -193,8 +199,10 @@ GLRnrDriver::~GLRnrDriver()
 }
 
 /**************************************************************************/
-// Rendering
+// Cameras
 /**************************************************************************/
+// SetCamera sets GL's matrices for a render, and a mod that sets its own pushes a camera for the subtree below it.
+// Renderables record their camera by its index, and culling follows the camera on top.
 
 void GLRnrDriver::SetCamera(const RnrCamera& c)
 {
@@ -275,6 +283,12 @@ void GLRnrDriver::cull_by_top_camera()
   SetFrustum(r.fProj * r.fCamera.fView);
 }
 
+/**************************************************************************/
+// Begin and end of a render
+/**************************************************************************/
+// BeginRender reads GL's state into the bottoms of the state stacks and starts the render queue. EndRender flushes
+// the queue, cleans up the lamps and clip planes left taken, and publishes the counts.
+
 void GLRnrDriver::BeginRender()
 {
   if (mScribe) mScribe->Open();
@@ -296,6 +310,7 @@ void GLRnrDriver::BeginRender()
   if ( ! bCountedRender)
     std::copy(mGLRenderQueue.Counts(), mGLRenderQueue.Counts() + GLRenderQueue::RC_N, mUncountedFrom);
 
+  // Sets the render's eye, camera origin and cameras.
   {
     // The eye at the origin of eye coordinates, or along +z for orthographic.
     HTransD inv(mCamera.fView);
@@ -315,7 +330,7 @@ void GLRnrDriver::BeginRender()
   }
 
   if(mFaderStack == 0) {
-    // Make default rnrmod.
+    // Makes the fader's default mod at the first render.
     mFaderStack = &mRMStacks.insert(std::make_pair(ZGlColorFader::FID(), RMStack())).first->second;
     ZGlass* lens = GledNS::ConstructLens(ZGlColorFader::FID());
     A_Rnr*  rnr  = lens->VGlassInfo()->SpawnRnr(mRnrName, lens);
@@ -324,6 +339,7 @@ void GLRnrDriver::BeginRender()
 
   bRedraw = false;
 
+  // Every lamp and clip-plane slot starts free.
   for(int i=0; i<mMaxLamps; ++i) {
     mLamps[i] = 0;
   }
@@ -333,6 +349,7 @@ void GLRnrDriver::BeginRender()
   mStateTracker.LightsChanged();
   bInDLRebuild = false;
 
+  // Takes the renderables' switch that UseRenderables asked for, and starts the queue and the receiver.
   const Int_t asked = mRenderablesAsked.exchange(-1);
   if (asked >= 0) bRenderablesOn = asked;
   bBatchOpen = false;
@@ -343,6 +360,7 @@ void GLRnrDriver::BeginRender()
     mGLRenderQueue.BeginReceiver(s_next_receiver.exchange(0));
   bFabricate = bRenderablesOn || mReceiver;
 
+  // Pushes GL's state for the transparent pass to return to. It needs bDeferTransparent from RnrDriver::BeginRender.
   bBasePushed = bBaseState && bDeferTransparent && ! bInPicking;
   if (bBasePushed)
   {
@@ -450,6 +468,12 @@ void GLRnrDriver::EndRender()
   if (mScribe) mScribe->Close();
 }
 
+/**************************************************************************/
+// Transparent pass
+/**************************************************************************/
+// FlushTransparent draws the parts listed for the pass after the scene. pop_to_base first returns GL to its state at
+// BeginRender, keeping the lamps that the scene turned on. UnwindStates resets the driver after a render threw.
+
 void GLRnrDriver::FlushTransparent()
 {
   // In-order parts first, in tree order; then the rest back to front by the eye-space depth of their op's sort point.
@@ -538,6 +562,8 @@ void GLRnrDriver::UnwindStates()
 /**************************************************************************/
 // The render record
 /**************************************************************************/
+// While the record is on, the scribe takes down each render's phases and counts, and hands the pupil's frames to the
+// sink that StartScribe was given.
 
 void GLRnrDriver::StartScribe(std::function<void(RnrRecord::Frame&&)> sink)
 {
@@ -648,6 +674,12 @@ void GLRnrDriver::begin_batch_unit0(bool tex_2d)
   RNR_INSTRUMENT(if (mValidation) mValidation->CheckUnit0("begin batch"));
 }
 
+/**************************************************************************/
+// Render targets and full-window passes
+/**************************************************************************/
+// A pupil's frame can draw into targets of its own: the frame's target, then targets composited over it as colour
+// premultiplied by alpha. A full-window pass draws a target's texture into the bound framebuffer.
+
 void GLRnrDriver::FreeGLResources()
 {
   FlushBatch();
@@ -756,6 +788,12 @@ void GLRnrDriver::CompositeRenderTargets(Int_t w, Int_t h)
   }
 }
 
+/**************************************************************************/
+// Render-queue items in window pixels
+/**************************************************************************/
+// ItemWindowBox and ItemsWindowBox give the window boxes of the render queue's items. The pupil takes the overlay's
+// box from them.
+
 bool GLRnrDriver::ItemWindowBox(Int_t i, bool widths, Double_t box[4])
 {
   const Renderable &r = mRenderQueue[i].fRenderable;
@@ -829,6 +867,11 @@ bool GLRnrDriver::ItemsWindowBox(Int_t first, Int_t box[4])
   return true;
 }
 
+/**************************************************************************/
+// Blending in a target over the frame's
+/**************************************************************************/
+// BlendFunc gives a target over the frame's the alpha factors that keep its coverage.
+
 void GLRnrDriver::OverAlphaFactors(GLenum src, GLenum dst, GLenum& alpha_src, GLenum& alpha_dst)
 {
   // Alpha holds the coverage, as the composite keeps one minus it of the frame. A blend that keeps a part of the
@@ -853,6 +896,10 @@ void GLRnrDriver::BlendFunc(GLenum src, GLenum dst)
   glBlendFuncSeparate(src, dst, a_src, a_dst);
 }
 
+/**************************************************************************/
+// The batch, and the traversal's questions
+/**************************************************************************/
+
 void GLRnrDriver::flush_batch() { mGLRenderQueue.Flush(); }
 
 bool    GLRnrDriver::BlendingOn()       { return mStateTracker.BlendingOn(); }
@@ -861,6 +908,12 @@ bool    GLRnrDriver::BackFacesCulled()  { return mStateTracker.BackFacesCulled()
 bool    GLRnrDriver::FacesAsLines()     { return mStateTracker.FacesAsLines(); }
 bool    GLRnrDriver::ShadesFlat()       { return mStateTracker.ShadesFlat(); }
 bool    GLRnrDriver::LightingOn()       { return mStateTracker.LightingOn(); }
+
+/**************************************************************************/
+// Test hooks for macros
+/**************************************************************************/
+// A test macro runs in its own thread and cannot see GLRnrDriver.h. It posts a request through a free function, and
+// the first pupil that draws takes it and hands back the result. Switches and counts reach every GL driver.
 
 void GLRnrDriver::ReceiveNextRender(RnrRenderableReceiver* r)
 {
@@ -1016,6 +1069,12 @@ ULong64_t gled::InstancedDrawn()
   return n;
 }
 
+/**************************************************************************/
+// Instruments
+/**************************************************************************/
+// The census, the state statistics and validation work in classes of their own. Most functions here pass RnrDriver's
+// hooks on to them.
+
 #ifdef GLED_RNR_INSTRUMENTS
 void GLRnrDriver::census_push(A_Rnr* rnr, CensusKind_e kind) { mCensus->Push(rnr, kind); }
 void GLRnrDriver::census_pop()                               { mCensus->Pop(); }
@@ -1064,6 +1123,10 @@ void GLRnrDriver::print_rnrmod_reads()
 }
 #endif
 
+/**************************************************************************/
+// Switches and counts for test macros
+/**************************************************************************/
+
 void gled::SetRnrCensus(Bool_t on)
 {
 #ifdef GLED_RNR_INSTRUMENTS
@@ -1097,6 +1160,9 @@ ULong64_t gled::RenderablesDrawn()
 }
 
 /**************************************************************************/
+// Matrix checks for validation
+/**************************************************************************/
+// GLValidation compares GL's matrices with those of the camera on top and of the position-matrix stack.
 
 namespace
 {
@@ -1148,8 +1214,13 @@ bool GLRnrDriver::projection_is_camera()
 }
 
 /**************************************************************************/
-// Name stack / Picking
+// Picking: the name stack
 /**************************************************************************/
+// A pick render runs in GL_SELECT mode with the names that renderers push, and lists its renderables with the name
+// stack at each. PickById then draws the listed renderables in an ID pass and adds their hits after GL_SELECT's.
+// GLQueuePick picks later from the queue of a render that is not a pick, made with SetQueuePickable. bInPicking holds
+// from BeginPick to EndPick, and renderers push names only while ZRlNameStack leaves bDoPickOps on. The pupil's side
+// is mapped at the top of the picking section of Pupil.cxx.
 
 void GLRnrDriver::BeginPick()
 {
@@ -1241,6 +1312,13 @@ UInt_t GLRnrDriver::SelectDepth(Float_t z)
   return d <= 0 ? 0 : d >= 4294967295.0 ? 0xffffffffu : (UInt_t) d;
 }
 
+/**************************************************************************/
+// Picking by ID
+/**************************************************************************/
+// After a pick render's GL_SELECT pass, PickById draws the listed renderables into a small ID target. It appends a
+// record for each name stack it hit, or in PM_Top for the nearest alone, after GL_SELECT's records, in their layout
+// and depth scale. By the pointer rule it leaves one record or none.
+
 namespace
 {
   // Points to a name stack's names, outermost first. Two are equal when their names are.
@@ -1285,6 +1363,8 @@ bool GLRnrDriver::hit_point(UInt_t slot, Int_t x, Int_t y, Float_t z, Int_t w, I
 
 Int_t GLRnrDriver::PickById(UInt_t* buf, UInt_t size, Int_t n, Int_t w, Int_t h, bool pointer)
 {
+  // Finds the end of GL_SELECT's records, runs the ID pass, and makes one hit per name stack from the items it found.
+  // By the pick mode it then appends those hits after GL_SELECT's records; with pointer, buf keeps one record or none.
   bHitPoint = false;
   if (n < 0) return n;
   // The end of GL_SELECT's records and their least depth.
@@ -1410,8 +1490,7 @@ Int_t GLRnrDriver::PickById(UInt_t* buf, UInt_t size, Int_t n, Int_t w, Int_t h,
   }
 
   if (top < 0) return n;
-  // The visible mode gives the nearest hit only, the list every hit. Pass 2 runs when the nearest hit of all is an
-  // item's.
+  // PM_Top gives the nearest hit only, PM_List every hit. Pass 2 runs when the nearest hit of all is an item's.
   const Int_t top_subid = hits[top].fZMin <= select_min ? subid_name(top) : -1;
   for (Int_t s = 0; s < (Int_t) hits.size(); ++s)
   {
@@ -1422,8 +1501,10 @@ Int_t GLRnrDriver::PickById(UInt_t* buf, UInt_t size, Int_t n, Int_t w, Int_t h,
 }
 
 /**************************************************************************/
-// Mouse event handling
+// Events
 /**************************************************************************/
+// rnr_of finds the renderer of the overlay's element below the mouse or pushed. PreEventHandling keeps the mouse's
+// position, drag and ray for the renderers' event handlers.
 
 A_Rnr* GLRnrDriver::rnr_of(const NSEKey& k)
 {
@@ -1435,7 +1516,7 @@ A_Rnr* GLRnrDriver::rnr_of(const NSEKey& k)
 void GLRnrDriver::PreEventHandling(A_Rnr::Fl_Event& e)
 {
   // Store some details into data members so that further event
-  // handling cat pick them from here.
+  // handling can pick them from here.
 
   if (e.fIsMouse)
   {

@@ -27,6 +27,7 @@
 
 #include <cstdio>
 
+// Without OpenXR's headers only the stubs at the end of this file are built, and Init says so.
 #if __has_include(<openxr/openxr.h>)
 
 #include <GL/glew.h>
@@ -49,6 +50,12 @@
 #include <unistd.h>
 
 using namespace gled;
+
+/**************************************************************************/
+// Helpers
+/**************************************************************************/
+// These functions hold no session state. They turn OpenXR's poses into HTransD and eye cameras, read the ridden chain
+// and the markers from the scene, and draw the black window's label. Target is a framebuffer for the left eye's copy.
 
 namespace
 {
@@ -238,6 +245,12 @@ namespace
   };
 }
 
+/**************************************************************************/
+// The session's state
+/**************************************************************************/
+// Impl holds the OpenXR handles, the controllers' actions, the cortex and what one frame passes to the next. It keeps
+// OpenXR's headers out of PupilXr.h.
+
 struct PupilXr::Impl
 {
   struct Eye
@@ -372,6 +385,7 @@ struct PupilXr::Impl
     return h;
   }
 
+  // The functions below wrap OpenXR calls; ok() prints a call that failed.
   bool ok(XrResult r, const char* what)
   {
     if (XR_SUCCEEDED(r)) return true;
@@ -476,6 +490,15 @@ struct PupilXr::Impl
       if (fPulses[h] > 0 && t >= fPulseNext[h]) { buzz(h, 0.5f, 25000000); --fPulses[h]; fPulseNext[h] = t + 80000000; }
   }
 };
+
+/**************************************************************************/
+// The effector
+/**************************************************************************/
+// The intentios act on the pupil through Fx. A hover pick is asked after the hand-over, of the render queue that the
+// last eye left (GLQueuePick). The next frame's Deliver gives the answer, or the one after it when the readback is
+// late. The old pick, Pupil::PickLaser in GL_SELECT mode, runs right after the asks for those that the queue refused,
+// and the next frame's Deliver gives its answer. With GLED_XR_PICK_CHECK=1 it runs for every ask, and Deliver prints
+// where it differs from the queue's. With GLED_XR_QUEUE_PICK=0 every ask is an old pick, made and answered at once.
 
 // The pupil, its Eye and GL, as the cortex's intentios act through them.
 struct PupilXr::Fx : public Intentio::Effector
@@ -667,7 +690,11 @@ void PupilXr::Fx::Deliver()
   for (auto &[deliver, a] : out) deliver(a);
 }
 
-//==============================================================================
+/**************************************************************************/
+// Session start and end, and the pupil's window
+/**************************************************************************/
+// Init makes the OpenXR instance, session, actions and swapchains on the pupil's GL context, and the destructor
+// destroys them. TakesWindow tells Pupil::draw whether the session has the window, and DrawWindow then draws it.
 
 PupilXr::PupilXr(Pupil* pupil) : m(new Impl)
 {
@@ -921,7 +948,12 @@ void PupilXr::DrawWindow(int w, int h)
   glBindFramebuffer(GL_FRAMEBUFFER, 0);
 }
 
-//==============================================================================
+/**************************************************************************/
+// Input and action
+/**************************************************************************/
+// poll_events follows the session's state. read_input reads the controllers into the frame's Impressio and lets the
+// cortex perceive it, and act lets the intentios act. laser_event and overlay_event send their events through the
+// pupil's own event delivery, and pick_node picks along a laser for the old pick.
 
 bool PupilXr::poll_events()
 {
@@ -1129,7 +1161,11 @@ void PupilXr::overlay_event(int ev, int x, int y)
   P.handle_overlay(e);
 }
 
-//==============================================================================
+/**************************************************************************/
+// The panel and the eyes
+/**************************************************************************/
+// The panel is the pupil's overlay lens rendered alone into fPanel, which YrOverlay shows above the left hand. Each
+// eye renders the scene through the pupil's driver into its swapchain image, then YrOverlay's aids over it.
 
 void PupilXr::render_panel()
 {
@@ -1273,6 +1309,12 @@ void PupilXr::render_eye(int e)
   xrReleaseSwapchainImage(E.fSwapchain, &ri);
 }
 
+/**************************************************************************/
+// The frame
+/**************************************************************************/
+// FLTK's idle loop calls frame(). It waits for OpenXR's frame, locates the eyes and the ride, reads the input and
+// acts, renders and hands over the panel and the eyes, then does the work that can wait, such as the picks.
+
 void PupilXr::frame()
 {
   Impl  &M = *m;
@@ -1284,6 +1326,7 @@ void PupilXr::frame()
     fflush(stdout);
     sticks_off();
     P.mXr = 0;
+    // Deletes this session with its Impl; only P may be used after it.
     delete this;
     P.redraw();
     return;
@@ -1447,6 +1490,7 @@ void PupilXr::frame()
   // xrWaitFrame would spend waiting. Here, before returning, because the
   // ridden guard clears the ridden chain, which the picks skip, on return.
   {
+    // The picks after the hand-over count in fAfterSum, so fPickSum keeps only the picks made before the hand-over.
     const Double_t picking = M.fPickSum;
     GLED_PROF_ZONE("xr after hand-over");
     try
@@ -1455,11 +1499,13 @@ void PupilXr::frame()
       M.fFx->OldPicks();
     }
     catch (Exc_t& exc) { printf("PupilXr: work after the hand-over failed: %s.\n", exc.Data()); }
+    // Drops the asks that were let go, and those made two frames ago or earlier that are still unanswered.
     M.fFx->drop_asks(M.fFrames - 2);
     M.fPickSum   = picking;
     M.fAfterSum += (GTime::Now() - M.fFrameEnd).ToDouble();
   }
   M.step(7);
+  // Every 600 frames, prints the rates and times per frame, and the counts of the picks from the queue.
   if (M.fFrames++ % 600 == 0)
   {
     if (M.fFrames > 1)

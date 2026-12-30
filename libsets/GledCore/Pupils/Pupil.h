@@ -33,6 +33,8 @@ class Pupil : public Fl_Gl_Window,
               public FTW_SubShell,
               public OptoStructs::A_View
 {
+  // PupilXr runs a headset session on this pupil's GL context and driver. It reads mInfo, mDriver, mRnrCamera,
+  // mCamBaseTrans and the overlay's and event handler's members, calls rnr_default_init, and clears mXr when it ends.
   friend class PupilXr;
 
 private:
@@ -52,8 +54,8 @@ protected:
   MTW_View*     mCameraView;
 
   ZNode*        mCamBase;
-  HTransD       mCamBaseTrans; // Transforamtion of camera-base in absolute space
-  HTransD       mCamAbsTrans;  // Camera transforamtion in absolute space
+  HTransD       mCamBaseTrans; // Transformation of camera-base in absolute space
+  HTransD       mCamAbsTrans;  // Camera transformation in absolute space
   // The camera the pupil hands the driver: SetProjection sets its frustum, SetCameraView its view.
   RnrCamera     mRnrCamera;
 
@@ -118,6 +120,8 @@ protected:
   // rendering elements
   // Sets GL's state as a frame starts, and clears the bound framebuffer with clear.
   void rnr_default_init(bool clear = true);
+  // Draws the fake overlay: the crosshair, the mouse pointer, the renders per second and the view text that
+  // PupilInfo turns on. The pupil draws it itself; it is not the overlay lens of mOverlayImg.
   void rnr_fake_overlay(GTime& rnr_time);
   // Formats the two rows of the fake overlay's view text.
   void fake_overlay_view_text(TString& text1, TString& text2);
@@ -183,7 +187,7 @@ public:
                    int  xpick,         int  ypick,
                    bool rnr_self=true, bool rnr_overlay=true);
 
-  // As PickLenses(), with the projection and modelview the caller has set.
+  // As PickLenses(), with the camera that the caller gave the driver's SetCamera, on the base of SetProjBase.
   Int_t PickLensesInView(std::list<pick_lens_data>& result,
                          bool sort_z,        bool fill_stack,
                          bool rnr_self=true, bool rnr_overlay=false);

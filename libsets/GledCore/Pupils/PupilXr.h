@@ -21,11 +21,13 @@ class ZRlHandleStyle_GL_Rnr;
 // PupilInfo::XrWindowSource chooses what the pupil's window shows meanwhile.
 class PupilXr
 {
+  // Impl holds the OpenXR session and its state, so that this header needs no OpenXR include. Fx is the cortex's
+  // effector, through which the intentios act on the pupil, its Eye and GL.
   struct Impl;
   struct Fx;
   Impl  *m;
 
-  // Per frame, in this order.
+  // One frame, run from IdleCallback; frame() calls the others in this order.
   void frame();
   bool poll_events();
   void read_input(long long display_time);
@@ -33,15 +35,20 @@ class PupilXr
   void render_panel();
   void render_eye(int eye);
 
+  // When the session ends, clears the sticks that PupilInfo holds for a spirit such as TringuCam.
   void   sticks_off();
+  // Fx calls these for the cortex's intentios. pick_node makes the old pick, Pupil::PickLaser in GL_SELECT mode.
   int    laser_event(int ev, int button, const HTransD& aim);
   void   overlay_event(int ev, int x, int y);
   ZNode* pick_node(const HTransD& pose, bool box, ZNode** refused=0, double* dist=0);
+  // The handle style of PupilInfo::XrHandles marks the held and hovered nodes, and gives the aids their colours.
   void   publish_holds();
   ZRlHandleStyle_GL_Rnr* handle_style();
   ZColor hold_color(int state);
 
 public:
+  // Pupil makes the session, and PupilInfo's rays stop and recenter it. A session that ends deletes itself and
+  // clears the pupil's mXr.
   PupilXr(Pupil* pupil);
   ~PupilXr();
 
@@ -57,6 +64,7 @@ public:
   bool TakesWindow() const;
   void DrawWindow(int w, int h);
 
+  // Runs frame(). The pupil registers it with Fl::add_idle when the session starts.
   static void IdleCallback(void* pxr);
 };
 

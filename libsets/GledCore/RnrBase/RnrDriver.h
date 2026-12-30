@@ -42,6 +42,8 @@ class RnrRenderableReceiver;
 // A node of the chain a headset rides, and its transform as read at the start of a frame.
 struct RnrRiddenNode { const ZNode* fNode; HTransD fTrans; };
 
+// Renders a pupil's scene through the renderers of one backend: walks their programs of ops, culls, and keeps the
+// position-matrix stack and the render mods in scope. GLRnrDriver, the only subclass, adds the GL side.
 class RnrDriver : public OptoStructs::ImageConsumer
 {
 private:
@@ -51,12 +53,13 @@ protected:
   Eye*          mEye;           // X{g}
 
   TString       mRnrName;       // X{RGs}
-  Bool_t        bUseOwnRnrs;    // X{gs} True for all but GL
+  Bool_t        bUseOwnRnrs;    // X{gs} Not read anywhere.
 
   UInt_t        mRnrCount;      // X{g}
-  Bool_t        bDryRun;        // X{gs} Don't render, create Rnrs
+  Bool_t        bDryRun;        // X{gs} Not read anywhere.
 
-  Int_t         mMaxDepth;      // X{gs} Max render level
+  // How many levels of Render calls are left; Pupil::Render sets it before each render. Until set again.
+  Int_t         mMaxDepth;      // X{gs}
 
   //----------------------------------------------------------------
   // PositionMatrix stack & viewing transforms
@@ -64,18 +67,19 @@ protected:
   std::list<PMSEntry*> mPMStack;        // X{r}
   PMSEntry        mBotPMSE;
 
+  // The pupil's camera transforms, by pointer. The mouse ray and a few renderers read them.
   HTransD*         mCamFixTrans;  // X{gs} Transformation from camera to camera-base.
   HTransD*         mCamBaseTrans; // X{gs} CameraBase transformation in abs ref-frame.
   HTransD*         mCamAbsTrans;  // X{gs} Camera transformation in abs ref-frame.
-  // The projection that the frustum is multiplied on: the pick matrix in a pick, else the identity.
+  // The projection that the frustum is multiplied on: the pick matrix in a pick, else the identity. Until set again.
   HTransD         mProjBase;     // X{GsQ}
 
   Int_t           mWidth;        // X{g}
   Int_t           mHeight;       // X{g}
   Float_t         mAspect;       // X{g}
   Float_t         mZFov;         // X{g}
-  Float_t         mNearClip;     // X{gs}
-  Float_t         mFarClip;      // X{gs}
+  Float_t         mNearClip;     // X{gs} The pupil's near clip, for the mouse ray. Until set again.
+  Float_t         mFarClip;      // X{gs} The pupil's far clip. Until set again.
 
   //----------------------------------------------------------------
   // RnrMod stack: gives a renderer the innermost mod of a class, as pushed (GetRnrMod).
@@ -192,7 +196,9 @@ protected:
 #endif
 
   //----------------------------------------------------------------
-  // renderable: a backend may keep its bindings from one renderable to the next, until it flushes.
+  // Renderables and the batch
+  // Renderables wait in the backend's open batch. A pre or post op that is not BatchSafe, a draw with outside effects
+  // and a draw the old way flush it before they run; so do the end of the walk and of a Render called inside them.
 
   bool                   bRenderablesOn; // Set by the backend; the GL driver turns it on unless GLED_RNR_RENDERABLES=0.
   // bRenderablesOn, or a receiver set: the traversal asks the renderers to Fabricate.
@@ -201,8 +207,8 @@ protected:
   bool                   bBatchOpen;     // Renderables wait in the render queue for the flush, which draws them.
   Int_t                  mUnsafeOps;     // Ops running that the backend flushed for.
 
-  // The render queue: the placed renderables of a render, in the order they were submitted. Those before
-  // mQueueFlushed were drawn. The queue is kept until the next render begins, for passes after the traversal.
+  // The render queue: the placed renderables of a render, in the order they were submitted; those before mQueueFlushed
+  // were drawn. They stay until the next render. The items depend on no backend; GLRenderQueue fills and draws them.
   std::vector<RnrRenderItem> mRenderQueue;
   Int_t                      mQueueFlushed;
   // The items' copies of their ranges, as RnrRenderItem::fRangesAt places them.
@@ -314,6 +320,7 @@ public:
   RnrDriver(Eye* e, const TString& r);
   virtual ~RnrDriver();
 
+  // The size of the render in pixels, and its vertical field of view. Until set again.
   void SetWidthHeight(Int_t w, Int_t h);
   void SetZFov(Float_t zfov);
 
@@ -364,12 +371,12 @@ public:
 
   void SetEyePos(const Double_t* eye) { for (int i = 0; i < 4; ++i) mEyePos[i] = eye[i]; }
   void GetLocalEyePos(Double_t* eye);
-  // Set by the pupil before a frame's renders, so that both eyes use one head and one time.
+  // Set by the pupil before a frame's renders, so that both eyes use one head and one time. Until ReleaseFrame.
   void     SetFrameHead(const Double_t* head) { for (int i = 0; i < 3; ++i) mHeadPos[i] = head[i]; bHeadSet = true; }
   void     SetFrameTime(Double_t t) { mFrameTime = t; bFrameTimeSet = true; }
   void     ReleaseFrame() { bHeadSet = bFrameTimeSet = false; }
-  // Set by the headset pupil for a frame and cleared after it. ZNode's renderer draws a ridden node with
-  // the transform kept here, so the drawn node agrees with the camera even when a mover moves it in between.
+  // Set by the headset pupil for a frame and cleared after it. ZNode's renderer draws a ridden node with the transform
+  // kept here, so the drawn node agrees with the camera even when a mover moves it in between. Until set again.
   void     SetRidden(std::vector<RnrRiddenNode> r) { mRidden = std::move(r); }
   const std::vector<RnrRiddenNode>& Ridden() const { return mRidden; }
   // The transform of n kept for the frame, or 0 when the frame does not ride n.

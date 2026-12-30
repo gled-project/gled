@@ -42,26 +42,28 @@ public:
   enum PickMode_e { PM_Top, PM_List };
 
 protected:
-  Bool_t                    bInPicking;  // X{G}
-  Bool_t                    bDoPickOps;  // X{gs}
+  Bool_t                    bInPicking;  // X{G} True from BeginPick to EndPick.
+  Bool_t                    bDoPickOps;  // X{gs} Set by BeginPick and ZRlNameStack; names are pushed while it is on.
 
-  UInt_t                    mPickCount;  // X{g}
-  UInt_t                    mPickSize;
+  UInt_t                    mPickCount;  // X{g} The names given in this pick.
+  UInt_t                    mPickSize;   // The size of mPickVector.
+  // The renderer and user data of each name given in this pick, indexed by the name; entry 0 is unused.
   A_Rnr::vNSE_t             mPickVector; // X{r}
+  // The names that PushName pushed. ClearNameStack pops them from GL, and RestoreNameStack pushes them again.
   std::list<UInt_t>              mStackCopy;
 
-  // Picking by ID. The name stack as GL holds it: ClearNameStack and RestoreNameStack change it, not mStackCopy.
-  // bNamesRecorded: no change since the last record.
-  PickMode_e                mPickMode;
+  // Picking by ID.
+  PickMode_e                mPickMode;   // Set by SetPickMode.
+  // The name stack as GL holds it, which ClearNameStack and RestoreNameStack change too.
   std::vector<UInt_t>       mGLNames;
-  bool                      bNamesRecorded;
+  bool                      bNamesRecorded; // True while mGLNames is as record_pick_stack last copied it.
   // When set, a render that is not a pick lists the parts that only picks take and records its items' line widths, so
   // that its queue can be picked from after it.
   bool                      bQueuePickable;
   // The render queue holds the items of a pick render, and each its name stack when it was listed, an index into
   // mPickStacks; a stack is a run of names in mPickNames, outermost first.
   struct PickStack { UInt_t fFirst, fCount; };
-  bool                      bPickQueue;
+  bool                      bPickQueue; // Set from bInPicking at BeginRender; PickById reads it after EndPick.
   std::vector<Int_t>        mItemStacks;
   std::vector<PickStack>    mPickStacks;
   std::vector<UInt_t>       mPickNames;
@@ -125,11 +127,12 @@ protected:
 
   Bool_t        bInDLRebuild;    // X{gs}
   Bool_t        bMarkupNodes;    // X{gs}
-  Bool_t        bSkyPass;        // X{gs} A pupil draws its sky; a ZBigSky draws nowhere else.
+  Bool_t        bSkyPass;        // X{gs} A pupil draws its sky; a ZBigSky draws nowhere else. Until set again.
   Bool_t        bFloatRange;     // X{gs} The render's target is of floats: lit colours are not clamped to [0, 1].
 
   Bool_t        bRedraw;         // X{gs}
 
+  // Points into mRMStacks, so that ColorFader reads it without a lookup.
   RMStack*      mFaderStack;
 #ifdef GLED_RNR_INSTRUMENTS
   void          check_fader_read();
@@ -146,10 +149,10 @@ protected:
   // with none, sorted, for a renderer blended by its own state. None in picking and in a display-list compile.
   virtual UChar_t transparent_pass();
 
-  // GL state at the start of the scene, restored before the blended draws so
-  // that state leaked in the scene does not reach them; lamps are kept. Only
-  // once the driver has listed a part for the pass, so other scenes are left
-  // as they were.
+  // GL's state at the start of the scene, restored before the blended draws, so that state leaked in the scene does
+  // not reach them; lamps are kept. bBaseState is set once a render listed a part for the pass, and later renders push
+  // the state at BeginRender. bBasePushed holds from that push until pop_to_base; picks and renders without the pass
+  // push nothing.
   bool  bBaseState, bBasePushed;
   GLint mBaseAttribDepth;
   void  pop_to_base();
@@ -253,22 +256,22 @@ public:
   virtual ~GLRnrDriver();
 
   // Loads GL's projection, the projection base times the camera's frustum, and GL's model-view, the camera's view,
-  // and leaves the model-view current. The next BeginRender and the render's receiver take the camera.
+  // and leaves the model-view current. The next BeginRender and the render's receiver take the camera. Until set again.
   void SetCamera(const RnrCamera& c);
   // For what is below a mod that sets GL's view and projection itself, as ZGlPerspective does: renderables are drawn
   // and culled by the camera on top. GL is left to the mod.
   void PushCamera(const RnrCamera& c);
   void PopCamera();
   // The next render culls by these planes in the global frame, in place of its camera's frustum; pushed cameras cull by
-  // their own.
+  // their own. The next render only.
   void SetCullPlanes(const Double_t planes[6][4]);
   virtual void BeginRender();
   virtual void EndRender();
   virtual void FlushTransparent();
-  // False before a render without the scene, as a pupil's overlay alone: it takes no receiver.
+  // False before a render without the scene, as a pupil's overlay alone: it takes no receiver. Until set again.
   void         SetSceneRender(bool scene) { bSceneRender = scene; }
   // False before a render that the census, the render times and the counts of renderables leave out, such as the
-  // pupil's fake overlay. It holds for that render only.
+  // pupil's fake overlay. The next render only.
   void         SetCountedRender(bool counted) { bCountedRender = counted; }
 
   // The render record: StartScribe makes a scribe that takes down this driver's renders and gives the pupil's frames
@@ -279,7 +282,7 @@ public:
   RnrRecord::Scribe* GetScribe() const { return mScribe; }
   GLQueuePick&       QueuePick() { return *mQueuePick; }
 
-  // A ray in the camera-base frame that events use in place of the mouse's.
+  // A ray in the camera-base frame that events use in place of the mouse's. Until ReleaseFixedMouseRay.
   void SetFixedMouseRay(const HVectorD& pos, const HVectorD& dir)
   { mMouseRayPos = pos; mMouseRayDir = dir; bFixedMouseRay = true; }
   void ReleaseFixedMouseRay() { bFixedMouseRay = false; }
@@ -307,7 +310,7 @@ public:
   Bool_t PickingP()                     { return bInPicking && bDoPickOps; }
   void PushName(A_Rnr* rnr, void* ud=0) { if (PickingP()) push_name(rnr, ud); }
   void PopName()                        { if (PickingP()) pop_name(); }
-  // Until turned off, every render that is not a pick leaves a queue that can be picked from after it.
+  // With on, every render that is not a pick leaves a queue that can be picked from after it. Until set again.
   void SetQueuePickable(bool on)        { bQueuePickable = on; }
   // True while picking or making a queue to pick from: renderers then submit the parts that only picks take.
   Bool_t PickPartsP() const             { return bInPicking || bQueuePickable; }
@@ -315,7 +318,7 @@ public:
   void ClearNameStack();
   void RestoreNameStack();
 
-  // From the next pick; PM_Top by default.
+  // From the next pick; PM_Top by default. Until set again.
   void       SetPickMode(PickMode_e m) { mPickMode = m; }
   PickMode_e GetPickMode() const       { return mPickMode; }
   // After the GL_SELECT pass of a pick render, in GL_RENDER again: the ID pass draws the renderables listed in the
@@ -441,7 +444,7 @@ public:
   void         FullWindowPass(GLuint texture, Int_t w, Int_t h, bool over = false);
 
   // Sets the targets of a pupil's frame: the frame's first, then those composited over it in their order, as colour
-  // premultiplied by alpha. A null entry is a target not in use, and an empty list clears them.
+  // premultiplied by alpha. A null entry is a target not in use, and an empty list clears them. Until set again.
   void         SetRenderTargets(std::vector<GLFrameTarget*> targets);
   // Flushes the listed draws and binds target i with a viewport of its size. A target over the frame's is cleared,
   // with its depth, at its first bind since the frame's. Returns false in picking or without target i.
