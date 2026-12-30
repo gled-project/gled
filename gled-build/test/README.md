@@ -181,7 +181,8 @@ opaque batch and then draws the transparent parts. The driver's
 The structs are `RnrRecord::Frame`, `Render` and `GL` in `Stones/RnrRecord.h`.
 A pick from the render queue (`GLQueuePick`) has no `BeginRender`: its scene
 phase is its ask, which runs the ID pass and finds each drawn item's node, and
-it walks no lenses.
+it walks no lenses. Its `fWalked` holds the queue's items that the ID pass
+could draw, and `fCulled` those that the pick's volume culled.
 A pick made between two draws belongs to the second draw's frame. The file is
 complete when it is closed: when the name is emptied, when gled exits, also
 after `timeout`'s SIGTERM, and when the pupil goes away. A pupil that goes away
@@ -210,7 +211,9 @@ gled --noprompt --auto-exit $GLEDSYS/test/regress/rnr_record.C
 
 **`rnr_record_sum.C`**, in `test/`, prints a record's numbers: the frames and
 the intervals between their starts, the renders per kind, each phase's CPU and
-GPU time at the median and the 99th percentile, and the counts per render:
+GPU time at the median and the 99th percentile, and the counts per render; for
+the picks from the render queue also the items per ask that the ID pass could
+draw, culled and drew:
 
 ```sh
 root -l -b -q "$GLEDSYS/test/rnr_record_sum.C(\"/tmp/rnr_record.root\")"
@@ -1099,7 +1102,10 @@ A headset's hover takes its pick from the render queue of the last eye render (`
 `GLRnrDriver::SetQueuePickable`. It is the right eye, which culls by planes about both eyes' views, or the left eye when
 only it is drawn.
 After the frame is handed over, the ID pass draws the queue's items again with the laser's camera in place of the
-eye's, into a buffer of the ask, and a fence follows. The next frame's input step reads the buffer when the fence is
+eye's, into a buffer of the ask, and a fence follows. The pass leaves out an item when the box of its mesh, placed by
+the item's transform, lies wholly outside one plane of the laser's volume. For lines and points the side planes are
+widened by half the width plus a pixel of the pass's 32 by 32 target, for faces by a pixel. A stroke has no box and is
+always drawn. `GLED_XR_QUEUE_CULL=0` draws every item. The next frame's input step reads the buffer when the fence is
 signalled, without waiting, and the hover gets the answer before the cortex perceives. The answer follows the old pick's
 rule: of the hits within 5 cm of the nearest, the node deepest in the tree, the nodes the headset rides skipped. A
 hit's node comes from the lens of the item's renderer and that lens's parents, where the old pick reads the name stack.
@@ -1110,21 +1116,28 @@ frame. An answer not read back by the second input step after its ask is dropped
 picks, `WSPoint`'s disk and sphere and `WGlMarker`'s pick sphere are listed and not drawn (`Renderable::bPickOnly`), and
 the marker's drawn parts are never picked (`bNoPick`).
 `GLED_XR_QUEUE_PICK=0` gives the hover the old pick. `GLED_XR_PICK_CHECK=1` makes the old pick too at each ask, and
-prints each ask whose node, refused node or distance, by more than 0.5%, differ. Every 600 frames `PupilXr` prints the
-queue's asks: served, late, dropped, let go before their answer, refused by reason, not wholly in view, and those the
-check compared and found to differ.
+prints each ask whose node, refused node or distance, by more than 0.5%, differ. It also runs the exact check: each ask
+draws the ID pass without the cull too, into a second buffer, and the collect compares the two item by item. An item
+the cull left out must have no fragment, and a drawn item the same two depths, bit for bit. Every 600 frames `PupilXr`
+prints the queue's asks: served, late, dropped, let go before their answer, refused by reason, not wholly in view, and
+those the check compared and found to differ. It also prints the items per ID pass that the pass could draw, culled
+and drew, and the asks that the exact check compared, with its culled items that had a fragment and its drawn items
+with other depths.
 
 `RequestQueuePicks(n, rays, ridden)`, declared in a macro as `RequestPick` is, makes a pupil pick along n rays after its
-next draw, as a headset's laser picks. Per ray it renders its view for such picks, picks from that render's queue and
-waits for the readback, then picks the old way. `QueuePickResult` returns a line per ray. **`rnr_queue_pick.C`** asks
-along 24 rays: at the collars of a seed and through their holes, at its tube, at a thin tube, at a marker and its
-region's wall, at a blended puff, at the floor's grid and at a ridden sphere, into empty space, from a hand below the
-view, and two out of the view. Where the queue serves, both picks must give the same node, refused node and distance
-within 0.5%, and the queue the node expected. The two rays out of view must be served, as the scene has no lens or part
-that the render culls. With a glass drawn the old way shown, every ray must be refused for it, and the old pick must
-give what it gave before. With a box under a `ZGlPerspective` shown, the queue must give what it gave before; the old
-pick draws that box into its whole target with the camera the perspective pushes, and takes it along every ray. It must
-print `rnr_queue_pick: all passed`:
+next draw, as a headset's laser picks, or in the grip's box about a ray's point. Per ray it renders its view for such
+picks, picks from that render's queue with the exact check and waits for the readback, then picks the old way.
+`QueuePickResult` returns a line per ray. **`rnr_queue_pick.C`** asks along 24 rays: at the collars of a seed and
+through their holes, at its tube, at a thin tube, at a marker and its region's wall, at a blended puff, at the floor's
+grid and at a ridden sphere, into empty space, from a hand below the view, and two out of the view. It also asks with
+the grip's box, 10 cm across, on the top of the marker's sphere and in empty space. Where the queue serves, both picks
+must give the same node, refused node and distance within 0.5%, and the queue the node expected. The two rays out of
+view must be served, as the scene has no lens or part that the render culls. The exact check must find no difference on
+any ray, and the rays into empty space and out of view, and the box in empty space, must draw only the seed, which is a
+stroke. With a glass drawn the old way shown, every ray must be refused for it, and the old pick must give what it gave
+before. With a box under a `ZGlPerspective` shown, the queue must give what it gave before; the old pick draws that box
+into its whole target with the camera the perspective pushes, and takes it along every ray. It must print
+`rnr_queue_pick: all passed`:
 
 ```sh
 cd $GLEDSYS/demos/GledCore

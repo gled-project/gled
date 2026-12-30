@@ -23,26 +23,32 @@ namespace gled
 namespace
 {
   // A ray from a point towards another, and what the queue must give: its refusal, or "served"; the node, unless 0;
-  // the refused node, unless 0; a node it must not give, unless 0.
+  // the refused node, unless 0; a node it must not give, unless 0; whether its ID pass must draw only the strokes.
+  // With bBox the pick is the grip's box about the first point.
   struct QpRay
   {
     TString  fName;
     HVectorD fFrom, fTo;
     TString  fExpect = "served";
     ZGlass  *fNode = 0, *fRefused = 0, *fNot = 0;
+    bool     bStrokesOnly = false, bBox = false;
   };
   // Per phase and ray the hook's result: the refusal or served, the whole volume in view, the queue's node, refused
-  // node and distance, the old pick's.
+  // node and distance, the old pick's; the items the ID pass could draw, culled and drew; the exact check's culled
+  // items with a fragment and drawn items with other depths.
   struct QpRes
   {
-    TString  fWhy;
-    Int_t    fWhole = 0;
-    UInt_t   fQ[2] = {}, fO[2] = {};
-    Double_t fQd = 0, fOd = 0;
+    TString   fWhy;
+    Int_t     fWhole = 0;
+    UInt_t    fQ[2] = {}, fO[2] = {};
+    Double_t  fQd = 0, fOd = 0;
+    ULong64_t fItems[3] = {}, fCheck[2] = {};
   };
 
   const char *qp_phases[3] = { "scene", "old draw", "pushed camera" };
   const Double_t qp_tol = 0.005;
+  // The seed is drawn as a stroke, which has no box, so the ID pass always draws it.
+  const ULong64_t qp_strokes = 1;
 
   std::vector<QpRay>   qp_rays;
   std::vector<QpRes>   qp_res[3];
@@ -85,12 +91,15 @@ namespace
     {
       TObjArray *f = ((TObjString*) lines->At(i))->GetString().Tokenize(";");
       QpRes r;
-      if (f->GetEntriesFast() == 4)
+      if (f->GetEntriesFast() == 6)
       {
         r.fWhy = ((TObjString*) f->At(0))->GetString();
         r.fWhole = ((TObjString*) f->At(1))->GetString().Atoi();
         sscanf(((TObjString*) f->At(2))->GetString().Data(), "%u %u %lf", &r.fQ[0], &r.fQ[1], &r.fQd);
         sscanf(((TObjString*) f->At(3))->GetString().Data(), "%u %u %lf", &r.fO[0], &r.fO[1], &r.fOd);
+        sscanf(((TObjString*) f->At(4))->GetString().Data(), "%llu %llu %llu", &r.fItems[0], &r.fItems[1],
+               &r.fItems[2]);
+        sscanf(((TObjString*) f->At(5))->GetString().Data(), "%llu %llu", &r.fCheck[0], &r.fCheck[1]);
       }
       delete f;
       out.push_back(r);
@@ -111,6 +120,7 @@ namespace
   int qp_analyse()
   {
     int failed = 0, served = 0, whole = 0, hud_old = 0;
+    ULong64_t items[3] = {}, check[2] = {};
     Double_t worst = 0;
     for (int ph = 0; ph < 3; ++ph)
     {
@@ -137,7 +147,9 @@ namespace
             ok = ok && qp_same(r.fQ[0], r.fQ[1], r.fQd, r.fO[0], r.fO[1], r.fOd, worst);
             ok = ok && ( ! y.fNode || r.fQ[0] == qp_id(y.fNode)) && ( ! y.fRefused || r.fQ[1] == qp_id(y.fRefused));
             ok = ok && ( ! y.fNot || r.fQ[0] != qp_id(y.fNot));
+            ok = ok && ( ! y.bStrokesOnly || r.fItems[2] == qp_strokes);
           }
+          for (int k = 0; k < 3; ++k) items[k] += r.fItems[k];
         }
         else if (ph == 1)
         {
@@ -150,15 +162,22 @@ namespace
           ok = r.fWhy == r0.fWhy && qp_same(r.fQ[0], r.fQ[1], r.fQd, r0.fQ[0], r0.fQ[1], r0.fQd, worst);
           if (r.fO[0] == qp_id(qp_hudbox)) ++hud_old;
         }
+        // The exact check compares the pass with and without the cull, and must find no difference.
+        ok = ok && r.fCheck[0] == 0 && r.fCheck[1] == 0;
+        for (int k = 0; k < 2; ++k) check[k] += r.fCheck[k];
         failed += ! ok;
-        printf("rnr_queue_pick: %-13s %-12s %-11s %d queue %6u %6u %8.4f old %6u %6u %8.4f  %s\n", qp_phases[ph],
-               y.fName.Data(), r.fWhy.Data(), r.fWhole, r.fQ[0], r.fQ[1], r.fQd, r.fO[0], r.fO[1], r.fOd,
+        printf("rnr_queue_pick: %-13s %-12s %-11s %d queue %6u %6u %8.4f old %6u %6u %8.4f items %3llu %3llu %3llu "
+               "check %llu %llu  %s\n", qp_phases[ph], y.fName.Data(), r.fWhy.Data(), r.fWhole, r.fQ[0], r.fQ[1],
+               r.fQd, r.fO[0], r.fO[1], r.fOd, r.fItems[0], r.fItems[1], r.fItems[2], r.fCheck[0], r.fCheck[1],
                ok ? "ok" : "FAILED");
       }
     }
     printf("rnr_queue_pick: %d of %zu rays served, %d of them wholly in view; the largest distance difference %.5f%%, "
            "at most %.3f%%; the old pick took the box under the pushed camera on %d rays\n", served, qp_rays.size(),
            whole, 100 * worst, 100 * qp_tol, hud_old);
+    printf("rnr_queue_pick: the scene's ID passes could draw %llu items, culled %llu and drew %llu; the exact check "
+           "found %llu culled items with a fragment and %llu drawn items with other depths\n", items[0], items[1],
+           items[2], check[0], check[1]);
     printf("rnr_queue_pick: %s\n", failed ? "FAILED" : "all passed");
     return failed;
   }
@@ -199,7 +218,7 @@ void rnr_queue_pick_tick()
     {
       HVectorD d = r.fTo - r.fFrom;
       d.Normalize();
-      v.insert(v.end(), { r.fFrom.x, r.fFrom.y, r.fFrom.z, d.x, d.y, d.z });
+      v.insert(v.end(), { r.fFrom.x, r.fFrom.y, r.fFrom.z, d.x, d.y, d.z, r.bBox ? 1.0 : 0.0 });
     }
     done = RequestQueuePicks(qp_rays.size(), v.data(), qp_rider->GetSaturnID());
     pending = true;
@@ -343,11 +362,16 @@ void rnr_queue_pick()
   qp_ray("rider", hand, HVectorD(6, -2, 1)).fRefused = qp_rider;
   qp_ray("floor 1", hand, HVectorD(-2, -5, 0), floor);
   qp_ray("floor 2", hand, HVectorD(3, -3, 0), floor);
-  qp_ray("sky", hand, HVectorD(0, 20, 30));
+  qp_ray("sky", hand, HVectorD(0, 20, 30)).bStrokesOnly = true;
   qp_ray("below", HVectorD(0, -11.7, 3.3), HVectorD(2, 0, 1));
   // Out of the view: served, as the render culled no lens and no part.
-  qp_ray("out up", HVectorD(0, -11.7, 4.5), HVectorD(0, -11.69, 50));
-  qp_ray("out back", HVectorD(0, -12.3, 4), HVectorD(0, -50, 4));
+  qp_ray("out up", HVectorD(0, -11.7, 4.5), HVectorD(0, -11.69, 50)).bStrokesOnly = true;
+  qp_ray("out back", HVectorD(0, -12.3, 4), HVectorD(0, -50, 4)).bStrokesOnly = true;
+  // The grip's box, 10 cm across, on the top of the marker's sphere, and in empty space.
+  qp_ray("box marker", HVectorD(6, 2, 0.9), HVectorD(6, 3, 0.9), marker).bBox = true;
+  QpRay &box_empty = qp_ray("box empty", HVectorD(0, -8, 3), HVectorD(0, -7, 3));
+  box_empty.bBox = true;
+  box_empty.bStrokesOnly = true;
 
   eye(true, false); // Without the renders per second, which change from run to run.
   g_pupil->SetZFov(60);

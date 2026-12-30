@@ -62,7 +62,8 @@ namespace RnrRecord
     // CPU ms of each phase.
     Float_t   fBegin = 0, fScene = 0, fTransparent = 0, fOverlay = 0, fEnd = 0;
     // The walk: lenses reached, culled ones included; lenses culled; parts culled by their renderers; parts listed
-    // for the transparent pass.
+    // for the transparent pass. Of a K_QueuePick, fWalked holds the items its ID pass could draw, culled ones
+    // included, and fCulled those the pick's volume culled.
     UInt_t    fWalked = 0, fCulled = 0, fCulledParts = 0, fTransparentParts = 0;
     GL        fGL;
   };

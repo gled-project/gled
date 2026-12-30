@@ -266,9 +266,14 @@ void Scribe::OpenQueuePick(Short_t w, Short_t h)
   stamp(P_Begin);
 }
 
-void Scribe::CloseQueuePick()
+void Scribe::CloseQueuePick(UInt_t items, UInt_t culled)
 {
   EndPhase(P_Scene);
+  if (bOpen && mDepth == 1 && mRender.fKind == K_QueuePick)
+  {
+    mRender.fWalked = items;
+    mRender.fCulled = culled;
+  }
   Close();
 }
 

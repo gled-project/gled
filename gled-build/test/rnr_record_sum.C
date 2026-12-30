@@ -229,5 +229,15 @@ void rnr_record_sum(const char* file)
       printf(" %s %.2f,", rrs_words(col_name.substr(col_name.rfind('.') + 1)).c_str(), (double) s / n);
     }
     printf(" %d counts 0\n", zero);
+    // A queue pick's fWalked holds the items its ID pass could draw, and fCulled those the pick's volume culled.
+    if (std::string(kinds[k]) == "queue pick")
+    {
+      auto per_ask = [&](const char* m) {
+        const auto at = std::find(counts32.begin(), counts32.end(), std::string("frame.fRenders.") + m);
+        return at == counts32.end() ? 0.0 : (double) *K.fCounts[at - counts32.begin()] / n;
+      };
+      const double could = per_ask("fWalked"), culled = per_ask("fCulled");
+      printf("  items per ask: could draw %.2f, culled %.2f, drawn %.2f\n", could, culled, could - culled);
+    }
   }
 }

@@ -1384,7 +1384,6 @@ GLRenderQueue::PickKey GLRenderQueue::pick_key(UInt_t i)
 {
   const RnrRenderItem &it    = fRD.mRenderQueue[i];
   const Renderable    &rable = it.fRenderable;
-  const GLDrawCommand &r     = (*mDrawCommands)[i];
   const bool           stroke = rable.fKind == Renderable::K_Stroke;
   PickKey k {};
   k.fMesh   = rable.fMesh;
@@ -1405,14 +1404,32 @@ GLRenderQueue::PickKey GLRenderQueue::pick_key(UInt_t i)
   const PipelineState &ps = mPipelineStates[it.fPipelineState];
   k.fCull      = ps.fCull ? ps.fCullMode : GL_NONE;
   k.fFrontFace = ps.fCull ? ps.fFrontFace : GL_CCW;
-  // Lines and points cover by their widths, GL's when they have none of their own; faces are filled.
-  typedef REveRenderData::EPrim P;
-  const P prim = stroke ? P::kTriangles : mesh_prim(*rable.fMesh);
-  if (prim == P::kLines || prim == P::kLineStrip || prim == P::kLineLoop)
-    k.fLineWidth = rable.fLineWidth > 0 ? rable.fLineWidth : r.fLineWidth;
-  if (prim == P::kPoints)
-    k.fPointSize = rable.fPointSize > 0 ? rable.fPointSize : r.fPointSize;
+  pick_widths(i, k.fLineWidth, k.fPointSize);
   return k;
+}
+
+void GLRenderQueue::pick_widths(UInt_t i, Float_t& line, Float_t& point) const
+{
+  // Lines and points cover by their widths, GL's when they have none of their own; faces are filled.
+  const Renderable &rable = fRD.mRenderQueue[i].fRenderable;
+  const GLDrawCommand &r = (*mDrawCommands)[i];
+  typedef REveRenderData::EPrim P;
+  const P prim = rable.fKind == Renderable::K_Stroke ? P::kTriangles : mesh_prim(*rable.fMesh);
+  line = point = 0;
+  if (prim == P::kLines || prim == P::kLineStrip || prim == P::kLineLoop)
+    line = rable.fLineWidth > 0 ? rable.fLineWidth : r.fLineWidth;
+  if (prim == P::kPoints)
+    point = rable.fPointSize > 0 ? rable.fPointSize : r.fPointSize;
+}
+
+bool GLRenderQueue::pick_in(const RnrFrustum& volume, UInt_t i) const
+{
+  const Renderable &r = fRD.mRenderQueue[i].fRenderable;
+  Float_t ce[6];
+  if (r.fKind == Renderable::K_Stroke || ! r.fMesh || ! r.fMesh->CtrExtBox(r.fMeshStamp, ce)) return true;
+  Float_t line, point;
+  pick_widths(i, line, point);
+  return volume.Intersects(r.fGlobal, ce, 0.5f * std::max(line, point) + 1);
 }
 
 bool GLRenderQueue::begin_pick(Int_t w, Int_t h, UInt_t what)
@@ -1613,11 +1630,12 @@ void GLRenderQueue::read_pick(Int_t w, Int_t h, bool triangles)
   mPickReadTime  += std::chrono::duration<Double_t>(std::chrono::steady_clock::now() - t0).count();
 }
 
-Int_t GLRenderQueue::pick_draws(Int_t w, Int_t h, bool list, GLuint depths)
+Int_t GLRenderQueue::pick_draws(Int_t w, Int_t h, bool list, GLuint depths, const RnrFrustum* volume)
 {
   const bool   queue = depths != 0;
   const UInt_t n     = fRD.mRenderQueue.size();
   mPickOrder.clear();
+  mPickQueued = mPickCulled = 0;
   for (UInt_t i = 0; i < n; ++i)
   {
     const RnrRenderItem &it = fRD.mRenderQueue[i];
@@ -1626,6 +1644,12 @@ Int_t GLRenderQueue::pick_draws(Int_t w, Int_t h, bool list, GLuint depths)
     // The queue's pick replaces only the render's own camera. It has no transparent pass of its own, so it takes the
     // items listed for that pass too.
     if (queue ? r.fCameraIndex != 0 || r.InPixels() : it.fPass != RnrDriver::TP_None) continue;
+    ++mPickQueued;
+    if (volume && ! pick_in(*volume, i))
+    {
+      ++mPickCulled;
+      continue;
+    }
     mPickOrder.push_back(i);
   }
   if (mPickOrder.empty()) return 0;
@@ -1754,17 +1778,23 @@ bool GLRenderQueue::PickItems(Int_t w, Int_t h, bool list, std::vector<PickFound
   return true;
 }
 
-Int_t GLRenderQueue::PickQueue(Int_t w, Int_t h, GLuint& buffer, GLsizeiptr& cap)
+Int_t GLRenderQueue::PickQueue(Int_t w, Int_t h, const RnrFrustum* volume, GLuint& buffer, GLsizeiptr& cap)
 {
   const GLsizeiptr size = 2 * fRD.mRenderQueue.size() * sizeof(UInt_t);
-  if (size > 0 && (buffer == 0 || cap < size))
+  if (size == 0)
+  {
+    mPickOrder.clear();
+    mPickQueued = mPickCulled = 0;
+    return 0;
+  }
+  if (buffer == 0 || cap < size)
   {
     if (buffer) glDeleteBuffers(1, &buffer);
     glCreateBuffers(1, &buffer);
     glNamedBufferData(buffer, size, 0, GL_STREAM_READ);
     cap = size;
   }
-  const Int_t drawn = size > 0 ? pick_draws(w, h, true, buffer) : 0;
+  const Int_t drawn = pick_draws(w, h, true, buffer, volume);
   if (drawn <= 0) return drawn;
   // So that the collect's read sees the pass's writes.
   glMemoryBarrier(GL_BUFFER_UPDATE_BARRIER_BIT);

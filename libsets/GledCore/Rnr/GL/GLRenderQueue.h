@@ -114,11 +114,15 @@ public:
   // drew nothing.
   bool         PickItems(Int_t w, Int_t h, bool list, std::vector<PickFound>& found);
   // The ID pass in list mode over the queue of the last render, for GLQueuePick. Unlike PickItems it takes the
-  // items of the transparent pass and leaves out those of pushed cameras and in pixels. It writes two depths per slot
-  // into buffer, made anew when cap is smaller, and returns the items drawn, 0 for none, -1 when the pass cannot run.
-  Int_t        PickQueue(Int_t w, Int_t h, GLuint& buffer, GLsizeiptr& cap);
+  // items of the transparent pass and leaves out those of pushed cameras and in pixels. With a volume it also leaves
+  // out the items whose boxes lie outside it. It writes two depths per slot into buffer, made anew when cap is
+  // smaller, and returns the items drawn, 0 for none, -1 when the pass cannot run.
+  Int_t        PickQueue(Int_t w, Int_t h, const RnrFrustum* volume, GLuint& buffer, GLsizeiptr& cap);
   // The slots the last ID pass drew.
   const std::vector<UInt_t>& PickedSlots() const { return mPickOrder; }
+  // Of the last ID pass: the items it could draw, culled ones included, and those its volume culled.
+  UInt_t       PickQueued() const { return mPickQueued; }
+  UInt_t       PickCulled() const { return mPickCulled; }
   // Gives the slot of the item visible at pixel (x, y) of the target, or 0xffffffff for none, and its depth in z. Valid
   // after PickItems without list and before pass 2.
   UInt_t       PickedAt(Int_t x, Int_t y, Float_t& z) const;
@@ -297,6 +301,7 @@ private:
   // records of the instanced draws.
   std::vector<PickKey>                  mPickKeys;
   std::vector<UInt_t>                   mPickOrder;
+  UInt_t                                mPickQueued = 0, mPickCulled = 0;
   std::vector<std::array<Float_t, 24>>  mPickPlanes;
   std::vector<Int_t>                    mPickPlaneIds;
   std::vector<GLShaderNS::BlockPerDraw> mPickRecordData;
@@ -308,9 +313,15 @@ private:
   PickKey               mPickLast;
 
   PickKey      pick_key(UInt_t i);
+  // The widths in pixels that the ID pass draws item i's lines and points with, 0 for a mesh of other primitives.
+  void         pick_widths(UInt_t i, Float_t& line, Float_t& point) const;
+  // Whether the box of item i's mesh may reach into volume, its side planes widened by half the item's width plus a
+  // pixel. An item without a box, such as a stroke, is always in.
+  bool         pick_in(const RnrFrustum& volume, UInt_t i) const;
   // Draws the ID pass of PickItems, or of PickQueue when depths is not 0; then the depth ranges go into depths.
-  // It leaves the target bound. Returns 1 when it drew, 0 without items, -1 when it cannot draw.
-  Int_t        pick_draws(Int_t w, Int_t h, bool list, GLuint depths = 0);
+  // With a volume it leaves out the items outside it. It leaves the target bound. Returns 1 when it drew, 0 without
+  // items, -1 when it cannot draw.
+  Int_t        pick_draws(Int_t w, Int_t h, bool list, GLuint depths = 0, const RnrFrustum* volume = 0);
   // Binds the target, cleared, and sets the GL state of the ID pass; false when there is no target.
   bool         begin_pick(Int_t w, Int_t h, UInt_t what);
   void         end_pick();

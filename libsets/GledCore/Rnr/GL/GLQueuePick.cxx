@@ -6,6 +6,7 @@
 #include "GLRnrDriver.h"
 #include "RnrRecordScribe.h"
 #include <Glasses/ZNode.h>
+#include <RnrBase/RnrProfile.h>
 
 #include <TMath.h>
 
@@ -20,8 +21,8 @@ namespace
 {
   const char* const s_refusal_names[] = { "no render", "stale", "old draws", "out of view", "busy", "no pass" };
 
-  // The corners of a perspective camera's volume in the global frame, the near ones first, each far one 4 after its
-  // near one, and the ends of its axis.
+  // The corners of a camera's volume in the global frame, the near ones first, each far one 4 after its near one, and
+  // the ends of its axis.
   void volume(const RnrCamera& c, HVectorD corner[8], HVectorD axis[2])
   {
     HTransD inv(c.fView);
@@ -29,7 +30,7 @@ namespace
     const RnrProjection &F = c.fProjection;
     for (int k = 0; k < 8; ++k)
     {
-      const Double_t z = k < 4 ? F.fNear : F.fFar, s = z / F.fNear;
+      const Double_t z = k < 4 ? F.fNear : F.fFar, s = F.bOrtho ? 1 : z / F.fNear;
       corner[k] = inv.Multiply(HVectorD((k & 1 ? F.fRight : F.fLeft) * s, (k & 2 ? F.fTop : F.fBottom) * s, -z));
     }
     axis[0] = inv.Multiply(HVectorD(0, 0, -F.fNear));
@@ -60,6 +61,8 @@ GLQueuePick::GLQueuePick(GLRnrDriver& rd) : fRD(rd)
   mRender = 0;
   bCulled = false;
   mOldDraws = 0;
+  bCull = true;
+  bExactCheck = false;
   mLastId = 0;
 }
 
@@ -106,6 +109,9 @@ void GLQueuePick::free_slot(Slot& s)
   s.fItems = 0;
   s.fItemHit.clear();
   s.fHits.clear();
+  s.bChecked = false;
+  s.fDrawn.clear();
+  s.bBox = false;
 }
 
 bool GLQueuePick::part_in_view(const RnrCamera& c) const
@@ -129,45 +135,72 @@ bool GLQueuePick::whole_in_view(const RnrCamera& c) const
   return true;
 }
 
-UInt_t GLQueuePick::Ask(const HTransD& view, Int_t& why)
+UInt_t GLQueuePick::Ask(const HTransD& view, bool box, Int_t& why)
 {
   ++mCounts.fAsked;
   auto refuse = [&](Int_t r) { why = r; ++mCounts.fRefused[r]; return 0u; };
   if (mRender == 0) return refuse(R_NoRender);
   if (mRender != fRD.mRnrCount) return refuse(R_Stale);
   if (mOldDraws > 0) return refuse(R_OldDraws);
-  const RnrCamera cam = PickCamera(view, false);
+  const RnrCamera cam = PickCamera(view, box);
   if (bCulled && ! whole_in_view(cam)) ++mCounts.fNotWhole;
   if (bCulled && ! part_in_view(cam)) return refuse(R_OutOfView);
   Slot *s = find(0);
   if ( ! s && mSlots.size() < MaxSlots) s = &mSlots.emplace_back();
   if ( ! s) return refuse(R_Busy);
 
-  // The laser's camera takes the place of the render's for the pass, with the render's camera origin, to which the
-  // per-draw blocks are relative.
+  // The pick's camera takes the place of the render's for the pass, with the render's camera origin, to which the
+  // per-draw blocks are relative. The record takes the items the pass could draw and those it culled.
+  UInt_t queued = 0, culled = 0;
   if (fRD.mScribe) fRD.mScribe->OpenQueuePick(32, 32);
-  struct Closer { RnrRecord::Scribe *s; ~Closer() { if (s) s->CloseQueuePick(); } } closer { fRD.mScribe };
+  struct Closer
+  {
+    RnrRecord::Scribe *s;
+    const UInt_t &items, &culled;
+    ~Closer() { if (s) s->CloseQueuePick(items, culled); }
+  } closer { fRD.mScribe, queued, culled };
   GLRnrDriver::RenderCamera &c0 = fRD.mRenderCameras[0];
   const GLRnrDriver::RenderCamera render = c0;
   c0 = fRD.render_camera(cam, HTransD());
-  const Int_t drawn = fRD.mGLRenderQueue.PickQueue(32, 32, s->fBuffer, s->fCap);
+  // With the size of the pass's target, 32 by 32, the cull can widen the volume's side planes in pixels.
+  const RnrFrustum volume(cam.fProjection.ProjectionMatrix() * cam.fView, 32, 32);
+  GLRenderQueue &q = fRD.mGLRenderQueue;
+  Int_t drawn, checked = 0;
+  {
+    GLED_PROF_ZONE("id pass");
+    if (bExactCheck) checked = q.PickQueue(32, 32, 0, s->fCheckBuffer, s->fCheckCap);
+    drawn = checked < 0 ? checked : q.PickQueue(32, 32, bCull ? &volume : 0, s->fBuffer, s->fCap);
+  }
   c0 = render;
   if (drawn < 0) return refuse(R_NoPass);
-  if (drawn > 0)
+  queued = q.PickQueued();
+  culled = q.PickCulled();
+  ++mCounts.fPassed;
+  mCounts.fQueued += queued;
+  mCounts.fCulled += culled;
+  mCounts.fDrawn += drawn;
+  if (drawn > 0 || checked > 0)
   {
     s->fFence = glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
     glFlush();
   }
   if (++mLastId == 0) ++mLastId;
   s->fId = mLastId;
-  s->fItems = drawn > 0 ? fRD.mRenderQueue.size() : 0;
+  s->fItems = drawn > 0 || checked > 0 ? fRD.mRenderQueue.size() : 0;
   s->fItemHit.assign(s->fItems, -1);
   s->fHits.clear();
+  s->bChecked = bExactCheck;
+  s->bBox = box;
 
   // Takes the hits of the drawn items as Saturn IDs now, while their renderers surely live. An item's hit comes from
   // its renderer's lens and that lens's parents; the items of one lens share it.
   std::vector<UInt_t> slots;
-  if (drawn > 0) slots = fRD.mGLRenderQueue.PickedSlots();
+  if (drawn > 0) slots = q.PickedSlots();
+  if (s->bChecked)
+  {
+    s->fDrawn.assign(s->fItems, 0);
+    for (UInt_t i : slots) s->fDrawn[i] = 1;
+  }
   std::sort(slots.begin(), slots.end());
   mLensHit.clear();
   for (UInt_t i : slots)
@@ -211,6 +244,23 @@ Int_t GLQueuePick::Collect(UInt_t id, Answer& a, bool wait, UInt_t& bytes)
     bytes = n * sizeof(UInt_t);
     glGetNamedBufferSubData(s->fBuffer, 0, bytes, mDepths.data());
   }
+  // The exact check counts the culled items with a fragment in the pass without the cull, and the drawn items whose
+  // two depths differ between the passes.
+  if (s->bChecked && n > 0)
+  {
+    mCheckDepths.resize(n);
+    glGetNamedBufferSubData(s->fCheckBuffer, 0, n * sizeof(UInt_t), mCheckDepths.data());
+    bytes += n * sizeof(UInt_t);
+    ++mCounts.fChecked;
+    for (UInt_t i = 0; i < s->fItems; ++i)
+    {
+      const UInt_t *culled = &mDepths[2*i], *full = &mCheckDepths[2*i];
+      if (s->fDrawn[i])
+        mCounts.fCheckDiffer += culled[0] != full[0] || culled[1] != full[1];
+      else
+        mCounts.fCheckCulledHit += full[0] != 0xffffffff;
+    }
+  }
   // A record per hit, its least depth over its items, as PickById makes one per name stack.
   const size_t nh = s->fHits.size();
   std::vector<UInt_t> zmin(nh, 0xffffffff);
@@ -230,7 +280,7 @@ Int_t GLQueuePick::Collect(UInt_t id, Answer& a, bool wait, UInt_t& bytes)
     if ( ! got[k]) continue;
     const Float_t z = (Float_t) zmin[k] / 0x7fffffff;
     by_z.emplace_back(z, s->fHits[k]);
-    by_z.back().second.fDist = PickDist(z, false);
+    by_z.back().second.fDist = PickDist(z, s->bBox);
   }
   std::stable_sort(by_z.begin(), by_z.end(), [](const auto& x, const auto& y) { return x.first < y.first; });
   std::vector<Hit> hits;
@@ -266,6 +316,7 @@ void GLQueuePick::DropAll()
     if (s.fId) ++mCounts.fDropped;
     free_slot(s);
     if (s.fBuffer) glDeleteBuffers(1, &s.fBuffer);
+    if (s.fCheckBuffer) glDeleteBuffers(1, &s.fCheckBuffer);
   }
   mSlots.clear();
   Forget();

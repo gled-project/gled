@@ -2500,8 +2500,11 @@ void Pupil::serve_queue_picks()
     mDriver->SetRidden({ { rnode, rnode->RefTrans() } });
   }
   GLQueuePick &qp = mDriver->QueuePick();
+  // Every ray runs the queue pick's exact check.
+  const bool check = qp.GetExactCheck();
+  qp.SetExactCheck(true);
   TString res;
-  for (size_t r = 0; r + 6 <= rays.size(); r += 6)
+  for (size_t r = 0; r + 7 <= rays.size(); r += 7)
   {
     glViewport(0, 0, w(), h());
     mDriver->SetProjBase(HTransD());
@@ -2519,7 +2522,7 @@ void Pupil::serve_queue_picks()
     Render(true, false);
     mDriver->SetQueuePickable(false);
 
-    // The laser's pose at the ray's point, its -z along the ray.
+    // The pose of the laser or the box at the ray's point, its -z along the ray.
     HVectorD o(rays[r], rays[r + 1], rays[r + 2]), z(-rays[r + 3], -rays[r + 4], -rays[r + 5]);
     z.Normalize();
     HVectorD x = (std::abs(z.z) < 0.9 ? HVectorD(0, 0, 1) : HVectorD(1, 0, 0)).Cross(z);
@@ -2530,19 +2533,25 @@ void Pupil::serve_queue_picks()
     view.SetBaseVec(3, z);
     view.SetBaseVec(4, o);
     view.Invert();
-    const ULong64_t not_whole = qp.GetCounts().fNotWhole;
+    const GLQueuePick::Counts c0 = qp.GetCounts();
     Int_t why = -1;
     UInt_t bytes;
     GLQueuePick::Answer q;
-    if (const UInt_t id = qp.Ask(view, why)) qp.Collect(id, q, true, bytes);
-    const bool whole = qp.GetCounts().fNotWhole == not_whole;
+    const bool box = rays[r + 6] != 0;
+    if (const UInt_t id = qp.Ask(view, box, why)) qp.Collect(id, q, true, bytes);
+    const GLQueuePick::Counts &c1 = qp.GetCounts();
+    const bool whole = c1.fNotWhole == c0.fNotWhole;
     ID_t node = 0, refused = 0;
     Double_t dist = 0;
-    try { PickLaser(view, false, node, refused, dist); }
+    try { PickLaser(view, box, node, refused, dist); }
     catch (Exc_t& exc) { printf("Pupil::serve_queue_picks pick failed: %s.\n", exc.Data()); }
-    res += TString::Format("%s;%d;%u %u %.6f;%u %u %.6f\n", why < 0 ? "served" : GLQueuePick::RefusalName(why),
-                           whole, q.fNode, q.fRefused, q.fDist, node, refused, dist);
+    res += TString::Format("%s;%d;%u %u %.6f;%u %u %.6f;%llu %llu %llu;%llu %llu\n",
+                           why < 0 ? "served" : GLQueuePick::RefusalName(why), whole, q.fNode, q.fRefused, q.fDist,
+                           node, refused, dist, c1.fQueued - c0.fQueued, c1.fCulled - c0.fCulled,
+                           c1.fDrawn - c0.fDrawn, c1.fCheckCulledHit - c0.fCheckCulledHit,
+                           c1.fCheckDiffer - c0.fCheckDiffer);
   }
+  qp.SetExactCheck(check);
   mDriver->ReleaseFrame();
   mDriver->SetRidden({});
   GLRnrDriver::PutQueuePickResult(res);

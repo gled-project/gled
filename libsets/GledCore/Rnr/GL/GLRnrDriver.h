@@ -565,7 +565,7 @@ public:
   // Taken by the first pupil that draws, which hands back the result as PickResult gives it.
   static bool  TakePickRequest(Int_t& x, Int_t& y, Int_t& n, bool& list);
   static void  PutPickResult(const TString& result);
-  // The request of RequestQueuePicks, false for none: six numbers a ray, and the node taken as ridden. Taken by the
+  // The request of RequestQueuePicks, false for none: seven numbers a ray, and the node taken as ridden. Taken by the
   // first pupil that draws, which hands back the result as QueuePickResult gives it.
   static bool  TakeQueuePicks(std::vector<Double_t>& rays, ID_t& ridden);
   static void  PutQueuePickResult(const TString& result);
@@ -598,14 +598,15 @@ ULong64_t RequestPick(Int_t x, Int_t y, Int_t n = 1, Bool_t list = false);
 // name stack, innermost first, each entry as the lens's Saturn ID, the user data, and the part's instance and
 // triangle, -1 for none, separated by colons.
 TString   PickResult();
-// For a test macro: after its next draw, a pupil picks along n rays, six numbers each in rays, a point and a direction
-// in the global frame, as a headset's laser picks: first from the queue of a render of its view made for such picks,
-// waiting for the readback, then the old way. The node of Saturn ID ridden, when not 0, is taken as ridden. Returns the
-// requests done by then; n < 0 only asks.
+// For a test macro: after its next draw, a pupil picks along n rays, seven numbers each in rays, a point and a
+// direction in the global frame and 1 for a box about the point, else 0, as a headset's laser or grip picks: first from
+// the queue of a render of its view made for such picks, waiting for the readback, then the old way. The node of Saturn
+// ID ridden, when not 0, is taken as ridden. Returns the requests done by then; n < 0 only asks.
 ULong64_t RequestQueuePicks(Int_t n, const Double_t* rays, UInt_t ridden = 0);
 // For a test macro: the result of the last request done, a line per ray, its fields separated by semicolons: the
-// queue's refusal (GLQueuePick::RefusalName), or served; 0 when the render culled and the laser's volume is not wholly
-// in its view, else 1; the queue's node, refused node and distance in metres; the old pick's.
+// queue's refusal (GLQueuePick::RefusalName), or served; 0 when the render culled and the pick's volume is not wholly
+// in its view, else 1; the queue's node, refused node and distance in metres; the old pick's; the items the ID pass
+// could draw, culled and drew; the exact check's culled items with a fragment and drawn items with other depths.
 TString   QueuePickResult();
 // For a test macro: the next frame a pupil draws that is not a dump writes the window's pixels to file as a dump writes
 // them, after the copy from the frame target and before the swap. Returns the reads done by then; a null file only

@@ -964,7 +964,7 @@ ULong64_t gled::RequestQueuePicks(Int_t n, const Double_t* rays, UInt_t ridden)
   if (n >= 0)
   {
     r.bPending = true;
-    r.fRays.assign(rays, rays + 6 * n);
+    r.fRays.assign(rays, rays + 7 * n);
     r.fRidden = ridden;
   }
   return r.fDone;

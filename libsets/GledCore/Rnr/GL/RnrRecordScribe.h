@@ -53,8 +53,9 @@ namespace RnrRecord
     void EndPhase(Int_t phase);
     void Close();
     // Called by GLQueuePick around an ask, recorded as a render of kind K_QueuePick into a target of w by h pixels.
+    // The close takes the items the ID pass could draw and those the pick's volume culled.
     void OpenQueuePick(Short_t w, Short_t h);
-    void CloseQueuePick();
+    void CloseQueuePick(UInt_t items, UInt_t culled);
 
   private:
     // A render's queries at its start and at the end of each phase; a skipped phase ends with the query before it.

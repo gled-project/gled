@@ -263,9 +263,11 @@ struct PupilXr::Impl
 
   Pupil          *fPupil;
   // GLED_XR_QUEUE_PICK=0 gives the hover the old pick, and the eyes cull by their own frusta.
-  // GLED_XR_PICK_CHECK=1 makes the old pick too at each ask, and prints where the two differ.
+  // GLED_XR_PICK_CHECK=1 makes the old pick too at each ask, and prints where the two differ. It also runs the queue
+  // pick's exact check. GLED_XR_QUEUE_CULL=0 draws every item of the queue in its ID pass.
   bool            bQueuePick = RnrEnvFlag("GLED_XR_QUEUE_PICK", true);
   bool            bPickCheck = RnrEnvFlag("GLED_XR_PICK_CHECK", false);
+  bool            bQueueCull = RnrEnvFlag("GLED_XR_QUEUE_CULL", true);
 
   // The session.
   XrInstance      fInstance = XR_NULL_HANDLE;
@@ -553,7 +555,10 @@ struct PupilXr::Fx : public Intentio::Effector
     view.Invert();
     view *= M.fCortex.fRig.RefFromWorld();
     Int_t why;
-    a.fId = QP().Ask(view, why);
+    {
+      GLED_PROF_ZONE("queue pick");
+      a.fId = QP().Ask(view, false, why);
+    }
     a.bOld = ! a.fId || M.bPickCheck;
     return handle;
   }
@@ -701,6 +706,8 @@ void PupilXr::Fx::Deliver()
 PupilXr::PupilXr(Pupil* pupil) : m(new Impl)
 {
   m->fPupil = pupil;
+  pupil->mDriver->QueuePick().SetCull(m->bQueueCull);
+  pupil->mDriver->QueuePick().SetExactCheck(m->bPickCheck);
   m->fFx.reset(new Fx(this));
   m->fCortex.SetEffector(m->fFx.get());
   for (auto &v : m->fViews) v = { XR_TYPE_VIEW };
@@ -1027,7 +1034,10 @@ void PupilXr::read_input(long long t)
   head.fTime   = t;
   head.fSensor = Datum::S_Head;
   head.SetPose(0, M.fHead, M.bViewsOk);
-  M.fFx->Deliver();
+  {
+    GLED_PROF_ZONE("pick deliver");
+    M.fFx->Deliver();
+  }
   M.fCortex.Perceive(*imp);
 
   // The grip's closing, felt.
@@ -1544,6 +1554,11 @@ void PupilXr::report()
            "pending %u; late %llu; refused by reason:%s; not wholly in view %llu; checked %llu, differing %llu.\n",
            c.fAsked, c.fServed, c.fDropped, M.fPickExpired, n_refused, qp.Pending(), M.fPickLate, refused.Data(),
            c.fNotWhole, M.fPickChecked, M.fPickDiffer);
+    const Double_t passes = std::max<ULong64_t>(c.fPassed, 1);
+    printf("PupilXr: queue picks' items per ID pass, over %llu passes: could draw %.1f, culled %.1f, drawn %.1f; the "
+           "exact check compared %llu, culled with a fragment %llu, drawn with other depths %llu.\n",
+           c.fPassed, c.fQueued / passes, c.fCulled / passes, c.fDrawn / passes, c.fChecked, c.fCheckCulledHit,
+           c.fCheckDiffer);
     qp.ResetCounts();
     M.fPickLate = M.fPickExpired = M.fPickChecked = M.fPickDiffer = 0;
   }
