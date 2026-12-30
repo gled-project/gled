@@ -55,7 +55,9 @@ transform on top of it. In the headset, the head's tracked pose takes the
 place of the camera's transform, so walking around the room is that
 transform. The headset rides the camera base, skipping any Camera nodes above
 it, raised along its up axis to the camera's height. Without a camera base it
-rides the camera, levelled.
+rides the camera, levelled. When the base changes, the terminal gets a line,
+`PupilXr: the headset rides 'Travel SMorph'[65577] now.`, or `... rides
+nothing now.`; grabs of the ridden node and its parents are refused.
 
 The room stands on a platform carried by the camera base, `YrRig` in
 `GledCore/RnrBase`. Your place relative to the base, in the base's own frame,

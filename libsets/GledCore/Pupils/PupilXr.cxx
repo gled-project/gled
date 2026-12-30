@@ -266,6 +266,7 @@ struct PupilXr::Impl
   XrView          fViews[2];
   bool            bViewsOk  = false;
   XrTime          fLastTime = 0;
+  ID_t            fRides    = 0;   // The node the headset rides, 0 for none; logged when it changes.
 
   // Per frame, waiting in xrWaitFrame, rendering and submitting, and the time
   // between frames, when FLTK runs the desktop pupil and the Eye.
@@ -1348,7 +1349,16 @@ void PupilXr::frame()
       M.fHead.CM(2, 3) = (a.z + b.z) / 2;
       try
       {
-        P.mDriver->SetRidden(read_ridden(P.mInfo));
+        std::vector<RnrRiddenNode> ridden = read_ridden(P.mInfo);
+        const ID_t rides = ridden.empty() ? 0 : ridden.front().fNode->GetSaturnID();
+        if (rides != M.fRides)
+        {
+          if (rides) printf("PupilXr: the headset rides %s now.\n", ridden.front().fNode->Identify().Data());
+          else printf("PupilXr: the headset rides nothing now.\n");
+          fflush(stdout);
+          M.fRides = rides;
+        }
+        P.mDriver->SetRidden(std::move(ridden));
         HTransD ride = P.RideFrame();
         ride.Invert();
         // Gled's frame (x forward, y left, z up) to GL's eye axes (x right, y up, -z forward).
