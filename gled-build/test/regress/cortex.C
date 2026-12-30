@@ -333,6 +333,36 @@ void cortex()
     fx.fPick = node;
   }
 
+  // A node held on one laser stays at it while the other hand's grip moves
+  // the node's parent.
+  {
+    ZNode *kid = new ZNode("Kid");
+    g_queen->CheckIn(kid);
+    other->Add(kid);
+    fx.fPick = kid;
+    hs.fTrigger[R] = 1;
+    hs.Step();
+    fx.fPick = other;
+    hs.fSqueeze[L] = 1;
+    hs.Step();
+    const bool both = hs.H(R).fHeld == kid->GetSaturnID() && hs.H(L).fHeld == other->GetSaturnID();
+    std::unique_ptr<HTransD> kid0(pupil->ToPupilFrame(kid)), other0(pupil->ToPupilFrame(other));
+    for (int n = 1; n <= 10; ++n)
+    {
+      hs.fGrip[L] = at(-0.2 + 0.01 * n, 1.2 + 0.005 * n, -0.3);
+      hs.Step();
+    }
+    std::unique_ptr<HTransD> kid1(pupil->ToPupilFrame(kid)), other1(pupil->ToPupilFrame(other));
+    check("two hands: the grip moves the parent, the node stays on the other laser",
+          both && other1->GetPos().Distance(other0->GetPos()) > 1e-3 &&
+          kid1->GetPos().Distance(kid0->GetPos()) < 1e-6);
+    hs.fTrigger[R] = 0;
+    hs.fSqueeze[L] = 0;
+    hs.Step(2);
+    hs.fGrip[L] = at(-0.2, 1.2, -0.3);
+    fx.fPick = node;
+  }
+
   // A grip with nothing to take carries the scene.
   fx.fPick = 0;
   hs.fSqueeze[L] = 1;

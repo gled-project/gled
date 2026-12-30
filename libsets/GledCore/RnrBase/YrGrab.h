@@ -16,7 +16,8 @@ namespace gled {
 class YrGrab
 {
   HTransD   fInPose;  // The node in the pose's frame.
-  HTransD   fPose;    // The pose of the last Take or Local.
+  HTransD   fPose;    // The pose of the last Take or Local,
+  HTransD   fWorld;   // and the node in gled's world then.
 
 public:
   // pose: the hand's or the laser's; ref_from_world: YrRig::RefFromWorld();
@@ -24,10 +25,10 @@ public:
   void Take(const HTransD& pose, const HTransD& ref_from_world,
             const HTransD& parent, const HTransD& local);
 
-  // Takes again at the last pose for the placement of now, so that a change
-  // of the placement (flying, riding) leaves the node where it is in the world.
-  void Stay(const HTransD& ref_from_world, const HTransD& parent, const HTransD& local)
-  { Take(fPose, ref_from_world, parent, local); }
+  // Takes again at the last pose and the node's last place in gled's world,
+  // for the placement of now: a change of the placement (flying, riding)
+  // leaves the node where it is, and so does a move of its parent.
+  void Stay(const HTransD& ref_from_world);
 
   // The node's transform in its parent for the pose and placement of now,
   // without scale; len, when given, gets the distance from the pose to the node.

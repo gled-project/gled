@@ -88,26 +88,33 @@ void yr_grab()
   const HTransD rfw2 = mul(YrRig::Translation(0.4, 0.1, 0.3) * YrRig::Yaw(-0.8), rfw);
   check("scene moves: the node stays at the hand",
         diff(in_ref(rfw2, parent, g.Local(aim, rfw2, parent)), in_ref(rfw, parent, local)));
+  // The parent moves, as when the other hand holds it: the node stays at the hand.
+  const HTransD parent2 = mul(pose(0.3, -0.1, 0.2, 0.2, -0.3, 0.1), parent);
+  check("parent moves: the node stays at the hand",
+        diff(in_ref(rfw2, parent2, g.Local(aim, rfw2, parent2)), in_ref(rfw, parent, local)));
 
   // Left in the world: taken again at every frame, the node stays when the
   // placement changes, and moves with the hand from where it is.
   YrGrab s;
   s.Take(aim, rfw, parent, local);
-  s.Stay(rfw2, parent, local);
+  s.Stay(rfw2);
   const HTransD sl = s.Local(aim, rfw2, parent);
   check("left: the scene moves, the node stays in the world", diff(sl, local));
-  s.Stay(rfw2, parent, sl);
+  s.Stay(rfw2);
   const HTransD sl2 = s.Local(aim2, rfw2, parent);
   check("left: the hand turns, the node turns with it",
         diff(in_ref(rfw2, parent, sl2), mul(hand, in_ref(rfw2, parent, sl))));
   const HTransD rfw3 = mul(YrRig::Translation(-0.2, 0, 0.6) * YrRig::Yaw(0.3), rfw2);
   const HTransD aim3 = mul(pose(0.05, -0.02, 0.1, -0.1, 0.2, 0.3), aim2);
-  s.Stay(rfw3, parent, sl2);
+  s.Stay(rfw3);
   const HTransD sl3 = s.Local(aim3, rfw3, parent);
   HTransD back(aim2);
   back.Invert();
   check("left: both at once, only the hand's motion moves it",
         diff(in_ref(rfw3, parent, sl3), mul(mul(aim3, back), in_ref(rfw3, parent, sl2))));
+  s.Stay(rfw3);
+  check("left: the parent moves, the node stays in the world",
+        diff(mul(parent2, s.Local(aim3, rfw3, parent2)), mul(parent, sl3)));
 
   // A dial: 1.5 cm dead zone, 10 cm doubles when slow, at 90 frames a second.
   const Double_t dt = 1.0 / 90;

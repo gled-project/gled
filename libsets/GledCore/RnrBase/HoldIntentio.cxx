@@ -312,7 +312,7 @@ void HoldIntentio::move(Cortex& cx, const HTransD& pose)
   if ( ! pw) return;
   const HTransD rfw = cx.fRig.RefFromWorld();
   if (H.bRetake)       { H.fGrab.Take(pose, rfw, *pw, H.fLocal); H.bRetake = false; }
-  else if ( ! H.bCarry) H.fGrab.Stay(rfw, *pw, H.fLocal);
+  else if ( ! H.bCarry) H.fGrab.Stay(rfw);
   H.fLocal = H.fGrab.Local(pose, rfw, *pw, &H.fLen);
   std::unique_ptr<ZMIR> mir(node->S_SetTrans(H.fLocal));
   cx.Fx().Send(*mir);

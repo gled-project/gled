@@ -14,13 +14,18 @@ namespace
 void YrGrab::Take(const HTransD& pose, const HTransD& ref_from_world,
                   const HTransD& parent, const HTransD& local)
 {
-  HTransD ref(ref_from_world);
-  ref *= parent;
-  ref *= local;
-  fPose   = pose;
-  fInPose = pose;
+  fWorld = parent;
+  fWorld *= local;
+  fPose = pose;
+  Stay(ref_from_world);
+}
+
+void YrGrab::Stay(const HTransD& ref_from_world)
+{
+  fInPose = fPose;
   fInPose.Invert();
-  fInPose *= ref;
+  fInPose *= ref_from_world;
+  fInPose *= fWorld;
 }
 
 HTransD YrGrab::Local(const HTransD& pose, const HTransD& ref_from_world,
@@ -31,10 +36,13 @@ HTransD YrGrab::Local(const HTransD& pose, const HTransD& ref_from_world,
   ref *= fInPose;
   if (len) *len = pos_of(ref).Distance(pos_of(pose));
 
-  HTransD t(ref_from_world);
-  t *= parent;
+  HTransD world(ref_from_world);
+  world.Invert();
+  world *= ref;
+  fWorld = world;
+  HTransD t(parent);
   t.Invert();
-  t *= ref;
+  t *= world;
   t.Unscale();
   return t;
 }

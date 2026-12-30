@@ -159,7 +159,9 @@ it or the hand's other one stays down; it is let go when both are up. The
 laser ends at a node held on it, and is a short stub for a node held at the
 hand. By default the node is left in the world when the scene moves: flying
 or riding brings you to it or away. A short press of B (right hand) or Y
-(left) toggles carrying it along. Held for 0.6 s, B or Y undoes: it puts the
+(left) toggles carrying it along. Either way it stays in the hand when the
+other hand moves one of its parents, as a point of a seed the other hand
+holds. Held for 0.6 s, B or Y undoes: it puts the
 node and its knobs back as they were at the last switch between moving and
 adjusting, or, when nothing changed since, at the one before, back to the
 grab.
