@@ -22,21 +22,21 @@ using namespace gled;
 namespace
 {
   // Places the bars' unit boxes in the -1, 1 mapping with the origin at the centre, as Draw moves and scales them.
-  ZTrans bar_place(Float_t x, Float_t y, Float_t sx, Float_t sy)
+  HTransD bar_place(Float_t x, Float_t y, Float_t sx, Float_t sy)
   {
-    ZTrans t;
+    HTransD t;
     t.SetPos(x, y, 0);
     t.Scale(sx, sy, 1);
     return t;
   }
-  const ZTrans throttle_place     = bar_place(0.5f,  0.0f,  0.25f,  0.5f);
-  const ZTrans wheel_place        = bar_place(0.0f, -0.5f, -0.5f,  -0.22f);
-  const ZTrans laser_charge_place = bar_place(0.6f,  0.0f,  0.125f, 0.25f);
+  const HTransD throttle_place     = bar_place(0.5f,  0.0f,  0.25f,  0.5f);
+  const HTransD wheel_place        = bar_place(0.0f, -0.5f, -0.5f,  -0.22f);
+  const HTransD laser_charge_place = bar_place(0.6f,  0.0f,  0.125f, 0.25f);
 
   // Returns the bar's value at the hit point h, given in the spiritio's frame, from where h lies along the bar.
-  Float_t bar_value(const SDesireVarF& v, const ZTrans& place, const HVectorD& h, bool vertical)
+  Float_t bar_value(const SDesireVarF& v, const HTransD& place, const HVectorD& h, bool vertical)
   {
-    ZTrans to_bar(place);
+    HTransD to_bar(place);
     to_bar.Invert();
     const HVectorD u = to_bar.Multiply(h);
     const Double_t f = std::clamp((vertical ? u.y : u.x) + 0.5, 0.0, 1.0);
@@ -129,7 +129,7 @@ void CrawlerSpiritio_GL_Rnr::Draw(RnrDriver* rd)
     glEnd();
   }
 
-  ZTrans dyno2cam;
+  HTransD dyno2cam;
   dyno2cam.SetTrans(mCrawlerSpiritio->GetCamera()->RefTrans());
   dyno2cam.MultRight(*rd->GetCamFixTrans());
   dyno2cam.Invert();
@@ -148,7 +148,7 @@ bool CrawlerSpiritio_GL_Rnr::Fabricate(RnrDriver* rd)
   {
     // Submits each bar's quad under its name, as Draw draws it in picking.
     bool taken = true;
-    auto bar = [&](const void* ud, const ZTrans& t, bool vertical)
+    auto bar = [&](const void* ud, const HTransD& t, bool vertical)
     {
       const size_t first = mHud.fParts.size();
       if (vertical) fab_vertical_picking_quad(t);
@@ -169,7 +169,7 @@ bool CrawlerSpiritio_GL_Rnr::Fabricate(RnrDriver* rd)
 
   // Makes the laser's square and cross in the line width of 1 that Draw's bars leave.
   {
-    const ZTrans  t;
+    const HTransD t;
     const ZColor  red(1.0f, 0.0f, 0.0f);
     Float_t       dd = 0.05f;
     hud_lines(t, { -dd, -dd, dd, -dd, dd, dd, -dd, dd }, true, 1, red);
@@ -182,7 +182,7 @@ bool CrawlerSpiritio_GL_Rnr::Fabricate(RnrDriver* rd)
 
   if ( ! hud_submit(rd)) return false;
 
-  ZTrans dyno2cam;
+  HTransD dyno2cam;
   dyno2cam.SetTrans(mCrawlerSpiritio->GetCamera()->RefTrans());
   dyno2cam.MultRight(*rd->GetCamFixTrans());
   dyno2cam.Invert();

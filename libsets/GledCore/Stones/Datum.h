@@ -5,7 +5,7 @@
 #ifndef GledCore_Datum_H
 #define GledCore_Datum_H
 
-#include <Stones/ZTrans.h>
+#include <Stones/HTrans.h>
 
 namespace gled {
 
@@ -21,13 +21,13 @@ struct Datum
   Long64_t fTime    = 0;   // When, in the device's clock, ns.
   Short_t  fSensor  = 0;   // A Sensor_e.
   UShort_t fValid   = 0;   // Bit i set: fPose[i] is valid.
-  ZTrans   fPose[2];       // A hand's grip and aim, the head's pose; in the reference space.
+  HTransD  fPose[2];       // A hand's grip and aim, the head's pose; in the reference space.
   UInt_t   fButtons = 0;   // Button_e bits of the buttons down.
   Float_t  fAxis[4] = {};  // A hand's stick x and y, its trigger's and squeeze's values.
 
   bool Valid(int i)      const { return fValid & (1 << i); }
   bool Down(UInt_t bits) const { return fButtons & bits; }
-  void SetPose(int i, const ZTrans& t, bool valid)
+  void SetPose(int i, const HTransD& t, bool valid)
   {
     fPose[i] = t;
     if (valid) fValid |= 1 << i; else fValid &= ~(1 << i);

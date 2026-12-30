@@ -425,7 +425,7 @@ void tringula(Int_t mode=2, Int_t faces_per_patch=512)
   tricam->SetTringula(tringobj);
   tricam->SetTringuRep(trirep);
   {
-    ZTrans& trans = tricam->ref_trans();
+    HTransD& trans = tricam->ref_trans();
 
     parasurf->origin_trans(trans);
     Float_t h = tringobj->PlaceAboveTerrain(trans, 1, 1.1);

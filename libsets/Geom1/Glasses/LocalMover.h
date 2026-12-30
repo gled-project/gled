@@ -9,7 +9,7 @@
 
 namespace gled {
 
-class ZTrans;
+class HTransD;
 
 class LocalMover : public Operator
 {
@@ -31,7 +31,7 @@ protected:
   Double_t mTheta;    // X{GS} 7 Value(-join=>1)
   Double_t mEta;      // X{GS} 7 Value()
 
-  ZTrans*  mRotMatrix; //!
+  HTransD*  mRotMatrix; //!
 
 public:
   LocalMover(const Text_t* n="LocalMover", const Text_t* t=0) :

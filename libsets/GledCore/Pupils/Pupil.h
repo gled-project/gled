@@ -52,8 +52,8 @@ protected:
   MTW_View*     mCameraView;
 
   ZNode*        mCamBase;
-  ZTrans        mCamBaseTrans; // Transforamtion of camera-base in absolute space
-  ZTrans        mCamAbsTrans;  // Camera transforamtion in absolute space
+  HTransD       mCamBaseTrans; // Transforamtion of camera-base in absolute space
+  HTransD       mCamAbsTrans;  // Camera transforamtion in absolute space
   // The camera the pupil hands the driver: SetProjection sets its frustum, SetCameraView its view.
   RnrCamera     mRnrCamera;
 
@@ -141,10 +141,10 @@ public:
   void SetAbsRelCamera();
   void SetCameraView();
   // The frame a headset rides, x forward, y left, z up, in the pupil's world.
-  ZTrans RideFrame();
+  HTransD RideFrame();
   // PupilInfo::ToPupilFrame, except that a node the headset rides keeps the
   // transform read at the start of the frame.
-  ZTrans* ToPupilFrame(ZNode* node);
+  HTransD* ToPupilFrame(ZNode* node);
 
   void TurnCamTowards(ZGlass* lens, Float_t max_dist);
 
@@ -189,7 +189,7 @@ public:
                          bool rnr_self=true, bool rnr_overlay=false);
   // Picks as a headset does, through the camera GLQueuePick::PickCamera makes of view: it lists every hit of the scene
   // without the overlay and chooses by GLQueuePick::Choose. Gives Saturn IDs, 0 for none.
-  void  PickLaser(const ZTrans& view, bool box, ID_t& node, ID_t& refused, Double_t& dist);
+  void  PickLaser(const HTransD& view, bool box, ID_t& node, ID_t& refused, Double_t& dist);
 
   OptoStructs::ZGlassImg* PickTopLens(int xpick, int ypick,
                                       bool rnr_self=true, bool rnr_overlay=true);

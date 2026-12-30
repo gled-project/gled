@@ -19,8 +19,8 @@ using namespace gled;
 
 namespace
 {
-  HVectorD pos_of(const ZTrans& t) { return HVectorD(t.CM(0, 3), t.CM(1, 3), t.CM(2, 3)); }
-  HVectorD axis_of(const ZTrans& t, int i) { return HVectorD(t.CM(0, i), t.CM(1, i), t.CM(2, i)); }
+  HVectorD pos_of(const HTransD& t) { return HVectorD(t.CM(0, 3), t.CM(1, 3), t.CM(2, 3)); }
+  HVectorD axis_of(const HTransD& t, int i) { return HVectorD(t.CM(0, i), t.CM(1, i), t.CM(2, i)); }
 }
 
 YrOverlay::~YrOverlay()
@@ -113,7 +113,7 @@ void YrOverlay::draw_hover(int h, const Impressio& now, const Look& look)
   if (x.Mag2() < 1e-6) x.Set(1, 0, 0);
   x.Normalize();
   HVectorD y = z.Cross(x);
-  ZTrans fr;
+  HTransD fr;
   fr.SetBaseVec(1, x); fr.SetBaseVec(2, y); fr.SetBaseVec(3, z); fr.SetBaseVec(4, e);
 
   glPushMatrix();
@@ -218,7 +218,7 @@ void YrOverlay::draw_readout(int h, const Impressio& now, const Memoria& memoria
   if (x.Mag2() < 1e-6) x.Set(1, 0, 0);
   x.Normalize();
   HVectorD y = z.Cross(x);
-  ZTrans fr;
+  HTransD fr;
   fr.SetBaseVec(1, x); fr.SetBaseVec(2, y); fr.SetBaseVec(3, z); fr.SetBaseVec(4, c);
 
   glPushMatrix();

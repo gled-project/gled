@@ -409,7 +409,6 @@ class gled::ZRnrModList ver=::gled::ZRnrModList::Class_Version() SetDelete SetDe
 class gled::ZStringMap ver=::gled::ZStringMap::Class_Version() SetDelete SetDeleteArray SetDestructor SetNew SetNewArray SetStreamerFunc
 class gled::ZSubTree ver=::gled::ZSubTree::Class_Version() SetDelete SetDeleteArray SetDestructor SetNew SetNewArray
 class gled::ZSunQueen ver=::gled::ZSunQueen::Class_Version() SetDelete SetDeleteArray SetDestructor SetNew SetNewArray
-class gled::ZTrans ver=::gled::ZTrans::Class_Version() SetDelete SetDeleteArray SetDestructor SetNew SetNewArray
 class gled::ZVector ver=::gled::ZVector::Class_Version() SetDelete SetDeleteArray SetDestructor SetNew SetNewArray SetStreamerFunc
 class list<gled::Amphitheatre::Chair> ver=-2 AdoptCollectionProxyInfo SetDelete SetDeleteArray SetDestructor SetNew SetNewArray
 class list<gled::WSTube::Traveler> ver=-2 AdoptCollectionProxyInfo SetDelete SetDeleteArray SetDestructor SetNew SetNewArray

@@ -209,7 +209,7 @@ void Pupil::_build()
     // CamBaseTrans remains identity.
   } else {
     // Camera remains identity.
-    std::unique_ptr<ZTrans> t( mInfo->ToPupilFrame(mCamBase) );
+    std::unique_ptr<HTransD> t( mInfo->ToPupilFrame(mCamBase) );
     if(t.get() != 0) mCamBaseTrans = *t;
   }
   mCamAbsTrans  = mCamBaseTrans;
@@ -516,7 +516,7 @@ void Pupil::SetAbsRelCamera()
     mCamBaseTrans.UnitTrans();
     if (cam_base != 0)
     {
-      std::unique_ptr<ZTrans> t( ToPupilFrame(cam_base) );
+      std::unique_ptr<HTransD> t( ToPupilFrame(cam_base) );
       if (t.get() != 0)
       {
         mCamBase = cam_base;
@@ -533,10 +533,10 @@ void Pupil::SetAbsRelCamera()
   }
 
   // Begin set-up of CamAbsTrans in 'z'.
-  ZTrans z;
+  HTransD z;
   if (mCamBase)
   {
-    std::unique_ptr<ZTrans> t( ToPupilFrame(mCamBase) );
+    std::unique_ptr<HTransD> t( ToPupilFrame(mCamBase) );
     if (t.get() != 0)
     {
       mCamBaseTrans = *t;
@@ -564,7 +564,7 @@ void Pupil::SetAbsRelCamera()
 
   if (look_at != 0)
   {
-    std::unique_ptr<ZTrans> t( ToPupilFrame(look_at) );
+    std::unique_ptr<HTransD> t( ToPupilFrame(look_at) );
     if (t.get() != 0)
     {
       HVectorD o_pos((*t)(1,4), (*t)(2,4), (*t)(3,4));
@@ -587,7 +587,7 @@ void Pupil::SetAbsRelCamera()
 
   if (up_ref != 0)
   {
-    std::unique_ptr<ZTrans> t( ToPupilFrame(up_ref) );
+    std::unique_ptr<HTransD> t( ToPupilFrame(up_ref) );
     if (t.get() != 0)
     {
       z_vec = t->GetBaseVec( mInfo->GetUpRefAxis() );
@@ -649,7 +649,7 @@ void Pupil::SetAbsRelCamera()
   // Multiply-out the CamBaseTrans to get true camera for local controls.
   if (mCamBase != 0)
   {
-    ZTrans t(mCamBaseTrans);
+    HTransD t(mCamBaseTrans);
     t.Invert();
     t *= mCamAbsTrans;
     mCamera->SetTrans(t);
@@ -669,7 +669,7 @@ void Pupil::SetCameraView()
   side.Normalize();
   up = side.Cross(fwd);
 
-  ZTrans &v = mRnrCamera.fView;
+  HTransD &v = mRnrCamera.fView;
   v.UnitTrans();
   for (int j = 0; j < 3; ++j)
   {
@@ -681,7 +681,7 @@ void Pupil::SetCameraView()
     v.CM(i,3) = -(v.CM(i,0) * pos[0] + v.CM(i,1) * pos[1] + v.CM(i,2) * pos[2]);
 }
 
-ZTrans Pupil::RideFrame()
+HTransD Pupil::RideFrame()
 {
   // The camera base, skipping camera nodes, which pitch and orbit, raised to
   // the camera's height above it: a spirit that keeps its base on a surface
@@ -699,10 +699,10 @@ ZTrans Pupil::RideFrame()
     GLensReadHolder _lck(n);
     n = n->GetParent();
   }
-  std::unique_ptr<ZTrans> nt(n ? ToPupilFrame(n) : 0);
+  std::unique_ptr<HTransD> nt(n ? ToPupilFrame(n) : 0);
 
-  const ZTrans &cam = mCamAbsTrans;
-  ZTrans b;
+  const HTransD &cam = mCamAbsTrans;
+  HTransD b;
   if (nt)
   {
     b = *nt;
@@ -723,7 +723,7 @@ ZTrans Pupil::RideFrame()
   return b;
 }
 
-ZTrans* Pupil::ToPupilFrame(ZNode* node)
+HTransD* Pupil::ToPupilFrame(ZNode* node)
 {
   // The ridden chain runs from the camera base up to its scene. A ridden node's
   // transform is multiplied by those above it, as PupilInfo::ToPupilFrame does.
@@ -731,7 +731,7 @@ ZTrans* Pupil::ToPupilFrame(ZNode* node)
   for (size_t i = 0; i < rc.size(); ++i)
   {
     if (rc[i].fNode != node) continue;
-    ZTrans *t = new ZTrans(rc[i].fTrans);
+    HTransD *t = new HTransD(rc[i].fTrans);
     for (size_t j = i + 1; j < rc.size(); ++j) t->MultLeft(rc[j].fTrans);
     return t;
   }
@@ -746,7 +746,7 @@ void Pupil::TurnCamTowards(ZGlass* lens, Float_t max_dist)
 
   ZNode* node = dynamic_cast<ZNode*>(lens);
   if(node == 0) return;
-  std::unique_ptr<ZTrans> t( mInfo->ToCameraFrame(node) );
+  std::unique_ptr<HTransD> t( mInfo->ToCameraFrame(node) );
   if(t.get() == 0) return;
 
   HVectorD x = t->GetPos() - mCamera->RefTrans().GetPos();
@@ -1048,7 +1048,7 @@ Int_t Pupil::pick_at(int xpick, int ypick, bool rnr_self, bool rnr_overlay)
   GLint vp[4];
   glGetIntegerv(GL_VIEWPORT, vp);
   const Double_t x = xpick, y = vp[3] - ypick, d = mInfo->GetPickR();
-  ZTrans pick;
+  HTransD pick;
   if (d > 0)
   {
     pick.CM(0,0) = vp[2] / d;
@@ -1149,9 +1149,9 @@ Int_t Pupil::PickLensesInView(std::list<pick_lens_data>& result,
   return n;
 }
 
-void Pupil::PickLaser(const ZTrans& view, bool box, ID_t& node, ID_t& refused, Double_t& dist)
+void Pupil::PickLaser(const HTransD& view, bool box, ID_t& node, ID_t& refused, Double_t& dist)
 {
-  mDriver->SetProjBase(ZTrans());
+  mDriver->SetProjBase(HTransD());
   mDriver->SetCamera(GLQueuePick::PickCamera(view, box));
   // Lists every hit for the rule of 5 cm, and sets the default mode back after the pick.
   struct ListMode { GLRnrDriver *d; ~ListMode() { d->SetPickMode(GLRnrDriver::PM_Top); } } list_mode { mDriver };
@@ -1304,7 +1304,7 @@ void Pupil::serve_queue_picks()
   for (size_t r = 0; r + 6 <= rays.size(); r += 6)
   {
     glViewport(0, 0, w(), h());
-    mDriver->SetProjBase(ZTrans());
+    mDriver->SetProjBase(HTransD());
     SetProjection();
     try
     {
@@ -1324,7 +1324,7 @@ void Pupil::serve_queue_picks()
     z.Normalize();
     HVectorD x = (std::abs(z.z) < 0.9 ? HVectorD(0, 0, 1) : HVectorD(1, 0, 0)).Cross(z);
     x.Normalize();
-    ZTrans view;
+    HTransD view;
     view.SetBaseVec(1, x);
     view.SetBaseVec(2, z.Cross(x));
     view.SetBaseVec(3, z);
@@ -1728,7 +1728,7 @@ GTime Pupil::rnr_standard(bool rnr_overlay_p, Int_t n_tiles, Int_t x_i, Int_t y_
   static const Exc_t _eh("Pupil::rnr_standard ");
 
   glViewport(0, 0, w(), h());
-  mDriver->SetProjBase(ZTrans());
+  mDriver->SetProjBase(HTransD());
   SetProjection(n_tiles, x_i, y_i);
 
   try
@@ -1759,7 +1759,7 @@ void Pupil::rnr_stereo(bool rnr_overlay_p)
   static const Exc_t _eh("Pupil::rnr_stereo ");
 
   glViewport(0, 0, w(), h());
-  mDriver->SetProjBase(ZTrans());
+  mDriver->SetProjBase(HTransD());
   SetProjection();
 
   try
@@ -1987,7 +1987,7 @@ void Pupil::fake_overlay_view_text(TString& text1, TString& text2)
   } else {
     mode = "orto"; zstr = "zsize"; zval = mInfo->GetZSize();
   }
-  ZTrans& z( mCamAbsTrans );
+  HTransD& z( mCamAbsTrans );
   int omw = int(mInfo->GetMoveOM()) - 2;
   omw = (omw < 0) ? -omw : 0;
 
@@ -2587,7 +2587,7 @@ void Pupil::smooth_camera_home_cb(smooth_camera_home_data* data)
   } else {
     float    t = data->time;
     float  pos = data->distance*(1 - 0.75*((t - t*t*t/3) + 0.666666667));
-    ZTrans&  T = P->mCamera->ref_trans();
+    HTransD&  T = P->mCamera->ref_trans();
     HVectorD v = T.GetPos();
     Double_t m2 = v.Mag2();
     // printf("t=%f pos=%f dist=%f m2=%lf\n", t, pos, data->distance, m2);

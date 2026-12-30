@@ -83,7 +83,7 @@ void WS_gallery()
     seed->SetDtexU(0.5);
 
     // The marker's x along the corridor is the heading that holding A returns to.
-    ZTrans mframe;
+    HTransD mframe;
     mframe.SetBaseVec(1, HVectorD(0, 1, 0));
     mframe.SetBaseVec(2, HVectorD(-1, 0, 0));
     mframe.SetBaseVec(3, HVectorD(0, 0, 1));

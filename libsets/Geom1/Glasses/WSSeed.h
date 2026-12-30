@@ -34,9 +34,9 @@ protected:
 
   WSPoint* get_first_point();
 
-  ZTrans* init_slide(WSPoint* f);
+  HTransD* init_slide(WSPoint* f);
   WSPoint* segment_at(Double_t time, Bool_t repeat_p, Double_t& t, Double_t& dur);
-  void ring(ZTrans& lcf, WSPoint* f, Double_t t);
+  void ring(HTransD& lcf, WSPoint* f, Double_t t);
 
   Int_t         mTLevel;        // X{GST}  7 Value(-range=>[2,1000,1,1],-join=>1)
   Int_t         mPLevel;        // X{GST}  7 Value(-range=>[2,1000,1,1])
@@ -93,7 +93,7 @@ public:
   Float_t MeasureLength();
   void    MeasureAndSetLength(); // X{E} 7 MButt();
 
-  void TransAtTime(ZTrans& lcf, Double_t time,
+  void TransAtTime(HTransD& lcf, Double_t time,
                    Bool_t repeat_p=false, Bool_t reinit_trans_p=false);
   void MotionAtTime(Double_t time, HVectorD& pos, HVectorD& vel, HVectorD& acc,
                     Bool_t repeat_p=false);

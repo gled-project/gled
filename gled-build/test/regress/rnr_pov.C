@@ -269,7 +269,7 @@ namespace
   // The spheres' centres and radii in pixels; n tiles a side magnify the picture's top left tile n times.
   void rp_project(int w, int h, int n, std::vector<Double_t>& px)
   {
-    ZTrans *ct = rp_cam->ToMFR();
+    HTransD *ct = rp_cam->ToMFR();
     const HVectorD pos = ct->GetPos(), up0 = ct->GetBaseVec(3);
     HVectorD fwd = ct->GetBaseVec(1);
     delete ct;
@@ -281,7 +281,7 @@ namespace
     px.clear();
     for (Sphere *sp : rp_spheres)
     {
-      ZTrans *t = sp->ToMFR();
+      HTransD *t = sp->ToMFR();
       HVectorD  d = t->GetPos() - pos;
       Double_t scale = 0;
       for (int i = 1; i <= 3; ++i) scale = std::max(scale, (Double_t) t->GetBaseVec(i).Mag());
@@ -514,7 +514,7 @@ void rnr_pov(const char* keep_dir = 0, int breakage = 0)
   HVectorD side = HVectorD(0, 0, 1).Cross(fwd);
   side.Normalize();
   const HVectorD up = fwd.Cross(side);
-  ZTrans t;
+  HTransD t;
   t.SetBaseVec(1, fwd);
   t.SetBaseVec(2, side);
   t.SetBaseVec(3, up);

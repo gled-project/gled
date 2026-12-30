@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
 #include "GTS.h"
-#include "Stones/ZTrans.h"
+#include "Stones/HTrans.h"
 
 #include "Gled/GMutex.h"
 #include "Gled/GledNS.h"
@@ -32,14 +32,14 @@ void gled::InvertSurface(gts::Surface& s)
 
 //==============================================================================
 
-void gled::TransformSurfaceVertices(gts::Surface& s, const ZTrans& t)
+void gled::TransformSurfaceVertices(gts::Surface& s, const HTransD& t)
 {
   gts::Geometrium& g = s.geometrium();
   for (gts::VertexId v : s.vertices())
     t.MultiplyVec3IP(&g.position(v).x, 1);
 }
 
-void gled::RotateSurfaceVertices(gts::Surface& s, const ZTrans& t)
+void gled::RotateSurfaceVertices(gts::Surface& s, const HTransD& t)
 {
   gts::Geometrium& g = s.geometrium();
   for (gts::VertexId v : s.vertices())

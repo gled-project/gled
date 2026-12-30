@@ -48,7 +48,7 @@ protected:
   void draw_vertical_desirevar  (const SDesireVarF& v, RnrDriver* rd, bool pick);
   void draw_horizontal_desirevar(const SDesireVarF& v, RnrDriver* rd, bool pick);
 
-  void update_al_src(AlSource* src, const ZTrans& t, RnrDriver* rd);
+  void update_al_src(AlSource* src, const HTransD& t, RnrDriver* rd);
 
   // ----------------------------------------------------------------
   // The fab_ functions make the quads and lines of the draw_ functions as unlit renderables, in the same order. Each
@@ -67,23 +67,23 @@ protected:
   bool hud_begin(RnrDriver* rd);
   // Append a quad through its corners xy, in the order given, and lines through the points xy, by pairs or as a loop.
   // Both place the points by t.
-  void hud_quad(const ZTrans& t, std::initializer_list<Float_t> xy, const ZColor& col, Int_t offset);
-  void hud_lines(const ZTrans& t, std::initializer_list<Float_t> xy, bool loop, Float_t width, const ZColor& col);
+  void hud_quad(const HTransD& t, std::initializer_list<Float_t> xy, const ZColor& col, Int_t offset);
+  void hud_lines(const HTransD& t, std::initializer_list<Float_t> xy, bool loop, Float_t width, const ZColor& col);
   // Submits the parts from first on.
   bool hud_submit(RnrDriver* rd, size_t first = 0);
 
-  void fab_vertical_outline_value_quads  (const ZTrans& t, Float_t bar_hw, Float_t yzero, Float_t yval);
-  void fab_horizontal_outline_value_quads(const ZTrans& t, Float_t bar_hh, Float_t xzero, Float_t xval);
+  void fab_vertical_outline_value_quads  (const HTransD& t, Float_t bar_hw, Float_t yzero, Float_t yval);
+  void fab_horizontal_outline_value_quads(const HTransD& t, Float_t bar_hh, Float_t xzero, Float_t xval);
 
-  void fab_vertical_minmaxvar  (const SMinMaxVarF& v, const ZTrans& t);
-  void fab_horizontal_minmaxvar(const SMinMaxVarF& v, const ZTrans& t);
+  void fab_vertical_minmaxvar  (const SMinMaxVarF& v, const HTransD& t);
+  void fab_horizontal_minmaxvar(const SMinMaxVarF& v, const HTransD& t);
 
-  void fab_vertical_desirevar  (const SDesireVarF& v, const ZTrans& t);
-  void fab_horizontal_desirevar(const SDesireVarF& v, const ZTrans& t);
+  void fab_vertical_desirevar  (const SDesireVarF& v, const HTransD& t);
+  void fab_horizontal_desirevar(const SDesireVarF& v, const HTransD& t);
 
   // Appends a bar's flat quad for picking, as the draw_ functions draw it there.
-  void fab_vertical_picking_quad  (const ZTrans& t);
-  void fab_horizontal_picking_quad(const ZTrans& t);
+  void fab_vertical_picking_quad  (const HTransD& t);
+  void fab_horizontal_picking_quad(const HTransD& t);
 
 public:
   Spiritio_GL_Rnr(Spiritio* idol);

@@ -5,7 +5,7 @@
 #ifndef GledCore_PMSEntry_H
 #define GledCore_PMSEntry_H
 
-#include <Stones/ZTrans.h>
+#include <Stones/HTrans.h>
 
 namespace gled {
 class ZNode;
@@ -15,9 +15,9 @@ struct PMSEntry
   PMSEntry   *fPrev;
   ZNode      *fNode;
 
-  ZTrans      fLocal;
-  ZTrans     *fToGCS;
-  ZTrans     *fFromGCS;
+  HTransD     fLocal;
+  HTransD    *fToGCS;
+  HTransD    *fFromGCS;
   Bool_t      bTo, bFrom;
 
   PMSEntry() : fPrev(0), fNode(0),
@@ -27,8 +27,8 @@ struct PMSEntry
   ~PMSEntry()
   { delete fToGCS; delete fFromGCS; }
 
-  ZTrans& ToGCS();
-  ZTrans& FromGCS();
+  HTransD& ToGCS();
+  HTransD& FromGCS();
 };
 
 } // endnamespace gled

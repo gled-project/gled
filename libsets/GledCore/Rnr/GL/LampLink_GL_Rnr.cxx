@@ -47,7 +47,7 @@ void LampLink_GL_Rnr::Draw(RnrDriver* rd)
   } else if(lamp_rnr->GetLampID() == -1 && mLampLink->bTurnOn) {
     ZNode* top = rd->TopPMNode();
     if(top) {
-      ZTrans* tr = lamp->ToNode(top);
+      HTransD* tr = lamp->ToNode(top);
       if(tr) {
         lamp_rnr->LampOn(rd, tr);
         delete tr;

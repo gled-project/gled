@@ -25,10 +25,10 @@ TimeStamp_t gled::NewMeshStamp()
 // RnrFrustum
 //==============================================================================
 
-ZTrans RnrFrustum::ProjectionMatrix() const
+HTransD RnrFrustum::ProjectionMatrix() const
 {
   const Double_t w = fRight - fLeft, h = fTop - fBottom, d = fFar - fNear;
-  ZTrans m;
+  HTransD m;
   if (bOrtho)
   {
     m.CM(0,0) =  2 / w; m.CM(0,3) = -(fRight + fLeft) / w;
@@ -472,9 +472,9 @@ void gled::MakeStrokeMesh(REveRenderData& rd, const StrokePoint* p, Int_t n, Int
   }
 }
 
-ZTrans gled::ViewRotation(const ZTrans& view)
+HTransD gled::ViewRotation(const HTransD& view)
 {
-  ZTrans r(view);
+  HTransD r(view);
   for (int c = 0; c < 3; ++c)
   {
     Double_t l = 0;

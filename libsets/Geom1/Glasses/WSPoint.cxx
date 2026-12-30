@@ -51,8 +51,8 @@ void WSPoint::Coff(WSPoint* f)
   if (f == mCoffPoint)
     return;
 
-  const ZTrans& a = RefTrans();
-  const ZTrans& b = f->RefTrans();
+  const HTransD& a = RefTrans();
+  const HTransD& b = f->RefTrans();
 
   const Double_t *AT = a.ArrT(), *AX = a.ArrX();
   const Double_t *BT = b.ArrT(), *BX = b.ArrX();
@@ -169,7 +169,7 @@ void WSPoint::InsertPoint(Float_t time)
   WSPoint* p = new WSPoint("New point");
   const Double_t t = time, t2 = t*t, t3 = t2*t;
   {
-    ZTrans& lcf = p->ref_trans();
+    HTransD& lcf = p->ref_trans();
 
     Double_t* Pnt = lcf.ArrT();
     Double_t* Axe = lcf.ArrX();

@@ -25,7 +25,7 @@ namespace
 
   struct PointCopy
   {
-    ZTrans   fTrans;
+    HTransD  fTrans;
     Double_t fW, fS, fT, fTwist, fStretch, fSy, fSz;
   };
 
@@ -68,7 +68,7 @@ namespace
     }
   };
 
-  // One ring of WSSeed::ring's slide, as ZTrans::OrtoNorm3 makes it: x along the tangent, y made normal to it,
+  // One ring of WSSeed::ring's slide, as HTransD::OrtoNorm3 makes it: x along the tangent, y made normal to it,
   // z their cross product. Where y falls on x, as in a hairpin, y comes from z; with no tangent, x stays.
   void slide(const Segment& s, Double_t t, Double_t* X, Double_t* Y, Double_t* Z)
   {

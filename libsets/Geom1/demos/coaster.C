@@ -146,9 +146,9 @@ namespace
     return tp;
   }
 
-  ZTrans frame(const HVectorD& pos, const HVectorD& x, const HVectorD& z)
+  HTransD frame(const HVectorD& pos, const HVectorD& x, const HVectorD& z)
   {
-    ZTrans t;
+    HTransD t;
     t.SetBaseVec(1, x);
     t.SetBaseVec(2, z.Cross(x));
     t.SetBaseVec(3, z);
@@ -291,7 +291,7 @@ namespace
     return s;
   }
 
-  void add_point(WSSeed* s, const ZTrans& t, Float_t w, Float_t dt)
+  void add_point(WSSeed* s, const HTransD& t, Float_t w, Float_t dt)
   {
     WSPoint* p = new WSPoint();
     p->SetTrans(t);

@@ -13,7 +13,7 @@ using namespace gled;
 
 namespace
 {
-  HVectorD pos_of(const ZTrans& t) { return HVectorD(t.CM(0, 3), t.CM(1, 3), t.CM(2, 3)); }
+  HVectorD pos_of(const HTransD& t) { return HVectorD(t.CM(0, 3), t.CM(1, 3), t.CM(2, 3)); }
 
   // A stick's axis past its dead zone, from 0 at the zone's edge to 1 at full push.
   Double_t past_dead(Double_t v, Double_t dead)
@@ -23,9 +23,9 @@ namespace
   }
 
   // The rotation taking the unit vector u to +y, about the axis u x y.
-  ZTrans to_up(const HVectorD& u)
+  HTransD to_up(const HVectorD& u)
   {
-    ZTrans t;
+    HTransD t;
     const Double_t a[3] = { -u.z, 0, u.x }, s2 = a[0]*a[0] + a[2]*a[2], c = u.y;
     if (s2 < 1e-18) return t;
     const Double_t f = (1 - c) / s2;
@@ -39,21 +39,21 @@ namespace
   }
 }
 
-ZTrans YrRig::Translation(Double_t x, Double_t y, Double_t z)
-{ ZTrans t; t.CM(0, 3) = x; t.CM(1, 3) = y; t.CM(2, 3) = z; return t; }
+HTransD YrRig::Translation(Double_t x, Double_t y, Double_t z)
+{ HTransD t; t.CM(0, 3) = x; t.CM(1, 3) = y; t.CM(2, 3) = z; return t; }
 
-ZTrans YrRig::Scaling(Double_t s)
-{ ZTrans t; for (int i = 0; i < 3; ++i) t.CM(i, i) = s; return t; }
+HTransD YrRig::Scaling(Double_t s)
+{ HTransD t; for (int i = 0; i < 3; ++i) t.CM(i, i) = s; return t; }
 
-ZTrans YrRig::Yaw(Double_t a)
+HTransD YrRig::Yaw(Double_t a)
 {
-  ZTrans t;
+  HTransD t;
   t.CM(0, 0) =  std::cos(a); t.CM(0, 2) = std::sin(a);
   t.CM(2, 0) = -std::sin(a); t.CM(2, 2) = std::cos(a);
   return t;
 }
 
-Double_t YrRig::YawOf(const ZTrans& t)
+Double_t YrRig::YawOf(const HTransD& t)
 { return std::atan2(t.CM(0, 2) - t.CM(2, 0), t.CM(0, 0) + t.CM(2, 2)); }
 
 //==============================================================================
@@ -66,9 +66,9 @@ YrRig::YrRig(Double_t metres_per_unit) :
   fW = fWStart = Scaling(metres_per_unit);
 }
 
-ZTrans YrRig::RefFromWorld() const
+HTransD YrRig::RefFromWorld() const
 {
-  ZTrans w(fW);
+  HTransD w(fW);
   return w * fLook;
 }
 
@@ -84,7 +84,7 @@ void YrRig::Recenter()
   fSpeed    = 0;
 }
 
-void YrRig::RecenterAt(const ZTrans& frame)
+void YrRig::RecenterAt(const HTransD& frame)
 {
   fAt       = frame;
   bRecenter = bAt = true;
@@ -103,7 +103,7 @@ void YrRig::SetLevel(bool level)
   bLevel = level;
 }
 
-void YrRig::Follow(const ZTrans& look, const ZTrans& head)
+void YrRig::Follow(const HTransD& look, const HTransD& head)
 {
   const HVectorD h = pos_of(head);
   fLook   = look;
@@ -111,7 +111,7 @@ void YrRig::Follow(const ZTrans& look, const ZTrans& head)
   if (bRecenter || bKeepUp)
   {
     // The ridden frame's up, GL's +y, in world coordinates.
-    ZTrans inv(fLook);
+    HTransD inv(fLook);
     inv.Invert();
     fUp.Set(0, 1, 0);
     inv.RotateIP(fUp);
@@ -150,7 +150,7 @@ void YrRig::Follow(const ZTrans& look, const ZTrans& head)
   }
 }
 
-bool YrRig::Grab(const ZTrans* hands[2])
+bool YrRig::Grab(const HTransD* hands[2])
 {
   const Int_t mask = (hands[0] ? 1 : 0) | (hands[1] ? 2 : 0);
   if (mask) fSpeed = 0;
@@ -173,7 +173,7 @@ bool YrRig::Grab(const ZTrans* hands[2])
     fGrabMask = mask;
     if (mask == 1 || mask == 2)
     {
-      const ZTrans &h = *hands[mask - 1];
+      const HTransD &h = *hands[mask - 1];
       fMid0 = pos_of(h);
       fYaw0 = YawOf(h);
     }
@@ -187,7 +187,7 @@ bool YrRig::Grab(const ZTrans* hands[2])
   else if (mask == 1 || mask == 2)
   {
     // The scene follows the hand's position and heading, and stays level.
-    const ZTrans &h = *hands[mask - 1];
+    const HTransD &h = *hands[mask - 1];
     fW = Translation(h.CM(0, 3), h.CM(1, 3), h.CM(2, 3)) * Yaw(YawOf(h) - fYaw0) *
          Translation(-fMid0.x, -fMid0.y, -fMid0.z) * fW0;
   }
@@ -200,7 +200,7 @@ bool YrRig::Grab(const ZTrans* hands[2])
   return mask != 0;
 }
 
-void YrRig::Fly(const ZTrans& head, const Float_t stick[4], Double_t dt)
+void YrRig::Fly(const HTransD& head, const Float_t stick[4], Double_t dt)
 {
   // Left: y speeds up along the gaze, x slides sideways. Right: x turns
   // about the head, y climbs as the push squared, for fine steps; within 27
@@ -220,7 +220,7 @@ void YrRig::Fly(const ZTrans& head, const Float_t stick[4], Double_t dt)
   // level; up and down only by the right stick.
   const Double_t f = fSpeed * dt, s = slide * dt, u = fClimbRate * climb * std::abs(climb) * dt;
   const Double_t a = YawOf(head), sa = std::sin(a), ca = std::cos(a);
-  ZTrans move = Translation(f * sa - s * ca, u, f * ca + s * sa);
+  HTransD move = Translation(f * sa - s * ca, u, f * ca + s * sa);
   if (turn != 0)
   {
     const HVectorD h = pos_of(head);

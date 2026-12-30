@@ -5,7 +5,6 @@
 #include "ParaSurf.h"
 #include "TriMesh.h"
 #include <Stones/HTrans.h>
-#include <Stones/ZTrans.h>
 
 #include <Opcode/Opcode.h>
 
@@ -215,7 +214,7 @@ void ParaSurf::origin_trans(HTransF& t)
   fgh2trans(fgh, t);
 }
 
-void ParaSurf::origin_trans(ZTrans& t)
+void ParaSurf::origin_trans(HTransD& t)
 {
   HTransF ht;
   origin_trans(ht);
@@ -232,7 +231,7 @@ void ParaSurf::fgh2trans(const Float_t* f, HTransF& t)
   fgh2pos (f, t.ArrT());
 }
 
-void ParaSurf::fgh2trans(const Float_t* f, ZTrans& t)
+void ParaSurf::fgh2trans(const Float_t* f, HTransD& t)
 {
   HTransF ht;
   fgh2trans(f, ht);

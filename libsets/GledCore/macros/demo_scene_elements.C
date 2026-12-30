@@ -22,7 +22,7 @@ void _dse_init_orto_base(gled::ZList* cbs, gled::ZList* cis, Float_t z_size,
   z_vec[up_coord - 1] = 1;
   y_vec = z_vec.Cross(x_vec);
 
-  ZTrans t;
+  HTransD t;
   t.SetBaseVec(1, x_vec); t.SetBaseVec(2, y_vec);
   t.SetBaseVec(3, z_vec); t.SetBaseVec(4, p_vec);
   base->SetTrans(t);
@@ -63,7 +63,7 @@ void dse_make_camera_bases(gled::ZList* cont, gled::ZNode* up_ref, Int_t up_axis
     x_vec = p_vec; x_vec.Normalize(-1);
     z_vec[up_axis - 1] = 1;
     y_vec = z_vec.Cross(x_vec);
-    ZTrans t;
+    HTransD t;
     t.SetBaseVec(1, x_vec); t.SetBaseVec(2, y_vec);
     t.SetBaseVec(3, z_vec); t.SetBaseVec(4, p_vec);
     t.OrtoNorm3();

@@ -174,7 +174,7 @@ namespace
   HTransF rt_place(const RtWorld& w, Float_t phi, Float_t lat, Float_t rot, Float_t h)
   {
     Float_t f[3] = { (Float_t) (phi * TMath::DegToRad()), (Float_t) (lat * TMath::DegToRad()), 0 };
-    ZTrans z;
+    HTransD z;
     w.fSurf->fgh2trans(f, z);
     z.RotateLF(1, 2, rot * TMath::DegToRad());
     w.fTringula->PlaceAboveTerrain(z, h);
@@ -309,7 +309,7 @@ namespace
   {
     TringuRep *r = rt_worlds[1].fRep;
     GLensWriteHolder wlck(r);
-    ZTrans t;
+    HTransD t;
     if (close) t.SetPos(0, -45.7, -33.6);
     r->SetTrans(t);
   }

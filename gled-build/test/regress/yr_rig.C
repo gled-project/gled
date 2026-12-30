@@ -16,29 +16,29 @@ namespace
     if ( ! (dev < tol)) ++n_failed;
   }
 
-  HVectorD apply(const ZTrans& t, const HVectorD& p)
+  HVectorD apply(const HTransD& t, const HVectorD& p)
   { HVectorD q(p); t.MultiplyIP(q); return q; }
 
-  HVectorD rotate(const ZTrans& t, const HVectorD& p)
+  HVectorD rotate(const HTransD& t, const HVectorD& p)
   { HVectorD q(p); t.RotateIP(q); return q; }
 
   Double_t dist(const HVectorD& a, const HVectorD& b) { return a.Distance(b); }
 
   // The view of a ridden frame: gled's axes (x forward, y left, z up) to GL's eye axes.
-  ZTrans look_of(const ZTrans& ride)
+  HTransD look_of(const HTransD& ride)
   {
-    ZTrans r(ride);
+    HTransD r(ride);
     r.Invert();
-    ZTrans axes;
+    HTransD axes;
     axes.CM(0, 0) = 0; axes.CM(0, 1) = -1;
     axes.CM(1, 1) = 0; axes.CM(1, 2) =  1;
     axes.CM(2, 2) = 0; axes.CM(2, 0) = -1;
     return axes * r;
   }
 
-  ZTrans pose(Double_t x, Double_t y, Double_t z, Double_t yaw)
+  HTransD pose(Double_t x, Double_t y, Double_t z, Double_t yaw)
   {
-    ZTrans t = YrRig::Yaw(yaw);
+    HTransD t = YrRig::Yaw(yaw);
     t.CM(0, 3) = x; t.CM(1, 3) = y; t.CM(2, 3) = z;
     return t;
   }
@@ -49,14 +49,14 @@ void yr_rig()
   YrRig rig(0.2);
 
   // A ridden frame somewhere in the world, turned and tilted.
-  ZTrans ride;
+  HTransD ride;
   ride.RotateLF(1, 2, 0.7);
   ride.RotateLF(1, 3, 0.2);
   ride.SetBaseVec(4, HVectorD(10, 5, 2));
   const HVectorD ride_pos(10, 5, 2);
 
   // Recentering: the frame at the head, its forward along the gaze.
-  ZTrans head = pose(0.3, 1.6, -0.2, 0.5);
+  HTransD head = pose(0.3, 1.6, -0.2, 0.5);
   rig.Follow(look_of(ride), head);
   check("recenter: the frame at the head",
         dist(apply(rig.RefFromWorld(), ride_pos), HVectorD(0.3, 1.6, -0.2)));
@@ -70,9 +70,9 @@ void yr_rig()
   // the head keeps its place in the frame.
   head = pose(0.6, 1.5, 0.1, 0.5);
   auto in_ride = [&](const HVectorD& p) {
-    ZTrans inv = rig.RefFromWorld();
+    HTransD inv = rig.RefFromWorld();
     inv.Invert();
-    ZTrans r(ride);
+    HTransD r(ride);
     r.Invert();
     return apply(r, apply(inv, p));
   };
@@ -87,10 +87,10 @@ void yr_rig()
         dist(in_ride(HVectorD(0.6, 1.5, 0.1)), head_in_ride));
 
   // One hand carries the scene rigidly and keeps it level.
-  const ZTrans h1 = pose(0.2, 1.2, -0.4, 0.1), h2 = pose(0.35, 1.3, -0.3, 0.4);
-  const ZTrans* hands[2] = { &h1, 0 };
+  const HTransD h1 = pose(0.2, 1.2, -0.4, 0.1), h2 = pose(0.35, 1.3, -0.3, 0.4);
+  const HTransD* hands[2] = { &h1, 0 };
   rig.Grab(hands);
-  ZTrans inv = rig.RefFromWorld();
+  HTransD inv = rig.RefFromWorld();
   inv.Invert();
   const HVectorD under_hand = apply(inv, HVectorD(0.2, 1.2, -0.4));
   hands[0] = &h2;
@@ -103,15 +103,15 @@ void yr_rig()
   check("grab: the scene stays level", dist(up, HVectorD(0, 1, 0)));
 
   // Two hands scale by their distance.
-  const ZTrans l1 = pose(-0.2, 1.2, -0.4, 0), r1 = pose(0.2, 1.2, -0.4, 0);
-  const ZTrans l2 = pose(-0.4, 1.2, -0.4, 0), r2 = pose(0.4, 1.2, -0.4, 0);
+  const HTransD l1 = pose(-0.2, 1.2, -0.4, 0), r1 = pose(0.2, 1.2, -0.4, 0);
+  const HTransD l2 = pose(-0.4, 1.2, -0.4, 0), r2 = pose(0.4, 1.2, -0.4, 0);
   const Double_t s0 = rig.Scale();
-  const ZTrans* two[2] = { &l1, &r1 };
+  const HTransD* two[2] = { &l1, &r1 };
   rig.Grab(two);
   two[0] = &l2; two[1] = &r2;
   rig.Grab(two);
   check("two hands: twice the distance, twice the scale", std::abs(rig.Scale() - 2 * s0));
-  const ZTrans* none[2] = { 0, 0 };
+  const HTransD* none[2] = { 0, 0 };
   rig.Grab(none);
 
   // Two hands turn the scene about their midpoint, and back the same way;
@@ -120,14 +120,14 @@ void yr_rig()
     YrRig t(rig);
     const HVectorD w(3, -2, 1);
     const HVectorD p0 = apply(t.RefFromWorld(), w);
-    auto pair = [](Double_t a, const ZTrans*& l, const ZTrans*& r, ZTrans& ls, ZTrans& rs)
+    auto pair = [](Double_t a, const HTransD*& l, const HTransD*& r, HTransD& ls, HTransD& rs)
     {
       ls = pose(-0.2 * std::cos(a), 1.2, -0.4 + 0.2 * std::sin(a), 0);
       rs = pose( 0.2 * std::cos(a), 1.2, -0.4 - 0.2 * std::sin(a), 0);
       l = &ls; r = &rs;
     };
-    ZTrans ls, rs;
-    const ZTrans* h[2];
+    HTransD ls, rs;
+    const HTransD* h[2];
     pair(0, h[0], h[1], ls, rs);   t.Grab(h);
     pair(1, h[0], h[1], ls, rs);   t.Grab(h);
     const HVectorD p1 = apply(t.RefFromWorld(), w);
@@ -148,7 +148,7 @@ void yr_rig()
   }
 
   // Flying with the gaze pitched down stays level.
-  ZTrans down = pose(0.6, 1.5, 0.1, 0.5);
+  HTransD down = pose(0.6, 1.5, 0.1, 0.5);
   down.RotateLF(2, 3, -0.6);
   const HVectorD far(30, -20, 7);
   const Double_t y0 = apply(rig.RefFromWorld(), far).y;
@@ -161,7 +161,7 @@ void yr_rig()
   // as the push squared past its dead zone. The right stick near one axis
   // works it only; the left one moves along both.
   {
-    const ZTrans fh = pose(0.2, 1.6, -0.3, 0.4);
+    const HTransD fh = pose(0.2, 1.6, -0.3, 0.4);
     const HVectorD wp(5, 3, 1);
     auto heading = [&](const YrRig& r) { const HVectorD x = rotate(r.RefFromWorld(), HVectorD(1, 0, 0)); return std::atan2(x.z, x.x); };
     // How much the scene turned, how far it moved up or down, and how far the
@@ -170,7 +170,7 @@ void yr_rig()
     {
       YrRig f(0.2);
       f.Follow(look_of(ride), fh);
-      ZTrans inv = f.RefFromWorld();
+      HTransD inv = f.RefFromWorld();
       inv.Invert();
       const HVectorD under = apply(inv, HVectorD(0.2, 1.6, -0.3));
       const Double_t a0 = heading(f), y0 = apply(f.RefFromWorld(), wp).y;
@@ -225,7 +225,7 @@ void yr_rig()
   // reference space's up; level mode keeps the up of recentering.
   YrRig ridden(0.2), level(0.2);
   level.SetLevel(true);
-  ZTrans car;
+  HTransD car;
   car.SetBaseVec(4, HVectorD(3, 1, 0));
   const HVectorD world_up(0, 0, 1);
   head = pose(0, 1.6, 0, 0);
@@ -250,14 +250,14 @@ void yr_rig()
   // ridden frame's height, its x along the gaze, at the starting scale.
   {
     YrRig rig_at(0.2);
-    ZTrans cam;
+    HTransD cam;
     cam.SetBaseVec(4, HVectorD(1, 2, 3));
     head = pose(0.4, 1.7, -0.3, 0.8);
     rig_at.Follow(look_of(cam), head);
     const Float_t away[4] = { 0.5f, 1, 0.4f, 0 };
     rig_at.Fly(head, away, 1);
     rig_at.Follow(look_of(cam), head);
-    ZTrans mk;
+    HTransD mk;
     mk.RotateLF(1, 2, 1.2);
     mk.SetBaseVec(4, HVectorD(6, -4, 1.5));
     rig_at.RecenterAt(mk);

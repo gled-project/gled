@@ -51,4 +51,3 @@
 #pragma link C++ class gled::ZHistoManager+;
 #pragma link C++ class gled::ZMIR+;
 #pragma link C++ class gled::ZMIR_Result_Report;
-#pragma link C++ class gled::ZTrans+;

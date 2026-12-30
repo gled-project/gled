@@ -9,7 +9,7 @@ namespace gled {
 
 class Pupil;
 class ZNode;
-class ZTrans;
+class HTransD;
 class ZColor;
 class ZRlHandleStyle_GL_Rnr;
 
@@ -34,9 +34,9 @@ class PupilXr
   void render_eye(int eye);
 
   void   sticks_off();
-  int    laser_event(int ev, int button, const ZTrans& aim);
+  int    laser_event(int ev, int button, const HTransD& aim);
   void   overlay_event(int ev, int x, int y);
-  ZNode* pick_node(const ZTrans& pose, bool box, ZNode** refused=0, double* dist=0);
+  ZNode* pick_node(const HTransD& pose, bool box, ZNode** refused=0, double* dist=0);
   void   publish_holds();
   ZRlHandleStyle_GL_Rnr* handle_style();
   ZColor hold_color(int state);

@@ -6,7 +6,7 @@
 #define GledCore_Camera_H
 
 #include <Glasses/ZNode.h>
-#include <Stones/ZTrans.h>
+#include <Stones/HTrans.h>
 
 namespace gled {
 
@@ -16,7 +16,7 @@ class Camera : public ZNode
   friend class Pupil;
 
 protected:
-  ZTrans  mHomeTrans; // X{R}
+  HTransD mHomeTrans; // X{R}
 
 public:
   Camera(const Text_t* n="Camera", const Text_t* t=0) : ZNode(n, t) {}

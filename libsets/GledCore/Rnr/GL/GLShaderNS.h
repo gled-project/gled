@@ -54,11 +54,11 @@ namespace GLShaderNS
   // A draw's eye position is view times model times its vertex; without a view the model is the model-view. The
   // projection is base, the driver's projection base, times frustum; w and h are the window's size in pixels. With
   // float_range the lit colours keep values above 1.
-  void RenderBlock(const ZTrans& base, const ZTrans& frustum, const ZTrans& view, Int_t w, Int_t h, bool float_range,
+  void RenderBlock(const HTransD& base, const HTransD& frustum, const HTransD& view, Int_t w, Int_t h, bool float_range,
                    BlockRender& b);
   // The normal matrix is the inverse transpose of the model; the colour is col times fac. False when the model has
   // no inverse with finite values.
-  bool PerDrawBlock(const ZTrans& model, const ZColor& col, const ZColor& fac, BlockPerDraw& b);
+  bool PerDrawBlock(const HTransD& model, const ZColor& col, const ZColor& fac, BlockPerDraw& b);
   // mat is the front and the back ZGlMaterial; the fog is the ZGlBlending's. A colour that colour material froze is
   // read back from GL.
   void ScopeBlock(const ZGlBlending& bl, const ZGlLightModel& l, ZGlass* const* mat, BlockScope& b, ULong64_t& frozen);

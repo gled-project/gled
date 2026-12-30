@@ -198,7 +198,7 @@ void WSSeed::Triangulate()
   bool first = true;
   WSPoint *a, *b;
   b = m_first_point;
-  ZTrans* lcfp = 0;
+  HTransD* lcfp = 0;
   while((a=b, b=b->mNextPoint, b) != 0) {
     a->Coff(b);
     if(first) {
@@ -252,7 +252,7 @@ void WSSeed::MeasureAndSetLength()
 /**************************************************************************/
 /**************************************************************************/
 
-void WSSeed::TransAtTime(ZTrans& lcf, Double_t time, Bool_t repeat_p, Bool_t reinit_trans_p)
+void WSSeed::TransAtTime(HTransD& lcf, Double_t time, Bool_t repeat_p, Bool_t reinit_trans_p)
 {
   // Positions lcf to time.
   // If repeat_p is true, the time is clamped into the range.
@@ -370,14 +370,14 @@ WSPoint* WSSeed::segment_at(Double_t time, Bool_t repeat_p, Double_t& t, Double_
   return a;
 }
 
-ZTrans* WSSeed::init_slide(WSPoint* f)
+HTransD* WSSeed::init_slide(WSPoint* f)
 {
   if(f == 0) f = get_first_point();
   if(f == 0) return 0;
-  return new ZTrans(f->RefTrans());
+  return new HTransD(f->RefTrans());
 }
 
-void WSSeed::ring(ZTrans& lcf, WSPoint* f, Double_t t)
+void WSSeed::ring(HTransD& lcf, WSPoint* f, Double_t t)
 {
   Double_t *Pnt = lcf.ArrT();
   Double_t *Axe = lcf.ArrX(), *Up = lcf.ArrY(), *Aw = lcf.ArrZ();
@@ -501,7 +501,7 @@ void WSSeed::MakeLissajou(Double_t t_min, Double_t t_max, Int_t n_points,
   Double_t step = (t_max - t_min) / (n_points - 1);
   Double_t t    = t_min;
 
-  ZTrans trans;
+  HTransD trans;
   for(Int_t i=1; i<=n_points; ++i, t+=step) {
     if(i == n_points) t = t_max;
 
@@ -546,7 +546,7 @@ void WSSeed::MakeFromFormulas(Double_t t_min, Double_t t_max, Int_t n_points,
   TF1 tfy(GForm("WSSeed_y_%d", GetSaturnID()), fy.Data(), t_min, t_max);
   TF1 tfz(GForm("WSSeed_z_%d", GetSaturnID()), fz.Data(), t_min, t_max);
 
-  ZTrans trans;
+  HTransD trans;
   for(Int_t i=1; i<=n_points; ++i, t+=step) {
     if(i == n_points) t = t_max;
 

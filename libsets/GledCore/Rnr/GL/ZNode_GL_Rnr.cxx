@@ -54,7 +54,7 @@ void ZNode_GL_Rnr::PreDraw(RnrDriver* rd)
 
   // A node the headset rides is drawn with the transform the pupil read at the start of the frame.
   // Setting mStampTrans to 0 makes the next render outside that frame read mTrans again.
-  const ZTrans* ridden = rd->RiddenTrans(mNode);
+  const HTransD* ridden = rd->RiddenTrans(mNode);
   if(ridden || mNode->mStampReqTrans > mStampTrans || dom != mExDOM) {
     mPMSE.fLocal = ridden ? *ridden : mNode->mTrans;
     bNormP = false;

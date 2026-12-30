@@ -42,7 +42,7 @@ class HoldIntentio : public Intentio
     bool   bCarry  = false;              // Flying and riding carry it; else it stays in the world.
     bool   bTake   = false;              // Take it from the lens at the next move,
     bool   bRetake = false;              // or again from fLocal.
-    ZTrans fLocal;                       // Its transform as last sent.
+    HTransD fLocal;                       // Its transform as last sent.
     bool   bSent   = false;              // The transform was sent in this frame.
     Double_t fLen  = 0;                  // From the hand, for the laser.
     HVectorD fAt;                        // The hand, or the laser's end,
@@ -52,7 +52,7 @@ class HoldIntentio : public Intentio
 
     // States a long B or Y goes back to: at the take, and at each switch
     // between moving and adjusting.
-    struct State { ZTrans fLocal; Double_t fValue[3]; };
+    struct State { HTransD fLocal; Double_t fValue[3]; };
     std::vector<State> fUndo;
 
     UChar_t HandleState() const;
@@ -68,9 +68,9 @@ class HoldIntentio : public Intentio
   bool take_on_laser(const Impressio& imp, Cortex& cx);
   bool start(Cortex& cx, ZNode* node, bool laser, bool other_down);
   void refuse(Cortex& cx, bool laser, ZNode* node, const char* why);
-  bool take(Cortex& cx, const ZTrans& pose);
-  void move(Cortex& cx, const ZTrans& pose);
-  void adjust(Cortex& cx, const ZTrans& aim, bool aim_valid);
+  bool take(Cortex& cx, const HTransD& pose);
+  void move(Cortex& cx, const HTransD& pose);
+  void adjust(Cortex& cx, const HTransD& aim, bool aim_valid);
   void upper(Cortex& cx, const Impressio::Press& p);
   void push_state();
   void find_knobs(Cortex& cx, ZGlass* lens);

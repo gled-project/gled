@@ -107,7 +107,7 @@ namespace
 
   // A texture layer of the fog's colour over an object's, its transmit GL's fog factor of a point's distance from the
   // eye's xy plane by the view v.
-  TString fog_layer(const ZGlBlending& b, const ZTrans& v)
+  TString fog_layer(const ZGlBlending& b, const HTransD& v)
   {
     const TString c = TString::Format("abs(%.9g*x + %.9g*y + %.9g*z + %.9g)", v.CM(2,0), v.CM(2,1), v.CM(2,2),
                                       v.CM(2,3));
@@ -140,7 +140,7 @@ namespace
 
   // POV-Ray's matrix, a row vector times it: its rows are GL's columns, the translation last. False when POV-Ray,
   // which refuses the whole scene for one matrix it cannot invert, could find it singular as written.
-  bool pov_matrix(const ZTrans& t, TString& m)
+  bool pov_matrix(const HTransD& t, TString& m)
   {
     m = TString::Format("%.9g, %.9g, %.9g,  %.9g, %.9g, %.9g,  %.9g, %.9g, %.9g,  %.9g, %.9g, %.9g",
                         t.CM(0,0), t.CM(1,0), t.CM(2,0), t.CM(0,1), t.CM(1,1), t.CM(2,1), t.CM(0,2), t.CM(1,2),
@@ -280,7 +280,7 @@ void PovWriter::ReceiveRenderable(const Renderable& rable, const RnrRenderState&
       o.bColours   = false;
       o.fPointSize = rable.fPointSize;
       const Float_t *x = reinterpret_cast<const Float_t*>(pos->RawData());
-      const ZTrans  &t = rable.fGlobal;
+      const HTransD &t = rable.fGlobal;
       o.fPoints.resize(3 * pos->Count());
       for (size_t i = 0; i < pos->Count(); ++i)
         for (int j = 0; j < 3; ++j)
@@ -920,7 +920,7 @@ void PovWriter::write_points(FILE* f, const RenderState& L, const Object& o)
 {
   // A pixel's size at distance 1 in front of the eye, or anywhere in an orthographic view.
   const RnrView    &v     = mView;
-  const ZTrans     &V     = v.fCamera.fView;
+  const HTransD    &V     = v.fCamera.fView;
   const RnrFrustum &F     = v.fCamera.fFrustum;
   const bool        persp = ! F.bOrtho;
   const Double_t    px    = (F.fTop - F.fBottom) / (persp ? F.fNear : 1) / v.fHeight;
@@ -980,7 +980,7 @@ bool PovWriter::receive_lines(const Renderable& rable, const RnrRenderState& st,
                         std::min<size_t>(rable.fRanges[2*r] + rable.fRanges[2*r + 1], n) });
   else
     parts.push_back({ 0, n });
-  const ZTrans &g = rable.fGlobal;
+  const HTransD &g = rable.fGlobal;
   auto point = [&](size_t i, std::vector<Double_t>& p)
   {
     const UInt_t v = t ? t[i] : (UInt_t) i;
@@ -1015,7 +1015,7 @@ void PovWriter::write_lines(FILE* f, const RenderState& L, const Object& o)
 {
   // px is the size of a pixel at distance 1 from the eye, or at any distance in an orthographic view.
   const RnrView    &v     = mView;
-  const ZTrans     &V     = v.fCamera.fView;
+  const HTransD    &V     = v.fCamera.fView;
   const RnrFrustum &F     = v.fCamera.fFrustum;
   const bool        persp = ! F.bOrtho;
   const Double_t    px    = (F.fTop - F.fBottom) / (persp ? F.fNear : 1) / v.fHeight;
@@ -1199,12 +1199,12 @@ void PovWriter::write_sky(FILE* f)
   const Sky &k = mSky;
   // POV-Ray's spherical map at p, its pole along y and u from +x towards +z, is the sky's at s with
   // p = (-s.x, s.z, s.y): the image's middle column along the sky's +x, its top row at the zenith.
-  ZTrans a;
+  HTransD a;
   for (int i = 0; i < 3; ++i)
     for (int j = 0; j < 3; ++j) a.CM(i, j) = 0;
   a.CM(0, 0) = -1;
   a.CM(1, 2) = a.CM(2, 1) = 1;
-  ZTrans  t(k.fRot);
+  HTransD t(k.fRot);
   t *= a;
   TString matrix;
   if ( ! pov_matrix(t, matrix))
@@ -1249,7 +1249,7 @@ bool PovWriter::write_scene(const TString& path)
   fprintf(f, "#version 3.7;\nglobal_settings { assumed_gamma 1.0 ambient_light rgb 1 max_trace_level 10 }\n\n");
   for (auto &[name, comment] : mIncludes) fprintf(f, "#include \"%s\" // %s\n", name.Data(), comment.Data());
 
-  ZTrans inv(v.fCamera.fView);
+  HTransD inv(v.fCamera.fView);
   inv.Invert();
   Double_t loc[3], ex[3], ey[3], ez[3];
   for (int i = 0; i < 3; ++i) { loc[i] = inv.CM(i,3); ex[i] = inv.CM(i,0); ey[i] = inv.CM(i,1); ez[i] = -inv.CM(i,2); }

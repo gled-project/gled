@@ -155,9 +155,9 @@ namespace
     return tp;
   }
 
-  ZTrans rb_frame(const HVectorD& pos, const HVectorD& x, const HVectorD& z)
+  HTransD rb_frame(const HVectorD& pos, const HVectorD& x, const HVectorD& z)
   {
-    ZTrans t;
+    HTransD t;
     t.SetBaseVec(1, x);
     t.SetBaseVec(2, z.Cross(x));
     t.SetBaseVec(3, z);

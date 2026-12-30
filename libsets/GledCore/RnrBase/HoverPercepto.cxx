@@ -40,9 +40,9 @@ void HoverPercepto::Perceive(Impressio& imp, Cortex& cx)
     }
     else
     {
-      const ZTrans &aim = d.fPose[1];
-      const ZTrans  rfw = cx.fRig.RefFromWorld();
-      ZTrans last(rfw);
+      const HTransD &aim = d.fPose[1];
+      const HTransD rfw = cx.fRig.RefFromWorld();
+      HTransD last(rfw);
       last *= mAim;
       HVectorD a = last.GetBaseVec(3), b = aim.GetBaseVec(3);
       a.Normalize(); b.Normalize();
@@ -51,7 +51,7 @@ void HoverPercepto::Perceive(Impressio& imp, Cortex& cx)
       {
         mAskAim = aim;
         bAsk    = true;
-        ZTrans inv(rfw);
+        HTransD inv(rfw);
         inv.Invert();
         mAim   = inv * aim;
         mFrame = imp.fFrame;

@@ -48,7 +48,7 @@ struct Impressio
     bool     bLaser    = false;  // on its laser, else at the hand.
     HVectorD fHeldAt;            // Where it is held, the hand or the laser's end, in the reference space,
     Char_t   fReadoutSide[2] = { 1, 1 };  // and its readout's side of that: right 1, left -1; up 1, down -1.
-    ZTrans   fHeldLocal;         // The held node's transform in its parent, as the hold last set it.
+    HTransD  fHeldLocal;         // The held node's transform in its parent, as the hold last set it.
     bool     bHeldSent = false;  // The hold sent fHeldLocal in this frame.
     ID_t     fHover    = 0;      // The node a free laser points at,
     TString  fHoverName;         // and its name.
@@ -72,7 +72,7 @@ struct Impressio
   // The overlay panel: where it is, 8 cm above the left hand, and whether
   // it is shown; where the right laser meets it.
   bool     bPanelPlaced = false;  // There is an overlay and the left hand is located,
-  ZTrans   fPanelFrame;           // so the panel is here,
+  HTransD  fPanelFrame;           // so the panel is here,
   Double_t fPanelHW = 0, fPanelHH = 0;   // with these half sizes, m.
   bool     bPanel    = false;     // It is shown.
   bool     bPanelHit = false;     // The right laser meets it,

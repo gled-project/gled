@@ -5,7 +5,7 @@
 #ifndef GledCore_YrRig_H
 #define GledCore_YrRig_H
 
-#include <Stones/ZTrans.h>
+#include <Stones/HTrans.h>
 
 namespace gled {
 
@@ -16,14 +16,14 @@ namespace gled {
 // without a headset.
 class YrRig
 {
-  ZTrans    fW, fWStart;   // Ridden frame's GL eye coordinates, gled units, to metres.
-  ZTrans    fLook;
-  ZTrans    fAt;           // Where a recentering puts the head, in gled's world, with bAt.
+  HTransD   fW, fWStart;   // Ridden frame's GL eye coordinates, gled units, to metres.
+  HTransD   fLook;
+  HTransD   fAt;           // Where a recentering puts the head, in gled's world, with bAt.
   bool      bRecenter, bAt, bRealign, bLevel, bKeepUp;
   HVectorD  fUp;           // The world's up kept in level mode, in world coordinates.
 
   Int_t     fGrabMask;     // Hands holding: 1 left, 2 right; -1 to re-anchor.
-  ZTrans    fW0;           // fW when the hands took hold,
+  HTransD   fW0;           // fW when the hands took hold,
   HVectorD  fMid0;         // and their position or midpoint, distance and heading.
   Double_t  fDist0, fYaw0;
 
@@ -39,13 +39,13 @@ public:
 
   // Once per frame, before rendering. look: GL eye coordinates of the ridden
   // frame from gled's world; head: the head's pose in the reference space.
-  void Follow(const ZTrans& look, const ZTrans& head);
+  void Follow(const HTransD& look, const HTransD& head);
 
   // At the next Follow: the ridden frame at the head, facing the gaze.
   void Recenter();
   // At the next Follow: the head at the frame's place, at the ridden frame's
   // height, facing along the frame's x, at the starting scale.
-  void RecenterAt(const ZTrans& frame);
+  void RecenterAt(const HTransD& frame);
   // At the next Follow: turn the scene about the head so the ridden frame
   // faces the gaze; keeps the place and the scale.
   void Realign();
@@ -54,25 +54,25 @@ public:
 
   // Hands that hold, in the reference space, 0 for one that does not.
   // Returns whether any holds.
-  bool Grab(const ZTrans* hands[2]);
+  bool Grab(const HTransD* hands[2]);
 
   // For scenes without a spirit to move the camera. Sticks: left x, y, right
   // x, y. Left y speeds up along the gaze, left x slides, both level; right x
   // turns, right y goes down when pushed. The right stick near sideways only
   // turns and near up or down only climbs.
-  void Fly(const ZTrans& head, const Float_t stick[4], Double_t dt);
+  void Fly(const HTransD& head, const Float_t stick[4], Double_t dt);
 
   // Reference-space coordinates of a point in gled's world; valid once
   // placed, after the first Follow.
-  ZTrans   RefFromWorld() const;
+  HTransD  RefFromWorld() const;
   bool     Placed() const { return bPlaced; }
   Double_t Scale() const;
 
-  static ZTrans   Translation(Double_t x, Double_t y, Double_t z);
-  static ZTrans   Scaling(Double_t s);
-  static ZTrans   Yaw(Double_t a);
+  static HTransD  Translation(Double_t x, Double_t y, Double_t z);
+  static HTransD  Scaling(Double_t s);
+  static HTransD  Yaw(Double_t a);
   // The turn of a rotation about the vertical, stable however a hand is held.
-  static Double_t YawOf(const ZTrans& t);
+  static Double_t YawOf(const HTransD& t);
 };
 
 } // endnamespace gled

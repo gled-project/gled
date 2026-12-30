@@ -899,7 +899,7 @@ package GLED::Widgets::Trans_Pos_Ctrl; @ISA = ('GLED::Widgets');
 sub new {
   my $proto = shift;
   my $S = $proto->SUPER::new(@_);
-  $S->{Type} = "ZTrans";
+  $S->{Type} = "HTransD";
   $S->{Widget} = "Fl_TransPosCtrl";
   $S->{Include} = "FL/Fl_TransCtrl.h";
   $S->{LabelP}       = "false";

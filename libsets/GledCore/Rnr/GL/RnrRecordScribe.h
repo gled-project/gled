@@ -39,7 +39,7 @@ namespace RnrRecord
     // in the frame's headset part.
     void Watch(const std::vector<const ZNode*>& nodes);
     // ZNode's GL renderer calls Drew with the transform it draws a node with. Drew is inert while no node is watched.
-    void Drew(const ZNode* node, const ZTrans& local) { if ( ! mWatched.empty()) drew(node, local); }
+    void Drew(const ZNode* node, const HTransD& local) { if ( ! mWatched.empty()) drew(node, local); }
     // Converts a time of the GTime clock to the record's clock, in seconds since the record opened.
     Double_t Clock(const GTime& t) const;
     // Forgets the queries after the pupil's context was made anew, as they belonged to the old one.
@@ -114,7 +114,7 @@ namespace RnrRecord
     void     read(Render& r, Queries& qs);
     void     read_pending(bool give_up);
     void     settle_pick();
-    void     drew(const ZNode* node, const ZTrans& local);
+    void     drew(const ZNode* node, const HTransD& local);
   };
 }
 

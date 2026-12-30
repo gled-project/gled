@@ -7,7 +7,7 @@
 
 #include <RnrBase/Percepto.h>
 #include <RnrBase/Intentio.h>
-#include <Stones/ZTrans.h>
+#include <Stones/HTrans.h>
 #include <Gled/GledTypes.h>
 
 namespace gled {
@@ -25,11 +25,11 @@ class HoverPercepto : public Percepto
   ID_t     mHover = 0;       // What it points at,
   TString  mName;            // its name,
   Double_t mDist  = 0;       // how far along the laser it was hit,
-  ZTrans   mAim;             // picked along this aim in gled's world,
+  HTransD  mAim;             // picked along this aim in gled's world,
   Long64_t mFrame = -1000;   // at this frame.
 
   bool       bAsk = false;   // A pick is to be asked for along mAskAim, in the reference space.
-  ZTrans     mAskAim;
+  HTransD    mAskAim;
   PickHandle mAsked;         // The last ask; resetting it drops the ask.
   bool       bGot = false;   // The answer to the last ask, for the next Perceive.
   PickAnswer mGot;

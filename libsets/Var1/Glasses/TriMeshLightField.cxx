@@ -208,7 +208,7 @@ void TriMeshLightField::SetupLampPos(ZNode* lamp, ZNode* mesh)
   if (lamp == 0 || mesh == 0)
     throw(_eh + "requires non-null arguments.");
 
-  std::unique_ptr<ZTrans> t (ZNode::BtoA(mesh, lamp));
+  std::unique_ptr<HTransD> t (ZNode::BtoA(mesh, lamp));
   if (t.get() == 0)
     throw(_eh + "no path between arguments.");
 
@@ -228,7 +228,7 @@ void TriMeshLightField::SetupLampDir(ZNode* mesh, Float_t theta, Float_t phi)
   if (mesh == 0)
     throw(_eh + "requires non-null mesh argument.");
 
-  ZTrans t(mesh->RefTrans());
+  HTransD t(mesh->RefTrans());
   t.Invert();
 
   Double_t ct = TMath::Cos(theta);

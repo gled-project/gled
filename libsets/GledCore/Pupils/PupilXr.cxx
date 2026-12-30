@@ -116,14 +116,14 @@ namespace
     return rc;
   }
 
-  ZTrans pose_to_trans(const XrPosef& pose)
+  HTransD pose_to_trans(const XrPosef& pose)
   {
     const XrQuaternionf &q = pose.orientation;
     const Double_t x = q.x, y = q.y, z = q.z, w = q.w;
     const Double_t R[3][3] = { { 1 - 2*(y*y + z*z), 2*(x*y - z*w),     2*(x*z + y*w)     },
                                { 2*(x*y + z*w),     1 - 2*(x*x + z*z), 2*(y*z - x*w)     },
                                { 2*(x*z - y*w),     2*(y*z + x*w),     1 - 2*(x*x + y*y) } };
-    ZTrans t;
+    HTransD t;
     for (int i = 0; i < 3; ++i)
       for (int j = 0; j < 3; ++j)
         t.CM(i, j) = R[i][j];
@@ -135,9 +135,9 @@ namespace
 
   // An eye's camera. OpenXR's view space has GL's eye axes, so the view is the inverse eye pose, then the scene's
   // placement and the ridden frame's view. Near and far are in metres, as the scene can be scaled by hand.
-  RnrCamera eye_camera(const XrView& v, const ZTrans& ref_from_world)
+  RnrCamera eye_camera(const XrView& v, const HTransD& ref_from_world)
   {
-    ZTrans view = pose_to_trans(v.pose);
+    HTransD view = pose_to_trans(v.pose);
     view.Invert();
     const XrFovf &fov = v.fov;
     const Double_t n = 0.05, f = 1000;
@@ -147,7 +147,7 @@ namespace
 
   // Global planes about both eyes' views: the left eye's left plane, the right eye's right plane, the top and the
   // bottom of the eye that sees farther up or down, and the right eye's near and far.
-  void both_eyes_planes(const XrView v[2], const ZTrans& ref_from_world, Double_t planes[6][4])
+  void both_eyes_planes(const XrView v[2], const HTransD& ref_from_world, Double_t planes[6][4])
   {
     Double_t p[2][6][4];
     for (int e = 0; e < 2; ++e)
@@ -160,21 +160,21 @@ namespace
     for (int i = 0; i < 6; ++i) std::copy(p[from[i]][i], p[from[i]][i] + 4, planes[i]);
   }
 
-  HVectorD pos_of(const ZTrans& t) { return HVectorD(t.CM(0, 3), t.CM(1, 3), t.CM(2, 3)); }
-  HVectorD axis_of(const ZTrans& t, int i) { return HVectorD(t.CM(0, i), t.CM(1, i), t.CM(2, i)); }
+  HVectorD pos_of(const HTransD& t) { return HVectorD(t.CM(0, 3), t.CM(1, 3), t.CM(2, 3)); }
+  HVectorD axis_of(const HTransD& t, int i) { return HVectorD(t.CM(0, i), t.CM(1, i), t.CM(2, i)); }
 
   // The markers drawn under node, with their frames in gled's world; the
   // frames are made as ZNode's renderer makes them, with the ridden nodes'
   // transforms read at the start of the frame.
-  void find_markers(const RnrDriver& rd, ZNode* node, ZNode* parent, const ZTrans& above, int depth,
+  void find_markers(const RnrDriver& rd, ZNode* node, ZNode* parent, const HTransD& above, int depth,
                     std::vector<Intentio::Effector::Marker>& markers)
   {
     if (depth > 64) return;
-    ZTrans t(above);
+    HTransD t(above);
     bool   elements;
     {
       GLensReadHolder _lck(node);
-      const ZTrans *ridden = rd.RiddenTrans(node);
+      const HTransD *ridden = rd.RiddenTrans(node);
       t *= ridden ? *ridden : node->RefTrans();
       if (node->GetUseScale()) t.Scale(node->GetSx(), node->GetSy(), node->GetSz());
       if (parent && node->GetUseOM() && parent->GetUseOM() && node->GetOM() != parent->GetOM())
@@ -298,7 +298,7 @@ struct PupilXr::Impl
   XrTime          fPulseNext[2] = { 0, 0 };
 
   // The ridden frame's view and the camera base, the head.
-  ZTrans          fLook, fBase, fHead;
+  HTransD         fLook, fBase, fHead;
   Double_t        fHeadAt[3] = { 0, 0, 0 };   // The last located head in the scene, for the renderers,
   bool            bHeadAt    = false;         // once there was one.
 
@@ -447,7 +447,7 @@ struct PupilXr::Impl
     if (s.isActive) { x = s.currentState.x; y = s.currentState.y; }
   }
 
-  bool locate(XrSpace space, XrTime t, ZTrans& pose)
+  bool locate(XrSpace space, XrTime t, HTransD& pose)
   {
     XrSpaceLocation loc { XR_TYPE_SPACE_LOCATION };
     xrLocateSpace(space, fSpace, t, &loc);
@@ -490,7 +490,7 @@ struct PupilXr::Fx : public Intentio::Effector
     Long64_t            fFrame  = 0;
     UInt_t              fId     = 0;
     bool                bOld    = false, bOldDone = false, bLate = false;
-    ZTrans              fPose;
+    HTransD             fPose;
     std::weak_ptr<void> fHandle;
     PickDelivery_t      fDeliver;
     PickAnswer          fOld;
@@ -510,9 +510,9 @@ struct PupilXr::Fx : public Intentio::Effector
   bool Spirit() override      { return P().mEventHandlerImg && P().bUseEventHandler; }
   ZGlass* Lens(ID_t id) override { return P().fImg->fEye->DemangleID2Lens(id); }
   void Send(ZMIR& mir) override  { P().fImg->fEye->Send(mir); }
-  ZNode* Pick(const ZTrans& pose, bool box, ZNode** refused, Double_t* dist) override
+  ZNode* Pick(const HTransD& pose, bool box, ZNode** refused, Double_t* dist) override
   { return x->pick_node(pose, box, refused, dist); }
-  PickHandle AskPick(const ZTrans& pose, PickDelivery_t deliver) override
+  PickHandle AskPick(const HTransD& pose, PickDelivery_t deliver) override
   {
     Impl &M = *x->m;
     if ( ! M.bQueuePick) return Intentio::Effector::AskPick(pose, std::move(deliver));
@@ -523,7 +523,7 @@ struct PupilXr::Fx : public Intentio::Effector
     a.fPose = pose;
     a.fHandle = handle;
     a.fDeliver = std::move(deliver);
-    ZTrans view = pose;
+    HTransD view = pose;
     view.Invert();
     view *= M.fCortex.fRig.RefFromWorld();
     Int_t why;
@@ -537,8 +537,8 @@ struct PupilXr::Fx : public Intentio::Effector
     x->m->fPulses[hand]    = 3;
     x->m->fPulseNext[hand] = 0;
   }
-  const ZTrans& Look() override { return x->m->fLook; }
-  ZTrans* ToPupilFrame(ZNode* node) override { return P().ToPupilFrame(node); }
+  const HTransD& Look() override { return x->m->fLook; }
+  HTransD* ToPupilFrame(ZNode* node) override { return P().ToPupilFrame(node); }
   bool Overlay(Int_t box[4], Int_t& win_h) override
   {
     for (int i = 0; i < 4; ++i) box[i] = x->m->fBox[i];
@@ -546,7 +546,7 @@ struct PupilXr::Fx : public Intentio::Effector
     return P().mOverlayImg && P().bShowOverlay;
   }
   void OverlayEvent(int ev, int px, int py) override { x->overlay_event(ev, px, py); }
-  bool LaserEvent(int ev, int button, const ZTrans& aim) override { return x->laser_event(ev, button, aim); }
+  bool LaserEvent(int ev, int button, const HTransD& aim) override { return x->laser_event(ev, button, aim); }
   void Markers(std::vector<Marker>& markers) override
   {
     const GTime t0 = GTime::Now();
@@ -555,7 +555,7 @@ struct PupilXr::Fx : public Intentio::Effector
     lpZGlass_t scenes;
     P().mInfo->CopyList(scenes);
     for (ZGlass *g : scenes)
-      if (ZNode *n = dynamic_cast<ZNode*>(g)) find_markers(*P().mDriver, n, 0, ZTrans(), 0, markers);
+      if (ZNode *n = dynamic_cast<ZNode*>(g)) find_markers(*P().mDriver, n, 0, HTransD(), 0, markers);
   }
 };
 
@@ -675,11 +675,11 @@ PupilXr::PupilXr(Pupil* pupil) : m(new Impl)
   for (auto &v : m->fViews) v = { XR_TYPE_VIEW };
   if (const char* s = getenv("GLED_XR_SCALE")) m->fCortex.fRig = YrRig(atof(s));
   if (const char* s = getenv("GLED_XR_FLY"))   m->fCortex.fRig.fFlyAccel = atof(s);
-  // The holds send SetTrans MIRs. Streaming a ZTrans now makes ROOT build its StreamerInfo at the session's start,
+  // The holds send SetTrans MIRs. Streaming an HTransD now makes ROOT build its StreamerInfo at the session's start,
   // and not in the frame of the first hold.
   {
     TBufferFile b(TBuffer::kWrite);
-    ZTrans t;
+    HTransD t;
     t.Streamer(b);
   }
 }
@@ -974,7 +974,7 @@ void PupilXr::read_input(long long t)
     Datum &d = imp->fData[h];
     d.fTime   = t;
     d.fSensor = h == 0 ? Datum::S_LeftHand : Datum::S_RightHand;
-    ZTrans pose;
+    HTransD pose;
     bool   ok = M.locate(M.fHandSpace[h], t, pose);
     d.SetPose(0, pose, ok);
     ok = M.locate(M.fAimSpace[h], t, pose);
@@ -1044,7 +1044,7 @@ ZColor PupilXr::hold_color(int state)
   return hs ? hs->Color(state) : ZRlHandleStyle::DefaultColor((ZRlHandleStyle::State_e) state);
 }
 
-ZNode* PupilXr::pick_node(const ZTrans& pose, bool box, ZNode** refused, Double_t* dist_hit)
+ZNode* PupilXr::pick_node(const HTransD& pose, bool box, ZNode** refused, Double_t* dist_hit)
 {
   // Picks along the laser from pose, in a frustum 1 degree across, or in a
   // 10 cm box about a hand, and returns a node that has a parent, by the rule
@@ -1055,7 +1055,7 @@ ZNode* PupilXr::pick_node(const ZTrans& pose, bool box, ZNode** refused, Double_
   const GTime t0 = GTime::Now();
   struct Timer { Double_t &s; const GTime &t0; ~Timer() { s += (GTime::Now() - t0).ToDouble(); } } timer { M.fPickSum, t0 };
 
-  ZTrans mv = pose;
+  HTransD mv = pose;
   mv.Invert();
   mv *= M.fCortex.fRig.RefFromWorld();
   ID_t node, skipped;
@@ -1080,14 +1080,14 @@ void PupilXr::sticks_off()
   for (auto &s : PI.fXrSticks) s = 0;
 }
 
-int PupilXr::laser_event(int ev, int button, const ZTrans& aim)
+int PupilXr::laser_event(int ev, int button, const HTransD& aim)
 {
   // A mouse event along the laser, with the ray in the camera-base frame,
   // through the pupil's normal event delivery.
   Impl  &M = *m;
   Pupil &P = *M.fPupil;
 
-  ZTrans inv = M.fCortex.fRig.RefFromWorld() * M.fBase;
+  HTransD inv = M.fCortex.fRig.RefFromWorld() * M.fBase;
   inv.Invert();
   HVectorD pos = pos_of(aim), dir = axis_of(aim, 2) * -1.0;
   inv.MultiplyIP(pos);
@@ -1144,9 +1144,9 @@ void PupilXr::render_panel()
   glTextureParameteri(M.fPanel.ResultColor(), GL_TEXTURE_MAG_FILTER, GL_LINEAR);
   M.fPanel.Bind();
   glViewport(0, 0, P.w(), P.h());
-  P.mDriver->SetProjBase(ZTrans());
+  P.mDriver->SetProjBase(HTransD());
   P.SetProjection();
-  P.mDriver->SetCamera({ ZTrans(), P.mRnrCamera.fFrustum });
+  P.mDriver->SetCamera({ HTransD(), P.mRnrCamera.fFrustum });
   P.rnr_default_init();
   glClearColor(0, 0, 0, 0);
   glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
@@ -1211,9 +1211,9 @@ void PupilXr::render_eye(int e)
   }
   glViewport(0, 0, E.fW, E.fH);
 
-  ZTrans view = pose_to_trans(M.fViews[e].pose);
+  HTransD view = pose_to_trans(M.fViews[e].pose);
   view.Invert();
-  P.mDriver->SetProjBase(ZTrans());
+  P.mDriver->SetProjBase(HTransD());
   P.mDriver->SetCamera(eye_camera(M.fViews[e], M.fCortex.fRig.RefFromWorld()));
 
   P.rnr_default_init();
@@ -1348,10 +1348,10 @@ void PupilXr::frame()
       try
       {
         P.mDriver->SetRidden(read_ridden(P.mInfo));
-        ZTrans ride = P.RideFrame();
+        HTransD ride = P.RideFrame();
         ride.Invert();
         // Gled's frame (x forward, y left, z up) to GL's eye axes (x right, y up, -z forward).
-        ZTrans axes;
+        HTransD axes;
         axes.CM(0, 0) = 0; axes.CM(0, 1) = -1;
         axes.CM(1, 1) = 0; axes.CM(1, 2) =  1;
         axes.CM(2, 2) = 0; axes.CM(2, 0) = -1;
@@ -1382,7 +1382,7 @@ void PupilXr::frame()
   // Pupil's frames release the driver's.
   if (M.fCur && M.fCur->Located())
   {
-    ZTrans world_from_ref = M.fCortex.fRig.RefFromWorld();
+    HTransD world_from_ref = M.fCortex.fRig.RefFromWorld();
     world_from_ref.Invert();
     const HVectorD head = world_from_ref.Multiply(M.fCur->fData[Datum::S_Head].fPose[0].GetPos());
     M.fHeadAt[0] = head.x; M.fHeadAt[1] = head.y; M.fHeadAt[2] = head.z;

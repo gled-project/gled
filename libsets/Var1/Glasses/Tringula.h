@@ -153,7 +153,7 @@ public:
 
   void      ResetCollisionStuff(); // X{ED} C{0} 7 MButt()
 
-  Float_t   PlaceAboveTerrain(ZTrans& trans, Float_t height=0, Float_t dh_fac=0);
+  Float_t   PlaceAboveTerrain(HTransD& trans, Float_t height=0, Float_t dh_fac=0);
 
   Statico* NewStatico(const Text_t* sname=0);
   Statico* RandomStatico(ZVector* mesh_list,

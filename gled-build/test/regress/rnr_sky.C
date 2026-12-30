@@ -246,7 +246,7 @@ namespace
   {
     const Double_t t  = std::tan(0.5 * rs_zfov * TMath::DegToRad());
     const Double_t ex = (2 * (x + 0.5) / w - 1) * t * w / h, ey = (1 - 2 * (y + 0.5) / h) * t;
-    ZTrans c;
+    HTransD c;
     c.SetRotByAngles(yaw * TMath::DegToRad(), pitch * TMath::DegToRad(), 0);
     // The camera looks along its x, z up; the picture's right is its -y.
     HVectorD d = c.GetBaseVec(1) + c.GetBaseVec(2) * (-ex) + c.GetBaseVec(3) * ey;
@@ -257,7 +257,7 @@ namespace
   // From the global frame to the sky's: the inverse of a rotation.
   HVectorD rs_to_sky(const ZBigSky* s, const HVectorD& d)
   {
-    const ZTrans &r = s->RefRot();
+    const HTransD &r = s->RefRot();
     return HVectorD(r.CM(0,0) * d.x + r.CM(1,0) * d.y + r.CM(2,0) * d.z,
                   r.CM(0,1) * d.x + r.CM(1,1) * d.y + r.CM(2,1) * d.z,
                   r.CM(0,2) * d.x + r.CM(1,2) * d.y + r.CM(2,2) * d.z);

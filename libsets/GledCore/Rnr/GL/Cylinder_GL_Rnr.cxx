@@ -176,7 +176,7 @@ bool Cylinder_GL_Rnr::Fabricate(RnrDriver* rd)
   rable.fMeshStamp = mMesh->fStamp;
   rable.fColor   = C.mColor;
   rable.bOpen    = mMesh->bOpen;
-  ZTrans &t = rable.fLocal;
+  HTransD &t = rable.fLocal;
   switch (C.mOrientation) {
   case Cylinder::O_Z: break;
   case Cylinder::O_Y: t.RotateLF(2, 3, -TMath::PiOver2()); break;

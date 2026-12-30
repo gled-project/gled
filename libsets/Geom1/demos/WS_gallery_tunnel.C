@@ -162,7 +162,7 @@ void WS_gallery_tunnel(const char* tex="stars-muted.png")
     const HVectorD d    = heading(t);
     const Double_t side = (k % 2) ? -1 : 1;
     HVectorD out(d.y, -d.x, 0); out.Normalize();
-    ZTrans frame;
+    HTransD frame;
     frame.SetBaseVec(1, out);
     frame.SetBaseVec(2, HVectorD(-out.y, out.x, 0));
     frame.SetBaseVec(3, HVectorD(0, 0, 1));
@@ -184,7 +184,7 @@ void WS_gallery_tunnel(const char* tex="stars-muted.png")
     // heading that holding A returns to.
     const Double_t tm = t - 1 / d.Mag();
     HVectorD mx = heading(tm); mx.Normalize();
-    ZTrans mframe;
+    HTransD mframe;
     mframe.SetBaseVec(1, mx);
     mframe.SetBaseVec(2, HVectorD(-mx.y, mx.x, 0));
     mframe.SetBaseVec(3, HVectorD(0, 0, 1));

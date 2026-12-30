@@ -7,7 +7,7 @@
 
 #include <Glasses/ZGlColorFader.h>
 #include <Stones/ZColor.h>
-#include <Stones/ZTrans.h>
+#include <Stones/HTrans.h>
 
 namespace gled {
 
@@ -35,7 +35,7 @@ protected:
   ZLink<ZGlColorFader> mFader; // X{GS} L{}
 
   // From the sky's frame, z up, to the global frame; only its rotation is used.
-  ZTrans            mRot;     // X{RG}
+  HTransD           mRot;     // X{RG}
   // 777 Trans_Rot_Ctrl(Methodbase=>'Rot', Methodname=>'Rot', Transname=>'Rot')
 
 public:

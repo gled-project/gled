@@ -132,7 +132,7 @@ ZGeoRepacker::dump_shape_tree(ZGeoNode* zgnode, TGeoShapeExtract* parent)
   tshape  = tvolume->GetShape();
 
 do_dump:
-  ZTrans trans;
+  HTransD trans;
   if (parent) trans.SetFromArray(parent->mTrans);
   trans *= zgnode->RefTrans();
 

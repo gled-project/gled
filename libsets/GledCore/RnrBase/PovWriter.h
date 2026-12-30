@@ -58,7 +58,7 @@ protected:
   struct Object
   {
     TString fMesh;  // The identifier of the declared mesh, or the call of its macro.
-    ZTrans  fGlobal;
+    HTransD fGlobal;
     ZColor  fColor;
     TString fWho;
     bool    bUnlit;
@@ -77,7 +77,7 @@ protected:
   struct Sky
   {
     bool    bOn = false;
-    ZTrans  fRot;            // From the sky's frame to the global one.
+    HTransD fRot;            // From the sky's frame to the global one.
     ZColor  fColor;
     TString fImage, fWho;    // The colour texture's file; empty for none.
     Int_t   fEnv = 0;        // As RnrTexture's.

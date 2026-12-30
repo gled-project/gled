@@ -46,7 +46,7 @@ public:
   void   Forget() { mRender = 0; }
   // Issues the pick along the laser of a camera with this view over the noted render's queue. Returns the ask's number,
   // or 0 when it refuses, with the reason in why.
-  UInt_t Ask(const ZTrans& view, Int_t& why);
+  UInt_t Ask(const HTransD& view, Int_t& why);
   // Gives the answer of an ask when its readback is done and frees the ask: 1 with the answer in a, 0 while not done,
   // -1 for an ask not held. With wait it waits for the GPU. bytes gets the bytes read back.
   Int_t  Collect(UInt_t id, Answer& a, bool wait, UInt_t& bytes);
@@ -63,7 +63,7 @@ public:
 
   // The camera of a headset's pick with this view: the laser's frustum, 1 degree across from 0.05 to 100 m, or with
   // box an orthographic box of 5 cm each way.
-  static RnrCamera PickCamera(const ZTrans& view, bool box);
+  static RnrCamera PickCamera(const HTransD& view, bool box);
   // The distance in metres along the pick's camera to a selection depth in [0, 2].
   static Double_t  PickDist(Float_t z, bool box);
   // The hit of a name stack's lenses, or of a lens and its parents, innermost first: the first ZNode with a parent that

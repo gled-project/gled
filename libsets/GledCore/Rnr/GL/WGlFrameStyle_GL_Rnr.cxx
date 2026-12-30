@@ -385,7 +385,7 @@ bool WGlFrameStyle_GL_Rnr::FabricateLabel(Label& L, RnrDriver* rd, FTGLSdfFont* 
   return S.fGlyphs.Prepare(f, font_lens, FS.mTextColor);
 }
 
-void WGlFrameStyle_GL_Rnr::AddLabel(const Label& L, A_Rnr* rnr, void* ud, const ZTrans& local, bool belowmouse,
+void WGlFrameStyle_GL_Rnr::AddLabel(const Label& L, A_Rnr* rnr, void* ud, const HTransD& local, bool belowmouse,
                                     std::vector<Renderable>& parts)
 {
   // Blends as FullRender does: GL_ONE for the tile, frame and arrows, FTGL's blending for the glyphs. A polygon offset

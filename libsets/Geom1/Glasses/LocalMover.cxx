@@ -9,7 +9,7 @@
 
 #include "LocalMover.h"
 
-#include <Stones/ZTrans.h>
+#include <Stones/HTrans.h>
 
 using namespace gled;
 

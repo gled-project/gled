@@ -428,11 +428,12 @@ class HTransD : public HTrans<Double_t>
 
 public:
   HTransD() : TP() {}
-  HTransD(const HTransD& z)         : TP(z) {}
-  HTransD(const HTrans<Float_t>& z) : TP(z.Array()) {}
+  HTransD(const HTransD& z)          : TP(z) {}
+  HTransD(const HTrans<Double_t>& z) : TP(z) {}
+  HTransD(const HTrans<Float_t>& z)  : TP(z.Array()) {}
   ~HTransD() {}
 
-  ClassDefNV(HTransD, 1);
+  ClassDefNV(HTransD, 1); // Column-major 4x4 matrix for homogeneous coordinates.
 };
 
 } // endnamespace gled

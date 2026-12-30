@@ -163,7 +163,7 @@ bool WGlValuator_GL_Rnr::Fabricate(RnrDriver* rd)
   if ( ! FSR.FabricateLabel(mLabel, rd, f, *(ZRlFont*)mFontRMS.lens(), mFontRMS.fTringTS, label(), V.mDx, V.mDy))
     return false;
   std::vector<Renderable> parts;
-  FSR.AddLabel(mLabel, this, 0, ZTrans(), rd->GL()->IsBelowMouse(mWGlValuator), parts);
+  FSR.AddLabel(mLabel, this, 0, HTransD(), rd->GL()->IsBelowMouse(mWGlValuator), parts);
   return WGlFrameStyle_GL_Rnr::SubmitParts(rd, parts);
 }
 

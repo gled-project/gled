@@ -111,7 +111,7 @@ gts::Surface* BoolOpHelper::import(GTSurf* src, const Exc_t& _eh, const char* wh
 
   if (src != target)
   {
-    std::unique_ptr<ZTrans> from(ZNode::BtoA(target, src));
+    std::unique_ptr<HTransD> from(ZNode::BtoA(target, src));
     if ( ! from) throw _eh + GForm("No common parent with %s.", which);
     TransformSurfaceVertices(*s, *from);
   }

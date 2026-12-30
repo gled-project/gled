@@ -32,7 +32,7 @@ void PanelPercepto::Perceive(Impressio& imp, Cortex& cx)
   if (x.Mag2() < 1e-6) x.Set(1, 0, 0);
   x.Normalize();
   HVectorD y = z.Cross(x);
-  ZTrans &pf = imp.fPanelFrame;
+  HTransD &pf = imp.fPanelFrame;
   pf.SetBaseVec(1, x);
   pf.SetBaseVec(2, y);
   pf.SetBaseVec(3, z);
@@ -41,7 +41,7 @@ void PanelPercepto::Perceive(Impressio& imp, Cortex& cx)
   // Where the right laser meets it.
   const Datum &dr = imp.fData[1];
   if (imp.fPanelHW <= 0 || ! dr.Valid(1)) return;
-  const ZTrans &aim = dr.fPose[1];
+  const HTransD &aim = dr.fPose[1];
   const HVectorD  o = aim.GetPos(), d = HVectorD(aim.GetBaseVec(3)) * -1.0;
   const HVectorD  n = pf.GetBaseVec(3);
   const Double_t dn = d.Dot(n);

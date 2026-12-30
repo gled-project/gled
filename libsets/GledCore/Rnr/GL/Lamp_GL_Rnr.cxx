@@ -128,7 +128,7 @@ void Lamp_GL_Rnr::CleanUp(RnrDriver* rd)
 
 /**************************************************************************/
 
-int Lamp_GL_Rnr::LampOn(RnrDriver* rd, const ZTrans* t)
+int Lamp_GL_Rnr::LampOn(RnrDriver* rd, const HTransD* t)
 {
   if(mLampID != -1) {
     return 1;
@@ -138,7 +138,7 @@ int Lamp_GL_Rnr::LampOn(RnrDriver* rd, const ZTrans* t)
 
   // GL's model-view is the view times the global transform of the position stack's top, and t is in the top's frame.
   // The driver gets the position and the spot direction global, and GL's defaults of a spot for a lamp that is not one.
-  const ZTrans &g = rd->ToGCS();
+  const HTransD &g = rd->ToGCS();
   const Float_t w = mLamp->mLampScale;
   RnrLamp l {};
   for (int i = 0; i < 4; ++i)

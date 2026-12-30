@@ -6,7 +6,7 @@
 #define Geom1_WSWalker_H
 
 #include <Glasses/Operator.h>
-#include <Stones/ZTrans.h>
+#include <Stones/HTrans.h>
 #include <Stones/TimeMakerClient.h>
 
 namespace gled {
@@ -39,7 +39,7 @@ protected:
 
   // Local cache
   Double_t m_last_time;  //!
-  ZTrans   m_last_trans; //!
+  HTransD  m_last_trans; //!
   HVectorD m_up;         //!
   Bool_t   m_up_ok;      //!
 

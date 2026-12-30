@@ -7,7 +7,7 @@
 
 #include <Glasses/TriMeshField.h>
 
-#include <Stones/ZTrans.h>
+#include <Stones/HTrans.h>
 
 namespace gled {
 

@@ -39,7 +39,7 @@ void znode_move()
   ZNode *cous  = new ZNode("Cousin");g_queen->CheckIn(cous);  root->Add(cous);
   ZNode *lone  = new ZNode("Lone");  g_queen->CheckIn(lone);
   // Both references are turned a quarter about z, so their x is their parents' y.
-  ZTrans t; t.SetBaseVec(1, HVectorD(0, 1, 0)); t.SetBaseVec(2, HVectorD(-1, 0, 0)); t.SetBaseVec(4, HVectorD(5, 0, 0));
+  HTransD t; t.SetBaseVec(1, HVectorD(0, 1, 0)); t.SetBaseVec(2, HVectorD(-1, 0, 0)); t.SetBaseVec(4, HVectorD(5, 0, 0));
   sib->SetTrans(t); cous->SetTrans(t);
   printf("znode_move: parents: Moved %s, Sib %s, Cousin %s\n", n->GetParent() ? n->GetParent()->GetName() : "-",
          sib->GetParent() ? sib->GetParent()->GetName() : "-", cous->GetParent() ? cous->GetParent()->GetName() : "-");

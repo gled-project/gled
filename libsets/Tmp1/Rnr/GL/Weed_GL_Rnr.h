@@ -20,7 +20,7 @@ class Weed_GL_Rnr : public ZNode_GL_Rnr
 protected:
   class Turtle {
   public:
-    ZTrans   trans;
+    HTransD  trans;
     float    lineWidth;
     Turtle() : lineWidth(3.f) {}
   };

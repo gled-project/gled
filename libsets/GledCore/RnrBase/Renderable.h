@@ -7,7 +7,7 @@
 
 #include <RnrBase/REveRenderData.h>
 #include <Gled/GledNS.h>
-#include <Stones/ZTrans.h>
+#include <Stones/HTrans.h>
 #include <Stones/ZColor.h>
 
 #include <array>
@@ -126,7 +126,7 @@ struct Renderable
   Int_t                 fAlong, fAround; // A stroke's steps per segment; each backend makes the patch they describe.
   const UInt_t         *fRanges;   // fNRanges pairs of first index and index count, the parts drawn; 0 for all.
   Int_t                 fNRanges;
-  ZTrans                fLocal;    // From the mesh to the lens's frame.
+  HTransD               fLocal;    // From the mesh to the lens's frame.
   ZColor                fColor;
   // The material colours that take fColor besides those its render state tracks, by RnrRenderState::fTracked's bits.
   // A cheap stand-in for highlights, such as a hovered handle's glow.
@@ -149,7 +149,7 @@ struct Renderable
   // Set by the driver: fLocal in the global frame (a sky's and a P_Pixels draw's is fLocal, a P_Anchored draw's is its
   // anchor's frame), the colour, the line width and the point size times the fader, the render state. A receiver gets
   // a point size of 0 as the size the backend draws with.
-  ZTrans                fGlobal;
+  HTransD               fGlobal;
   Int_t                 fRenderState;
   // Set by the driver: the camera it is drawn with, 0 for the render's, else a camera pushed in the render or the
   // render's pixel camera.
@@ -261,13 +261,13 @@ struct RnrFrustum
   bool     bOrtho = false;
 
   // The projection matrix, as glFrustum or glOrtho makes it, in doubles.
-  ZTrans ProjectionMatrix() const;
+  HTransD ProjectionMatrix() const;
 };
 
 // The view and the frustum that a render is drawn with.
 struct RnrCamera
 {
-  ZTrans     fView;           // From the global frame to the eye's: the eye at its origin, looking along -z, y up.
+  HTransD    fView;           // From the global frame to the eye's: the eye at its origin, looking along -z, y up.
   RnrFrustum fFrustum;
 };
 
@@ -310,7 +310,7 @@ bool MakeDiskMesh(REveRenderData& rd, Double_t inner, Double_t outer, Int_t slic
 
 // A view as a sky is placed by it: its translation dropped and the columns of its rotation made unit, as a headset's
 // view carries the scale of the scene's placement.
-ZTrans ViewRotation(const ZTrans& view);
+HTransD ViewRotation(const HTransD& view);
 
 } // endnamespace gled
 

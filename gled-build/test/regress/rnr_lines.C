@@ -119,7 +119,7 @@ namespace
   {
     HVectorD dir(dx, dy, 0), up(0, 0, 1);
     dir.Normalize();
-    ZTrans t;
+    HTransD t;
     t.SetBaseVec(1, dir);
     t.SetBaseVec(2, up.Cross(dir));
     t.SetBaseVec(3, up);

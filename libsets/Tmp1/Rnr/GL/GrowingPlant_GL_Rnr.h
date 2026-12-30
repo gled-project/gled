@@ -17,7 +17,7 @@ protected:
   void _init();
   
   struct Turtle {
-    ZTrans mTrans;
+    HTransD mTrans;
   };
   
   GrowingPlant*     mModel;

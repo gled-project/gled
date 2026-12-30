@@ -19,7 +19,7 @@ namespace
     if ( ! (dev < tol)) ++n_failed;
   }
 
-  Double_t diff(const ZTrans& a, const ZTrans& b)
+  Double_t diff(const HTransD& a, const HTransD& b)
   {
     Double_t d = 0;
     for (int i = 0; i < 4; ++i)
@@ -28,11 +28,11 @@ namespace
     return d;
   }
 
-  HVectorD pos_of(const ZTrans& t) { return HVectorD(t.CM(0, 3), t.CM(1, 3), t.CM(2, 3)); }
-  HVectorD axis_of(const ZTrans& t, int i) { return HVectorD(t.CM(0, i), t.CM(1, i), t.CM(2, i)); }
+  HVectorD pos_of(const HTransD& t) { return HVectorD(t.CM(0, 3), t.CM(1, 3), t.CM(2, 3)); }
+  HVectorD axis_of(const HTransD& t, int i) { return HVectorD(t.CM(0, i), t.CM(1, i), t.CM(2, i)); }
 
   // Deviation of the rotation part from orthonormal.
-  Double_t non_ortho(const ZTrans& t)
+  Double_t non_ortho(const HTransD& t)
   {
     Double_t d = 0;
     for (int i = 0; i < 3; ++i)
@@ -41,9 +41,9 @@ namespace
     return d;
   }
 
-  ZTrans pose(Double_t x, Double_t y, Double_t z, Double_t a1, Double_t a2, Double_t a3)
+  HTransD pose(Double_t x, Double_t y, Double_t z, Double_t a1, Double_t a2, Double_t a3)
   {
-    ZTrans t;
+    HTransD t;
     t.RotateLF(1, 2, a1);
     t.RotateLF(2, 3, a2);
     t.RotateLF(3, 1, a3);
@@ -51,23 +51,23 @@ namespace
     return t;
   }
 
-  ZTrans mul(const ZTrans& a, const ZTrans& b) { ZTrans t(a); t *= b; return t; }
+  HTransD mul(const HTransD& a, const HTransD& b) { HTransD t(a); t *= b; return t; }
 
   // The node in the reference space.
-  ZTrans in_ref(const ZTrans& rfw, const ZTrans& parent, const ZTrans& local)
-  { ZTrans t(rfw); t *= parent; t *= local; return t; }
+  HTransD in_ref(const HTransD& rfw, const HTransD& parent, const HTransD& local)
+  { HTransD t(rfw); t *= parent; t *= local; return t; }
 }
 
 void yr_grab()
 {
   // A placement of the scene: 0.2 m per unit, turned and moved.
-  ZTrans rfw = YrRig::Translation(0.1, -1.2, -0.5) * YrRig::Yaw(0.4) * YrRig::Scaling(0.2);
+  HTransD rfw = YrRig::Translation(0.1, -1.2, -0.5) * YrRig::Yaw(0.4) * YrRig::Scaling(0.2);
   // A parent turned, moved and scaled, and the node in it.
-  ZTrans parent = pose(3, -2, 1, 0.3, -0.2, 0.9);
+  HTransD parent = pose(3, -2, 1, 0.3, -0.2, 0.9);
   parent.Scale(1.5, 1.5, 1.5);
-  const ZTrans local = pose(1, 2, 0.5, -0.7, 0.4, 0.1);
+  const HTransD local = pose(1, 2, 0.5, -0.7, 0.4, 0.1);
   // The laser from the right hand, pointing forward and down.
-  const ZTrans aim = pose(0.25, 1.1, -0.3, 0.2, -0.5, 0.1);
+  const HTransD aim = pose(0.25, 1.1, -0.3, 0.2, -0.5, 0.1);
 
   YrGrab g;
   g.Take(aim, rfw, parent, local);
@@ -78,14 +78,14 @@ void yr_grab()
         std::abs(len - pos_of(in_ref(rfw, parent, local)).Distance(pos_of(aim))));
 
   // The hand moves and turns: the node moves and turns with it, rigidly.
-  const ZTrans hand = pose(-0.1, 0.05, 0.2, 0.6, 0.3, -0.4);
-  const ZTrans aim2 = mul(hand, aim);
-  const ZTrans loc2 = g.Local(aim2, rfw, parent);
+  const HTransD hand = pose(-0.1, 0.05, 0.2, 0.6, 0.3, -0.4);
+  const HTransD aim2 = mul(hand, aim);
+  const HTransD loc2 = g.Local(aim2, rfw, parent);
   check("hand turns: the node turns with it", diff(in_ref(rfw, parent, loc2), mul(hand, in_ref(rfw, parent, local))));
   check("hand turns: the node's transform has no scale", non_ortho(loc2));
 
   // The placement changes, as when riding or flying: the node keeps its place at the hand.
-  const ZTrans rfw2 = mul(YrRig::Translation(0.4, 0.1, 0.3) * YrRig::Yaw(-0.8), rfw);
+  const HTransD rfw2 = mul(YrRig::Translation(0.4, 0.1, 0.3) * YrRig::Yaw(-0.8), rfw);
   check("scene moves: the node stays at the hand",
         diff(in_ref(rfw2, parent, g.Local(aim, rfw2, parent)), in_ref(rfw, parent, local)));
 
@@ -94,17 +94,17 @@ void yr_grab()
   YrGrab s;
   s.Take(aim, rfw, parent, local);
   s.Stay(rfw2, parent, local);
-  const ZTrans sl = s.Local(aim, rfw2, parent);
+  const HTransD sl = s.Local(aim, rfw2, parent);
   check("left: the scene moves, the node stays in the world", diff(sl, local));
   s.Stay(rfw2, parent, sl);
-  const ZTrans sl2 = s.Local(aim2, rfw2, parent);
+  const HTransD sl2 = s.Local(aim2, rfw2, parent);
   check("left: the hand turns, the node turns with it",
         diff(in_ref(rfw2, parent, sl2), mul(hand, in_ref(rfw2, parent, sl))));
-  const ZTrans rfw3 = mul(YrRig::Translation(-0.2, 0, 0.6) * YrRig::Yaw(0.3), rfw2);
-  const ZTrans aim3 = mul(pose(0.05, -0.02, 0.1, -0.1, 0.2, 0.3), aim2);
+  const HTransD rfw3 = mul(YrRig::Translation(-0.2, 0, 0.6) * YrRig::Yaw(0.3), rfw2);
+  const HTransD aim3 = mul(pose(0.05, -0.02, 0.1, -0.1, 0.2, 0.3), aim2);
   s.Stay(rfw3, parent, sl2);
-  const ZTrans sl3 = s.Local(aim3, rfw3, parent);
-  ZTrans back(aim2);
+  const HTransD sl3 = s.Local(aim3, rfw3, parent);
+  HTransD back(aim2);
   back.Invert();
   check("left: both at once, only the hand's motion moves it",
         diff(in_ref(rfw3, parent, sl3), mul(mul(aim3, back), in_ref(rfw3, parent, sl2))));

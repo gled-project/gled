@@ -45,7 +45,7 @@ public:
   void CheckClipPlanes(A_Rnr* rnr, bool after);
 
   // Renderables: a part's per-draw block, a listed part against GL, an item at its draw against when it was listed.
-  void             CheckPerDrawView(const Renderable& rable, const ZTrans& model);
+  void             CheckPerDrawView(const Renderable& rable, const HTransD& model);
   void             CheckListed(const Renderable& rable);
   // Of the mesh's entries and the ranges drawn.
   static ULong64_t ItemHash(const REveRenderData& mesh, const UInt_t* ranges, Int_t n_ranges);

@@ -78,7 +78,7 @@ public:
   // Saturn::ExecMIR sets this when the generated ExecuteMir is to write-lock fAlpha.
   Bool_t                fLockAlpha;       //!
 
-  // A non-polymorphic class, such as ZTrans, streams without a class tag, so the reader does not look up the class by
+  // A non-polymorphic class, such as HTransD, streams without a class tag, so the reader does not look up the class by
   // name under ROOT's lock. A polymorphic class keeps its tag, because the object written may be of a derived class.
   template<class T> void WriteArg(const T* x)
   {

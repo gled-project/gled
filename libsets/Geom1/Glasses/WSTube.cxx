@@ -55,7 +55,7 @@ WSTube::~WSTube()
 
 /**************************************************************************/
 
-void WSTube::define_direction(ZTrans& t, const HVectorD& dr,
+void WSTube::define_direction(HTransD& t, const HVectorD& dr,
                               const TLorentzVector& vec, const TLorentzVector& sgm)
 {
   HVectorD x;
@@ -104,8 +104,8 @@ void WSTube::connect(WSPoint*& ap, WSPoint*& bp)
         throw(_eh + "this WSTube does not have a common parent w/ nodes A and B.");
 
 
-      std::unique_ptr<ZTrans> at( ZNode::BtoA(this, *mNodeA, top) );
-      std::unique_ptr<ZTrans> bt( ZNode::BtoA(this, *mNodeB, top) );
+      std::unique_ptr<HTransD> at( ZNode::BtoA(this, *mNodeA, top) );
+      std::unique_ptr<HTransD> bt( ZNode::BtoA(this, *mNodeB, top) );
       at->Unscale(); // Usually helpful; should be an option?
       bt->Unscale();
       mTransA = *at;
@@ -169,7 +169,7 @@ void WSTube::conn_travel(WSPoint* p, Double_t t)
   // Expects t in [0..1]
   // Spread does not work.
 
-  ZTrans& lcf = p->ref_trans();
+  HTransD& lcf = p->ref_trans();
   const Double_t t2 = t*t, t3 = t2*t;
 
   Double_t* Pnt = lcf.ArrT();

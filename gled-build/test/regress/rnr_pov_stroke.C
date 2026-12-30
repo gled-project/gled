@@ -68,7 +68,7 @@ namespace
     HVectorD z(0, 0, 1);
     z -= dir * z.Dot(dir);
     z.Normalize();
-    ZTrans t;
+    HTransD t;
     t.SetBaseVec(1, dir);
     t.SetBaseVec(2, z.Cross(dir));
     t.SetBaseVec(3, z);
@@ -405,7 +405,7 @@ void rnr_pov_stroke(const char* keep_dir = 0, bool breakage = false, bool scales
   HVectorD side = HVectorD(0, 0, 1).Cross(fwd);
   side.Normalize();
   const HVectorD up = fwd.Cross(side);
-  ZTrans t;
+  HTransD t;
   t.SetBaseVec(1, fwd);
   t.SetBaseVec(2, side);
   t.SetBaseVec(3, up);

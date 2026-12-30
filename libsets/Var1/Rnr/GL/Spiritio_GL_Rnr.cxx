@@ -414,7 +414,7 @@ void Spiritio_GL_Rnr::draw_horizontal_desirevar(const SDesireVarF& v, RnrDriver*
 
 //==============================================================================
 
-void Spiritio_GL_Rnr::update_al_src(AlSource* src, const ZTrans& t, RnrDriver* rd)
+void Spiritio_GL_Rnr::update_al_src(AlSource* src, const HTransD& t, RnrDriver* rd)
 {
   if (src)
   {
@@ -438,7 +438,7 @@ bool Spiritio_GL_Rnr::hud_begin(RnrDriver* rd)
   return true;
 }
 
-void Spiritio_GL_Rnr::hud_quad(const ZTrans& t, std::initializer_list<Float_t> xy, const ZColor& col, Int_t offset)
+void Spiritio_GL_Rnr::hud_quad(const HTransD& t, std::initializer_list<Float_t> xy, const ZColor& col, Int_t offset)
 {
   typedef REveRenderData RD;
   RD &m = mHud.fMeshes.emplace_back("Spiritio quad");
@@ -458,7 +458,7 @@ void Spiritio_GL_Rnr::hud_quad(const ZTrans& t, std::initializer_list<Float_t> x
   r.fPolygonOffset = offset;
 }
 
-void Spiritio_GL_Rnr::hud_lines(const ZTrans& t, std::initializer_list<Float_t> xy, bool loop, Float_t width,
+void Spiritio_GL_Rnr::hud_lines(const HTransD& t, std::initializer_list<Float_t> xy, bool loop, Float_t width,
                                 const ZColor& col)
 {
   typedef REveRenderData RD;
@@ -488,7 +488,7 @@ bool Spiritio_GL_Rnr::hud_submit(RnrDriver* rd, size_t first)
   return rd->SubmitRenderables(ptrs.data(), ptrs.size());
 }
 
-void Spiritio_GL_Rnr::fab_vertical_outline_value_quads(const ZTrans& t, Float_t bar_hw, Float_t yzero, Float_t yval)
+void Spiritio_GL_Rnr::fab_vertical_outline_value_quads(const HTransD& t, Float_t bar_hw, Float_t yzero, Float_t yval)
 {
   hud_quad(t, { -bar_hw, -0.5f, bar_hw, -0.5f, bar_hw, 0.5f, -bar_hw, 0.5f }, ZColor(0.8, 0.8, 0.8, 0.4), 4);
   if (yval >= yzero)
@@ -497,7 +497,7 @@ void Spiritio_GL_Rnr::fab_vertical_outline_value_quads(const ZTrans& t, Float_t 
     hud_quad(t, { -bar_hw, yval, bar_hw, yval, bar_hw, yzero, -bar_hw, yzero }, ZColor(0.8, 0.4, 0.4, 0.8), 2);
 }
 
-void Spiritio_GL_Rnr::fab_horizontal_outline_value_quads(const ZTrans& t, Float_t bar_hh, Float_t xzero, Float_t xval)
+void Spiritio_GL_Rnr::fab_horizontal_outline_value_quads(const HTransD& t, Float_t bar_hh, Float_t xzero, Float_t xval)
 {
   hud_quad(t, { -0.5f, bar_hh, -0.5f, -bar_hh, 0.5f, -bar_hh, 0.5f, bar_hh }, ZColor(0.8, 0.8, 0.8, 0.4), 4);
   if (xval >= xzero)
@@ -506,7 +506,7 @@ void Spiritio_GL_Rnr::fab_horizontal_outline_value_quads(const ZTrans& t, Float_
     hud_quad(t, { xval, bar_hh, xval, -bar_hh, xzero, -bar_hh, xzero, bar_hh }, ZColor(0.8, 0.4, 0.4, 0.8), 2);
 }
 
-void Spiritio_GL_Rnr::fab_vertical_minmaxvar(const SMinMaxVarF& v, const ZTrans& t)
+void Spiritio_GL_Rnr::fab_vertical_minmaxvar(const SMinMaxVarF& v, const HTransD& t)
 {
   // Makes what draw_vertical_minmaxvar draws.
   static const Float_t bar_hw  = 0.1f;
@@ -523,7 +523,7 @@ void Spiritio_GL_Rnr::fab_vertical_minmaxvar(const SMinMaxVarF& v, const ZTrans&
   hud_lines(t, { -bar_hw, -0.5f, bar_hw, -0.5f, bar_hw, 0.5f, -bar_hw, 0.5f }, true, 1, ZColor(1.0, 0.4, 0.4, 1.0));
 }
 
-void Spiritio_GL_Rnr::fab_horizontal_minmaxvar(const SMinMaxVarF& v, const ZTrans& t)
+void Spiritio_GL_Rnr::fab_horizontal_minmaxvar(const SMinMaxVarF& v, const HTransD& t)
 {
   // Makes what draw_horizontal_minmaxvar draws.
   static const Float_t bar_hh  = 0.1f;
@@ -540,7 +540,7 @@ void Spiritio_GL_Rnr::fab_horizontal_minmaxvar(const SMinMaxVarF& v, const ZTran
   hud_lines(t, { -0.5f, bar_hh, -0.5f, -bar_hh, 0.5f, -bar_hh, 0.5f, bar_hh }, true, 1, ZColor(1.0, 0.4, 0.4, 1.0));
 }
 
-void Spiritio_GL_Rnr::fab_vertical_desirevar(const SDesireVarF& v, const ZTrans& t)
+void Spiritio_GL_Rnr::fab_vertical_desirevar(const SDesireVarF& v, const HTransD& t)
 {
   // Makes what draw_vertical_desirevar draws.
   static const Float_t bar_hw  = 0.1f;
@@ -559,7 +559,7 @@ void Spiritio_GL_Rnr::fab_vertical_desirevar(const SDesireVarF& v, const ZTrans&
   hud_lines(t, { -bar_hw, -0.5f, bar_hw, -0.5f, bar_hw, 0.5f, -bar_hw, 0.5f }, true, 1, ZColor(1.0, 0.4, 0.4, 1.0));
 }
 
-void Spiritio_GL_Rnr::fab_horizontal_desirevar(const SDesireVarF& v, const ZTrans& t)
+void Spiritio_GL_Rnr::fab_horizontal_desirevar(const SDesireVarF& v, const HTransD& t)
 {
   // Makes what draw_horizontal_desirevar draws.
   static const Float_t bar_hh  = 0.1f;
@@ -578,13 +578,13 @@ void Spiritio_GL_Rnr::fab_horizontal_desirevar(const SDesireVarF& v, const ZTran
   hud_lines(t, { -0.5f, bar_hh, -0.5f, -bar_hh, 0.5f, -bar_hh, 0.5f, bar_hh }, true, 1, ZColor(1.0, 0.4, 0.4, 1.0));
 }
 
-void Spiritio_GL_Rnr::fab_vertical_picking_quad(const ZTrans& t)
+void Spiritio_GL_Rnr::fab_vertical_picking_quad(const HTransD& t)
 {
   static const Float_t bar_hw = 0.1f;
   hud_quad(t, { -bar_hw, -0.5f, bar_hw, -0.5f, bar_hw, 0.5f, -bar_hw, 0.5f }, ZColor(1, 1, 1, 1), 0);
 }
 
-void Spiritio_GL_Rnr::fab_horizontal_picking_quad(const ZTrans& t)
+void Spiritio_GL_Rnr::fab_horizontal_picking_quad(const HTransD& t)
 {
   static const Float_t bar_hh = 0.1f;
   hud_quad(t, { -0.5f, bar_hh, -0.5f, -bar_hh, 0.5f, -bar_hh, 0.5f, bar_hh }, ZColor(1, 1, 1, 1), 0);

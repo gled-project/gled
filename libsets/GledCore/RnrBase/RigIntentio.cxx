@@ -15,7 +15,7 @@ namespace
   // The frame of the marker that holding A returns to, if it is still among
   // the pupil's markers and the camera base is the one it was entered under.
   // Otherwise it drops the marker.
-  bool jump_back(Cortex& cx, ZTrans& frame)
+  bool jump_back(Cortex& cx, HTransD& frame)
   {
     if ( ! cx.fJumpBack) return false;
     PupilInfo *PI = cx.Fx().Info();
@@ -44,7 +44,7 @@ void RigIntentio::Intend(Impressio& imp, Cortex& cx)
   // realigns, keeping where flying and grabbing put the scene.
   const Impressio::Press &a = imp.fHand[1].fLower;
   cx.fRig.SetLevel(cx.Fx().Info()->GetXrTilt() == PupilInfo::XT_Level);
-  ZTrans at;
+  HTransD at;
   if      (a.bLong && jump_back(cx, at))              cx.fRig.RecenterAt(at);
   else if (a.bLong || (a.bShort && cx.Fx().Spirit())) cx.fRig.Recenter();
   else if (a.bShort)                                  cx.fRig.Realign();
@@ -55,7 +55,7 @@ void RigIntentio::Act(Impressio& imp, Cortex& cx)
   PupilInfo &PI = *cx.Fx().Info();
   if ( ! imp.bFocused)
   {
-    const ZTrans* none[2] = { 0, 0 };
+    const HTransD* none[2] = { 0, 0 };
     cx.fRig.Grab(none);
     bCarry[0] = bCarry[1] = false;
     PI.fXrSticksOn = false;
@@ -65,7 +65,7 @@ void RigIntentio::Act(Impressio& imp, Cortex& cx)
 
   // A grip that no hold took carries the scene, from when it closes, or is
   // free, until it opens.
-  const ZTrans* hands[2] = { 0, 0 };
+  const HTransD* hands[2] = { 0, 0 };
   for (int h = 0; h < 2; ++h)
   {
     const Datum &d    = imp.fData[h];
@@ -78,7 +78,7 @@ void RigIntentio::Act(Impressio& imp, Cortex& cx)
 
   const Float_t stick[4] = { imp.fData[0].fAxis[0], imp.fData[0].fAxis[1],
                              imp.fData[1].fAxis[0], imp.fData[1].fAxis[1] };
-  const ZTrans &head = imp.fData[Datum::S_Head].fPose[0];
+  const HTransD &head = imp.fData[Datum::S_Head].fPose[0];
   if (cx.Fx().Spirit())
   {
     // The pupil's spirit reads the sticks and moves the camera, which the headset rides.

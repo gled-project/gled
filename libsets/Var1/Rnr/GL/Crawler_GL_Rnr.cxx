@@ -88,7 +88,7 @@ Crawler_GL_Rnr::~Crawler_GL_Rnr()
 
 //==============================================================================
 
-void Crawler_GL_Rnr::barrel_frame(ZTrans& t) const
+void Crawler_GL_Rnr::barrel_frame(HTransD& t) const
 {
   // Aimed as Crawler::ShootLaser aims its ray, mLaserLen long.
   const Crawler  &C  = * mCrawler;
@@ -108,7 +108,7 @@ void Crawler_GL_Rnr::draw_barrel(RnrDriver* rd, bool flat)
   const Float_t   *pos = reinterpret_cast<const Float_t*>(m.Find("pos")->RawData());
   const Float_t   *nrm = reinterpret_cast<const Float_t*>(m.Find("nrm")->RawData());
   const UInt_t    *ii  = reinterpret_cast<const UInt_t*>(idx.RawData());
-  ZTrans t;
+  HTransD t;
   barrel_frame(t);
 
   rd->GL()->Color(mCrawler->RefColor());

@@ -18,7 +18,7 @@ namespace Opcode
 
 namespace gled {
 
-class ZTrans;
+class HTransD;
 class HTransF;
 class GravData;
 class TriMesh;
@@ -77,7 +77,7 @@ public:
   virtual void origin_fgh(Float_t* g);
   virtual void origin_pos(Float_t* x);
   virtual void origin_trans(HTransF& t);
-  virtual void origin_trans(ZTrans & t);
+  virtual void origin_trans(HTransD & t);
 
   virtual void pos2fgh(const Float_t* x, Float_t* f) = 0;
   virtual void fgh2pos(const Float_t* f, Float_t* x) = 0;
@@ -86,7 +86,7 @@ public:
   virtual void fgh2gdir(const Float_t* f, Float_t* d) = 0;
   virtual void fgh2hdir(const Float_t* f, Float_t* d) = 0;
   virtual void fgh2trans(const Float_t* f, HTransF& t);
-  virtual void fgh2trans(const Float_t* f, ZTrans & t);
+  virtual void fgh2trans(const Float_t* f, HTransD & t);
 
   // for possible optimizations
   virtual void    pos2hdir(const Float_t* x, Float_t* d)     = 0;

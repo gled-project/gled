@@ -84,7 +84,7 @@ int TringuObserverSpiritio_GL_Rnr::Handle(RnrDriver* rd, Fl_Event& ev)
         if (dy != 0)
         {
           float dyang = -cfac * dy;
-          ZTrans& t = mTringuObserverSpiritio->GetCamera()->ref_trans();
+          HTransD& t = mTringuObserverSpiritio->GetCamera()->ref_trans();
           // Do not rotate beyond vertical.
           Float_t d = t.ArrX()[2];
           if (d > 1) d = 1; else if(d < -1) d = -1; // Fix numerical errors

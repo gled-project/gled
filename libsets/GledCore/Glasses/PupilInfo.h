@@ -155,7 +155,7 @@ protected:
   // Protect with a lock?
   // Should this be passed in some struct when in event-handling?
   // Store last / current with a lock?
-  ZTrans*  mRnrCamFix;   //! X{G}
+  HTransD*  mRnrCamFix;   //! X{G}
   Int_t    mRnrScreenW;  //! X{G}
   Int_t    mRnrScreenH;  //! X{G}
 
@@ -196,8 +196,8 @@ public:
   void SetupZFov (Float_t zfov);
   void SetupZSize(Float_t zsize);
 
-  ZTrans* ToPupilFrame(ZNode* node);
-  ZTrans* ToCameraFrame(ZNode* node);
+  HTransD* ToPupilFrame(ZNode* node);
+  HTransD* ToCameraFrame(ZNode* node);
 
   Bool_t  TransformMouseRayVectors(ZNode* ref, HVectorD& pos, HVectorD& dir);
 

@@ -237,7 +237,7 @@ private:
   // With global_set, rable already holds the global transform that CheckPart computed.
   void         set_world_transform(Renderable& rable, Int_t rs, bool fade, bool global_set = false);
   // A renderable's global transform, as Renderable::fGlobal says.
-  ZTrans       global_of(const Renderable& rable);
+  HTransD      global_of(const Renderable& rable);
 
   void         base_widths();
 

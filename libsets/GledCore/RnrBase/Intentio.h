@@ -51,18 +51,18 @@ public:
     // A node along the laser from pose, or in a 10 cm box about it; refused
     // gets one skipped because the headset rides it, dist how far along the
     // laser the node was hit, in metres.
-    virtual ZNode*     Pick(const ZTrans& pose, bool box, ZNode** refused, Double_t* dist) = 0;
+    virtual ZNode*     Pick(const HTransD& pose, bool box, ZNode** refused, Double_t* dist) = 0;
     // Asks for a pick along the laser and gives its answer to deliver at most
     // once, before AskPick returns or before a later Perceive. Letting go of
     // the returned handle drops the ask. deliver must only store the answer.
-    virtual PickHandle AskPick(const ZTrans& pose, PickDelivery_t deliver);
+    virtual PickHandle AskPick(const HTransD& pose, PickDelivery_t deliver);
     virtual void       Buzz(int hand, float amplitude=0.4f, Long64_t ns=15000000) = 0;
     virtual void       Refuse(int hand) = 0;   // Three short pulses.
     // The ridden frame's view, which the headset follows.
-    virtual const ZTrans& Look() = 0;
+    virtual const HTransD& Look() = 0;
     // The transform from node to the pupil's frame. A node the headset rides
     // keeps the transform read at the start of the frame.
-    virtual ZTrans*    ToPupilFrame(ZNode* node);
+    virtual HTransD*    ToPupilFrame(ZNode* node);
     // Whether the pupil shows an overlay; the box of its drawn pixels, x0,
     // y0, x1, y1 (GL's y up), and the window's height.
     virtual bool       Overlay(Int_t box[4], Int_t& win_h) = 0;
@@ -70,12 +70,12 @@ public:
     virtual void       OverlayEvent(int ev, int x, int y) = 0;
     // A mouse event along the laser from aim, to the scene's handlers; true
     // when one took it.
-    virtual bool       LaserEvent(int ev, int button, const ZTrans& aim) = 0;
+    virtual bool       LaserEvent(int ev, int button, const HTransD& aim) = 0;
 
     // A WGlMarker in the pupil's scenes: its frame in gled's world and its
     // region in that frame, a column about z of this radius, reaching this
     // far below and above it.
-    struct Marker { ID_t fID; ZTrans fFrame; Double_t fRegion, fBelow, fAbove; };
+    struct Marker { ID_t fID; HTransD fFrame; Double_t fRegion, fBelow, fAbove; };
     virtual void       Markers(std::vector<Marker>& markers) = 0;
   };
 

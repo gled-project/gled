@@ -420,10 +420,10 @@ void GLValidation::CheckEntryFrame(A_Rnr* rnr)
 void GLValidation::CheckCulled(const TString& what, const Float_t* ce)
 {
   // All box corners, in GL's clip coordinates, must be outside one plane.
-  ZTrans mv, proj;
+  HTransD mv, proj;
   glGetDoublev(GL_MODELVIEW_MATRIX,  mv.Array());
   glGetDoublev(GL_PROJECTION_MATRIX, proj.Array());
-  ZTrans m = proj * mv;
+  HTransD m = proj * mv;
   int outside[6] = { 0, 0, 0, 0, 0, 0 };
   for (int k = 0; k < 8; ++k)
   {
@@ -468,7 +468,7 @@ void GLValidation::CheckLamps(A_Rnr* rnr, bool after)
     }
   };
 
-  const ZTrans &v = fRD.mCamera.fView;
+  const HTransD &v = fRD.mCamera.fView;
   for (Int_t l = 0; l < fRD.mMaxLamps; ++l)
   {
     const GLenum  L  = GL_LIGHT0 + l;
@@ -527,7 +527,7 @@ void GLValidation::CheckClipPlanes(A_Rnr* rnr, bool after)
   };
 
   const GLRnrDriver::ClipTable &c = fRD.mClipTable;
-  ZTrans inv(fRD.mCamera.fView);
+  HTransD inv(fRD.mCamera.fView);
   inv.Invert();
   for (Int_t i = 0; i < fRD.mMaxClipPlanes; ++i)
   {
@@ -550,11 +550,11 @@ void GLValidation::CheckClipPlanes(A_Rnr* rnr, bool after)
   }
 }
 
-void GLValidation::CheckPerDrawView(const Renderable& rable, const ZTrans& model)
+void GLValidation::CheckPerDrawView(const Renderable& rable, const HTransD& model)
 {
   // Compares the view with the origin times the model with the model-view computed as one product.
   GLRnrDriver::RenderCamera &c = fRD.mRenderCameras[fRD.top_camera()];
-  const ZTrans a = c.fOriginView * model, b = c.fCamera.fView * rable.fGlobal;
+  const HTransD a = c.fOriginView * model, b = c.fCamera.fView * rable.fGlobal;
   Double_t d = 0, m = 0;
   for (int i = 0; i < 16; ++i)
   {

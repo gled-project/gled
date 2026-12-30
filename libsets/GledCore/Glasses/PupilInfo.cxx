@@ -112,7 +112,7 @@ void PupilInfo::SetCameraBase(ZNode* camerabase)
   static const Exc_t _eh("PupilInfo::SetCameraBase ");
 
   if(camerabase != 0) {
-    ZTrans* t = ToPupilFrame(camerabase);
+    HTransD* t = ToPupilFrame(camerabase);
     if(t == 0)
       throw(_eh + "camera not connected into pupil contents.");
     delete t;
@@ -125,7 +125,7 @@ void PupilInfo::SetLookAt(ZNode* lookat)
   static const Exc_t _eh("PupilInfo::SetLookAt ");
 
   if(lookat != 0) {
-    ZTrans* t = ToPupilFrame(lookat);
+    HTransD* t = ToPupilFrame(lookat);
     if(t == 0)
       throw(_eh + "camera not connected into pupil contents.");
     delete t;
@@ -138,7 +138,7 @@ void PupilInfo::SetUpReference(ZNode* upreference)
   static const Exc_t _eh("PupilInfo::SetUpReference ");
 
   if(upreference != 0) {
-    ZTrans* t = ToPupilFrame(upreference);
+    HTransD* t = ToPupilFrame(upreference);
     if(t == 0)
       throw("camera not connected into pupil contents.");
     delete t;
@@ -278,7 +278,7 @@ void PupilInfo::SetupZSize(Float_t zsize)
 
 /**************************************************************************/
 
-ZTrans* PupilInfo::ToPupilFrame(ZNode* node)
+HTransD* PupilInfo::ToPupilFrame(ZNode* node)
 {
   // Returns transformation from node->pupil reference frame.
   //
@@ -286,10 +286,10 @@ ZTrans* PupilInfo::ToPupilFrame(ZNode* node)
 
   if (node == 0) return 0;
 
-  ZTrans *ret;
+  HTransD *ret;
   {
     GLensReadHolder rd_lck(node);
-    ret = new ZTrans(node->RefTrans());
+    ret = new HTransD(node->RefTrans());
   }
 
   std::set<ZGlass*> top_levels;
@@ -322,17 +322,17 @@ ZTrans* PupilInfo::ToPupilFrame(ZNode* node)
   return 0;
 }
 
-ZTrans* PupilInfo::ToCameraFrame(ZNode* node)
+HTransD* PupilInfo::ToCameraFrame(ZNode* node)
 {
   // Returns transformation from node->camera reference frame.
   // Camera's matrix is not multiplied in the result (as it is not known).
 
-  ZTrans* n2p = ToPupilFrame(node);
+  HTransD* n2p = ToPupilFrame(node);
   if(n2p == 0) return 0;
 
   ZNode* cam_base = mCameraBase.get();
   if(cam_base) {
-    ZTrans* c2p = ToPupilFrame(cam_base);
+    HTransD* c2p = ToPupilFrame(cam_base);
     if(c2p == 0) {
       delete n2p;
       return 0;

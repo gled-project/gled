@@ -9,7 +9,7 @@
 #include "PMSEntry.h"
 #include "Renderable.h"
 #include <Gled/GledNS.h>
-#include <Stones/ZTrans.h>
+#include <Stones/HTrans.h>
 #include <Stones/ZColor.h>
 
 #include <functional>
@@ -40,7 +40,7 @@ struct Renderable;
 class RnrRenderableReceiver;
 
 // A node of the chain a headset rides, and its transform as read at the start of a frame.
-struct RnrRiddenNode { const ZNode* fNode; ZTrans fTrans; };
+struct RnrRiddenNode { const ZNode* fNode; HTransD fTrans; };
 
 class RnrDriver : public OptoStructs::ImageConsumer
 {
@@ -64,11 +64,11 @@ protected:
   std::list<PMSEntry*> mPMStack;        // X{r}
   PMSEntry        mBotPMSE;
 
-  ZTrans*         mCamFixTrans;  // X{gs} Transformation from camera to camera-base.
-  ZTrans*         mCamBaseTrans; // X{gs} CameraBase transformation in abs ref-frame.
-  ZTrans*         mCamAbsTrans;  // X{gs} Camera transformation in abs ref-frame.
+  HTransD*         mCamFixTrans;  // X{gs} Transformation from camera to camera-base.
+  HTransD*         mCamBaseTrans; // X{gs} CameraBase transformation in abs ref-frame.
+  HTransD*         mCamAbsTrans;  // X{gs} Camera transformation in abs ref-frame.
   // The projection that the frustum is multiplied on: the pick matrix in a pick, else the identity.
-  ZTrans          mProjBase;     // X{GsQ}
+  HTransD         mProjBase;     // X{GsQ}
 
   Int_t           mWidth;        // X{g}
   Int_t           mHeight;       // X{g}
@@ -345,10 +345,10 @@ public:
     ~OpRnrHolder() { fRD->mOpRnr = fOld; }
   };
 
-  void SetFrustum(const ZTrans& clip_from_global);
+  void SetFrustum(const HTransD& clip_from_global);
   // The planes of clip_from_global's view volume in the global frame, normals inwards: left, right, bottom, top, near
   // and far.
-  static void ClipPlanes(const ZTrans& clip_from_global, Double_t planes[6][4]);
+  static void ClipPlanes(const HTransD& clip_from_global, Double_t planes[6][4]);
   bool IsVisible(const Float_t* ctr_ext);
 
   bool CullingActive() const { return bCulling && bFrustumOK; }
@@ -373,7 +373,7 @@ public:
   void     SetRidden(std::vector<RnrRiddenNode> r) { mRidden = std::move(r); }
   const std::vector<RnrRiddenNode>& Ridden() const { return mRidden; }
   // The transform of n kept for the frame, or 0 when the frame does not ride n.
-  const ZTrans* RiddenTrans(const ZNode* n) const
+  const HTransD* RiddenTrans(const ZNode* n) const
   { for (const RnrRiddenNode &r : mRidden) if (r.fNode == n) return &r.fTrans; return 0; }
   // The head in the current lens's frame, and the frame time; SetRnrHead and SetRnrFrameTime override both.
   void     GetLocalHeadPos(Double_t* head);
@@ -428,8 +428,8 @@ public:
   int  SizePM()  { return mPMStack.size(); }
   void ClearPM() { mPMStack.clear(); }
 
-  ZTrans& ToGCS()   { return mPMStack.back()->ToGCS(); }
-  ZTrans& FromGCS() { return mPMStack.back()->FromGCS(); }
+  HTransD& ToGCS()   { return mPMStack.back()->ToGCS(); }
+  HTransD& FromGCS() { return mPMStack.back()->FromGCS(); }
 
   //----------------------------------------------------------------
 

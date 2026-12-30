@@ -364,11 +364,11 @@ void ZGeoNode::Restore()
 /*************************************************************************/
 
 
-void ZGeoNode::setup_ztrans(ZNode* zn, const TGeoMatrix* gm)
+void ZGeoNode::setup_trans(ZNode* zn, const TGeoMatrix* gm)
 {
   const Double_t* rm = gm->GetRotationMatrix();
   const Double_t* tv = gm->GetTranslation();
-  ZTrans t;
+  HTransD t;
   t(1,1) = rm[0]; t(1,2) = rm[1]; t(1,3) = rm[2];
   t(2,1) = rm[3]; t(2,2) = rm[4]; t(2,3) = rm[5];
   t(3,1) = rm[6]; t(3,2) = rm[7]; t(3,3) = rm[8];
@@ -400,7 +400,7 @@ ZGeoNode* ZGeoNode::insert_node(TGeoNode* geon, ZNode* holder,
   ZGeoNode *nn = new ZGeoNode(geon->GetName(), title);
 
   nn->mTNode = geon;
-  setup_ztrans(nn, geon->GetMatrix());
+  setup_trans(nn, geon->GetMatrix());
   nn->mTNodeName = geon->GetName();
   TGeoMaterial* gmat = v->GetMedium() ? v->GetMaterial() : 0;
   TString m(gmat ? gmat->GetName() : "<null>");

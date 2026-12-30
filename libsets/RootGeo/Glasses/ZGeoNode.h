@@ -37,7 +37,7 @@ protected:
   ZColor                mColor;     // X{GSP} 7 ColorButt()
   TString               mDefFile;   // X{GS} 7 Filor()
 
-  void setup_ztrans(ZNode* zn, const TGeoMatrix* gm);
+  void setup_trans(ZNode* zn, const TGeoMatrix* gm);
   void setup_color(Float_t alpha);
 
   ZGeoNode* insert_node(TGeoNode* geon, ZNode* holder, const Text_t* name);

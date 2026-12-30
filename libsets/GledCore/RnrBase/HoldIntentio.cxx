@@ -20,7 +20,7 @@ using namespace gled;
 
 namespace
 {
-  HVectorD axis_of(const ZTrans& t, int i) { return HVectorD(t.CM(0, i), t.CM(1, i), t.CM(2, i)); }
+  HVectorD axis_of(const HTransD& t, int i) { return HVectorD(t.CM(0, i), t.CM(1, i), t.CM(2, i)); }
 }
 
 UChar_t HoldIntentio::Hold::HandleState() const
@@ -165,7 +165,7 @@ void HoldIntentio::place_readout(const Impressio& imp)
   const int pose = H.bLaser ? 1 : 0;
   if (d.Valid(pose))
   {
-    const ZTrans &t = d.fPose[pose];
+    const HTransD &t = d.fPose[pose];
     H.fAt = t.GetPos();
     if (H.bLaser)
     {
@@ -177,7 +177,7 @@ void HoldIntentio::place_readout(const Impressio& imp)
   if (mOther && mOther->mHold.fId) H.fSide[0] = mHand ? 1 : -1;
   if ( ! head.Valid(0)) return;
 
-  const ZTrans &h = head.fPose[0];
+  const HTransD &h = head.fPose[0];
   HVectorD r = h.GetBaseVec(1), u = h.GetBaseVec(2), f = h.GetBaseVec(3);
   r.Normalize(); u.Normalize(); f.Normalize();
   HVectorD v = H.fAt;
@@ -256,14 +256,14 @@ void HoldIntentio::refuse(Cortex& cx, bool laser, ZNode* node, const char* why)
   fflush(stdout);
 }
 
-bool HoldIntentio::take(Cortex& cx, const ZTrans& pose)
+bool HoldIntentio::take(Cortex& cx, const HTransD& pose)
 {
   Hold      &H  = mHold;
   PupilInfo *pi = cx.Fx().Info();
   ZNode     *node = dynamic_cast<ZNode*>(cx.Fx().Lens(H.fId));
   if ( ! node || ! node->GetParent()) return false;
 
-  std::unique_ptr<ZTrans> pw(cx.Fx().ToPupilFrame(node->GetParent()));
+  std::unique_ptr<HTransD> pw(cx.Fx().ToPupilFrame(node->GetParent()));
   if ( ! pw) return false;
 
   // Slowly, 20 cm, 60 and 90 degrees double a value; dead zones of 8 mm and
@@ -289,7 +289,7 @@ bool HoldIntentio::take(Cortex& cx, const ZTrans& pose)
   return true;
 }
 
-void HoldIntentio::move(Cortex& cx, const ZTrans& pose)
+void HoldIntentio::move(Cortex& cx, const HTransD& pose)
 {
   // The held node follows the hand or the laser, rigidly. Unless carried, it
   // is taken again at every frame, so a change of the placement leaves it.
@@ -297,9 +297,9 @@ void HoldIntentio::move(Cortex& cx, const ZTrans& pose)
   ZNode *node = dynamic_cast<ZNode*>(cx.Fx().Lens(H.fId));
   if ( ! node || ! node->GetParent()) { H.fId = 0; return; }
 
-  std::unique_ptr<ZTrans> pw(cx.Fx().ToPupilFrame(node->GetParent()));
+  std::unique_ptr<HTransD> pw(cx.Fx().ToPupilFrame(node->GetParent()));
   if ( ! pw) return;
-  const ZTrans rfw = cx.fRig.RefFromWorld();
+  const HTransD rfw = cx.fRig.RefFromWorld();
   if (H.bRetake)       { H.fGrab.Take(pose, rfw, *pw, H.fLocal); H.bRetake = false; }
   else if ( ! H.bCarry) H.fGrab.Stay(rfw, *pw, H.fLocal);
   H.fLocal = H.fGrab.Local(pose, rfw, *pw, &H.fLen);
@@ -308,7 +308,7 @@ void HoldIntentio::move(Cortex& cx, const ZTrans& pose)
   H.bSent = true;
 }
 
-void HoldIntentio::adjust(Cortex& cx, const ZTrans& aim, bool aim_valid)
+void HoldIntentio::adjust(Cortex& cx, const HTransD& aim, bool aim_valid)
 {
   // The node stays put; the aim's height, pitch and roll, clockwise as the
   // hand sees it, work the knobs.

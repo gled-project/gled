@@ -21,7 +21,7 @@ namespace gled {
 class PlacePercepto : public Percepto
 {
   std::vector<Intentio::Effector::Marker> mMarkers;
-  std::vector<ZTrans> mFromWorld;    // Each marker's frame from gled's world.
+  std::vector<HTransD> mFromWorld;    // Each marker's frame from gled's world.
   std::vector<ID_t>   mIn;
   Long64_t mListed = -1000;          // The frame the markers were listed at.
 

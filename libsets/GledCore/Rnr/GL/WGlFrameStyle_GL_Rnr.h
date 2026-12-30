@@ -81,7 +81,7 @@ class WGlFrameStyle_GL_Rnr : public ZRnrModBase_GL_Rnr
                       const ZColor* col1=0, const ZColor* col2=0);
   // Appends the renderables of a label made by FabricateLabel, placed by local in the widget's frame, with the tile
   // below the mouse when belowmouse.
-  void AddLabel(const Label& l, A_Rnr* rnr, void* ud, const ZTrans& local, bool belowmouse,
+  void AddLabel(const Label& l, A_Rnr* rnr, void* ud, const HTransD& local, bool belowmouse,
                 std::vector<Renderable>& parts);
   // Submits all parts or none of them. Returns true when parts is empty.
   static bool SubmitParts(RnrDriver* rd, std::vector<Renderable>& parts);

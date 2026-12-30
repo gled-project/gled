@@ -180,7 +180,7 @@ protected:
   struct RenderCamera
   {
     RnrCamera fCamera;
-    ZTrans    fProjBase, fProj, fOriginView;
+    HTransD   fProjBase, fProj, fOriginView;
   };
   // The render's camera first, then each pushed one in the order pushed, and the pixel camera where a draw asked for
   // it. A renderable records its camera by its index.
@@ -193,7 +193,7 @@ protected:
   bool                      bCullPlanes;
   Int_t        top_camera() const { return mCameraStack.empty() ? 0 : mCameraStack.back(); }
   // A camera as the render block takes it, on the projection base proj_base and relative to the camera origin.
-  RenderCamera render_camera(const RnrCamera& c, const ZTrans& proj_base) const;
+  RenderCamera render_camera(const RnrCamera& c, const HTransD& proj_base) const;
   void         add_render_camera(const RnrCamera& c);
   // The camera of draws placed in pixels: orthographic over the window, z the window depth, without the camera origin.
   Int_t        pixel_camera();

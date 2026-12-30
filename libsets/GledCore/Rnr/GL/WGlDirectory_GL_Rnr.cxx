@@ -214,9 +214,9 @@ namespace
   }
 
   // Returns the transform of glTranslatef(x, y, z) and the rotations of a text, as Draw places names and titles.
-  ZTrans text_place(Float_t x, Float_t y, Float_t z, const WGlDirectory& M)
+  HTransD text_place(Float_t x, Float_t y, Float_t z, const WGlDirectory& M)
   {
-    ZTrans t;
+    HTransD t;
     t.SetPos(x, y, z);
     t.RotateLF(1, 2,  M.GetTextA1() * TMath::DegToRad());
     t.RotateLF(3, 1, -M.GetTextA2() * TMath::DegToRad());
@@ -245,7 +245,7 @@ bool WGlDirectory_GL_Rnr::Fabricate(RnrDriver* rd)
   struct Group { void* fUd; std::vector<R> fParts; };
   std::vector<Group> groups;
   size_t n_labels = 0;
-  auto label = [&](void* ud, const TString& text, float dx, float dy, bool below, const ZTrans& place, bool symbol,
+  auto label = [&](void* ud, const TString& text, float dx, float dy, bool below, const HTransD& place, bool symbol,
                    const ZColor* col1, const ZColor* col2) -> bool
   {
     if (mLabels.size() <= n_labels) mLabels.emplace_back();
@@ -323,7 +323,7 @@ bool WGlDirectory_GL_Rnr::Fabricate(RnrDriver* rd)
     auto control = [&](void* ud, const TString& text, float w, const ZColor* sym) -> bool
     {
       groups.push_back({ ud, {} });
-      ZTrans place;
+      HTransD place;
       place.SetPos(x, y, 0);
       return label(ud, text, w, M.mTextDy, below_mouse(rd, ud), place, true, &ptc, sym);
     };

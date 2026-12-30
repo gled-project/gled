@@ -45,7 +45,7 @@ public:
   typedef std::list<TGeoNode*>::reverse_iterator lgn_ri;
 
 protected:
-  ZTrans      get_ztrans(TGeoMatrix* gm);
+  HTransD     get_trans(TGeoMatrix* gm);
   Bool_t      locate_first_from_top(TGeoNode* cur_node, TGeoVolume* v,
                                     ZGeoNode* zn, lgn_t& result);
   TString     setup_absolute_matrix(TGeoNode* top_node, TGeoVolume* v,

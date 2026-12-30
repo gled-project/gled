@@ -25,7 +25,7 @@ namespace
   // near one, and the ends of its axis.
   void volume(const RnrCamera& c, HVectorD corner[8], HVectorD axis[2])
   {
-    ZTrans inv(c.fView);
+    HTransD inv(c.fView);
     inv.Invert();
     const RnrFrustum &F = c.fFrustum;
     for (int k = 0; k < 8; ++k)
@@ -87,7 +87,7 @@ void GLQueuePick::NoteRender()
   else
   {
     const GLRnrDriver::RenderCamera &c = fRD.mRenderCameras[0];
-    ZTrans clip(c.fProj);
+    HTransD clip(c.fProj);
     clip *= c.fCamera.fView;
     RnrDriver::ClipPlanes(clip, mPlanes);
   }
@@ -131,7 +131,7 @@ bool GLQueuePick::whole_in_view(const RnrCamera& c) const
   return true;
 }
 
-UInt_t GLQueuePick::Ask(const ZTrans& view, Int_t& why)
+UInt_t GLQueuePick::Ask(const HTransD& view, Int_t& why)
 {
   ++mCounts.fAsked;
   auto refuse = [&](Int_t r) { why = r; ++mCounts.fRefused[r]; return 0u; };
@@ -151,7 +151,7 @@ UInt_t GLQueuePick::Ask(const ZTrans& view, Int_t& why)
   struct Closer { RnrRecord::Scribe *s; ~Closer() { if (s) s->CloseQueuePick(); } } closer { fRD.mScribe };
   GLRnrDriver::RenderCamera &c0 = fRD.mRenderCameras[0];
   const GLRnrDriver::RenderCamera render = c0;
-  c0 = fRD.render_camera(cam, ZTrans());
+  c0 = fRD.render_camera(cam, HTransD());
   const Int_t drawn = fRD.mGLRenderQueue.PickQueue(32, 32, s->fBuffer, s->fCap);
   c0 = render;
   if (drawn < 0) return refuse(R_NoPass);
@@ -273,7 +273,7 @@ void GLQueuePick::DropAll()
   Forget();
 }
 
-RnrCamera GLQueuePick::PickCamera(const ZTrans& view, bool box)
+RnrCamera GLQueuePick::PickCamera(const HTransD& view, bool box)
 {
   const Double_t n = 0.05, f = 100, a = n * std::tan(0.5 * TMath::DegToRad());
   if (box) return { view, { -n, n, -n, n, -n, n, true } };

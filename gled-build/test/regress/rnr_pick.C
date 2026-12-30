@@ -154,7 +154,7 @@ namespace
       p.fY = std::lround((1 - (p.fAt.y + hh) / (2 * hh)) * H);
       return true;
     }
-    ZTrans t;
+    HTransD t;
     {
       GLensReadHolder rlck(rp_cam);
       t = rp_cam->RefTrans();

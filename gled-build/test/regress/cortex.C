@@ -36,16 +36,16 @@ namespace
   // FLTK's event numbers.
   enum { Push = 1, Release = 2 };
 
-  ZTrans at(Double_t x, Double_t y, Double_t z)
-  { ZTrans t; t.SetBaseVec(4, HVectorD(x, y, z)); return t; }
+  HTransD at(Double_t x, Double_t y, Double_t z)
+  { HTransD t; t.SetBaseVec(4, HVectorD(x, y, z)); return t; }
 
   // A pose at o whose -z points at p.
-  ZTrans aim_at(const HVectorD& o, const HVectorD& p)
+  HTransD aim_at(const HVectorD& o, const HVectorD& p)
   {
     HVectorD z(o); z -= p; z.Normalize();
     HVectorD x = HVectorD(0, 1, 0).Cross(z); x.Normalize();
     HVectorD y = z.Cross(x);
-    ZTrans t;
+    HTransD t;
     t.SetBaseVec(1, x); t.SetBaseVec(2, y); t.SetBaseVec(3, z); t.SetBaseVec(4, o);
     return t;
   }
@@ -58,7 +58,7 @@ namespace
     Double_t   fDist = 2.5;                // and how far along the laser it hits.
     bool       bTaken = false;             // Whether the scene's handlers take a laser event.
     bool       bOverlay = false;
-    ZTrans     fLook;
+    HTransD    fLook;
     int        nSend = 0, nTrans = 0, nPick = 0, nBuzz[2] = { 0, 0 }, nRefuse[2] = { 0, 0 }, nMarkers = 0;
     std::vector<std::string> fEvents;
     std::vector<Marker>      fMarkers;   // What the pupil's scenes have.
@@ -80,7 +80,7 @@ namespace
       fTransTo.insert(mir.fAlphaID);
       g_saturn->PostMIR(&mir);
     }
-    ZNode* Pick(const ZTrans&, bool, ZNode** refused, Double_t* dist) override
+    ZNode* Pick(const HTransD&, bool, ZNode** refused, Double_t* dist) override
     { ++nPick; if (refused) *refused = fSkipped; if (dist) *dist = fDist; return fPick; }
 
     // AskPick answers at once, or nLate frames later, before that frame's
@@ -90,7 +90,7 @@ namespace
     Long64_t fAskFrame = -1;                 // and the one of the last ask.
     struct Late { Long64_t fDue; PickAnswer fAnswer; PickDelivery_t fDeliver; std::weak_ptr<void> fHandle; };
     std::vector<Late> fLate;
-    PickHandle AskPick(const ZTrans& pose, PickDelivery_t deliver) override
+    PickHandle AskPick(const HTransD& pose, PickDelivery_t deliver) override
     {
       ++nAsk;
       fAskFrame = fFrame;
@@ -113,11 +113,11 @@ namespace
     }
     void Buzz(int h, float, Long64_t) override { ++nBuzz[h]; }
     void Refuse(int h) override { ++nRefuse[h]; }
-    const ZTrans& Look() override { return fLook; }
+    const HTransD& Look() override { return fLook; }
     bool Overlay(Int_t box[4], Int_t& win_h) override
     { box[0] = box[1] = 0; box[2] = 400; box[3] = 300; win_h = 600; return bOverlay; }
     void OverlayEvent(int ev, int, int) override { fEvents.push_back(GForm("overlay %d", ev)); }
-    bool LaserEvent(int ev, int button, const ZTrans&) override
+    bool LaserEvent(int ev, int button, const HTransD&) override
     { fEvents.push_back(GForm("laser %d %d", ev, button)); return bTaken; }
     void Markers(std::vector<Marker>& m) override { m = fMarkers; ++nMarkers; }
 
@@ -132,9 +132,9 @@ namespace
     TestFx   fFx;
     Long64_t fFrame = 0, fTime = 1000000000;
     bool     bFocused = true;
-    ZTrans   fHead = at(0, 1.6, 0);
-    ZTrans   fGrip[2] = { at(-0.2, 1.2, -0.3), at(0.2, 1.2, -0.3) };
-    ZTrans   fAim[2]  = { at(-0.2, 1.2, -0.3), at(0.2, 1.2, -0.3) };
+    HTransD  fHead = at(0, 1.6, 0);
+    HTransD  fGrip[2] = { at(-0.2, 1.2, -0.3), at(0.2, 1.2, -0.3) };
+    HTransD  fAim[2]  = { at(-0.2, 1.2, -0.3), at(0.2, 1.2, -0.3) };
     Float_t  fTrigger[2] = { 0, 0 }, fSqueeze[2] = { 0, 0 };
     UInt_t   fButtons[2] = { 0, 0 };
     std::shared_ptr<Impressio> fImp;
@@ -619,9 +619,9 @@ void cortex()
   scene->Add(marker);
   const ID_t mid = marker->GetSaturnID();
   {
-    ZTrans wfr = hs.fCx.fRig.RefFromWorld();
+    HTransD wfr = hs.fCx.fRig.RefFromWorld();
     wfr.Invert();
-    ZTrans up = at(0, 1.6, -1);
+    HTransD up = at(0, 1.6, -1);
     up.SetBaseVec(2, HVectorD(0, 0, -1));
     up.SetBaseVec(3, HVectorD(0, 1, 0));
     fx.fMarkers.push_back({ mid, wfr * up, 0.3, 1, 1 });
@@ -698,8 +698,8 @@ void cortex()
   hs.fButtons[R] = 0;
   hs.Step();
   {
-    const ZTrans &mf  = fx.fMarkers[0].fFrame;
-    const ZTrans  rfw = hs.fCx.fRig.RefFromWorld();
+    const HTransD &mf  = fx.fMarkers[0].fFrame;
+    const HTransD rfw = hs.fCx.fRig.RefFromWorld();
     HVectorD p(mf.CM(0, 3), mf.CM(1, 3), mf.CM(2, 3)), x(mf.CM(0, 0), mf.CM(1, 0), mf.CM(2, 0));
     rfw.MultiplyIP(p);
     rfw.RotateIP(x);

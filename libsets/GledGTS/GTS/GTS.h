@@ -14,7 +14,7 @@ class TString;
 
 namespace gled
 {
-  class ZTrans;
+  class HTransD;
 
   namespace GTS
   {
@@ -41,8 +41,8 @@ namespace gled
 
   void InvertSurface(gts::Surface& s);
 
-  void TransformSurfaceVertices(gts::Surface& s, const ZTrans& t);
-  void RotateSurfaceVertices(gts::Surface& s, const ZTrans& t);
+  void TransformSurfaceVertices(gts::Surface& s, const HTransD& t);
+  void RotateSurfaceVertices(gts::Surface& s, const HTransD& t);
 
   void WriteSurfaceToFile(const gts::Surface& s, const TString& file);
 } // endnamespace gled

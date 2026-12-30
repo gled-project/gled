@@ -158,7 +158,7 @@ void ZGeoOvlMgr::ImportOverlaps(TObjArray* lOverlaps, TGeoNode* top_node)
               mQueen->CheckIn(zm);
               Add(zm);
             }
-            zm->setup_ztrans(zm, &motherm);
+            zm->setup_trans(zm, &motherm);
             zm->SetRnrNode(isExtr);
             zm->SetTNode(mothern);
             zm->AssertUserData();
@@ -274,11 +274,11 @@ void ZGeoOvlMgr::DumpOvlMgr()
 // Left here as their functionality might be needed in the future.
 /*************************************************************************/
 
-ZTrans ZGeoOvlMgr::get_ztrans(TGeoMatrix* gm)
+HTransD ZGeoOvlMgr::get_trans(TGeoMatrix* gm)
 {
   const Double_t* rm = gm->GetRotationMatrix();
   const Double_t* tv = gm->GetTranslation();
-  ZTrans t;
+  HTransD t;
   t(1,1) = rm[0]; t(1,2) = rm[1]; t(1,3) = rm[2];
   t(2,1) = rm[3]; t(2,2) = rm[4]; t(2,3) = rm[5];
   t(3,1) = rm[6]; t(3,2) = rm[7]; t(3,3) = rm[8];
@@ -316,7 +316,7 @@ TString ZGeoOvlMgr::setup_absolute_matrix(TGeoNode* top_node, TGeoVolume* vol,
                                          ZGeoNode* zn)
 {
   lgn_t  path;
-  ZTrans  mt;
+  HTransD mt;
   TGeoNode* gn;
   //  printf(" ZGeoOvlMgr::setup_absolute_matrix %s \n", zn->GetName());
   locate_first_from_top(top_node, vol, zn, path);
@@ -325,7 +325,7 @@ TString ZGeoOvlMgr::setup_absolute_matrix(TGeoNode* top_node, TGeoVolume* vol,
 
   for(lgn_ri k=path.rbegin(); k!=path.rend(); ++k) {
     gn = *k;
-    mt *= get_ztrans(gn->GetMatrix());
+    mt *= get_trans(gn->GetMatrix());
     title += '/';
     title += gn->GetName();
   }
@@ -343,7 +343,7 @@ ZGeoNode* ZGeoOvlMgr::create_standalone_node(const Text_t* n, const Text_t* t,
   if (gnode) {
     TGeoVolume* v = gnode->GetVolume();
     nn->SetTNode(gnode);
-    if (gmatrix) nn->setup_ztrans(nn, gmatrix);
+    if (gmatrix) nn->setup_trans(nn, gmatrix);
     TString m = v->GetMaterial()->GetName();
     int j = m.First('$');
     if (j != kNPOS)

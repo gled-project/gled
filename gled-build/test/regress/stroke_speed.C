@@ -40,7 +40,7 @@ void stroke_speed_move()
   {
     WSPoint *p = ps[k];
     GLensWriteHolder wlck(p);
-    ZTrans t = p->RefTrans();
+    HTransD t = p->RefTrans();
     t.SetPos(t.ArrT()[0], t.ArrT()[1], dz);
     p->SetTrans(t);
   }
@@ -132,7 +132,7 @@ void stroke_speed(int n = 100, int m = 50, int tl = 8, int pl = 12, int secs = 0
     for (int j = 0; j < m; ++j)
     {
       const Double_t x = -0.5 * len + len * j / (m - 1), ph = 1.1 * x + 0.3 * i;
-      ZTrans t;
+      HTransD t;
       HVectorD dir(1, 0.3 * 1.1 * std::cos(ph), 0);
       dir.Normalize();
       t.SetBaseVec(1, dir);

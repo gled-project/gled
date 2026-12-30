@@ -68,7 +68,7 @@ Int_t ZNode::Level()
 }
 
 /**************************************************************************/
-// ZTrans wrappers
+// HTransD wrappers
 /**************************************************************************/
 
 void ZNode::UnitTrans()
@@ -83,19 +83,19 @@ void ZNode::UnitRot()
   mStampReqTrans = Stamp(FID());
 }
 
-void ZNode::SetTrans(const ZTrans& t)
+void ZNode::SetTrans(const HTransD& t)
 {
   mTrans.SetTrans(t);
   mStampReqTrans = Stamp(FID());
 }
 
-void ZNode::MultLeft(const ZTrans& t)
+void ZNode::MultLeft(const HTransD& t)
 {
   mTrans.MultLeft(t);
   mStampReqTrans = Stamp(FID());
 }
 
-void ZNode::MultRight(const ZTrans& t)
+void ZNode::MultRight(const HTransD& t)
 {
   mTrans.MultRight(t);
   mStampReqTrans = Stamp(FID());
@@ -157,7 +157,7 @@ void ZNode::Move(ZNode* ref, Int_t vi, Double_t amount)
   if(ref == this) {
     mTrans.MoveLF(vi, amount);
   } else {
-    std::unique_ptr<ZTrans> a( BtoA(*mParent, ref) );
+    std::unique_ptr<HTransD> a( BtoA(*mParent, ref) );
     if(a.get() == 0)
       throw _eh + "no path from " + Identify() + " to reference node " + ref->Identify() + ".";
     mTrans.Move(*a, vi, amount);
@@ -174,7 +174,7 @@ void ZNode::Move3(ZNode* ref, Double_t x, Double_t y, Double_t z)
   if(ref == this) {
     mTrans.Move3LF(x, y, z);
   } else {
-    std::unique_ptr<ZTrans> a( BtoA(*mParent, ref) );
+    std::unique_ptr<HTransD> a( BtoA(*mParent, ref) );
     if(a.get() == 0)
       throw _eh + "no path from " + Identify() + " to reference node " + ref->Identify() + ".";
     mTrans.Move3(*a, x, y, z);
@@ -192,7 +192,7 @@ void ZNode::Rotate(ZNode* ref, Int_t ii1, Int_t ii2, Double_t amount)
     // Get segv from m^-1 * m
     mTrans.RotateLF(ii1, ii2, amount);
   } else {
-    std::unique_ptr<ZTrans> a( BtoA(*mParent, ref) );
+    std::unique_ptr<HTransD> a( BtoA(*mParent, ref) );
     if(a.get() == 0)
       throw _eh + "no path from " + Identify() + " to reference node " + ref->Identify() + ".";
     mTrans.Rotate(*a, ii1, ii2, amount);
@@ -254,7 +254,7 @@ void ZNode::MultScale(Float_t s)
   mStampReqTrans = Stamp(FID());
 }
 
-void ZNode::ApplyScale(ZTrans& t)
+void ZNode::ApplyScale(HTransD& t)
 {
   if(bUseScale) {
     t.Scale(mSx, mSy, mSz);
@@ -358,7 +358,7 @@ void ZNode::SetOMofDaughters(Float_t om, Bool_t enforce_to_all)
 
 /**************************************************************************/
 
-ZTrans* ZNode::ToMFR(int depth)
+HTransD* ZNode::ToMFR(int depth)
 {
   if(depth > ZNodeTransSearchMaxDepth) {
     ISerr("ZNode::ToMFR max search depth exceeded.");
@@ -366,10 +366,10 @@ ZTrans* ZNode::ToMFR(int depth)
   }
 
   ZNode *p = mParent.get();
-  ZTrans* x;
+  HTransD* x;
   if(p == 0) {
     ReadLock();
-    x = new ZTrans(mTrans);
+    x = new HTransD(mTrans);
     if(bUseScale) { x->Scale(mSx, mSy, mSz); }
     ReadUnlock();
   } else {
@@ -390,7 +390,7 @@ ZTrans* ZNode::ToMFR(int depth)
   return x;
 }
 
-ZTrans* ZNode::ToNode(ZNode* top, int depth)
+HTransD* ZNode::ToNode(ZNode* top, int depth)
 {
   if(depth > ZNodeTransSearchMaxDepth)  {
     ISerr("ZNode::ToNode max search depth exceeded.");
@@ -400,10 +400,10 @@ ZTrans* ZNode::ToNode(ZNode* top, int depth)
   ZNode *p = *mParent;
   if(p == 0) return 0;
 
-  ZTrans* x;
+  HTransD* x;
   if(p == top) {
     GLensReadHolder rd_lck(this);
-    x = new ZTrans(mTrans);
+    x = new HTransD(mTrans);
   } else {
     x = p->ToNode(top, ++depth);
     if(x) {
@@ -428,7 +428,7 @@ ZTrans* ZNode::ToNode(ZNode* top, int depth)
 
 /**************************************************************************/
 
-ZTrans* ZNode::BtoA(ZNode* a, ZNode* b, ZNode* top)
+HTransD* ZNode::BtoA(ZNode* a, ZNode* b, ZNode* top)
 {
   if(top == 0) {
     top = FindCommonParent(a, b);
@@ -436,10 +436,10 @@ ZTrans* ZNode::BtoA(ZNode* a, ZNode* b, ZNode* top)
   }
   // When one node is above the other, the upper one is the common top, and its
   // transform to the top is the identity.
-  std::unique_ptr<ZTrans> at (a == top ? new ZTrans : a->ToNode(top));
+  std::unique_ptr<HTransD> at (a == top ? new HTransD : a->ToNode(top));
   if(at.get() == 0) return 0;
   at->Invert();
-  std::unique_ptr<ZTrans> bt (b == top ? new ZTrans : b->ToNode(top));
+  std::unique_ptr<HTransD> bt (b == top ? new HTransD : b->ToNode(top));
   if(bt.get() == 0) return 0;
   *at *= *bt;
   return at.release();

@@ -9,10 +9,10 @@
 
 using namespace gled;
 
-ZTrans* Intentio::Effector::ToPupilFrame(ZNode* node)
+HTransD* Intentio::Effector::ToPupilFrame(ZNode* node)
 { return Info()->ToPupilFrame(node); }
 
-PickHandle Intentio::Effector::AskPick(const ZTrans& pose, PickDelivery_t deliver)
+PickHandle Intentio::Effector::AskPick(const HTransD& pose, PickDelivery_t deliver)
 {
   // Picked and delivered at once.
   PickAnswer a;

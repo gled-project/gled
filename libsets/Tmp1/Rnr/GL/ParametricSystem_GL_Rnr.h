@@ -13,7 +13,7 @@ class TRandom;
 
 namespace gled {
 
-class ZTrans;
+class HTransD;
 
 class ParametricSystem_GL_Rnr : public ZNode_GL_Rnr,
                                 public TAttBBox
@@ -24,7 +24,7 @@ private:
 protected:
   
   struct Turtle {
-    ZTrans mTrans;
+    HTransD mTrans;
     float  mWidth;
     float  mLength;
     bool   mChangedWidth;

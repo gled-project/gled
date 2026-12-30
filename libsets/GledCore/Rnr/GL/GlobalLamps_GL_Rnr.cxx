@@ -38,7 +38,7 @@ void GlobalLamps_GL_Rnr::PreDraw(RnrDriver* rd)
   std::list<Lamp*> lamps; mGlobalLamps->CopyListByGlass<Lamp>(lamps);
   for(std::list<Lamp*>::iterator l=lamps.begin(); l!=lamps.end(); ++l) {
     // std::cout <<"GlobalLamps_GL_Rnr::PreDraw lamp="<< (*l)->GetName() <<endl;
-    ZTrans* tr = (*l)->ToNode(top);
+    HTransD* tr = (*l)->ToNode(top);
     if(tr) {
       Lamp_GL_Rnr* lrnr = dynamic_cast<Lamp_GL_Rnr*>(rd->GetLensRnr(*l));
       if(lrnr==0) {

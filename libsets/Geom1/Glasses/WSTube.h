@@ -48,8 +48,8 @@ protected:
   ZLink<ZNode>  mNodeA;         // X{GS} L{}
   ZLink<ZNode>  mNodeB;         // X{GS} L{}
 
-  ZTrans        mTransA;        // X{r}
-  ZTrans        mTransB;        // X{r}
+  HTransD       mTransA;        // X{r}
+  HTransD       mTransB;        // X{r}
 
   Bool_t        bWeakConnect;   // X{GS} 7 Bool()
   Float_t       mDefWidth;      // X{GS} 7 Value(-range=>[  0,1000, 1,1000], join=>1)
@@ -63,7 +63,7 @@ protected:
 
   TRandom       mRnd;
 
-  void define_direction(ZTrans& t, const HVectorD& dr,
+  void define_direction(HTransD& t, const HVectorD& dr,
                         const TLorentzVector& vec, const TLorentzVector& sgm);
 
 public:

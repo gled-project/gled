@@ -8,13 +8,13 @@ using namespace gled;
 
 namespace
 {
-  HVectorD pos_of(const ZTrans& t) { return HVectorD(t.CM(0, 3), t.CM(1, 3), t.CM(2, 3)); }
+  HVectorD pos_of(const HTransD& t) { return HVectorD(t.CM(0, 3), t.CM(1, 3), t.CM(2, 3)); }
 }
 
-void YrGrab::Take(const ZTrans& pose, const ZTrans& ref_from_world,
-                  const ZTrans& parent, const ZTrans& local)
+void YrGrab::Take(const HTransD& pose, const HTransD& ref_from_world,
+                  const HTransD& parent, const HTransD& local)
 {
-  ZTrans ref(ref_from_world);
+  HTransD ref(ref_from_world);
   ref *= parent;
   ref *= local;
   fPose   = pose;
@@ -23,15 +23,15 @@ void YrGrab::Take(const ZTrans& pose, const ZTrans& ref_from_world,
   fInPose *= ref;
 }
 
-ZTrans YrGrab::Local(const ZTrans& pose, const ZTrans& ref_from_world,
-                     const ZTrans& parent, Double_t* len)
+HTransD YrGrab::Local(const HTransD& pose, const HTransD& ref_from_world,
+                     const HTransD& parent, Double_t* len)
 {
   fPose = pose;
-  ZTrans ref(pose);
+  HTransD ref(pose);
   ref *= fInPose;
   if (len) *len = pos_of(ref).Distance(pos_of(pose));
 
-  ZTrans t(ref_from_world);
+  HTransD t(ref_from_world);
   t *= parent;
   t.Invert();
   t *= ref;

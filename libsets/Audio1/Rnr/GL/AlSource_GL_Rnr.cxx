@@ -20,7 +20,7 @@ void AlSource_GL_Rnr::Draw(RnrDriver* rd)
 {
   if (mAlSource->mAlSrc)
   {
-    ZTrans* tp = 0;
+    HTransD* tp = 0;
     bool deletep = false;
     switch (mAlSource->mLocationType)
     {
@@ -28,12 +28,12 @@ void AlSource_GL_Rnr::Draw(RnrDriver* rd)
         tp = &rd->ToGCS();
         break;
       case AlSource::LT_CamDelta:
-        tp = new ZTrans(*rd->GetCamAbsTrans());
+        tp = new HTransD(*rd->GetCamAbsTrans());
         tp->MultRight(mAlSource->RefTrans());
         deletep = true;
         break;
     }
-    ZTrans& t = *tp;
+    HTransD& t = *tp;
     alSource3f(mAlSource->mAlSrc, AL_POSITION, t(1,4), t(2,4), t(3,4));
     // printf("Source: %f %f %f\n", t(1,4), t(2,4), t(3,4));
     alSource3f(mAlSource->mAlSrc, AL_DIRECTION, t(1,1), t(2,1), t(3,1));

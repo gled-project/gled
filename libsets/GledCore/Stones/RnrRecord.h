@@ -75,9 +75,9 @@ namespace RnrRecord
     UChar_t   fHand  = 0;         // 0 left, 1 right.
     Bool_t    bLaser = false;     // Held on the laser, else at the hand.
     Bool_t    bSent  = false;     // The hold sent fSent in this frame.
-    ZTrans    fSent;              // The transform as the hold last set it.
+    HTransD   fSent;              // The transform as the hold last set it.
     Bool_t    bDrawn[2] = {};     // Each eye drew the node,
-    ZTrans    fDrawn[2];          // with this transform.
+    HTransD   fDrawn[2];          // with this transform.
   };
 
   // A headset frame's own part: OpenXR's frame state, the times of the frame's steps, the data the cortex perceived,
@@ -98,7 +98,7 @@ namespace RnrRecord
     UInt_t    fCollectBytes = 0;
     Datum     fData[3];           // As perceived, by Datum::Sensor_e; the poses in the reference space, in metres.
     Bool_t    bPanel = false;     // The panel was shown,
-    ZTrans    fPanelFrame;        // here, in the reference space.
+    HTransD   fPanelFrame;        // here, in the reference space.
     std::vector<Held> fHeld;
   };
 

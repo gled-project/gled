@@ -95,7 +95,7 @@ void Amphitheatre::AddGuest(ZNode* guest)
   ZNode* gp = guest->GetParent();
   if(gp != this) {
     if(gp != 0) {
-      std::unique_ptr<ZTrans> t( ZNode::BtoA(this, guest) );
+      std::unique_ptr<HTransD> t( ZNode::BtoA(this, guest) );
       if(t.get() != 0) {
         Double_t s[3];
         t->Unscale(s[0], s[1], s[2]);

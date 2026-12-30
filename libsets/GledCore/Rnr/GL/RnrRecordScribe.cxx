@@ -171,7 +171,7 @@ void Scribe::Watch(const std::vector<const ZNode*>& nodes)
   for (size_t i = 0; i < nodes.size(); ++i) mDrawn[i].fId = nodes[i]->GetSaturnID();
 }
 
-void Scribe::drew(const ZNode* node, const ZTrans& local)
+void Scribe::drew(const ZNode* node, const HTransD& local)
 {
   // Only the recorded eye renders count; the panel and the picks draw the nodes too.
   if ( ! bOpen || mDepth != 1 || mRender.fKind != K_Eye || mRender.fEye > 1) return;

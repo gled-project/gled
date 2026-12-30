@@ -27,7 +27,7 @@ void PlacePercepto::Perceive(Impressio& imp, Cortex& cx)
     mListed = imp.fFrame;
   }
 
-  ZTrans world_from_ref = cx.fRig.RefFromWorld();
+  HTransD world_from_ref = cx.fRig.RefFromWorld();
   world_from_ref.Invert();
   const HVectorD head = world_from_ref.Multiply(imp.fData[Datum::S_Head].fPose[0].GetPos());
 

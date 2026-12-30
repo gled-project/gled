@@ -16,7 +16,7 @@ protected:
   Crawler*        mCrawler;
 
   // The laser cannon's barrel: a lit box in the Crawler's colour, flat or smooth as its body.
-  void barrel_frame(ZTrans& t) const;
+  void barrel_frame(HTransD& t) const;
   void draw_barrel(RnrDriver* rd, bool flat);
 
 public:

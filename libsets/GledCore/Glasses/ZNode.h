@@ -7,7 +7,7 @@
 
 #include <Glasses/ZGlass.h>
 #include <Glasses/ZList.h>
-#include <Stones/ZTrans.h>
+#include <Stones/HTrans.h>
 
 namespace gled {
 
@@ -25,7 +25,7 @@ protected:
   //----------------------------------------------------------------------
 
   TimeStamp_t   mStampReqTrans; //! TimeStamp of last change of mTrans
-  ZTrans        mTrans;         //  X{RPG} Transform from parent
+  HTransD       mTrans;         //  X{RPG} Transform from parent
 
   // Position and Rotation widgets
   // 777 Trans_Pos_Ctrl(Methodbase=>'Pos', Methodname=>'Pos', Transname=>'Trans')
@@ -63,16 +63,16 @@ public:
 
   Int_t Level();
 
-  // ZTrans wrappers
+  // HTransD wrappers
   //----------------
 
   void UnitTrans();                // X{E}
   void UnitRot();                  // X{E}
 
-  void SetTrans(const ZTrans& t);  // X{E}
-  void MultLeft(const ZTrans& t);  // X{E}
-  void MultRight(const ZTrans& t); // X{E}
-  ZTrans& ref_trans() { return mTrans; } // Use wisely.
+  void SetTrans(const HTransD& t);  // X{E}
+  void MultLeft(const HTransD& t);  // X{E}
+  void MultRight(const HTransD& t); // X{E}
+  HTransD& ref_trans() { return mTrans; } // Use wisely.
 
   void MoveLF(Int_t vi, Double_t amount);             // X{E}
   void Move3LF(Double_t x, Double_t y, Double_t z);   // X{E}
@@ -92,20 +92,20 @@ public:
   void SetRotByAnyAngles(Float_t a1, Float_t a2, Float_t a3, const Text_t* pat);  // X{E}
   void SetRotByAnyDegrees(Float_t a1, Float_t a2, Float_t a3, const Text_t* pat); // X{E}
 
-  // Scaling (stored separately from ZTrans, use ApplyScale to imprint it)
+  // Scaling (stored separately from HTransD, use ApplyScale to imprint it)
 
   void SetScale(Float_t xx);                       // X{E}
   void SetScales(Float_t x, Float_t y, Float_t z); // X{E}
   void MultScale(Float_t s);                       // X{E}
-  void ApplyScale(ZTrans& t);
+  void ApplyScale(HTransD& t);
 
   void SetOMofDaughters(Float_t om, Bool_t enforce_to_all=false); // X{ED}
 
   // Node-to-node transforamtions
 
-  ZTrans* ToMFR(int depth=0);
-  ZTrans* ToNode(ZNode* top, int depth=0);
-  static ZTrans* BtoA(ZNode* a, ZNode* b, ZNode* top=0);
+  HTransD* ToMFR(int depth=0);
+  HTransD* ToNode(ZNode* top, int depth=0);
+  static HTransD* BtoA(ZNode* a, ZNode* b, ZNode* top=0);
 
   void FillParentList(std::list<ZNode*>& plist);
   static ZNode* FindCommonParent(ZNode* a, ZNode* b);

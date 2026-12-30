@@ -19,9 +19,9 @@ using namespace gled;
 //
 // In principle non-ZNodes could also use this service.
 
-ZTrans& PMSEntry::ToGCS()
+HTransD& PMSEntry::ToGCS()
 {
-  if(fToGCS == 0) fToGCS = new ZTrans;
+  if(fToGCS == 0) fToGCS = new HTransD;
 
   if(bTo == false) {
     if(fPrev != 0) {
@@ -35,9 +35,9 @@ ZTrans& PMSEntry::ToGCS()
   return *fToGCS;
 }
 
-ZTrans& PMSEntry::FromGCS()
+HTransD& PMSEntry::FromGCS()
 {
-  if(fFromGCS == 0) fFromGCS = new ZTrans;
+  if(fFromGCS == 0) fFromGCS = new HTransD;
 
   if(bFrom == false) {
     *fFromGCS = ToGCS();

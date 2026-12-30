@@ -64,7 +64,7 @@ bool WGlButton_GL_Rnr::Fabricate(RnrDriver* rd)
   if ( ! FSR.FabricateLabel(mLabel, rd, f, *(ZRlFont*)mFontRMS.lens(), mFontRMS.fTringTS, B.RefName(), B.mDx, B.mDy))
     return false;
   std::vector<Renderable> parts;
-  FSR.AddLabel(mLabel, this, 0, ZTrans(), below_mouse(rd), parts);
+  FSR.AddLabel(mLabel, this, 0, HTransD(), below_mouse(rd), parts);
   return WGlFrameStyle_GL_Rnr::SubmitParts(rd, parts);
 }
 

@@ -443,24 +443,24 @@ void RnrDriver::op_sort_point(A_Rnr* rnr, PMSEntry* entry)
   Float_t box[6];
   if (entry && rnr->GetCullBox(this, box))
   {
-    const ZTrans &t = entry->ToGCS();
+    const HTransD &t = entry->ToGCS();
     for (int i = 0; i < 3; ++i)
       mOpPoint[i] = t.CM(i,0)*box[0] + t.CM(i,1)*box[1] + t.CM(i,2)*box[2] + t.CM(i,3);
   }
   else
   {
-    const ZTrans &t = ToGCS();
+    const HTransD &t = ToGCS();
     for (int i = 0; i < 3; ++i) mOpPoint[i] = t.CM(i,3);
   }
 }
 
-void RnrDriver::SetFrustum(const ZTrans& m)
+void RnrDriver::SetFrustum(const HTransD& m)
 {
   ClipPlanes(m, mFrustum);
   bFrustumOK = true;
 }
 
-void RnrDriver::ClipPlanes(const ZTrans& m, Double_t planes[6][4])
+void RnrDriver::ClipPlanes(const HTransD& m, Double_t planes[6][4])
 {
   // Gribb and Hartmann: plane = row 3 +- row i of the clip matrix.
   for (int i = 0; i < 3; ++i)
@@ -476,7 +476,7 @@ void RnrDriver::ClipPlanes(const ZTrans& m, Double_t planes[6][4])
 bool RnrDriver::IsVisible(const Float_t* ce)
 {
   // Global axis-aligned box enclosing the local one.
-  const ZTrans &t = ToGCS();
+  const HTransD &t = ToGCS();
   Double_t c[3], e[3];
   for (int i = 0; i < 3; ++i)
   {
@@ -501,7 +501,7 @@ bool RnrDriver::IsVisible(const Float_t* ce)
 void RnrDriver::GetLocalEyePos(Double_t* e)
 {
   // In the frame on top of the position stack.
-  const ZTrans &t = FromGCS();
+  const HTransD &t = FromGCS();
   for (int i = 0; i < 3; ++i)
     e[i] = t.CM(i,0)*mEyePos[0] + t.CM(i,1)*mEyePos[1] + t.CM(i,2)*mEyePos[2] + t.CM(i,3)*mEyePos[3];
   e[3] = mEyePos[3];
@@ -542,7 +542,7 @@ void RnrDriver::GetLocalHeadPos(Double_t* h)
     const Double_t *x = s_test_head ? s_test_head_pos : bHeadSet ? mHeadPos : mEyePos;
     for (int i = 0; i < 3; ++i) g[i] = x[i];
   }
-  const ZTrans &t = FromGCS();
+  const HTransD &t = FromGCS();
   for (int i = 0; i < 3; ++i) h[i] = t.CM(i,0)*g[0] + t.CM(i,1)*g[1] + t.CM(i,2)*g[2] + t.CM(i,3);
 }
 

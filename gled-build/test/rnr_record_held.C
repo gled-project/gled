@@ -36,10 +36,10 @@ namespace
     return v[std::min(k, v.size()) - 1];
   }
 
-  HVectorD rrh_pos(const ZTrans& t) { return HVectorD(t.CM(0, 3), t.CM(1, 3), t.CM(2, 3)); }
+  HVectorD rrh_pos(const HTransD& t) { return HVectorD(t.CM(0, 3), t.CM(1, 3), t.CM(2, 3)); }
 
   // Whether two transforms agree in their rotation and translation, to rounding.
-  bool rrh_same(const ZTrans& a, const ZTrans& b)
+  bool rrh_same(const HTransD& a, const HTransD& b)
   {
     for (int i = 0; i < 3; ++i)
       for (int j = 0; j < 4; ++j)
@@ -48,7 +48,7 @@ namespace
   }
 
   // Whether a transform is a rotation and a translation: its axes of unit length, and its determinant 1.
-  bool rrh_rigid(const ZTrans& t)
+  bool rrh_rigid(const HTransD& t)
   {
     double det = 0;
     for (int j = 0; j < 3; ++j)
@@ -75,7 +75,7 @@ namespace
     int    fHand = 0;
     bool   bLaser = false;
     int    fFrames = 0, fSent = 0;
-    std::deque<ZTrans> fHistory;        // The transforms sent in this hold, the latest first.
+    std::deque<HTransD> fHistory;        // The transforms sent in this hold, the latest first.
     RrhEye fEye[2];
     int    fSame = 0, fLeftBehind = 0, fRightBehind = 0;  // Frames in which both eyes have a lag.
   };

@@ -89,7 +89,7 @@ namespace
     z -= dir * z.Dot(dir);
     if (z.Mag() < 1e-6) z = HVectorD(0, 1, 0) - dir * dir.y;
     z.Normalize();
-    ZTrans t;
+    HTransD t;
     t.SetBaseVec(1, dir);
     t.SetBaseVec(2, z.Cross(dir));
     t.SetBaseVec(3, z);

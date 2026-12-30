@@ -251,7 +251,7 @@ void Tringula::ResetCollisionStuff()
 
 /**************************************************************************/
 
-Float_t Tringula::PlaceAboveTerrain(ZTrans& trans, Float_t height, Float_t dh_fac)
+Float_t Tringula::PlaceAboveTerrain(HTransD& trans, Float_t height, Float_t dh_fac)
 {
   // Returns height to which the trans was placed.
 

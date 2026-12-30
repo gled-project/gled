@@ -72,7 +72,7 @@ void Moonraker::ODEStart(Double_t y[], Double_t& x1, Double_t& x2)
 
   HVectorD z;
   for (Int_t i=0; i<3; i++) z[i] = mV0*hEscapeVelocity*y[i];
-  ZTrans t;
+  HTransD t;
   t.SetRotByAngles(mPhi*TMath::DegToRad(), mTheta*TMath::DegToRad(), 0);
   t.RotateIP(z);
   for (Int_t i=0; i<3; i++) y[i + 3] = z[i];

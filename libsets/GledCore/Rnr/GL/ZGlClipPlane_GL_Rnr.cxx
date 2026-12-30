@@ -79,7 +79,7 @@ void ZGlClipPlane_GL_Rnr::TurnOn(RnrDriver* rd)
 
   // GL takes the plane in the frame of its model-view, the view times the position stack's top moved to the plane's
   // point. The driver gets it global: the plane times the inverse of that frame's global transform.
-  ZTrans   t(rd->ToGCS());
+  HTransD  t(rd->ToGCS());
   Double_t global[4] = { 0, 0, 0, 0 };
   t.Move3LF(cp.mX, cp.mY, cp.mZ);
   try

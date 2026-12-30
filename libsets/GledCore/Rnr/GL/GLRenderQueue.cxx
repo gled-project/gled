@@ -356,7 +356,7 @@ GLRenderQueue::RenderState& GLRenderQueue::GetRenderState(Int_t rs, UChar_t extr
   return L;
 }
 
-ZTrans GLRenderQueue::global_of(const Renderable& rable)
+HTransD GLRenderQueue::global_of(const Renderable& rable)
 {
   switch (rable.fPlace)
   {
@@ -461,7 +461,7 @@ int GLRenderQueue::CheckPart(Renderable& rable, const RenderState& L, GLDrawPart
   p.fPerDraw = BlockPerDraw {};
   // The global transform is computed once here; ListPart's set_world_transform takes it from rable.
   rable.fGlobal = global_of(rable);
-  ZTrans model = rable.fGlobal;
+  HTransD model = rable.fGlobal;
   const bool lens = rable.fPlace == Renderable::P_Lens;
   if (lens || rable.fPlace == Renderable::P_Anchored)
     for (int i = 0; i < 3; ++i) model.CM(i,3) -= fRD.mCameraOrigin[i];
@@ -1189,7 +1189,7 @@ void GLRenderQueue::DrawTransparent()
   for (UInt_t g = 0, e = 0; g < nt; g = e)
   {
     const Int_t   c = camera(mTransparentByCamera[g]);
-    const ZTrans &v = fRD.mRenderCameras[c].fCamera.fView;
+    const HTransD &v = fRD.mRenderCameras[c].fCamera.fView;
     mTransparentKeys.clear();
     mTransparentIdx.clear();
     for (e = g; e < nt && camera(mTransparentByCamera[e]) == c; ++e)

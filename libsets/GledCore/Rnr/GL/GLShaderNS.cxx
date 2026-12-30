@@ -560,9 +560,9 @@ static_assert(sizeof(GLShaderNS::BlockRender) == 336 && sizeof(GLShaderNS::Block
 namespace
 {
   // The inverse transpose of t's rotation and scale, in a std140 mat4; false when t has no inverse with finite values.
-  bool normal_matrix(const ZTrans& t, Float_t* n)
+  bool normal_matrix(const HTransD& t, Float_t* n)
   {
-    ZTrans inv(t);
+    HTransD inv(t);
     // Invert throws on a determinant of 0; a tiny one gives values that are not finite.
     try
     {
@@ -584,10 +584,10 @@ namespace
   }
 }
 
-void GLShaderNS::RenderBlock(const ZTrans& base, const ZTrans& frustum, const ZTrans& view, Int_t w, Int_t h,
+void GLShaderNS::RenderBlock(const HTransD& base, const HTransD& frustum, const HTransD& view, Int_t w, Int_t h,
                              bool float_range, BlockRender& b)
 {
-  ZTrans proj(base);
+  HTransD proj(base);
   proj.MultRight(frustum);
   for (int i = 0; i < 16; ++i)
   {
@@ -628,7 +628,7 @@ void GLShaderNS::TextureBlock(const RnrTexture& t, const Float_t* uv_scale, cons
   b.fUV[3] = uv_offset[1];
 }
 
-bool GLShaderNS::PerDrawBlock(const ZTrans& model, const ZColor& col, const ZColor& fac, BlockPerDraw& b)
+bool GLShaderNS::PerDrawBlock(const HTransD& model, const ZColor& col, const ZColor& fac, BlockPerDraw& b)
 {
   if ( ! normal_matrix(model, b.fNormal)) return false;
   for (int i = 0; i < 16; ++i) b.fModel[i] = model[i];

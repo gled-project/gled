@@ -33,7 +33,7 @@ public:
   // Its marker is drawn in place, never blended.
   virtual bool IsBlended(RnrDriver*) { return false; }
 
-  int LampOn(RnrDriver* rd, const ZTrans* t=0);
+  int LampOn(RnrDriver* rd, const HTransD* t=0);
   int LampOff(RnrDriver* rd);
 
 #include "Lamp_GL_Rnr.h7"

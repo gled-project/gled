@@ -225,7 +225,7 @@ void GLRnrDriver::PopCamera()
   cull_by_top_camera();
 }
 
-GLRnrDriver::RenderCamera GLRnrDriver::render_camera(const RnrCamera& c, const ZTrans& proj_base) const
+GLRnrDriver::RenderCamera GLRnrDriver::render_camera(const RnrCamera& c, const HTransD& proj_base) const
 {
   RenderCamera r;
   r.fCamera     = c;
@@ -298,7 +298,7 @@ void GLRnrDriver::BeginRender()
 
   {
     // The eye at the origin of eye coordinates, or along +z for orthographic.
-    ZTrans inv(mCamera.fView);
+    HTransD inv(mCamera.fView);
     inv.Invert();
     bool   ortho = mCamera.fFrustum.bOrtho;
     Double_t e[4];
@@ -771,7 +771,7 @@ bool GLRnrDriver::ItemWindowBox(Int_t i, bool widths, Double_t box[4])
   b[0] = b[1] = 1e30;
   b[2] = b[3] = -1e30;
   // Widens the box to the window pixel that m takes the point (x, y, z) to, moved by (dx, dy). False behind the eye.
-  auto take = [&](const ZTrans& m, Double_t x, Double_t y, Double_t z, Double_t dx, Double_t dy) -> bool
+  auto take = [&](const HTransD& m, Double_t x, Double_t y, Double_t z, Double_t dx, Double_t dy) -> bool
   {
     Double_t c[4];
     for (int k = 0; k < 4; ++k) c[k] = m.CM(k,0) * x + m.CM(k,1) * y + m.CM(k,2) * z + m.CM(k,3);
@@ -785,7 +785,7 @@ bool GLRnrDriver::ItemWindowBox(Int_t i, bool widths, Double_t box[4])
   {
     // Places the item as the shader does: the anchor goes through the frustum without the projection base, and the mesh
     // follows in pixels, moved by fLocal's x and y.
-    ZTrans m = c.fCamera.fFrustum.ProjectionMatrix();
+    HTransD m = c.fCamera.fFrustum.ProjectionMatrix();
     m.MultRight(c.fCamera.fView);
     m.MultRight(r.fGlobal);
     for (int k = 0; k < 4; ++k)
@@ -794,7 +794,7 @@ bool GLRnrDriver::ItemWindowBox(Int_t i, bool widths, Double_t box[4])
   }
   else
   {
-    ZTrans m(c.fProj);
+    HTransD m(c.fProj);
     m.MultRight(c.fCamera.fView);
     m.MultRight(r.fGlobal);
     for (int k = 0; k < 8; ++k)
@@ -1101,7 +1101,7 @@ ULong64_t gled::RenderablesDrawn()
 namespace
 {
   // Equal within the precision of GL's floats.
-  bool near_matrix(const ZTrans& gl, const ZTrans& exp)
+  bool near_matrix(const HTransD& gl, const HTransD& exp)
   {
     Double_t d = 0, s = 0;
     for (int i = 0; i < 16; ++i)
@@ -1115,12 +1115,12 @@ namespace
 
 bool GLRnrDriver::modelview_is_pm_stack()
 {
-  const ZTrans &view = mRenderCameras[top_camera()].fCamera.fView, &m = ToGCS();
-  ZTrans mv;
+  const HTransD &view = mRenderCameras[top_camera()].fCamera.fView, &m = ToGCS();
+  HTransD mv;
   glGetDoublev(GL_MODELVIEW_MATRIX, mv.Array());
   // GL multiplies the view and the position stack in floats: far from the origin an entry of the product loses the
   // precision of its largest terms.
-  ZTrans exp, terms;
+  HTransD exp, terms;
   Double_t s = 0;
   for (int i = 0; i < 4; ++i)
   {
@@ -1142,7 +1142,7 @@ bool GLRnrDriver::modelview_is_pm_stack()
 
 bool GLRnrDriver::projection_is_camera()
 {
-  ZTrans proj;
+  HTransD proj;
   glGetDoublev(GL_PROJECTION_MATRIX, proj.Array());
   return near_matrix(proj, mRenderCameras[top_camera()].fProj);
 }
@@ -1260,7 +1260,7 @@ bool GLRnrDriver::hit_point(UInt_t slot, Int_t x, Int_t y, Float_t z, Int_t w, I
   try
   {
     const RenderCamera &c = mRenderCameras[r.fCameraIndex];
-    ZTrans from_clip(c.fProj);
+    HTransD from_clip(c.fProj);
     from_clip.MultRight(c.fCamera.fView);
     from_clip.Invert();
     const Double_t ndc[4] = { 2.0 * (x + 0.5) / w - 1, 2.0 * (y + 0.5) / h - 1, 2.0 * z - 1, 1 };
@@ -1270,7 +1270,7 @@ bool GLRnrDriver::hit_point(UInt_t slot, Int_t x, Int_t y, Float_t z, Int_t w, I
     if (g[3] == 0) return false;
     // fGlobal is fLocal in the global frame, so fLocal times fGlobal's inverse goes from the global frame to the
     // lens's. A P_Pixels item's fGlobal is its fLocal, which leaves its point in window pixels.
-    ZTrans to_lens(r.fGlobal);
+    HTransD to_lens(r.fGlobal);
     to_lens.Invert();
     to_lens.MultLeft(r.fLocal);
     mHitPoint = to_lens.Multiply(HVectorD(g[0] / g[3], g[1] / g[3], g[2] / g[3]));
@@ -1486,7 +1486,7 @@ Int_t GLRnrDriver::GetLamp(A_Rnr* rnr, const RnrLamp& lamp)
     if (mLamps[i]) continue;
     mLamps[i] = rnr;
     // GL holds the lamp in the eye's frame of the camera on top; outside a render, of the camera set last.
-    const ZTrans &v = mCameraStack.empty() ? mCamera.fView : mRenderCameras[mCameraStack.back()].fCamera.fView;
+    const HTransD &v = mCameraStack.empty() ? mCamera.fView : mRenderCameras[mCameraStack.back()].fCamera.fView;
     RnrLamp      &x = mLampTable[i];
     x = lamp;
     for (int k = 0; k < 4; ++k)
@@ -1517,7 +1517,7 @@ Int_t GLRnrDriver::GetClipPlane(A_Rnr* rnr, const Double_t plane[4])
     if (mClipPlanes[i]) continue;
     mClipPlanes[i] = rnr;
     // GL holds the plane in the eye's frame of the camera on top: the global plane times the inverse of its view.
-    ZTrans inv(mCameraStack.empty() ? mCamera.fView : mRenderCameras[mCameraStack.back()].fCamera.fView);
+    HTransD inv(mCameraStack.empty() ? mCamera.fView : mRenderCameras[mCameraStack.back()].fCamera.fView);
     inv.Invert();
     for (int k = 0; k < 4; ++k)
     {

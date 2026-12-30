@@ -711,7 +711,7 @@ namespace
   // The window pixel of a point, y down, as the pupil's perspective camera of tt_cam shows it.
   void tt_pixel(const HVectorD& at, Int_t& x, Int_t& y, Double_t fov)
   {
-    ZTrans t = tt_cam->RefTrans();
+    HTransD t = tt_cam->RefTrans();
     t.Invert();
     HVectorD c = at;
     t.MultiplyIP(c);

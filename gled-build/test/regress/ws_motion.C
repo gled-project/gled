@@ -18,7 +18,7 @@ namespace
     if ( ! (dev < tol)) ++n_failed;
   }
 
-  HVectorD col(const ZTrans& t, int i) { return HVectorD(t.CM(0, i), t.CM(1, i), t.CM(2, i)); }
+  HVectorD col(const HTransD& t, int i) { return HVectorD(t.CM(0, i), t.CM(1, i), t.CM(2, i)); }
 
   // A horizontal circle of n points, banked by bank(i) about the tangent,
   // each segment taking dur(i) seconds.
@@ -32,7 +32,7 @@ namespace
       const Double_t phi = 2 * TMath::Pi() * i / n, b = bank(i);
       const HVectorD x(-std::sin(phi), std::cos(phi), 0), in(-std::cos(phi), -std::sin(phi), 0);
       const HVectorD z = HVectorD(0, 0, 1) * std::cos(b) + in * std::sin(b);
-      ZTrans t;
+      HTransD t;
       t.SetBaseVec(1, x);
       t.SetBaseVec(2, z.Cross(x));
       t.SetBaseVec(3, z);
@@ -75,7 +75,7 @@ void ws_motion()
 
   // The up from the points: at a point its z axis, between them normal to the tangent.
   s1->SetUpFromPoints(true);
-  ZTrans lcf;
+  HTransD lcf;
   Double_t dz = 0, dn = 0, time = 0;
   for (int i = 0; i < 12; ++i)
   {

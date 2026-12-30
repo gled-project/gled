@@ -187,8 +187,8 @@ void ZBigSky_GL_Rnr::Draw(RnrDriver* rd)
 
   // The sky is drawn before the scene, with the render's camera.
   const RnrCamera &cam = glrd->mCamera;
-  ZTrans view = cam.fView;
-  ZTrans sky  = ViewRotation(view * rd->ToGCS()) * mBigSky->RefRot();
+  HTransD view = cam.fView;
+  HTransD sky  = ViewRotation(view * rd->ToGCS()) * mBigSky->RefRot();
   if ( ! clamp)
   {
     static bool s_told = false;
