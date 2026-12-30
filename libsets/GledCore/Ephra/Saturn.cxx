@@ -269,6 +269,8 @@ void* Saturn::tl_MIR_DetachedExecutor(Saturn* sat)
     if (lsi == 0)
       throw(_eh + GForm("can't demangle lib ID=%hu.", mir->fLid));
 
+    // A detached method runs without its lens locked: it may loop for long, and locks what it changes itself.
+    mir->fLockAlpha = false;
     (lsi->fLME_Foo)(mir->fAlpha, *mir);
 
     if (mir->fRequiresResult)
