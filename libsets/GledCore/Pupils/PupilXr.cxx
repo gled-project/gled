@@ -154,17 +154,17 @@ namespace
 
   // Global planes about both eyes' views: the left eye's left plane, the right eye's right plane, the top and the
   // bottom of the eye that sees farther up or down, and the right eye's near and far.
-  void both_eyes_planes(const XrView v[2], const HTransD& ref_from_world, Double_t planes[6][4])
+  void both_eyes_planes(const XrView v[2], const HTransD& ref_from_world, RnrFrustum& planes)
   {
-    Double_t p[2][6][4];
+    RnrFrustum p[2];
     for (int e = 0; e < 2; ++e)
     {
       const RnrCamera c = eye_camera(v[e], ref_from_world);
-      RnrDriver::FrustumPlanes(c.fFrustum.ProjectionMatrix() * c.fView, p[e]);
+      p[e] = RnrFrustum(c.fProjection.ProjectionMatrix() * c.fView);
     }
     const int from[6] = { 0, 1, v[0].fov.angleDown < v[1].fov.angleDown ? 0 : 1,
                           v[0].fov.angleUp > v[1].fov.angleUp ? 0 : 1, 1, 1 };
-    for (int i = 0; i < 6; ++i) std::copy(p[from[i]][i], p[from[i]][i] + 4, planes[i]);
+    for (int i = 0; i < 6; ++i) std::copy(p[from[i]].Plane(i), p[from[i]].Plane(i) + 4, planes.Plane(i));
   }
 
   HVectorD pos_of(const HTransD& t) { return HVectorD(t.CM(0, 3), t.CM(1, 3), t.CM(2, 3)); }
@@ -1186,7 +1186,7 @@ void PupilXr::render_panel()
   glViewport(0, 0, P.w(), P.h());
   P.mDriver->SetProjBase(HTransD());
   P.SetProjection();
-  P.mDriver->SetCamera({ HTransD(), P.mRnrCamera.fFrustum });
+  P.mDriver->SetCamera({ HTransD(), P.mRnrCamera.fProjection });
   P.rnr_default_init();
   glClearColor(0, 0, 0, 0);
   glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
@@ -1270,7 +1270,7 @@ void PupilXr::render_eye(int e)
       P.mDriver->SetQueuePickable(true);
       if (e == 1)
       {
-        Double_t both[6][4];
+        RnrFrustum both;
         both_eyes_planes(M.fViews, M.fCortex.fRig.RefFromWorld(), both);
         P.mDriver->SetCullPlanes(both);
       }

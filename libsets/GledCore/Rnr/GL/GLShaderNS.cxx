@@ -36,8 +36,8 @@ struct Material { vec4 amb; vec4 dif; vec4 spe; vec4 emi; vec4 shin; };
 // flags.x: a spot.
 struct Light    { vec4 pos; vec4 amb; vec4 dif; vec4 spe; vec4 spot; vec4 atten; ivec4 flags; };
 
-// uProj is uProjBase times uFrustum; uViewport: the window's width and height in pixels, then 1 for a target of floats.
-layout(std140, binding = 0) uniform Render { mat4 uProj; mat4 uView; mat4 uViewNormal; mat4 uProjBase; mat4 uFrustum;
+// uProj is uProjBase times uCamProj; uViewport: the window's width and height in pixels, then 1 for a target of floats.
+layout(std140, binding = 0) uniform Render { mat4 uProj; mat4 uView; mat4 uViewNormal; mat4 uProjBase; mat4 uCamProj;
                                              vec4 uViewport; };
 // uPlace.x: in the lens's frame 0, in pixels 1, anchored 2; of an anchored draw .y the factor on the anchor's depth and
 // .zw its translation in pixels.
@@ -222,7 +222,7 @@ layout(std430, binding = 0) readonly buffer Instances { DrawRecord uInstance[]; 
 // without the projection base; false when the anchor is outside the view volume, as glRasterPos's is not valid.
 bool anchored(vec3 pos, vec4 place, vec4 eye)
 {
-  vec4 a = uFrustum * eye;
+  vec4 a = uCamProj * eye;
   if (a.w <= 0.0 || any(greaterThan(abs(a.xyz), vec3(a.w)))) return false;
   vec3  ndc = a.xyz / a.w;
   vec2  win = floor((ndc.xy * 0.5 + 0.5) * uViewport.xy + place.zw + 0.5) + pos.xy;
@@ -584,17 +584,17 @@ namespace
   }
 }
 
-void GLShaderNS::RenderBlock(const HTransD& base, const HTransD& frustum, const HTransD& view, Int_t w, Int_t h,
+void GLShaderNS::RenderBlock(const HTransD& base, const HTransD& cam_proj, const HTransD& view, Int_t w, Int_t h,
                              bool float_range, BlockRender& b)
 {
   HTransD proj(base);
-  proj.MultRight(frustum);
+  proj.MultRight(cam_proj);
   for (int i = 0; i < 16; ++i)
   {
     b.fProj[i]     = proj[i];
     b.fView[i]     = view[i];
     b.fProjBase[i] = base[i];
-    b.fFrustum[i]  = frustum[i];
+    b.fCamProj[i]  = cam_proj[i];
   }
   normal_matrix(view, b.fViewNormal);
   b.fViewport[0] = std::max(w, 1);

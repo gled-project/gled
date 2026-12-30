@@ -18,7 +18,6 @@
 #include <Gled/GTime.h>
 
 #include <algorithm>
-#include <cmath>
 #include <cstdlib>
 #include <cstring>
 #include <mutex>
@@ -477,46 +476,13 @@ void RnrDriver::op_sort_point(A_Rnr* rnr, PMSEntry* entry)
 
 void RnrDriver::SetFrustum(const HTransD& m)
 {
-  FrustumPlanes(m, mFrustum);
+  mFrustum = RnrFrustum(m);
   bFrustumOK = true;
-}
-
-void RnrDriver::FrustumPlanes(const HTransD& m, Double_t planes[6][4])
-{
-  // Gribb and Hartmann: plane = row 3 +- row i of the clip matrix.
-  for (int i = 0; i < 3; ++i)
-  {
-    for (int j = 0; j < 4; ++j)
-    {
-      planes[2*i    ][j] = m.CM(3, j) + m.CM(i, j);
-      planes[2*i + 1][j] = m.CM(3, j) - m.CM(i, j);
-    }
-  }
 }
 
 bool RnrDriver::IsVisible(const Float_t* ce)
 {
-  // Global axis-aligned box enclosing the local one.
-  const HTransD &t = ToGCS();
-  Double_t c[3], e[3];
-  for (int i = 0; i < 3; ++i)
-  {
-    c[i] = t.CM(i, 3);
-    e[i] = 0;
-    for (int j = 0; j < 3; ++j)
-    {
-      c[i] += t.CM(i, j) * ce[j];
-      e[i] += std::abs(t.CM(i, j)) * ce[3 + j];
-    }
-  }
-  for (int p = 0; p < 6; ++p)
-  {
-    const Double_t *n = mFrustum[p];
-    if (n[0]*c[0] + n[1]*c[1] + n[2]*c[2] + n[3] +
-        std::abs(n[0])*e[0] + std::abs(n[1])*e[1] + std::abs(n[2])*e[2] < 0)
-      return false;
-  }
-  return true;
+  return mFrustum.Intersects(ToGCS(), ce);
 }
 
 /**************************************************************************/

@@ -23,11 +23,11 @@ void ZGlPerspective_GL_Rnr::_init()
 
 namespace
 {
-  // Fills the frustum of the view mode and the offset, as push hands them to GL. Returns false for VM_Nop.
-  bool frustum_and_offset(const ZGlPerspective& M, RnrDriver* rd, RnrFrustum& f, Float_t* o)
+  // Fills the projection of the view mode and the offset, as push hands them to GL. Returns false for VM_Nop.
+  bool projection_and_offset(const ZGlPerspective& M, RnrDriver* rd, RnrProjection& f, Float_t* o)
   {
     o[0] = M.GetOx(); o[1] = M.GetOy(); o[2] = M.GetOz();
-    f = RnrFrustum { 0, 0, 0, 0, M.GetNear(), M.GetFar(), true };
+    f = RnrProjection { 0, 0, 0, 0, M.GetNear(), M.GetFar(), true };
     switch (M.GetViewMode())
     {
       case ZGlPerspective::VM_OrthoPixel:
@@ -81,9 +81,9 @@ bool ZGlPerspective_GL_Rnr::push(RnrDriver* rd)
 {
   RnrCamera c;
   Float_t   o[3];
-  if ( ! frustum_and_offset(*mZGlPerspective, rd, c.fFrustum, o)) return false;
+  if ( ! projection_and_offset(*mZGlPerspective, rd, c.fProjection, o)) return false;
 
-  const RnrFrustum &f = c.fFrustum;
+  const RnrProjection &f = c.fProjection;
   glPushMatrix();
   glLoadIdentity();
   glMatrixMode(GL_PROJECTION);

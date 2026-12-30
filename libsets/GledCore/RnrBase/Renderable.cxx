@@ -22,10 +22,10 @@ TimeStamp_t gled::NewMeshStamp()
 }
 
 //==============================================================================
-// RnrFrustum
+// RnrProjection
 //==============================================================================
 
-HTransD RnrFrustum::ProjectionMatrix() const
+HTransD RnrProjection::ProjectionMatrix() const
 {
   const Double_t w = fRight - fLeft, h = fTop - fBottom, d = fFar - fNear;
   HTransD m;

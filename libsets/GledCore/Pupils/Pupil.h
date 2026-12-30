@@ -58,7 +58,7 @@ protected:
   //--------------------------------------------------------------
   // The camera
   // mCamera, moved by the mouse, sits on the camera base mCamBase; SetAbsRelCamera combines them into mCamAbsTrans.
-  // SetProjection keeps the frustum in the mF values.
+  // SetProjection keeps the projection in the mF values.
 
   Camera*       mCamera;
   MTW_View*     mCameraView;
@@ -67,7 +67,7 @@ protected:
   HTransD       mCamBaseTrans; // Transformation of camera-base in absolute space
   HTransD       mCamAbsTrans;  // Camera transformation in absolute space
 
-  // The camera the pupil hands the driver: SetProjection sets its frustum, SetCameraView its view.
+  // The camera the pupil hands the driver: SetProjection sets its projection, SetCameraView its view.
   RnrCamera     mRnrCamera;
 
   Bool_t        bStereo;

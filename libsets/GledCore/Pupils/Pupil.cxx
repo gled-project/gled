@@ -458,7 +458,7 @@ void Pupil::xr_start()
 /**************************************************************************/
 // mCamera is the pupil's own camera, moved by the mouse, on top of PupilInfo's camera base. Before a render,
 // SetAbsRelCamera combines the two, with PupilInfo's LookAt and UpReference, into mCamAbsTrans. SetProjection sets
-// mRnrCamera's frustum from PupilInfo, SetCameraView its view from mCamAbsTrans, and the driver's SetCamera takes it.
+// mRnrCamera's projection from PupilInfo and SetCameraView its view from mCamAbsTrans, for the driver's SetCamera.
 
 void Pupil::SetProjection(Int_t n_tiles, Int_t x_i, Int_t y_i)
 {
@@ -480,7 +480,7 @@ void Pupil::SetProjection(Int_t n_tiles, Int_t x_i, Int_t y_i)
     double xs = 2*mFRgt/n_tiles; mFLft += x_i * xs; mFRgt = mFLft + xs;
     double ys = 2*mFTop/n_tiles; mFTop -= y_i * ys; mFBot = mFTop - ys;
   }
-  mRnrCamera.fFrustum = { mFLft, mFRgt, mFBot, mFTop, mFNear, mFFar, ortho };
+  mRnrCamera.fProjection = { mFLft, mFRgt, mFBot, mFTop, mFNear, mFFar, ortho };
 }
 
 void Pupil::SetAbsRelCamera()
@@ -910,7 +910,7 @@ void Pupil::Render(bool rnr_self, bool rnr_overlay)
 void Pupil::RenderBigSky()
 {
   // An orthographic view looks along parallel rays and sees one colour of a sky at infinity: none is drawn.
-  if ( ! mBigSkyImg || mDriver->GetInPicking() || mDriver->mCamera.fFrustum.bOrtho) return;
+  if ( ! mBigSkyImg || mDriver->GetInPicking() || mDriver->mCamera.fProjection.bOrtho) return;
   mDriver->SetSkyPass(true);
   try
   {
@@ -1585,7 +1585,7 @@ void Pupil::rnr_stereo(bool rnr_overlay_p)
 
   RnrCamera eye = mRnrCamera;
   eye.fView.Move3LF(stereo_offset*left_vec[0], stereo_offset*left_vec[1], stereo_offset*left_vec[2]);
-  eye.fFrustum = { mFLft + frustum_asym, mFRgt + frustum_asym, mFBot, mFTop, mFNear, mFFar, false };
+  eye.fProjection = { mFLft + frustum_asym, mFRgt + frustum_asym, mFBot, mFTop, mFNear, mFFar, false };
   mDriver->SetCamera(eye);
 
   rnr_default_init();
@@ -1597,7 +1597,7 @@ void Pupil::rnr_stereo(bool rnr_overlay_p)
 
   eye = mRnrCamera;
   eye.fView.Move3LF(-stereo_offset*left_vec[0], -stereo_offset*left_vec[1], -stereo_offset*left_vec[2]);
-  eye.fFrustum = { mFLft - frustum_asym, mFRgt - frustum_asym, mFBot, mFTop, mFNear, mFFar, false };
+  eye.fProjection = { mFLft - frustum_asym, mFRgt - frustum_asym, mFBot, mFTop, mFNear, mFFar, false };
   mDriver->SetCamera(eye);
 
   rnr_default_init();

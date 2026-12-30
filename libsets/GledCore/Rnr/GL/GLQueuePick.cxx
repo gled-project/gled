@@ -12,7 +12,6 @@
 #include <algorithm>
 #include <bit>
 #include <cmath>
-#include <cstring>
 #include <utility>
 
 using namespace gled;
@@ -27,7 +26,7 @@ namespace
   {
     HTransD inv(c.fView);
     inv.Invert();
-    const RnrFrustum &F = c.fFrustum;
+    const RnrProjection &F = c.fProjection;
     for (int k = 0; k < 8; ++k)
     {
       const Double_t z = k < 4 ? F.fNear : F.fFar, s = z / F.fNear;
@@ -40,12 +39,12 @@ namespace
   Double_t side(const Double_t* p, const HVectorD& x) { return p[0]*x.x + p[1]*x.y + p[2]*x.z + p[3]; }
 
   // Whether a part of the segment from a to b is inside all planes, by clipping it to each.
-  bool segment_in(const Double_t planes[6][4], const HVectorD& a, const HVectorD& b)
+  bool segment_in(const RnrFrustum& planes, const HVectorD& a, const HVectorD& b)
   {
     Double_t t0 = 0, t1 = 1;
     for (int i = 0; i < 6; ++i)
     {
-      const Double_t da = side(planes[i], a), db = side(planes[i], b);
+      const Double_t da = side(planes.Plane(i), a), db = side(planes.Plane(i), b);
       if (da < 0 && db < 0) return false;
       if (da < 0) t0 = std::max(t0, da / (da - db));
       else if (db < 0) t1 = std::min(t1, da / (da - db));
@@ -62,7 +61,6 @@ GLQueuePick::GLQueuePick(GLRnrDriver& rd) : fRD(rd)
   bCulled = false;
   mOldDraws = 0;
   mLastId = 0;
-  std::memset(mPlanes, 0, sizeof(mPlanes));
 }
 
 GLQueuePick::~GLQueuePick()
@@ -82,14 +80,14 @@ void GLQueuePick::NoteRender()
   bCulled = fRD.CullingActive();
   if (fRD.bCullPlanes)
   {
-    std::memcpy(mPlanes, fRD.mCullPlanes, sizeof(mPlanes));
+    mPlanes = fRD.mCullPlanes;
   }
   else
   {
     const GLRnrDriver::RenderCamera &c = fRD.mRenderCameras[0];
     HTransD clip(c.fProj);
     clip *= c.fCamera.fView;
-    RnrDriver::FrustumPlanes(clip, mPlanes);
+    mPlanes = RnrFrustum(clip);
   }
 }
 
@@ -127,7 +125,7 @@ bool GLQueuePick::whole_in_view(const RnrCamera& c) const
   volume(c, corner, axis);
   for (int k = 0; k < 8; ++k)
     for (int i = 0; i < 6; ++i)
-      if (side(mPlanes[i], corner[k]) < 0) return false;
+      if (side(mPlanes.Plane(i), corner[k]) < 0) return false;
   return true;
 }
 

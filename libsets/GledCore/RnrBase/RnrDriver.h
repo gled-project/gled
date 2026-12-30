@@ -8,6 +8,7 @@
 #include "A_Rnr.h"
 #include "PMSEntry.h"
 #include "Renderable.h"
+#include "RnrFrustum.h"
 #include <Gled/GledNS.h>
 #include <Stones/HTrans.h>
 #include <Stones/ZColor.h>
@@ -83,7 +84,7 @@ protected:
   HTransD*         mCamBaseTrans; // X{gs} CameraBase transformation in abs ref-frame.
   HTransD*         mCamAbsTrans;  // X{gs} Camera transformation in abs ref-frame.
 
-  // The projection that the frustum is multiplied on: the pick matrix in a pick, else the identity. Until set again.
+  // What the camera's projection is multiplied on: the pick matrix in a pick, else the identity. Until set again.
   HTransD         mProjBase;     // X{GsQ}
 
   //----------------------------------------------------------------
@@ -179,7 +180,7 @@ protected:
   UInt_t        mCullCount;     // X{g} Lenses culled in the last render.
   UInt_t        mCullPartCount; // X{g} Parts of lenses culled by their renderers.
   Bool_t        bFrustumOK;
-  Double_t      mFrustum[6][4]; // Planes in the global frame, normals inwards.
+  RnrFrustum    mFrustum;
 
   static UInt_t sFrameCount;
 
@@ -368,9 +369,7 @@ public:
   };
 
   void SetFrustum(const HTransD& clip_from_global);
-  // The planes of clip_from_global's view volume in the global frame, normals inwards: left, right, bottom, top, near
-  // and far.
-  static void FrustumPlanes(const HTransD& clip_from_global, Double_t planes[6][4]);
+  // Whether a box in the current frame, as A_Rnr::GetCullBox gives it, may reach into the frustum.
   bool IsVisible(const Float_t* ctr_ext);
 
   bool CullingActive() const { return bCulling && bFrustumOK; }

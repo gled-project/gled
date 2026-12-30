@@ -921,7 +921,7 @@ void PovWriter::write_points(FILE* f, const RenderState& L, const Object& o)
   // A pixel's size at distance 1 in front of the eye, or anywhere in an orthographic view.
   const RnrView    &v     = mView;
   const HTransD    &V     = v.fCamera.fView;
-  const RnrFrustum &F     = v.fCamera.fFrustum;
+  const RnrProjection &F = v.fCamera.fProjection;
   const bool        persp = ! F.bOrtho;
   const Double_t    px    = (F.fTop - F.fBottom) / (persp ? F.fNear : 1) / v.fHeight;
   TString           spheres;
@@ -1016,7 +1016,7 @@ void PovWriter::write_lines(FILE* f, const RenderState& L, const Object& o)
   // px is the size of a pixel at distance 1 from the eye, or at any distance in an orthographic view.
   const RnrView    &v     = mView;
   const HTransD    &V     = v.fCamera.fView;
-  const RnrFrustum &F     = v.fCamera.fFrustum;
+  const RnrProjection &F = v.fCamera.fProjection;
   const bool        persp = ! F.bOrtho;
   const Double_t    px    = (F.fTop - F.fBottom) / (persp ? F.fNear : 1) / v.fHeight;
   auto eye = [&](const Double_t* p, Double_t* e)
@@ -1256,7 +1256,7 @@ bool PovWriter::write_scene(const TString& path)
   normalize(ex); normalize(ey); normalize(ez);
   // The window, at distance 1 in a perspective view: direction goes to its centre, right and up span it. A window
   // off the view's axis makes POV-Ray warn that the vectors are not perpendicular; it renders them as given.
-  const RnrFrustum &F = v.fCamera.fFrustum;
+  const RnrProjection &F = v.fCamera.fProjection;
   const Double_t    s = F.bOrtho ? 1 : 1 / F.fNear;
   const Double_t    cx = 0.5 * (F.fLeft + F.fRight) * s, cy = 0.5 * (F.fBottom + F.fTop) * s;
   const Double_t    w  = (F.fRight - F.fLeft) * s,      h  = (F.fTop - F.fBottom) * s;

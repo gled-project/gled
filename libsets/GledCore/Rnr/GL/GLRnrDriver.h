@@ -67,7 +67,7 @@ protected:
   // precise far from the global origin; the render block's view adds it back.
   Double_t              mCameraOrigin[3];
   // A camera of the render with its matrices as the render block takes them: the projection base, the base times its
-  // frustum, and its view with the camera origin added.
+  // projection, and its view with the camera origin added.
   struct RenderCamera
   {
     RnrCamera fCamera;
@@ -79,9 +79,8 @@ protected:
   std::vector<Int_t>        mCameraStack; // The pushed cameras, as indices into mRenderCameras.
   Int_t                     mPixelCamera; // -1 before a draw of this render asked for it.
 
-  // With bCullPlanes, the next render culls the draws of its own camera by these global planes, as RnrDriver's
-  // mFrustum holds them.
-  Double_t                  mCullPlanes[6][4];
+  // With bCullPlanes, the next render culls the draws of its own camera by these planes.
+  RnrFrustum                mCullPlanes;
   bool                      bCullPlanes;
   Int_t        top_camera() const { return mCameraStack.empty() ? 0 : mCameraStack.back(); }
   // A camera as the render block takes it, on the projection base proj_base and relative to the camera origin.
@@ -323,7 +322,7 @@ public:
   //----------------------------------------------------------------
   // Cameras
 
-  // Loads GL's projection, the projection base times the camera's frustum, and GL's model-view, the camera's view,
+  // Loads GL's projection, the projection base times the camera's projection, and GL's model-view, the camera's view,
   // and leaves the model-view current. The next BeginRender and the render's receiver take the camera. Until set again.
   void SetCamera(const RnrCamera& c);
   // For what is below a mod that sets GL's view and projection itself, as ZGlPerspective does: renderables are drawn
@@ -332,7 +331,7 @@ public:
   void PopCamera();
   // The next render culls by these planes in the global frame, in place of its camera's frustum; pushed cameras cull by
   // their own. The next render only.
-  void SetCullPlanes(const Double_t planes[6][4]);
+  void SetCullPlanes(const RnrFrustum& planes);
 
   RnrCamera     mCamera; // The last camera given to SetCamera.
 

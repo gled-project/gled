@@ -207,7 +207,7 @@ GLRnrDriver::~GLRnrDriver()
 void GLRnrDriver::SetCamera(const RnrCamera& c)
 {
   mCamera = c;
-  const RnrFrustum &f = c.fFrustum;
+  const RnrProjection &f = c.fProjection;
   glMatrixMode(GL_PROJECTION);
   glLoadMatrixd(mProjBase.Array());
   if (f.bOrtho) glOrtho  (f.fLeft, f.fRight, f.fBottom, f.fTop, f.fNear, f.fFar);
@@ -238,7 +238,7 @@ GLRnrDriver::RenderCamera GLRnrDriver::render_camera(const RnrCamera& c, const H
   RenderCamera r;
   r.fCamera     = c;
   r.fProjBase   = proj_base;
-  r.fProj       = r.fProjBase * c.fFrustum.ProjectionMatrix();
+  r.fProj       = r.fProjBase * c.fProjection.ProjectionMatrix();
   r.fOriginView = c.fView;
   for (int i = 0; i < 3; ++i)
     r.fOriginView.CM(i,3) = c.fView.CM(i,0) * mCameraOrigin[0] + c.fView.CM(i,1) * mCameraOrigin[1] +
@@ -257,7 +257,7 @@ Int_t GLRnrDriver::pixel_camera()
   {
     RnrCamera c;
     c.fView.UnitTrans();
-    c.fFrustum   = RnrFrustum { 0, (Double_t) mWidth, 0, (Double_t) mHeight, 0, -1, true };
+    c.fProjection = RnrProjection { 0, (Double_t) mWidth, 0, (Double_t) mHeight, 0, -1, true };
     mPixelCamera = mRenderCameras.size();
     add_render_camera(c);
     mRenderCameras.back().fOriginView = c.fView;
@@ -265,9 +265,9 @@ Int_t GLRnrDriver::pixel_camera()
   return mPixelCamera;
 }
 
-void GLRnrDriver::SetCullPlanes(const Double_t planes[6][4])
+void GLRnrDriver::SetCullPlanes(const RnrFrustum& planes)
 {
-  std::memcpy(mCullPlanes, planes, sizeof(mCullPlanes));
+  mCullPlanes = planes;
   bCullPlanes = true;
 }
 
@@ -275,7 +275,7 @@ void GLRnrDriver::cull_by_top_camera()
 {
   if (top_camera() == 0 && bCullPlanes)
   {
-    std::memcpy(mFrustum, mCullPlanes, sizeof(mFrustum));
+    mFrustum = mCullPlanes;
     bFrustumOK = true;
     return;
   }
@@ -315,7 +315,7 @@ void GLRnrDriver::BeginRender()
     // The eye at the origin of eye coordinates, or along +z for orthographic.
     HTransD inv(mCamera.fView);
     inv.Invert();
-    bool   ortho = mCamera.fFrustum.bOrtho;
+    bool   ortho = mCamera.fProjection.bOrtho;
     Double_t e[4];
     for (int i = 0; i < 3; ++i)
       e[i] = ortho ? inv.CM(i,2) : inv.CM(i,3);
@@ -821,9 +821,9 @@ bool GLRnrDriver::ItemWindowBox(Int_t i, bool widths, Double_t box[4])
   };
   if (r.fPlace == Renderable::P_Anchored)
   {
-    // Places the item as the shader does: the anchor goes through the frustum without the projection base, and the mesh
-    // follows in pixels, moved by fLocal's x and y.
-    HTransD m = c.fCamera.fFrustum.ProjectionMatrix();
+    // Places the item as the shader does: the anchor goes through the projection without the projection base, and the
+    // mesh follows in pixels, moved by fLocal's x and y.
+    HTransD m = c.fCamera.fProjection.ProjectionMatrix();
     m.MultRight(c.fCamera.fView);
     m.MultRight(r.fGlobal);
     for (int k = 0; k < 4; ++k)

@@ -194,7 +194,7 @@ void ZBigSky_GL_Rnr::Draw(RnrDriver* rd)
     static bool s_told = false;
     if ( ! s_told) printf("ZBigSky_GL_Rnr no depth clamp in this context; the sky is drawn between near and far.\n");
     s_told = true;
-    const Double_t r = std::sqrt(cam.fFrustum.fNear * cam.fFrustum.fFar);
+    const Double_t r = std::sqrt(cam.fProjection.fNear * cam.fProjection.fFar);
     sky.Scale(r, r, r);
   }
   glMatrixMode(GL_MODELVIEW);

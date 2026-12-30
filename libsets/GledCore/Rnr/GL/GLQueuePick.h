@@ -79,7 +79,7 @@ private:
   // The noted render: its count, 0 for none; whether it culled, and by which planes; its old draws.
   UInt_t      mRender;
   bool        bCulled;
-  Double_t    mPlanes[6][4];
+  RnrFrustum  mPlanes;
   UInt_t      mOldDraws;
 
   // An ask, fId 0 for a free slot: the buffer that the ID pass writes two depths per item into, its size, and the
