@@ -973,9 +973,17 @@ namespace
   // ShellVars
   //==========
 
+  // Also puts the lens's ID into the selection, as a drag of a lens's name does, so that a middle click
+  // on a link pastes and sets the link to the source.
   void set_source_cb(Fl_Widget* w, FTW_Shell::mir_call_data* ud)
   {
-    ud->shell->X_SetSource(ud->get_image());
+    OS::ZGlassImg* img = ud->get_image();
+    ud->shell->X_SetSource(img);
+    if (img)
+    {
+      const char* id = GForm("%u", img->fLens->GetSaturnID());
+      Fl::copy(id, strlen(id), 0);
+    }
   }
   void set_sink_cb(Fl_Widget* w, FTW_Shell::mir_call_data* ud)
   {

@@ -297,7 +297,6 @@ public:
 
   static void cam_towards_cb(Fl_Widget* w, Pupil::pick_menu_data* ud);
   static void cam_at_cb(Fl_Widget* w, Pupil::pick_menu_data* ud);
-  static void copy_to_clipboard_cb(Fl_Widget* w, Pupil::pick_menu_data* ud);
   static void deliver_event_cb(Fl_Widget* w, Pupil::pick_menu_data* ud);
 
   void fill_pick_menu(A_Rnr::lNSE_t& ns, A_Rnr::lNSE_i nsi,

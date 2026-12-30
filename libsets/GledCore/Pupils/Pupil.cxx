@@ -933,7 +933,7 @@ void Pupil::RenderBigSky()
 // the headset's laser, makes the camera from the view it is given (GLQueuePick::PickCamera). The driver's side is
 // mapped at the top of the picking section of GLRnrDriver.cxx.
 
-// The callbacks of the entries of PickMenu, the menu of the right mouse button. No entry uses copy_to_clipboard_cb.
+// The callbacks of the entries of PickMenu, the menu of the right mouse button.
 void Pupil::cam_towards_cb(Fl_Widget* w, Pupil::pick_menu_data* ud)
 {
   ud->pupil->TurnCamTowards(ud->img->fLens, ud->pupil->default_distance());
@@ -942,13 +942,6 @@ void Pupil::cam_towards_cb(Fl_Widget* w, Pupil::pick_menu_data* ud)
 void Pupil::cam_at_cb(Fl_Widget* w, Pupil::pick_menu_data* ud)
 {
   ud->pupil->TurnCamTowards(ud->img->fLens, 0);
-}
-
-void Pupil::copy_to_clipboard_cb(Fl_Widget* w, Pupil::pick_menu_data* ud)
-{
-  ud->pupil->GetShell()->X_SetSource(ud->img);
-  const char* idstr = GForm("%u", ud->img->fLens->GetSaturnID());
-  Fl::copy(idstr, strlen(idstr), 0);
 }
 
 void Pupil::deliver_event_cb(Fl_Widget* w, Pupil::pick_menu_data* ud)
@@ -2276,7 +2269,7 @@ int Pupil::handle(int ev)
           return 1;
         }
         case 'f':
-        case FL_F+12:
+        case FL_F+11:
         {
           Fl_Group* fsg = this;
           while(fsg->parent()) fsg = fsg->parent();
