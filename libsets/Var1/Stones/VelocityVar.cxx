@@ -18,13 +18,9 @@ using namespace gled;
 void VelocityVar::_init()
 {}
 
-VelocityVar::VelocityVar() :
-  TObject()
+VelocityVar::VelocityVar()
 {
   _init();
 }
-
-VelocityVar::~VelocityVar()
-{}
 
 //==============================================================================

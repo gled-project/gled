@@ -6,11 +6,10 @@
 #define GledCore_SEvTaskState_H
 
 #include <Gled/GledTypes.h>
-#include <TObject.h>
 
 namespace gled {
 
-class SEvTaskState : public TObject {
+class SEvTaskState {
   MAC_RNR_FRIENDS(SEvTaskState);
 
 private:
@@ -24,7 +23,7 @@ protected:
   Int_t         mNProc; // X{GS}
 
 public:
-  SEvTaskState() : TObject() { _init(); }
+  SEvTaskState() { _init(); }
 
   void Reinit();
   void Reinit(Int_t n);
@@ -43,7 +42,7 @@ public:
   SEvTaskState& operator+=(const SEvTaskState& s);
 
 #include "SEvTaskState.h7"
-  ClassDef(SEvTaskState, 1);
+  ClassDefNV(SEvTaskState, 1);
 }; // endclass SEvTaskState
 
 } // endnamespace gled

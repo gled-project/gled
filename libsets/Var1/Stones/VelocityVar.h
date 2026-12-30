@@ -6,11 +6,10 @@
 #define Var1_VelocityVar_H
 
 #include <Gled/GledTypes.h>
-#include <TObject.h>
 
 namespace gled {
 
-class VelocityVar : public TObject
+class VelocityVar
 {
 public:
   enum DesireMode_e
@@ -44,10 +43,9 @@ protected:
 
 public:
   VelocityVar();
-  virtual ~VelocityVar();
 
 #include "VelocityVar.h7"
-  ClassDef(VelocityVar, 1);
+  ClassDefNV(VelocityVar, 1);
 }; // endclass VelocityVar
 
 } // endnamespace gled

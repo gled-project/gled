@@ -5,12 +5,12 @@
 #ifndef GledCore_SGridStepper_H
 #define GledCore_SGridStepper_H
 
-#include <TObject.h>
+#include <Rtypes.h>
 
 namespace gled {
 class ZNode;
 
-class SGridStepper : public TObject
+class SGridStepper
 {
 public:
   enum StepMode_e { SM_XYZ, SM_YXZ, SM_XZY };
@@ -30,7 +30,6 @@ public:
 
   SGridStepper(Int_t sm=SM_XYZ);
   SGridStepper(const SGridStepper& s, Bool_t as_parent=false);
-  virtual ~SGridStepper() {}
 
   void Reset();
   void Subtract(const SGridStepper& s);
@@ -47,7 +46,7 @@ public:
   void SetNode(ZNode* node);
   void SetNodeAdvance(ZNode* node);
 
-  ClassDef(SGridStepper, 1); // Provides iteration over node positions of a rectangular grid.
+  ClassDefNV(SGridStepper, 1); // Provides iteration over node positions of a rectangular grid.
 }; // endclass SGridStepper
 
 } // endnamespace gled

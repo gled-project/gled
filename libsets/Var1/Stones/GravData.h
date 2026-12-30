@@ -9,11 +9,9 @@
 
 #include <Opcode/Opcode.h>
 
-#include <TObject.h>
-
 namespace gled {
 
-class GravData : public TObject
+class GravData
 {
 public:
   typedef std::list<std::pair<Float_t, GravData*> > lGravFraction_t;
@@ -37,7 +35,6 @@ public:
   Float_t fSafeDistance; //!
 
   GravData() : fSafeTime(0), fSafeDistance(0) {}
-  virtual ~GravData() {}
 
   Opcode::Point& Pos()  { return * (Opcode::Point*) fPos;  }
   Opcode::Point& Dir()  { return * (Opcode::Point*) fDir;  }
@@ -48,10 +45,10 @@ public:
 
   void Combine(lGravFraction_t& fractions);
 
-  virtual void Print(Option_t *option="") const;
+  void Print() const;
 
 #include "GravData.h7"
-  ClassDef(GravData, 1);
+  ClassDefNV(GravData, 1);
 }; // endclass GravData
 
 } // endnamespace gled

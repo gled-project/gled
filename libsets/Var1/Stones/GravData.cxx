@@ -52,7 +52,7 @@ void GravData::Combine(lGravFraction_t& fractions)
 
 //==============================================================================
 
-void GravData::Print(Option_t *) const
+void GravData::Print() const
 {
   printf("pos=(%f %f %f), dir=(%f %f %f), mag=%f, l'=%f, t'=%f, h=%f\n",
          fPos[0], fPos[1], fPos[2], fDir[0], fDir[1], fDir[2],
