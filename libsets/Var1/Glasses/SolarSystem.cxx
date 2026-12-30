@@ -718,7 +718,7 @@ CosmicBall* SolarSystem::RandomPlanetoid(const TString& name)
   cb->SetM(mass_planet);
   cb->SetRadius(r_planet);
   cb->SetLOD(16);
-  cb->SetColorByRef(mPlanetColor);
+  cb->SetColor(mPlanetColor);
 
   Double_t r_orb     = mPlanetRnd.Uniform(mOrbitMinR, mOrbitMaxR);
   Double_t phi_orb   = mPlanetRnd.Uniform(0, TwoPi());

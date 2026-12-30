@@ -35,9 +35,9 @@ mTorsion(-1, 0, 0)
 TernaryTree::~TernaryTree()
 {}
 
-void TernaryTree::SetTorsion(Double_t x, Double_t y, Double_t z)
+void TernaryTree::SetTorsion(const HVectorD& torsion)
 {
-  mTorsion.Set(x,y,z);
+  mTorsion = torsion;
   mTorsionNormalized = mTorsion;
   mTorsionNormalized.Normalize();
   mStampReqTring = Stamp(FID());

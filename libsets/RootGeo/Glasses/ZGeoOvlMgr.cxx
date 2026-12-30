@@ -151,8 +151,8 @@ void ZGeoOvlMgr::ImportOverlaps(TObjArray* lOverlaps, TGeoNode* top_node)
             TPolyMarker3D* pm = ovl->GetPolyMarker();
             zm->SetPM_N  ( pm->GetLastPoint() );
             zm->SetPM_p  ( pm->GetP() );
-            zm->SetPM_ColByRef( isExtr ? mPMExtrCol : mPMOvlpCol );
-            zm->SetColorByRef ( mMotherCol );
+            zm->SetPM_Col( isExtr ? mPMExtrCol : mPMOvlpCol );
+            zm->SetColor ( mMotherCol );
             {
               GLensWriteHolder wlck(this);
               mQueen->CheckIn(zm);
@@ -165,15 +165,15 @@ void ZGeoOvlMgr::ImportOverlaps(TObjArray* lOverlaps, TGeoNode* top_node)
 
             if(isExtr) {
               ZGeoNode* zn = create_standalone_node(v2->GetName(), 0, n2, ovl->GetSecondMatrix());
-              zn->SetColorByRef( mExtrCol );
+              zn->SetColor( mExtrCol );
 
               GLensWriteHolder wlck(zm);
               zm->Add(zn);
             } else {
               ZGeoNode* zn1 = create_standalone_node(v1->GetName(), 0, n1, ovl->GetFirstMatrix());
-              zn1->SetColorByRef( mOvlpCol1 );
+              zn1->SetColor( mOvlpCol1 );
               ZGeoNode* zn2 = create_standalone_node(v2->GetName(), 0, n2, ovl->GetSecondMatrix());
-              zn2->SetColorByRef( mOvlpCol2 );
+              zn2->SetColor( mOvlpCol2 );
 
               GLensWriteHolder wlck(zm);
               zm->Add(zn1);

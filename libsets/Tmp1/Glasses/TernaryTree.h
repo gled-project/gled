@@ -32,7 +32,7 @@ public:
   TernaryTree(const Text_t* n="TernaryTree", const Text_t* t=0);
   virtual ~TernaryTree();
   
-  void SetTorsion(Double_t x, Double_t y, Double_t z);
+  void SetTorsion(const HVectorD& torsion);
   void   ResetTorsion();    // X{ED}  7 MButt()
   
   const static float s_Width_Increase;

@@ -96,16 +96,13 @@ for $ls (@{$resolver->{LibName2LibSpecs}{$LibSetName}{Deps}}, $LibSetName)
                  GetMeth=>'.Data()',
                  SetArgs=>'const Text_t* s'
                },
-  'ZColor'  => { SetMeth=>'.rgba(r,g,b,a)',
-		 SetArgs=>'Float_t r,Float_t g,Float_t b,Float_t a=1',
+  'ZColor'  => { SetArgs=>'Float_t r,Float_t g,Float_t b,Float_t a=1',
                  ByRef  =>1
 	       },
-  'HVectorF' => { SetMeth=>'.Set(x,y,z)',
-                 SetArgs=>'Float_t x, Float_t y, Float_t z',
+  'HVectorF' => { SetArgs=>'Float_t x, Float_t y, Float_t z',
                  ByRef  =>1
                },
-  'HVectorD' => { SetMeth=>'.Set(x,y,z)',
-                 SetArgs=>'Double_t x, Double_t y, Double_t z',
+  'HVectorD' => { SetArgs=>'Double_t x, Double_t y, Double_t z',
                  ByRef  =>1
                },
   'SMinMaxVarF' => { GetType=>'Float_t',
@@ -206,15 +203,12 @@ sub SetArgs
   }
 }
 
-sub ByRefSetArgs
+# Returns the call by which a ByRef member's overload with the type's SetArgs forwards to the exported set method,
+# or to its MIR method with prefix S_.
+sub plain_set_call
 {
-  my $t = shift;
-  my $a = shift;
-  if (exists $GetSetMap{$t}{ByRef}) {
-    return "const $t& $a";
-  } else {
-    return 0;
-  }
+  my ($r, $prefix) = @_;
+  return "$prefix$r->{Methodname}($r->{Type}(" . join(", ", map { $_->[2] } @{$r->{PlainArgs}}) . "))";
 }
 
 sub MunchArgs
@@ -620,6 +614,13 @@ while ($c !~ m!\G\s*$!osgc)
 	$member->{LinkType} = $link_type;
 	$member->{ArgStr}   = &SetArgs("$link_type*", lc($methodbase));
       }
+      elsif (exists $GetSetMap{$type}{ByRef})
+      {
+        # The exported set method takes the type by const reference. Overloads with the type's SetArgs construct one.
+        $member->{ArgStr} = "const ${type}& " . lc($methodbase);
+        $member->{PlainArgStr} = $GetSetMap{$type}{SetArgs};
+        $member->{PlainArgs} = &MunchArgs($member->{PlainArgStr});
+      }
       else
       {
 	my $settype;
@@ -639,22 +640,6 @@ while ($c !~ m!\G\s*$!osgc)
       }
 
       print "$type $methodbase $localp $member->{ID}\n" if $DEBUG;
-
-      my $altmember = 0;
-      my $alt_sa = &ByRefSetArgs($type, lc($methodbase));
-      if ($alt_sa)
-      {
-        $altmember = {};
-        %$altmember = %$member;
-        $altmember->{Xport}   =~ s/[^sStT]//g;
-        $altmember->{ArgStr} = $alt_sa;
-        $altmember->{Args}    = &MunchArgs($altmember->{ArgStr});
-        $altmember->{Methodname} .= "ByRef";
-        $altmember->{ByRef}   = 1;
-        $altmember->{ID}      = $MemberID++;
-
-        print "alter $type $methodbase $localp $altmember->{ID}\n" if $DEBUG;
-      }
 
       my $weed_done = 0;
       # Go for widget/view
@@ -693,7 +678,6 @@ while ($c !~ m!\G\s*$!osgc)
       }
 
       push @Members, $member;
-      push @Members, $altmember if $altmember;
     }
 
     next;
@@ -870,7 +854,8 @@ for $r (@Members)
     }
   }
 
-  # Set and Delta methods defined in c7 file.
+  # Set and Delta methods of a glass are declared here and defined in the c7 file. Those of a stone, and the overloads
+  # with the type's SetArgs, are written here whole.
   if ( $r->{Xport} =~ m/(s|S)/ )
   {
     if ($IsGlass) {
@@ -878,6 +863,10 @@ for $r (@Members)
     } else {
       print H7 stone_set_method($r);
     }
+  }
+  if ( $r->{PlainArgStr} and $r->{Xport} =~ m/s|S|e|E/ )
+  {
+    print H7 "void $r->{Methodname}($r->{PlainArgStr}) { " . plain_set_call($r, "") . "; }\n";
   }
   if ( $r->{Xport} =~ m/(d|D)/ )
   {
@@ -932,6 +921,10 @@ for $r (@Members)
   {
     print H7 "ZMIR* S_$r->{Methodname}($r->{ArgStr});\n";
     print H7 "static MID_t Mid_$r->{Methodname}() { return $r->{ID}; }\n";
+    if ($r->{PlainArgStr})
+    {
+      print H7 "ZMIR* S_$r->{Methodname}($r->{PlainArgStr}) { return " . plain_set_call($r, "S_") . "; }\n";
+    }
   }
   if ($r->{Xport} =~ m/d|D|f|F/o)
   {
@@ -1170,7 +1163,7 @@ for $r (@Members)
     else
     {
       $setit  = "  $r->{Varname}";
-      $setit .= ((exists $GetSetMap{$r->{Type}}{SetMeth} and not $r->{ByRef}) ?
+      $setit .= ((exists $GetSetMap{$r->{Type}}{SetMeth}) ?
 		    $GetSetMap{$r->{Type}}{SetMeth} :
 		    " = $r->{Args}[0][2]") . ";\n";
     }
@@ -1481,8 +1474,8 @@ for $r (@Members)
       print C7 "    MethodInfo* deltamip = new MethodInfo(\"Delta$r->{Methodbase}\", $r->{DeltaID});\n"
 	  if ($isdelta);
 
-      # Due to type-mapping can translate a single composite type into
-      # list of basic types (eg. ZColor->(4 x float)).
+      # Type mapping can give the set method's arguments other types than
+      # the member's (eg. TString->const Text_t*).
       my $C = $#{$r->{Args}};
       for ($i = 0; $i <= $C; ++$i)
       {
@@ -1517,7 +1510,7 @@ for $r (@Members)
     print C7 "    dmip->fPrefix = \"$r->{Prefix}\";\n";
     print C7 "    dmip->fType = \"$r->{Args}[0][0]\";\n";
     # The offset goes in only when the set method takes one argument whose type, with const and & removed,
-    # is the member's type. Spheror's SetColor(r, g, b, a) and Crawler's SetThrottle(x) take other arguments.
+    # is the member's type. Crawler's SetThrottle(x) takes a Float_t.
     my $argtype = $r->{Args}[0][0];
     $argtype =~ s/^const\s+//;
     $argtype =~ s/\s*&$//;

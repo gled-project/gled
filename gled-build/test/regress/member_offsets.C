@@ -270,17 +270,20 @@ void member_offsets()
           seed && seed->fMin == 0 && seed->fMax == 4294967295.);
     check("Crawler Throttle: no offset, as SetThrottle takes a Float_t; no range, as its ends name members",
           thr && thr->fOffset == -1 && thr->fMin == 0 && thr->fMax == 0);
-    // Spheror's Color has two member infos: SetColor(r, g, b, a) has no offset, SetColorByRef(const ZColor&) has one.
-    GledNS::DataMemberInfo *rgba = 0, *byref = 0;
+    // Spheror's Color has one member info, for SetColor(const ZColor&). SetColor(r, g, b, a) has none.
+    GledNS::DataMemberInfo *color = 0;
+    int n_color = 0;
     for (GledNS::DataMemberInfo *dmi : GledNS::FindClassInfo("Spheror")->fDataMemberList)
     {
       if (dmi->fName != "Color") continue;
-      if (dmi->fType == "Float_t") rgba = dmi;
-      if (dmi->fType == "const ZColor&") byref = dmi;
+      color = dmi;
+      ++n_color;
     }
-    check("Spheror Color: no offset for SetColor(r, g, b, a), one for SetColorByRef",
-          rgba && byref && rgba->fOffset == -1 && byref->fOffset >= 0 &&
-          GledNS::numeric_type(byref->fType) == 0);
+    check("Spheror Color: one member info, with an offset and fType const ZColor&",
+          n_color == 1 && color->fOffset >= 0 && color->fType == "const ZColor&" &&
+          GledNS::numeric_type(color->fType) == 0);
+    GledNS::DataMemberInfo *veca = member("WSTube", "VecA");
+    check("WSTube VecA: an offset and fType HVector4D", veca && veca->fOffset >= 0 && veca->fType == "HVector4D");
     check("Dynamico V, a reference: no offset, range [-100, 100]",
           v && v->fOffset == -1 && v->fMin == -100 && v->fMax == 100);
     check("ZImage VerboseLoad, a static member: no offset", vl && vl->fOffset == -1);
