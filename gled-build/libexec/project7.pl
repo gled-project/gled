@@ -67,8 +67,8 @@ $LibID = $CATALOG->{LibID};
 $LibSetName = $CATALOG->{LibSetName};
 # ClassID != undef asserts that we have a glass
 $ClassID = (exists $CATALOG->{Classes}{$CLASSNAME}{ClassID} ?
-	    $CATALOG->{Classes}{$CLASSNAME}{ClassID} :
-	    undef);
+            $CATALOG->{Classes}{$CLASSNAME}{ClassID} :
+            undef);
 $IsGlass = defined $ClassID;
 print "LibID $LibID, ClassID $ClassID\n" if $DEBUG;
 
@@ -98,7 +98,7 @@ for $ls (@{$resolver->{LibName2LibSpecs}{$LibSetName}{Deps}}, $LibSetName)
                },
   'ZColor'  => { SetArgs=>'Float_t r,Float_t g,Float_t b,Float_t a=1',
                  ByRef  =>1
-	       },
+               },
   'HVectorF' => { SetArgs=>'Float_t x, Float_t y, Float_t z',
                  ByRef  =>1
                },
@@ -106,25 +106,25 @@ for $ls (@{$resolver->{LibName2LibSpecs}{$LibSetName}{Deps}}, $LibSetName)
                  ByRef  =>1
                },
   'SMinMaxVarF' => { GetType=>'Float_t',
-		     GetMeth=>'.Get()',
-		     SetMeth=>'.Set(x)',
-		     SetArgs=>'Float_t x',
-		     DeltaMeth=>'.Delta(x)',
-		     DeltaArgs=>'Float_t x'
+                     GetMeth=>'.Get()',
+                     SetMeth=>'.Set(x)',
+                     SetArgs=>'Float_t x',
+                     DeltaMeth=>'.Delta(x)',
+                     DeltaArgs=>'Float_t x'
                    },
   'SInertVarF' =>  { GetType=>'Float_t',
-		     GetMeth=>'.Get()',
-		     SetMeth=>'.Set(x)',
-		     SetArgs=>'Float_t x',
-		     DeltaMeth=>'.Delta(x)',
-		     DeltaArgs=>'Float_t x'
+                     GetMeth=>'.Get()',
+                     SetMeth=>'.Set(x)',
+                     SetArgs=>'Float_t x',
+                     DeltaMeth=>'.Delta(x)',
+                     DeltaArgs=>'Float_t x'
                    },
   'SDesireVarF' => { GetType=>'Float_t',
-		     GetMeth=>'.Get()',
-		     SetMeth=>'.SetDesire(x)',
-		     SetArgs=>'Float_t x',
-		     DeltaMeth=>'.DeltaDesire(x)',
-		     DeltaArgs=>'Float_t x'
+                     GetMeth=>'.Get()',
+                     SetMeth=>'.SetDesire(x)',
+                     SetArgs=>'Float_t x',
+                     DeltaMeth=>'.DeltaDesire(x)',
+                     DeltaArgs=>'Float_t x'
                    },
 );
 
@@ -302,10 +302,10 @@ sub QeamArgs
     if ($r->[3] eq "Text_t*" || $r->[3] eq "char*") {
       $ret .= "$r->[3] $r->[2] = 0;\n${prefix}".
               "Int_t _$r->[2]_size; $bufvar >> _$r->[2]_size;\n${prefix}".
-	      "std::vector<$puretype> _$r->[2]_vec;\n${prefix}".
+              "std::vector<$puretype> _$r->[2]_vec;\n${prefix}".
               "if (_$r->[2]_size >= 0) {\n${prefix}".
               "  _$r->[2]_vec.resize(_$r->[2]_size + 1);\n${prefix}".
-	      "  $bufvar.ReadFastArray(\&_$r->[2]_vec\[0\], _$r->[2]_size);\n${prefix}".
+              "  $bufvar.ReadFastArray(\&_$r->[2]_vec\[0\], _$r->[2]_size);\n${prefix}".
               "  _$r->[2]_vec\[_$r->[2]_size\] = 0;\n${prefix}".
               "  $r->[2] = \&_$r->[2]_vec\[0\];\n${prefix}".
               "}\n";
@@ -316,7 +316,7 @@ sub QeamArgs
     if ( grep { $r->[3] =~ /^$_/ } @SimpleTypes) {
       if ($pointerp) {
         $ret .= "std::unique_ptr<$puretype> $r->[2] (new $puretype); $bufvar >> *$r->[2];\n";
-	$r->[5] = "$r->[2].get()";
+        $r->[5] = "$r->[2].get()";
       } else {
         $ret .= "$r->[3] $r->[2]; $bufvar >> $r->[2];\n";
       }
@@ -387,8 +387,8 @@ sub stone_set_method
   }
   $X .= "  $r->{Varname}";
   $X .= ((exists $GetSetMap{$r->{Type}}{SetMeth}) ?
-	     $GetSetMap{$r->{Type}}->{SetMeth} :
-	     " = $r->{Args}[0][2]") . ";\n";
+             $GetSetMap{$r->{Type}}->{SetMeth} :
+             " = $r->{Args}[0][2]") . ";\n";
   $X .= "}\n\n";
   return $X;
 }
@@ -414,7 +414,7 @@ sub stone_delta_method
       my $rr = $r->{Range};
       $X .= "  if ($arg > $rr->[1]) $arg = $rr->[1];\n";
       $X .= "  if ($arg < $rr->[0]) $arg = $rr->[0];\n"
-	  unless(grep(/^$r->{Type}$/, @UnsignedTypes) and $rr->[0] == 0);
+          unless(grep(/^$r->{Type}$/, @UnsignedTypes) and $rr->[0] == 0);
     }
     $X .= "  $r->{Varname} = $arg;\n";
   }
@@ -579,22 +579,22 @@ while ($c !~ m!\G\s*$!osgc)
       print "  partitions: " if $DEBUG;;
       while ($comment =~ m!(\w+)\s*\{([^}]*)\}!g)
       {
-	my $key = $1;
-	my $val = $2;
-	die "project7: $INFILE: unknown directive '$key\{$val}' on member $varname\n"
-	  unless exists $MEMBER_KEYS{$X_TO_KEY{$key} // $key};
-	$key = $X_TO_KEY{$key} if exists $X_TO_KEY{$key};
-	$member->{$key} = $val;
+        my $key = $1;
+        my $val = $2;
+        die "project7: $INFILE: unknown directive '$key\{$val}' on member $varname\n"
+          unless exists $MEMBER_KEYS{$X_TO_KEY{$key} // $key};
+        $key = $X_TO_KEY{$key} if exists $X_TO_KEY{$key};
+        $member->{$key} = $val;
 
-	print "  $key:$val => " if $DEBUG;
-	while ($val =~ m!(\w)\[([^\]]*)\]!g)
-	{
-	  my $arg = lc($1);
-	  my $hash = hashofy_string($2);
-	  $member->{$key}{$arg} = $hash;
-	  print "$1 -> $2 |" if $DEBUG;
-	}
-	print "\n"if $DEBUG;
+        print "  $key:$val => " if $DEBUG;
+        while ($val =~ m!(\w)\[([^\]]*)\]!g)
+        {
+          my $arg = lc($1);
+          my $hash = hashofy_string($2);
+          $member->{$key}{$arg} = $hash;
+          print "$1 -> $2 |" if $DEBUG;
+        }
+        print "\n"if $DEBUG;
       }
 
       # If a reference, parse '&' off the type.
@@ -610,9 +610,9 @@ while ($c !~ m!\G\s*$!osgc)
 
       if (exists $member->{Link})
       {
-	my ($link_type) = $member->{Type} =~ m/<(\w+)>/;
-	$member->{LinkType} = $link_type;
-	$member->{ArgStr}   = &SetArgs("$link_type*", lc($methodbase));
+        my ($link_type) = $member->{Type} =~ m/<(\w+)>/;
+        $member->{LinkType} = $link_type;
+        $member->{ArgStr}   = &SetArgs("$link_type*", lc($methodbase));
       }
       elsif (exists $GetSetMap{$type}{ByRef})
       {
@@ -623,10 +623,10 @@ while ($c !~ m!\G\s*$!osgc)
       }
       else
       {
-	my $settype;
-	if    ($member->{Xport} =~ /q/) { $settype = "${type}&"; }
-	elsif ($member->{Xport} =~ /Q/) { $settype = "const ${type}&"; }
-	else                            { $settype = "$type"; }
+        my $settype;
+        if    ($member->{Xport} =~ /q/) { $settype = "${type}&"; }
+        elsif ($member->{Xport} =~ /Q/) { $settype = "const ${type}&"; }
+        else                            { $settype = "$type"; }
         $member->{ArgStr} = &SetArgs($settype, lc($methodbase));
       }
       $member->{Args}  = &MunchArgs($member->{ArgStr});
@@ -636,7 +636,7 @@ while ($c !~ m!\G\s*$!osgc)
 
       if ($member->{Xport} =~ m/d|D|f|F/o)
       {
-	$member->{DeltaID} = $MemberID++;
+        $member->{DeltaID} = $MemberID++;
       }
 
       print "$type $methodbase $localp $member->{ID}\n" if $DEBUG;
@@ -645,31 +645,31 @@ while ($c !~ m!\G\s*$!osgc)
       # Go for widget/view
       if ($comment =~ m!7\s+(\w+\(.*\))!o)
       {
-	my $view = $1;
-	$view =~ s/\(/(Type=>'$type',Methodbase=>'$methodbase',Methodname=>"Set$methodbase",/;
-	$view =~ s/,\)/)/;
-	print " evaling: new GLED::Widgets::$view\n" if $DEBUG;
-	my $control = eval("new GLED::Widgets::".$view);
-	die "$view can not be instantiated ..." unless defined $control;
-	push @Views, $control;
-	$weed_done = 1;
-	# range is honoured by Set methods ... if defined
-	$member->{Range} =  $control->{-range} if exists $control->{-range};
-	print "\tView $view\n" if $DEBUG;
+        my $view = $1;
+        $view =~ s/\(/(Type=>'$type',Methodbase=>'$methodbase',Methodname=>"Set$methodbase",/;
+        $view =~ s/,\)/)/;
+        print " evaling: new GLED::Widgets::$view\n" if $DEBUG;
+        my $control = eval("new GLED::Widgets::".$view);
+        die "$view can not be instantiated ..." unless defined $control;
+        push @Views, $control;
+        $weed_done = 1;
+        # range is honoured by Set methods ... if defined
+        $member->{Range} =  $control->{-range} if exists $control->{-range};
+        print "\tView $view\n" if $DEBUG;
       }
 
       # Enforce view for Links.
       if (defined $member->{Link} && not $weed_done)
       {
-	my $view = "Link()";
-	$view =~ s/\(/(Type=>'$type',Methodbase=>'$methodbase',Methodname=>"Set$methodbase",/;
-	$view =~ s/,\)/)/;
-	my $control = eval("new GLED::Widgets::".$view);
-	die "$view can not be instantiated ..." unless defined $control;
-	push @Views, $control;
-	$control->{TOP} = $member;
-	$weed_done = 1;
-	print "\tView $view\n" if $DEBUG;
+        my $view = "Link()";
+        $view =~ s/\(/(Type=>'$type',Methodbase=>'$methodbase',Methodname=>"Set$methodbase",/;
+        $view =~ s/,\)/)/;
+        my $control = eval("new GLED::Widgets::".$view);
+        die "$view can not be instantiated ..." unless defined $control;
+        push @Views, $control;
+        $control->{TOP} = $member;
+        $weed_done = 1;
+        print "\tView $view\n" if $DEBUG;
       }
 
       for $h (@HANDLERS)
@@ -727,19 +727,19 @@ while ($c !~ m!\G\s*$!osgc)
       while ($comment =~ m!(\w+)\s*\{([^}]*)\}!g)
       {
         my $key = $1;
-	my $val = $2;
-	$key = $X_TO_KEY{$key} if exists $X_TO_KEY{$key};
-	$member->{$key} = $val;
-	# It is pushed after check for range is done
-	print "$key:$val " if $DEBUG;
+        my $val = $2;
+        $key = $X_TO_KEY{$key} if exists $X_TO_KEY{$key};
+        $member->{$key} = $val;
+        # It is pushed after check for range is done
+        print "$key:$val " if $DEBUG;
       }
 
       my $detexe = 0;
       my $multix_detexe = 0;
       if ($member->{Xport} =~ m/d|D/o)
       {
-	$detexe = 1;
-	$multix_detexe = 1 if $& eq "D";
+        $detexe = 1;
+        $multix_detexe = 1 if $& eq "D";
       }
 
       $member->{Type}       = $type;
@@ -831,19 +831,19 @@ for $r (@Members)
     else
     {
       if (exists $GetSetMap{$r->{Type}}{GetType}) {
-	my $h = $GetSetMap{$r->{Type}};
-	$type = "$h->{GetType}";
-	$val = "$r->{Varname}$h->{GetMeth}";
+        my $h = $GetSetMap{$r->{Type}};
+        $type = "$h->{GetType}";
+        $val = "$r->{Varname}$h->{GetMeth}";
       } else {
-	$type = "$r->{Type}";
-	$val = "$r->{Varname}";
+        $type = "$r->{Type}";
+        $val = "$r->{Varname}";
       }
       if ($1 eq 'G') {
-	$const    = ' const';
-	$constret = 'const ' if $type =~ /(?:&|\*)$/;
+        $const    = ' const';
+        $constret = 'const ' if $type =~ /(?:&|\*)$/;
       }
       if ($IsGlass && $LOCK_GET_METHS) {
-	$lock = "GLensReadHolder _rdlck(this); ";
+        $lock = "GLensReadHolder _rdlck(this); ";
       }
     }
     print H7 "${constret}${type} Get$r->{Methodbase}()${const} " .
@@ -1164,8 +1164,8 @@ for $r (@Members)
     {
       $setit  = "  $r->{Varname}";
       $setit .= ((exists $GetSetMap{$r->{Type}}{SetMeth}) ?
-		    $GetSetMap{$r->{Type}}{SetMeth} :
-		    " = $r->{Args}[0][2]") . ";\n";
+                    $GetSetMap{$r->{Type}}{SetMeth} :
+                    " = $r->{Args}[0][2]") . ";\n";
     }
 
     if (exists $r->{Ray})
@@ -1353,7 +1353,7 @@ fnord
     {
       if (exists $r->{Link})
       {
-	print C7 << "fnordlink";
+        print C7 << "fnordlink";
   case $r->{ID}: {
     $r->{LinkType}* _beta = dynamic_cast<$r->{LinkType}*>(mir.fBeta);
     if (mir.fBeta != 0 && _beta == 0)
@@ -1366,12 +1366,12 @@ fnordlink
       }
       else
       {
-	print C7 "  case $r->{ID}: {\n";
-	print C7 QeamArgs($r->{Args}, "mir", "    ");
-	my @ca = map { $_->[5] } (@{$r->{Args}});
-	print C7 "    GLensWriteHolder _wlck(mir.fLockAlpha ? mir.fAlpha : nullptr);\n";
-	print C7 "    ${CLASSNAME}::$r->{Methodname}(" . join(", ", @ca) .");\n";
-	print C7 "    break;\n  }\n";
+        print C7 "  case $r->{ID}: {\n";
+        print C7 QeamArgs($r->{Args}, "mir", "    ");
+        my @ca = map { $_->[5] } (@{$r->{Args}});
+        print C7 "    GLensWriteHolder _wlck(mir.fLockAlpha ? mir.fAlpha : nullptr);\n";
+        print C7 "    ${CLASSNAME}::$r->{Methodname}(" . join(", ", @ca) .");\n";
+        print C7 "    break;\n  }\n";
       }
     }
 
@@ -1396,13 +1396,13 @@ fnordlink
     {
       my $cc = 0; my @names = ("fBeta", "fGamma", "_context_too_long_");
       while ($cc < $c) {
-	$ar = $r->{Args}[$cc];
-	print C7 << "fnord";
+        $ar = $r->{Args}[$cc];
+        print C7 << "fnord";
     $ar->[0] $ar->[2] = dynamic_cast<$ar->[0]>(mir.$names[$cc]);
     if ($ar->[2] == 0 && mir.$names[$cc] != 0)
       throw(_eh + "[${CLASSNAME}::$r->{Methodbase}] " + _bad_ctx + ":$ar->[2] [$names[$cc]]");
 fnord
-	++$cc;
+        ++$cc;
       }
       my @aa = @{$r->{Args}}[$c .. $C];
       print C7 QeamArgs(\@aa, "mir", "    ");
@@ -1472,18 +1472,18 @@ for $r (@Members)
     else
     {
       print C7 "    MethodInfo* deltamip = new MethodInfo(\"Delta$r->{Methodbase}\", $r->{DeltaID});\n"
-	  if ($isdelta);
+          if ($isdelta);
 
       # Type mapping can give the set method's arguments other types than
       # the member's (eg. TString->const Text_t*).
       my $C = $#{$r->{Args}};
       for ($i = 0; $i <= $C; ++$i)
       {
-	# must backslash-o-fy the "s
-	my $xxarg = $r->{Args}[$i][1];
-	$xxarg =~ s/"/\\"/g;
-	print C7 "    mip->fArgs.push_back(\"$r->{Args}[$i][0] $xxarg\");\n";
-	print C7 "    deltamip->fArgs.push_back(\"$r->{Args}[$i][0] $xxarg\");\n" if ($isdelta);
+        # must backslash-o-fy the "s
+        my $xxarg = $r->{Args}[$i][1];
+        $xxarg =~ s/"/\\"/g;
+        print C7 "    mip->fArgs.push_back(\"$r->{Args}[$i][0] $xxarg\");\n";
+        print C7 "    deltamip->fArgs.push_back(\"$r->{Args}[$i][0] $xxarg\");\n" if ($isdelta);
       }
     }
     if (exists $r->{Tags})
@@ -1543,14 +1543,14 @@ for $r (@Methods)
     {
       if ($i < $c)
       {
-	print C7 "    mip->fContextArgs.push_back(\"$r->{Args}[$i][0] $r->{Args}[$i][1]\");\n";
+        print C7 "    mip->fContextArgs.push_back(\"$r->{Args}[$i][0] $r->{Args}[$i][1]\");\n";
       }
       else
       {
-	# must backslash-o-fy the "s
-	my $xxarg = $r->{Args}[$i][1];
-	$xxarg =~ s/"/\\"/g;
-	print C7 "    mip->fArgs.push_back(\"$r->{Args}[$i][0] $xxarg\");\n";
+        # must backslash-o-fy the "s
+        my $xxarg = $r->{Args}[$i][1];
+        $xxarg =~ s/"/\\"/g;
+        print C7 "    mip->fArgs.push_back(\"$r->{Args}[$i][0] $xxarg\");\n";
       }
     }
     if (exists $r->{Tags})

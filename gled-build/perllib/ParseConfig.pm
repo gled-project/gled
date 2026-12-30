@@ -36,7 +36,7 @@ sub new {
   $S->{ProgName} = $cfgbase;
   push @{$S->{-defcfg}}, "$ENV{PWD}/${cfgbase}.rc",
                          "$ENV{PWD}/.${cfgbase}.rc",
-	                 "$ENV{HOME}/cfg/${cfgbase}.rc",
+                         "$ENV{HOME}/cfg/${cfgbase}.rc",
                          "$ENV{HOME}/.${cfgbase}.rc";
   $S->{PostFoos} = [];
 
@@ -64,7 +64,7 @@ sub parse {
     for $c (@{$S->{-defcfg}}) {
       if(-r $c) {
         $S->{Config} = $c;
-	last;
+        last;
       }
     }
   }
@@ -92,13 +92,13 @@ sub parse {
     # Set default value
     if($S->{-hash}) {
       if($context eq 'main' or $context eq ".") {
-	$S->{-hash}{$var} = eval $def;
-	$varref = ref ($S->{-hash}{$var}) ?
-	  $S->{-hash}{$var} : \$S->{-hash}{$var};
+        $S->{-hash}{$var} = eval $def;
+        $varref = ref ($S->{-hash}{$var}) ?
+          $S->{-hash}{$var} : \$S->{-hash}{$var};
       } else {
-	$S->{-hash}{$context}{$var} = eval $def;
-	$varref = ref ($S->{-hash}{$context}{$var}) ?
-	  $S->{-hash}{$context}{$var} : \$S->{-hash}{$context}{$var};
+        $S->{-hash}{$context}{$var} = eval $def;
+        $varref = ref ($S->{-hash}{$context}{$var}) ?
+          $S->{-hash}{$context}{$var} : \$S->{-hash}{$context}{$var};
       }
       $symref = 0; # not used for hashes
     } else {

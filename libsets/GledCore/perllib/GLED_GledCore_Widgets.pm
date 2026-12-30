@@ -773,8 +773,8 @@ fnord
       $r .= "  { GledNS::EnumEntry *ee;\n";
       for $n (@{$S->{-names}})
       {
-	$r .= "    ee = ei->FindEntry(\"$n\");\n";
-	$r .= "    o->AddEntry(ee->fValue, ee->fLabel);\n";
+        $r .= "    ee = ei->FindEntry(\"$n\");\n";
+        $r .= "    o->AddEntry(ee->fValue, ee->fLabel);\n";
       }
       $r .= "  }\n";
     }
@@ -914,7 +914,7 @@ sub make_widget {
   my $S=shift;
   return $S->make_widget_A() .
          "  o->label(0);\n" .
-	 $S->make_widget_B();
+         $S->make_widget_B();
 }
 
 sub make_cxx_cb {
@@ -962,7 +962,7 @@ sub make_widget {
   my $S=shift;
   return $S->make_widget_A() .
          "  o->label(0);\n" .
-	 $S->make_widget_B();
+         $S->make_widget_B();
 }
 
 sub make_cxx_cb {
@@ -1145,7 +1145,7 @@ sub new {
 sub make_widget {
   my $S=shift;
   return $S->make_widget_A() .
-	 $S->make_widget_B();
+         $S->make_widget_B();
 }
 
 sub make_cxx_cb {
@@ -1161,7 +1161,7 @@ sub make_weed_update {
   return $S->make_weed_update_A() .
     "  w->value(GForm(\"$S->{Fmt}\", " . 
       join(', ', map { "mIdol->Ref$S->{Methodbase}().Get$_()" } @{$S->{Args}}) .
-	"));\n" .
+        "));\n" .
   $S->make_weed_update_B();
 }
 
@@ -1194,7 +1194,7 @@ sub make_widget
 {
   my $S=shift;
   return $S->make_widget_A() .
-	 $S->make_widget_B();
+         $S->make_widget_B();
 }
 
 sub make_cxx_cb
