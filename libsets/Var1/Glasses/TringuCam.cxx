@@ -112,8 +112,8 @@ WSTube* TringuCam::make_tube(Statico* stato0, Statico* stato1, const TString& gr
   tube->RefTransB().SetFromArray(tB);
   tube->RefTransB().MoveLF(3, 2.0*stato1->get_tring_tvor()->mCtrExtBox[5]);
 
-  tube->RefVecA().SetXYZT(0, 0,  2, 1);
-  tube->RefVecB().SetXYZT(0, 0, -2, 1);
+  tube->RefVecA().Set(0, 0,  2, 1);
+  tube->RefVecB().Set(0, 0, -2, 1);
 
   tube->SetTexture((ZImage*) mQueen->FindLensByPath(GForm("var/gradients/%s",
                                                           grad_name.Data())));

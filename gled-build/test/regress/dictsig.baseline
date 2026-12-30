@@ -1,5 +1,7 @@
 alt AddClassAlternate("gled::HTrans<double>","gled::HTrans<Double_t>")
 alt AddClassAlternate("gled::HTrans<float>","gled::HTrans<Float_t>")
+alt AddClassAlternate("gled::HVector4<double>","gled::HVector4<Double_t>")
+alt AddClassAlternate("gled::HVector4<float>","gled::HVector4<Float_t>")
 alt AddClassAlternate("gled::HVector<double>","gled::HVector<Double_t>")
 alt AddClassAlternate("gled::HVector<float>","gled::HVector<Float_t>")
 alt AddClassAlternate("gled::ODEStorageT<double>","gled::ODEStorageT<Double_t>")
@@ -91,6 +93,10 @@ class gled::HTrans<float> ver="Stones/HTrans.h" SetDelete SetDeleteArray SetDest
 class gled::HTransD ver=::gled::HTransD::Class_Version() SetDelete SetDeleteArray SetDestructor SetNew SetNewArray
 class gled::HTransF ver=::gled::HTransF::Class_Version() SetDelete SetDeleteArray SetDestructor SetNew SetNewArray
 class gled::HTriMesh ver=::gled::HTriMesh::Class_Version() SetDelete SetDeleteArray SetDestructor SetNew SetNewArray
+class gled::HVector4<double> ver="Stones/HTrans.h" SetDelete SetDeleteArray SetDestructor SetNew SetNewArray
+class gled::HVector4<float> ver="Stones/HTrans.h" SetDelete SetDeleteArray SetDestructor SetNew SetNewArray
+class gled::HVector4D ver=::gled::HVector4D::Class_Version() SetDelete SetDeleteArray SetDestructor SetNew SetNewArray
+class gled::HVector4F ver=::gled::HVector4F::Class_Version() SetDelete SetDeleteArray SetDestructor SetNew SetNewArray
 class gled::HVector<double> ver="Stones/HTrans.h" SetDelete SetDeleteArray SetDestructor SetNew SetNewArray
 class gled::HVector<float> ver="Stones/HTrans.h" SetDelete SetDeleteArray SetDestructor SetNew SetNewArray
 class gled::HVectorD ver=::gled::HVectorD::Class_Version() SetDelete SetDeleteArray SetDestructor SetNew SetNewArray

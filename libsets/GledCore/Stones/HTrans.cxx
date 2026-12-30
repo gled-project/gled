@@ -876,5 +876,8 @@ std::ostream& operator<<(std::ostream& s, const HTrans<TT>& t)
 template class HVector<Float_t>;
 template class HVector<Double_t>;
 
+template class HVector4<Float_t>;
+template class HVector4<Double_t>;
+
 template class HTrans<Float_t>;
 template class HTrans<Double_t>;

@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
 
-#include "Fl_LorentzVector.h"
+#include "Fl_Vector4.h"
 #include <math.h>
 
 using namespace gled;
@@ -19,9 +19,9 @@ namespace {
 }
 
 /**************************************************************************/
-// Fl_LorentzVector
+// Fl_Vector4
 
-Fl_LorentzVector::Fl_LorentzVector(int x, int y, int w, int h, const char* l) :
+Fl_Vector4::Fl_Vector4(int x, int y, int w, int h, const char* l) :
   Fl_Group(x,y,w,h,l)
 {
   if(w<4) w = 4; // at least labels; expect resize
@@ -44,7 +44,7 @@ Fl_LorentzVector::Fl_LorentzVector(int x, int y, int w, int h, const char* l) :
   box(FL_FLAT_BOX);
 }
 
-void Fl_LorentzVector::resize(int x, int y, int w, int h)
+void Fl_Vector4::resize(int x, int y, int w, int h)
 {
   if(Fl_Widget::w()==0 && Fl_Widget::h()==0) {
     int iw = (w - 4) / 4;

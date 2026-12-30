@@ -121,10 +121,10 @@ void WS_demo(Double_t lift=0)
   tube2->SetTexture(image2);
   tube2->SetNodeA(sph1);
   tube2->SetNodeB(sph2);
-  tube2->SetVecA(TLorentzVector(0,     0,  1, 1));
-  tube2->SetVecB(TLorentzVector(0,     0, -1, 1));
-  tube2->SetSgmA(TLorentzVector(0.2, 0.2,  0, 0));
-  tube2->SetSgmB(TLorentzVector(0.2, 0.2,  0, 0));
+  tube2->SetVecA(HVector4D(0,     0,  1, 1));
+  tube2->SetVecB(HVector4D(0,     0, -1, 1));
+  tube2->SetSgmA(HVector4D(0.2, 0.2,  0, 0));
+  tube2->SetSgmB(HVector4D(0.2, 0.2,  0, 0));
   tube2->Connect();
 
   CREATE_ADD_GLASS(etor, Eventor, wsdemo, "Eventor", 0);

@@ -3,20 +3,20 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
 
-#ifndef Fl_LorentzVector_H
-#define Fl_LorentzVector_H
+#ifndef Fl_Vector4_H
+#define Fl_Vector4_H
 
 #include <FL/Fl_Group.H>
 #include <FL/Fl_Value_Input.H>
 
 namespace gled {
 
-class Fl_LorentzVector : public Fl_Group {
+class Fl_Vector4 : public Fl_Group {
 protected:
   Fl_Value_Input*       mP[4];
 
 public:
-  Fl_LorentzVector(int x, int y, int w,int h, const char* l=0);
+  Fl_Vector4(int x, int y, int w,int h, const char* l=0);
 
   double x() const { return mP[0]->value(); }
   double y() const { return mP[1]->value(); }

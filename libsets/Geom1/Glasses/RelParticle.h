@@ -6,7 +6,7 @@
 #define Geom1_RelParticle_H
 
 #include <Glasses/ZGlass.h>
-#include <TLorentzVector.h>
+#include <Stones/HTrans.h>
 
 namespace gled {
 
@@ -17,8 +17,8 @@ private:
   void _init();
 
 protected:
-  TLorentzVector        mX;     // X{GSR} 7 LorentzVector()
-  TLorentzVector        mP;     // X{GSR} 7 LorentzVector()
+  HVector4D             mX;     // X{GSR} 7 HVector4D()
+  HVector4D             mP;     // X{GSR} 7 HVector4D()
 
 public:
   RelParticle(const Text_t* n="RelParticle", const Text_t* t=0) : ZGlass(n,t) { _init(); }

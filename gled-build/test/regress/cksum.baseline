@@ -64,7 +64,7 @@ gled::PupilInfo ver=1 cksum=886722959
 gled::RGBAPalette ver=1 cksum=2649469427
 gled::Rect ver=1 cksum=2655918336
 gled::RectTerrain ver=1 cksum=1997791390
-gled::RelParticle ver=1 cksum=1790857167
+gled::RelParticle ver=1 cksum=2794980383
 gled::RndSMorphCreator ver=1 cksum=3811143474
 gled::SMorph ver=1 cksum=694109651
 gled::SaturnInfo ver=1 cksum=2311089903
@@ -102,7 +102,7 @@ gled::WGlValuator ver=1 cksum=3591786525
 gled::WGlWidget ver=1 cksum=562106472
 gled::WSPoint ver=1 cksum=4081209831
 gled::WSSeed ver=1 cksum=3022332197
-gled::WSTube ver=1 cksum=4237263905
+gled::WSTube ver=1 cksum=1498945983
 gled::WSWalker ver=1 cksum=2018816611
 gled::WarmAmoeba ver=1 cksum=313852992
 gled::ZBigSky ver=1 cksum=1402914041

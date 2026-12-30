@@ -216,6 +216,108 @@ public:
 
 
 //==============================================================================
+// HVector4 -- a 3D vector with a fourth component, t
+//==============================================================================
+
+template<class TT>
+class HVector4 : public HVector<TT>
+{
+  typedef HVector<TT> TP;
+
+public:
+  TT t;
+
+  HVector4() : TP(), t(0) {}
+  HVector4(TT _x, TT _y, TT _z, TT _t=0) : TP(_x, _y, _z), t(_t) {}
+  template <typename OO>
+  HVector4(const HVector<OO>& v, TT _t) : TP(v.x, v.y, v.z), t(_t) {}
+
+  void Set(TT _x, TT _y, TT _z, TT _t) { TP::Set(_x, _y, _z); t = _t; }
+
+  HVector4& operator*=(TT f)              { TP::operator*=(f); t *= f;   return *this; }
+  HVector4& operator/=(TT d)              { return operator*=(1/d); }
+  HVector4& operator+=(const HVector4& a) { TP::operator+=(a); t += a.t; return *this; }
+  HVector4& operator-=(const HVector4& a) { TP::operator-=(a); t -= a.t; return *this; }
+
+  HVector4& Neg() { TP::Neg(); t = -t; return *this; }
+
+  bool operator==(const HVector4& a) const
+  { return this->x == a.x && this->y == a.y && this->z == a.z && t == a.t; }
+
+  // No ClassDef
+};
+
+// HVector's free operators accept an HVector4 and drop t; these keep it.
+template<class TT>
+inline HVector4<TT> operator+(const HVector4<TT>& a, const HVector4<TT>& b)
+{
+  return HVector4<TT>(a.x + b.x, a.y + b.y, a.z + b.z, a.t + b.t);
+}
+
+template<class TT>
+inline HVector4<TT> operator-(const HVector4<TT>& a, const HVector4<TT>& b)
+{
+  return HVector4<TT>(a.x - b.x, a.y - b.y, a.z - b.z, a.t - b.t);
+}
+
+template<class TT>
+inline HVector4<TT> operator*(const HVector4<TT>& a, TT b)
+{
+  return HVector4<TT>(a.x * b, a.y * b, a.z * b, a.t * b);
+}
+
+template<class TT>
+inline HVector4<TT> operator*(TT b, const HVector4<TT>& a)
+{
+  return HVector4<TT>(a.x * b, a.y * b, a.z * b, a.t * b);
+}
+
+template<class TT>
+inline HVector4<TT> operator/(const HVector4<TT>& a, TT b)
+{
+  return a * (1 / b);
+}
+
+//------------------------------------------------------------------------------
+// HVector4F
+//------------------------------------------------------------------------------
+
+class HVector4F : public HVector4<Float_t>
+{
+  typedef HVector4<Float_t> TP;
+
+public:
+  HVector4F() : TP() {}
+  HVector4F(Float_t _x, Float_t _y, Float_t _z, Float_t _t=0) : TP(_x, _y, _z, _t) {}
+  template <typename OO>
+  HVector4F(const HVector<OO>& v, Float_t _t) : TP(v, _t) {}
+  template <typename OO>
+  HVector4F(const HVector4<OO>& v) : TP(v.x, v.y, v.z, v.t) {}
+
+  ClassDefNV(HVector4F, 1); // Simple, streamable 4D vector.
+};
+
+//------------------------------------------------------------------------------
+// HVector4D
+//------------------------------------------------------------------------------
+
+class HVector4D : public HVector4<Double_t>
+{
+  typedef HVector4<Double_t> TP;
+
+public:
+  HVector4D() : TP() {}
+  HVector4D(Double_t _x, Double_t _y, Double_t _z, Double_t _t=0) : TP(_x, _y, _z, _t) {}
+  template <typename OO>
+  HVector4D(const HVector<OO>& v, Double_t _t) : TP(v, _t) {}
+  template <typename OO>
+  HVector4D(const HVector4<OO>& v) : TP(v.x, v.y, v.z, v.t) {}
+
+  ClassDefNV(HVector4D, 1); // Simple, streamable 4D vector.
+};
+
+
+//==============================================================================
 // HTrans -- 3D transformation in generalised coordinates
 //==============================================================================
 

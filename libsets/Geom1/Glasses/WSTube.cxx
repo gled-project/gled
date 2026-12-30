@@ -33,8 +33,8 @@ void WSTube::_init()
   mDefSpread   = 0.02;
   mDefTension  = 1;
 
-  mVecA.SetX(1);
-  mVecB.SetX(1);
+  mVecA.x = 1;
+  mVecB.x = 1;
 
   mDefVelocity      = 0.2;
   mMinWaitTime      = 0.05;
@@ -56,13 +56,13 @@ WSTube::~WSTube()
 /**************************************************************************/
 
 void WSTube::define_direction(HTransD& t, const HVectorD& dr,
-                              const TLorentzVector& vec, const TLorentzVector& sgm)
+                              const HVector4D& vec, const HVector4D& sgm)
 {
   HVectorD x;
-  x += t.GetBaseVec(1) * (vec.X() + mRnd.Gaus(0, sgm.X()));
-  x += t.GetBaseVec(2) * (vec.Y() + mRnd.Gaus(0, sgm.Y()));
-  x += t.GetBaseVec(3) * (vec.Z() + mRnd.Gaus(0, sgm.Z()));
-  x += dr              * (vec.T() + mRnd.Gaus(0, sgm.T()));
+  x += t.GetBaseVec(1) * (vec.x + mRnd.Gaus(0, sgm.x));
+  x += t.GetBaseVec(2) * (vec.y + mRnd.Gaus(0, sgm.y));
+  x += t.GetBaseVec(3) * (vec.z + mRnd.Gaus(0, sgm.z));
+  x += dr              * (vec.t + mRnd.Gaus(0, sgm.t));
 
   t.SetBaseVec(1, x);
   t.OrtoNorm3();

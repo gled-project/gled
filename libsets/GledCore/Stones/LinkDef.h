@@ -4,6 +4,10 @@
 #pragma link C++ class gled::HVector<Double_t>+;
 #pragma link C++ class gled::HVectorF+;
 #pragma link C++ class gled::HVectorD+;
+#pragma link C++ class gled::HVector4<Float_t>+;
+#pragma link C++ class gled::HVector4<Double_t>+;
+#pragma link C++ class gled::HVector4F+;
+#pragma link C++ class gled::HVector4D+;
 #pragma link C++ class gled::HTrans<Float_t>+;
 #pragma link C++ class gled::HTrans<Double_t>+;
 #pragma link C++ class gled::HTransF+;

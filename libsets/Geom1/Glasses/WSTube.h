@@ -6,7 +6,7 @@
 #define Geom1_WSTube_H
 
 #include <Glasses/WSSeed.h>
-#include <TLorentzVector.h>
+#include <Stones/HTrans.h>
 #include <TRandom.h>
 
 #include <TMatrixD.h>
@@ -56,15 +56,15 @@ protected:
   Float_t       mDefSpread;     // X{GS} 7 Value(-range=>[-180,180, 1,1000], join=>1)
   Float_t       mDefTension;    // X{GS} 7 Value(-range=>[-10,10,1,100])
 
-  TLorentzVector mVecA;         // X{GSRr} 7 LorentzVector()
-  TLorentzVector mSgmA;         // X{GSRr} 7 LorentzVector()
-  TLorentzVector mVecB;         // X{GSRr} 7 LorentzVector()
-  TLorentzVector mSgmB;         // X{GSRr} 7 LorentzVector()
+  HVector4D     mVecA;          // X{GSRr} 7 HVector4D()
+  HVector4D     mSgmA;          // X{GSRr} 7 HVector4D()
+  HVector4D     mVecB;          // X{GSRr} 7 HVector4D()
+  HVector4D     mSgmB;          // X{GSRr} 7 HVector4D()
 
   TRandom       mRnd;
 
   void define_direction(HTransD& t, const HVectorD& dr,
-                        const TLorentzVector& vec, const TLorentzVector& sgm);
+                        const HVector4D& vec, const HVector4D& sgm);
 
 public:
   WSTube(const Text_t* n="WSTube", const Text_t* t=0);
