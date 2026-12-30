@@ -1506,45 +1506,49 @@ void PupilXr::frame()
   }
   M.step(7);
   // Every 600 frames, prints the rates and times per frame, and the counts of the picks from the queue.
-  if (M.fFrames++ % 600 == 0)
-  {
-    if (M.fFrames > 1)
-      printf("PupilXr: %.1f frames per second, display period %.2f ms; per frame: "
-             "wait %.2f ms, render %.2f ms (of it picking %.2f ms), "
-             "between frames %.2f ms (of it after the hand-over %.2f ms); "
-             "listing the markers %.2f ms, %d times.\n",
-             600 / (M.fFrameEnd - M.fRateStart).ToDouble(), 1e-6 * M.fPeriod,
-             1e3 * M.fWaitSum / 600, 1e3 * M.fWorkSum / 600, 1e3 * M.fPickSum / 600,
-             1e3 * M.fGapSum / 600, 1e3 * M.fAfterSum / 600, M.fMarkN ? 1e3 * M.fMarkSum / M.fMarkN : 0.0, M.fMarkN);
-    if (M.fFrames > 1 && M.bQueuePick)
-    {
-      GLQueuePick &qp = P.mDriver->QueuePick();
-      const GLQueuePick::Counts &c = qp.GetCounts();
-      TString refused;
-      ULong64_t n_refused = 0;
-      for (int r = 0; r < GLQueuePick::R_N; ++r)
-      {
-        refused += TString::Format("%s %s %llu", r ? "," : "", GLQueuePick::RefusalName(r), c.fRefused[r]);
-        n_refused += c.fRefused[r];
-      }
-      // The asked ones are the served, dropped, refused and pending ones; the dropped include those let go.
-      printf("PupilXr: picks from the queue: asked %llu, served %llu, dropped %llu (let go %llu), refused %llu, "
-             "pending %u; late %llu; refused by reason:%s; not wholly in view %llu; checked %llu, differing %llu.\n",
-             c.fAsked, c.fServed, c.fDropped, M.fPickExpired, n_refused, qp.Pending(), M.fPickLate, refused.Data(),
-             c.fNotWhole, M.fPickChecked, M.fPickDiffer);
-      qp.ResetCounts();
-      M.fPickLate = M.fPickExpired = M.fPickChecked = M.fPickDiffer = 0;
-    }
-    fflush(stdout);
-    M.fRateStart = M.fFrameEnd;
-    M.fWaitSum   = M.fWorkSum = M.fGapSum = M.fPickSum = M.fAfterSum = M.fMarkSum = 0;
-    M.fMarkN     = 0;
-  }
+  if (M.fFrames++ % 600 == 0) report();
   if (RnrRecord::Scribe *s = P.mDriver->GetScribe())
   {
     RnrRecord::Headset h = M.headset(*s, fs);
     s->EndFrame(t0, &h);
   }
+}
+
+void PupilXr::report()
+{
+  Impl &M = *m;
+  Pupil &P = *M.fPupil;
+  if (M.fFrames > 1)
+    printf("PupilXr: %.1f frames per second, display period %.2f ms; per frame: "
+           "wait %.2f ms, render %.2f ms (of it picking %.2f ms), "
+           "between frames %.2f ms (of it after the hand-over %.2f ms); "
+           "listing the markers %.2f ms, %d times.\n",
+           600 / (M.fFrameEnd - M.fRateStart).ToDouble(), 1e-6 * M.fPeriod,
+           1e3 * M.fWaitSum / 600, 1e3 * M.fWorkSum / 600, 1e3 * M.fPickSum / 600,
+           1e3 * M.fGapSum / 600, 1e3 * M.fAfterSum / 600, M.fMarkN ? 1e3 * M.fMarkSum / M.fMarkN : 0.0, M.fMarkN);
+  if (M.fFrames > 1 && M.bQueuePick)
+  {
+    GLQueuePick &qp = P.mDriver->QueuePick();
+    const GLQueuePick::Counts &c = qp.GetCounts();
+    TString refused;
+    ULong64_t n_refused = 0;
+    for (int r = 0; r < GLQueuePick::R_N; ++r)
+    {
+      refused += TString::Format("%s %s %llu", r ? "," : "", GLQueuePick::RefusalName(r), c.fRefused[r]);
+      n_refused += c.fRefused[r];
+    }
+    // The asked ones are the served, dropped, refused and pending ones; the dropped include those let go.
+    printf("PupilXr: picks from the queue: asked %llu, served %llu, dropped %llu (let go %llu), refused %llu, "
+           "pending %u; late %llu; refused by reason:%s; not wholly in view %llu; checked %llu, differing %llu.\n",
+           c.fAsked, c.fServed, c.fDropped, M.fPickExpired, n_refused, qp.Pending(), M.fPickLate, refused.Data(),
+           c.fNotWhole, M.fPickChecked, M.fPickDiffer);
+    qp.ResetCounts();
+    M.fPickLate = M.fPickExpired = M.fPickChecked = M.fPickDiffer = 0;
+  }
+  fflush(stdout);
+  M.fRateStart = M.fFrameEnd;
+  M.fWaitSum   = M.fWorkSum = M.fGapSum = M.fPickSum = M.fAfterSum = M.fMarkSum = 0;
+  M.fMarkN     = 0;
 }
 
 void PupilXr::IdleCallback(void* pxr)

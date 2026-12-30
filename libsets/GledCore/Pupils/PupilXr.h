@@ -34,6 +34,8 @@ class PupilXr
   void act(double dt);
   void render_panel();
   void render_eye(int eye);
+  // Prints the frame rate, the times per frame and the counts of the picks from the queue since the last report.
+  void report();
 
   // When the session ends, clears the sticks that PupilInfo holds for a spirit such as TringuCam.
   void   sticks_off();

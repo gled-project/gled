@@ -295,13 +295,6 @@ void Pupil::AbsorbRay(Ray& ray)
   if (ray.fFID != PupilInfo::FID())
     return;
 
-  if (ray.IsChangeOf(PupilInfo::FID()) && mInfo->GetBuffSize() != mPickBuffSize)
-  {
-    mPickBuffSize = mInfo->GetBuffSize();
-    delete [] mPickBuff;
-    mPickBuff     = 0;
-  }
-
   switch(ray.fRQN)
   {
     case RayNS::RQN_change:
@@ -431,6 +424,32 @@ void Pupil::AbsorbRay(Ray& ray)
       break;
     }
   }
+}
+
+void Pupil::xr_start()
+{
+  // With GLED_XR set, the first pupil drawn takes the headset.
+  static bool s_xr_env = RnrEnvFlag("GLED_XR", false);
+  if (s_xr_env)
+  {
+    s_xr_env        = false;
+    bXrStartPending = true;
+  }
+  if (bXrStartPending && ! mXr)
+  {
+    mXr = new PupilXr(this);
+    if (mXr->Init())
+    {
+      Fl::add_idle(PupilXr::IdleCallback, mXr);
+    }
+    else
+    {
+      delete mXr;
+      mXr = 0;
+    }
+    make_current();
+  }
+  bXrStartPending = false;
 }
 
 
@@ -870,28 +889,7 @@ void Pupil::Render(bool rnr_self, bool rnr_overlay)
       mOverlayBox[3] = h();
     }
     // The boxes of the overlay's elements serve only the test hook RequestWindowRead.
-    if ( ! picking && GLRnrDriver::WindowReadAsked())
-    {
-      for (Int_t i = first; i < mDriver->RenderQueueSize(); ++i)
-      {
-        const Renderable &r = mDriver->RenderQueueItem(i).fRenderable;
-        Double_t b[4];
-        if (r.fText || ! r.fRnr || ! mDriver->ItemWindowBox(i, false, b) || b[2] <= b[0] || b[3] <= b[1]) continue;
-        const ID_t id = r.fRnr->fImg->fLens->GetSaturnID();
-        auto e = std::find_if(mOverlayElements.begin(), mOverlayElements.end(),
-                              [&](const OverlayElement& x) { return x.fLensID == id && x.fUserData == r.fUserData; });
-        if (e == mOverlayElements.end())
-        {
-          mOverlayElements.push_back({ id, r.fUserData, { b[0], b[1], b[2], b[3] } });
-          continue;
-        }
-        for (int j = 0; j < 2; ++j)
-        {
-          e->fBox[j]     = std::min(e->fBox[j], b[j]);
-          e->fBox[j + 2] = std::max(e->fBox[j + 2], b[j + 2]);
-        }
-      }
-    }
+    if ( ! picking && GLRnrDriver::WindowReadAsked()) collect_overlay_elements(first);
   }
   mDriver->EndRender();
 
@@ -1387,28 +1385,7 @@ void Pupil::draw()
     mCreationThread = GThread::Self();
 
   // --- The headset ---
-  // With GLED_XR set, the first pupil drawn takes the headset.
-  static bool s_xr_env = RnrEnvFlag("GLED_XR", false);
-  if (s_xr_env)
-  {
-    s_xr_env        = false;
-    bXrStartPending = true;
-  }
-  if (bXrStartPending && ! mXr)
-  {
-    mXr = new PupilXr(this);
-    if (mXr->Init())
-    {
-      Fl::add_idle(PupilXr::IdleCallback, mXr);
-    }
-    else
-    {
-      delete mXr;
-      mXr = 0;
-    }
-    make_current();
-  }
-  bXrStartPending = false;
+  xr_start();
 
   // During a headset session the window shows a copy of the left eye, or black, unless PupilInfo::XrWindowSource
   // asks for its own camera's view. A redraw that was asked to signal is still signalled: an eventor may wait for it.
@@ -2576,6 +2553,29 @@ void Pupil::serve_queue_picks()
   mDriver->ReleaseFrame();
   mDriver->SetRidden({});
   GLRnrDriver::PutQueuePickResult(res);
+}
+
+void Pupil::collect_overlay_elements(Int_t first)
+{
+  for (Int_t i = first; i < mDriver->RenderQueueSize(); ++i)
+  {
+    const Renderable &r = mDriver->RenderQueueItem(i).fRenderable;
+    Double_t b[4];
+    if (r.fText || ! r.fRnr || ! mDriver->ItemWindowBox(i, false, b) || b[2] <= b[0] || b[3] <= b[1]) continue;
+    const ID_t id = r.fRnr->fImg->fLens->GetSaturnID();
+    auto e = std::find_if(mOverlayElements.begin(), mOverlayElements.end(),
+                          [&](const OverlayElement& x) { return x.fLensID == id && x.fUserData == r.fUserData; });
+    if (e == mOverlayElements.end())
+    {
+      mOverlayElements.push_back({ id, r.fUserData, { b[0], b[1], b[2], b[3] } });
+      continue;
+    }
+    for (int j = 0; j < 2; ++j)
+    {
+      e->fBox[j]     = std::min(e->fBox[j], b[j]);
+      e->fBox[j + 2] = std::max(e->fBox[j + 2], b[j + 2]);
+    }
+  }
 }
 
 void Pupil::serve_window_read(bool in_target)

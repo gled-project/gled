@@ -132,6 +132,9 @@ protected:
   PupilXr*      mXr;
   bool          bXrStartPending;
 
+  // Starts the headset session that PRQN_xr_start or GLED_XR asked for, in draw(), where the GL context is current.
+  void          xr_start();
+
   //--------------------------------------------------------------
   // The render record
 
@@ -174,6 +177,8 @@ protected:
   // The read of the test hook RequestWindowRead, when one is asked for; in_target when the frame went through the
   // frame target.
   void  serve_window_read(bool in_target);
+  // Adds the window boxes of the render queue's items from first on to mOverlayElements, by lens and user data.
+  void  collect_overlay_elements(Int_t first);
 
 public:
 
