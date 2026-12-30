@@ -52,11 +52,12 @@ extrapaths	=s	.	EXTRA_PATHS	""
 
 ### build configuration ###
 #
-# These variables get re-evaluated on reconfigure. The following
-# substitutions are performed:
-# <gitdescribe> gets replaced by `git describe --tags --dirty --always`,
-#               without a leading 'v', or by "unknown" outside a git tree.
-# <today>       gets replaced by { my $d=`date +%F`; chomp $d; $d; }
+# libexec/gled_build_version.pl evaluates these at configure and at every
+# top-level make, with the following substitutions:
+# <gitdescribe> gets replaced by `git describe --tags --dirty --always`
+#               over the release tags, without a leading 'v', or by
+#               "unknown" outside a git tree.
+# <today>       gets replaced by the date, as `date +%F` gives it.
 buildversion	=s	.	BUILD_VERSION_IN  "<gitdescribe>"
 builddate	=s	.	BUILD_DATE_IN	  "<today>"
 # And these are fixed at first configure.
