@@ -45,6 +45,12 @@ namespace
   }
 }
 
+// Draw draws only the ray and the intersection lines, each when its flag is on. With both off, Draw draws nothing.
+bool TringulaTester_GL_Rnr::Fabricate(RnrDriver* rd)
+{
+  return ! mTringulaTester->bRnrRay && ! mTringulaTester->bRnrItsLines;
+}
+
 void TringulaTester_GL_Rnr::Draw(RnrDriver* rd)
 {
   TringulaTester &T  = *mTringulaTester;

@@ -24,6 +24,7 @@ public:
 
   // virtual void Draw(RnrDriver* rd);
 
+  virtual bool Fabricate(RnrDriver* rd);
   virtual int  Handle(RnrDriver* rd, Fl_Event& ev);
 
 }; // endclass TringuObserverSpiritio_GL_Rnr

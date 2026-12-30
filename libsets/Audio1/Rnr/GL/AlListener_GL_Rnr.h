@@ -24,6 +24,7 @@ public:
   { _init(); }
 
   //virtual void PreDraw(RnrDriver* rd);
+  virtual bool Fabricate(RnrDriver* rd);
   virtual void Draw(RnrDriver* rd);
   //virtual void PostDraw(RnrDriver* rd);
 

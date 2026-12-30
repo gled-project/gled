@@ -48,6 +48,12 @@ int TSPupilInfo_GL_Rnr::Handle(RnrDriver* rd, Fl_Event& ev)
 
 //==============================================================================
 
+// The inherited Draw is empty. PupilInfo_GL_Rnr::Fabricate returns true only for its own class.
+bool TSPupilInfo_GL_Rnr::Fabricate(RnrDriver* rd)
+{
+  return true;
+}
+
 // void TSPupilInfo_GL_Rnr::PreDraw(RnrDriver* rd) {}
 // void TSPupilInfo_GL_Rnr::Draw(RnrDriver* rd) {}
 // void TSPupilInfo_GL_Rnr::PostDraw(RnrDriver* rd) {}

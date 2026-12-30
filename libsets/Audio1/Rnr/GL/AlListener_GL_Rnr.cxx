@@ -21,6 +21,13 @@ void AlListener_GL_Rnr::_init()
 //void AlListener_GL_Rnr::PreDraw(RnrDriver* rd)
 //{}
 
+// Draw places OpenAL's listener with no GL call, so Fabricate calls Draw and submits no renderable.
+bool AlListener_GL_Rnr::Fabricate(RnrDriver* rd)
+{
+  Draw(rd);
+  return true;
+}
+
 void AlListener_GL_Rnr::Draw(RnrDriver* rd)
 {
   HTransD* tp = 0;

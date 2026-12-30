@@ -16,6 +16,13 @@ using namespace gled;
 //void AlSource_GL_Rnr::PreDraw(RnrDriver* rd)
 //{}
 
+// Draw places the OpenAL source with no GL call, so Fabricate calls Draw and submits no renderable.
+bool AlSource_GL_Rnr::Fabricate(RnrDriver* rd)
+{
+  Draw(rd);
+  return true;
+}
+
 void AlSource_GL_Rnr::Draw(RnrDriver* rd)
 {
   if (mAlSource->mAlSrc)

@@ -22,6 +22,7 @@ public:
   TSPupilInfo_GL_Rnr(TSPupilInfo* idol);
   virtual ~TSPupilInfo_GL_Rnr();
 
+  virtual bool Fabricate(RnrDriver* rd);
   virtual int  Handle(RnrDriver* rd, Fl_Event& ev);
 
   // virtual void PreDraw(RnrDriver* rd);

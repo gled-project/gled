@@ -23,6 +23,7 @@ public:
   TringulaTester_GL_Rnr(TringulaTester* idol);
   virtual ~TringulaTester_GL_Rnr();
 
+  virtual bool Fabricate(RnrDriver* rd);
   virtual void Draw(RnrDriver* rd);
 
 }; // endclass TringulaTester_GL_Rnr

@@ -36,6 +36,12 @@ TringuObserverSpiritio_GL_Rnr::~TringuObserverSpiritio_GL_Rnr()
 
 //==============================================================================
 
+// The inherited Draw draws nothing. ZNode_GL_Rnr::Fabricate returns true only for its own class.
+bool TringuObserverSpiritio_GL_Rnr::Fabricate(RnrDriver* rd)
+{
+  return true;
+}
+
 // void TringuObserverSpiritio_GL_Rnr::Draw(RnrDriver* rd) {}
 
 //==============================================================================
