@@ -55,10 +55,10 @@ WSTube::~WSTube()
 
 /**************************************************************************/
 
-void WSTube::define_direction(ZTrans& t, const ZPoint& dr,
+void WSTube::define_direction(ZTrans& t, const HVectorD& dr,
                               const TLorentzVector& vec, const TLorentzVector& sgm)
 {
-  ZPoint x;
+  HVectorD x;
   x += t.GetBaseVec(1) * (vec.X() + mRnd.Gaus(0, sgm.X()));
   x += t.GetBaseVec(2) * (vec.Y() + mRnd.Gaus(0, sgm.Y()));
   x += t.GetBaseVec(3) * (vec.Z() + mRnd.Gaus(0, sgm.Z()));
@@ -126,7 +126,7 @@ void WSTube::connect(WSPoint*& ap, WSPoint*& bp)
   }
 
   // vector A -> B
-  ZPoint dr(mTransB.GetPos() - mTransA.GetPos());
+  HVectorD dr(mTransB.GetPos() - mTransA.GetPos());
   dr.Normalize();
 
   ap = new WSPoint("TubeStart", GForm("Tube %s->%s", nameA.Data(), nameB.Data()));

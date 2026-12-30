@@ -53,7 +53,7 @@ void Moonraker::MoonPos(Double_t* r, Double_t t) const
   r[2] = 0;
 }
 
-void Moonraker::MoonPos(HPointD& r, Double_t t) const
+void Moonraker::MoonPos(HVectorD& r, Double_t t) const
 {
   r.Set(mDMoon*TMath::Cos(2*TMath::Pi()/mT0Moon*t),
         mDMoon*TMath::Sin(2*TMath::Pi()/mT0Moon*t),
@@ -70,7 +70,7 @@ void Moonraker::ODEStart(Double_t y[], Double_t& x1, Double_t& x2)
   y[1] = TMath::Sin(phi)*TMath::Cos(theta);
   y[2] = TMath::Sin(theta);
 
-  ZPoint z;
+  HVectorD z;
   for (Int_t i=0; i<3; i++) z[i] = mV0*hEscapeVelocity*y[i];
   ZTrans t;
   t.SetRotByAngles(mPhi*TMath::DegToRad(), mTheta*TMath::DegToRad(), 0);
@@ -88,9 +88,9 @@ namespace
 void
 Moonraker::ODEDerivatives(Double_t x, const Double_t y[], Double_t d[])
 {
-  HPointD pos(y);
-  HPointD moon; MoonPos(moon, x);
-  HPointD md(pos);
+  HVectorD pos(y);
+  HVectorD moon; MoonPos(moon, x);
+  HVectorD md(pos);
   md -= moon;
   Double_t r0 = p223(pos.Mag2());
   Double_t r1 = p223(md.Mag2());

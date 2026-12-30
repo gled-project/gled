@@ -137,7 +137,7 @@ namespace
 {
   struct projected_area_sum_arg
   {
-    HPointD dir;
+    HVectorD dir;
     double  sum;
 
     projected_area_sum_arg(double x, double y, double z) : dir(x,y,z), sum(0) {}
@@ -148,7 +148,7 @@ namespace
     // This is summing *twice* the area of each triangle.
 
     const gts::Vec3 n = g.normal(f);
-    HPointD p(n.x, n.y, n.z);
+    HVectorD p(n.x, n.y, n.z);
     arg->sum += TMath::Abs(arg->dir.Dot(p));
   }
 }
@@ -521,14 +521,14 @@ namespace
 {
   void legendre_vertex_adder(gts::Vec3& p, LegendreCoefs::Evaluator* e)
   {
-    HPointD  vec(p.x, p.y, p.z);
+    HVectorD vec(p.x, p.y, p.z);
     vec *= 1.0 + e->Eval(vec) / vec.Mag();
     p.x = vec.x; p.y = vec.y; p.z = vec.z;
   }
 
   void legendre_vertex_scaler(gts::Vec3& p, LegendreCoefs::Evaluator* e)
   {
-    HPointD  vec(p.x, p.y, p.z);
+    HVectorD vec(p.x, p.y, p.z);
     vec *= 1.0 + e->Eval(vec);
     p.x = vec.x; p.y = vec.y; p.z = vec.z;
   }
@@ -618,7 +618,7 @@ void GTSurf::LegendrofyAddMulti(LegendreCoefs* lc, Double_t scale, Int_t l_max)
   for (Int_t i = 0; i < me.fN; ++i)
   {
     gts::Vec3 &p = pMesh->geo().position(verts[i]);
-    HPointD  vec(p.x, p.y, p.z);
+    HVectorD vec(p.x, p.y, p.z);
     vec *= 1.0 + scale * me.fMVec[i] / vec.Mag();
     p.x = vec.x; p.y = vec.y; p.z = vec.z;
   }
@@ -640,7 +640,7 @@ void GTSurf::LegendrofyScaleMulti(LegendreCoefs* lc, Double_t scale, Int_t l_max
   for (Int_t i = 0; i < me.fN; ++i)
   {
     gts::Vec3 &p = pMesh->geo().position(verts[i]);
-    HPointD  vec(p.x, p.y, p.z);
+    HVectorD vec(p.x, p.y, p.z);
     vec *= 1.0 + scale * me.fMVec[i];
     p.x = vec.x; p.y = vec.y; p.z = vec.z;
   }
@@ -750,14 +750,14 @@ void GTSurf::MakeZSplitSurfaces(Double_t z_split, const TString& stem, Bool_t sa
 
 //==============================================================================
 
-TTree* GTSurf::MakeHPointDTree(const TString& name, const TString& title)
+TTree* GTSurf::MakeVertexTree(const TString& name, const TString& title)
 {
   if (pMesh == 0) return 0;
 
   TTree *t = new TTree(name, title);
   t->SetDirectory(0);
 
-  HPointD *p = 0;
+  HVectorD *p = 0;
   t->Branch("P", &p);
 
   foreach_position(*pMesh, [&](gts::Vec3& v) { p->Set(v.x, v.y, v.z); t->Fill(); });

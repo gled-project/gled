@@ -38,7 +38,7 @@ using namespace gled;
 
 namespace
 {
-  const ZPoint coaster_centre(60, 20, 0);   // the middle of the ride, in metres
+  const HVectorD coaster_centre(60, 20, 0);   // the middle of the ride, in metres
 
   struct CoasterKey { Double_t x, y, z; char sec; }; // sec: c chain, f free, b brake
 
@@ -69,20 +69,20 @@ namespace
     { -35.66, 13.66, 2.2, 'c' }, { -38, 8, 2, 'c' }, { -35.66, 2.34, 2, 'c' }
   };
 
-  struct TrackPoint { ZPoint pos, x, z; char sec; Double_t v, dt; };
+  struct TrackPoint { HVectorD pos, x, z; char sec; Double_t v, dt; };
 
   // Centripetal Catmull-Rom between p1 and p2 at u in [0, 1].
-  ZPoint catmull_rom(const ZPoint& p0, const ZPoint& p1, const ZPoint& p2,
-                     const ZPoint& p3, Double_t u)
+  HVectorD catmull_rom(const HVectorD& p0, const HVectorD& p1, const HVectorD& p2,
+                     const HVectorD& p3, Double_t u)
   {
     const Double_t t0 = 0, t1 = t0 + std::sqrt((p1 - p0).Mag()),
                    t2 = t1 + std::sqrt((p2 - p1).Mag()), t3 = t2 + std::sqrt((p3 - p2).Mag());
     const Double_t t = t1 + u * (t2 - t1);
-    const ZPoint a1 = p0 * ((t1 - t) / (t1 - t0)) + p1 * ((t - t0) / (t1 - t0));
-    const ZPoint a2 = p1 * ((t2 - t) / (t2 - t1)) + p2 * ((t - t1) / (t2 - t1));
-    const ZPoint a3 = p2 * ((t3 - t) / (t3 - t2)) + p3 * ((t - t2) / (t3 - t2));
-    const ZPoint b1 = a1 * ((t2 - t) / (t2 - t0)) + a2 * ((t - t0) / (t2 - t0));
-    const ZPoint b2 = a2 * ((t3 - t) / (t3 - t1)) + a3 * ((t - t1) / (t3 - t1));
+    const HVectorD a1 = p0 * ((t1 - t) / (t1 - t0)) + p1 * ((t - t0) / (t1 - t0));
+    const HVectorD a2 = p1 * ((t2 - t) / (t2 - t1)) + p2 * ((t - t1) / (t2 - t1));
+    const HVectorD a3 = p2 * ((t3 - t) / (t3 - t2)) + p3 * ((t - t2) / (t3 - t2));
+    const HVectorD b1 = a1 * ((t2 - t) / (t2 - t0)) + a2 * ((t - t0) / (t2 - t0));
+    const HVectorD b2 = a2 * ((t3 - t) / (t3 - t1)) + a3 * ((t - t1) / (t3 - t1));
     return b1 * ((t2 - t) / (t2 - t1)) + b2 * ((t - t1) / (t2 - t1));
   }
 
@@ -91,10 +91,10 @@ namespace
   {
     const int nk = sizeof(coaster_keys) / sizeof(coaster_keys[0]);
     auto key = [&](int i) { const CoasterKey& k = coaster_keys[(i % nk + nk) % nk];
-                            return ZPoint(k.x, k.y, k.z); };
+                            return HVectorD(k.x, k.y, k.z); };
 
     // Dense samples, then points at equal arc lengths.
-    std::vector<ZPoint> dense;
+    std::vector<HVectorD> dense;
     std::vector<char>   dsec;
     for (int k = 0; k < nk; ++k)
       for (int j = 0; j < 64; ++j)
@@ -146,7 +146,7 @@ namespace
     return tp;
   }
 
-  ZTrans frame(const ZPoint& pos, const ZPoint& x, const ZPoint& z)
+  ZTrans frame(const HVectorD& pos, const HVectorD& x, const HVectorD& z)
   {
     ZTrans t;
     t.SetBaseVec(1, x);
@@ -218,19 +218,19 @@ namespace
   };
 
   // Cloud puffs in metres: cumulus 0, altocumulus 1, cirrus 2.
-  struct Puff { ZPoint c; Double_t rx, ry, rz, yaw; Int_t kind; };
+  struct Puff { HVectorD c; Double_t rx, ry, rz, yaw; Int_t kind; };
 
   std::vector<Puff> coaster_clouds()
   {
     TRandom3 rnd(17);
     std::vector<Puff> pv;
     const Double_t wind = 30 * TMath::DegToRad();
-    const ZPoint along(std::cos(wind), std::sin(wind), 0), across(-std::sin(wind), std::cos(wind), 0);
+    const HVectorD along(std::cos(wind), std::sin(wind), 0), across(-std::sin(wind), std::cos(wind), 0);
 
     // Cumuli: heaps over a flat base, highest in the middle.
     for (int k = 0; k < 9; ++k)
     {
-      const ZPoint c(rnd.Uniform(-140, 260), rnd.Uniform(-160, 200), rnd.Uniform(140, 170));
+      const HVectorD c(rnd.Uniform(-140, 260), rnd.Uniform(-160, 200), rnd.Uniform(140, 170));
       const Double_t R = rnd.Uniform(14, 24);
       const int np = 7 + rnd.Integer(5);
       for (int j = 0; j < np; ++j)
@@ -238,35 +238,35 @@ namespace
         const Double_t dx = rnd.Gaus(0, 0.6 * R), dy = rnd.Gaus(0, 0.6 * R);
         const Double_t r  = R * rnd.Uniform(0.45, 0.8) * (1 - 0.3 * TMath::Min(1.0, std::hypot(dx, dy) / R));
         const Double_t up = 0.8 * R * std::exp(-(dx * dx + dy * dy) / (R * R)) * rnd.Uniform(0.3, 1);
-        pv.push_back({ ZPoint(c.x + dx, c.y + dy, c.z + 0.6 * r + up), r, r, 0.8 * r, 0, 0 });
+        pv.push_back({ HVectorD(c.x + dx, c.y + dy, c.z + 0.6 * r + up), r, r, 0.8 * r, 0, 0 });
       }
     }
     // Altocumuli: patches of small flat puffs in rows across the wind.
     for (int k = 0; k < 3; ++k)
     {
-      const ZPoint c(rnd.Uniform(-120, 240), rnd.Uniform(-150, 190), rnd.Uniform(260, 300));
+      const HVectorD c(rnd.Uniform(-120, 240), rnd.Uniform(-150, 190), rnd.Uniform(260, 300));
       for (int i = -3; i <= 3; ++i)
         for (int j = -3; j <= 3; ++j)
         {
           if (rnd.Uniform() < 0.25 || i*i + j*j > 12) continue;
-          const ZPoint q = c + along * (18.0 * i + rnd.Uniform(-4, 4)) + across * (14.0 * j + rnd.Uniform(-4, 4));
+          const HVectorD q = c + along * (18.0 * i + rnd.Uniform(-4, 4)) + across * (14.0 * j + rnd.Uniform(-4, 4));
           const Double_t r = rnd.Uniform(5, 8);
-          pv.push_back({ ZPoint(q.x, q.y, q.z + rnd.Uniform(-3, 3)), r, 0.8 * r, 2.5, wind, 1 });
+          pv.push_back({ HVectorD(q.x, q.y, q.z + rnd.Uniform(-3, 3)), r, 0.8 * r, 2.5, wind, 1 });
         }
     }
     // Cirri: faint wisps along the wind, overlapping, bending slightly.
     for (int k = 0; k < 14; ++k)
     {
-      ZPoint q(rnd.Uniform(-180, 300), rnd.Uniform(-200, 240), rnd.Uniform(420, 480));
+      HVectorD q(rnd.Uniform(-180, 300), rnd.Uniform(-200, 240), rnd.Uniform(420, 480));
       Double_t yaw = wind + rnd.Gaus(0, 0.15);
       const int ns = 8 + rnd.Integer(8);
       for (int j = 0; j < ns; ++j)
       {
         const Double_t len = rnd.Uniform(18, 30);
-        const ZPoint side = ZPoint(-std::sin(yaw), std::cos(yaw), 0) * rnd.Gaus(0, 4);
+        const HVectorD side = HVectorD(-std::sin(yaw), std::cos(yaw), 0) * rnd.Gaus(0, 4);
         pv.push_back({ q + side, len, rnd.Uniform(6, 12), 1, yaw + rnd.Gaus(0, 0.1), 2 });
         yaw += rnd.Gaus(0, 0.06);
-        q += ZPoint(std::cos(yaw), std::sin(yaw), 0) * (0.8 * len);
+        q += HVectorD(std::cos(yaw), std::sin(yaw), 0) * (0.8 * len);
       }
     }
     return pv;
@@ -306,7 +306,7 @@ namespace
   {
     Scene*                  scene;
     Double_t                m, g;      // gled units per metre, gravity in m/s^2
-    ZPoint                  sun_dir;   // towards the sun
+    HVectorD                sun_dir;   // towards the sun
     std::vector<Puff>       clouds;
     std::vector<TrackPoint> tp;
     WSSeed*                 line;      // the centre line the cart rides
@@ -326,7 +326,7 @@ namespace
     CREATE_ADD_GLASS(mods, ZNode, C.scene, "SkyMods", 0);
     mods->SetRnrElements(false);
     C.mods = mods;
-    const ZPoint lamp = coaster_centre + C.sun_dir * 2000.0;
+    const HVectorD lamp = coaster_centre + C.sun_dir * 2000.0;
     CREATE_ADD_GLASS(sun, Lamp, C.scene, "Sun", 0);
     sun->SetPos(lamp.x*m, lamp.y*m, lamp.z*m);
     sun->SetDiffuse(1, 0.95, 0.85);
@@ -366,7 +366,7 @@ namespace
     for (int i = 0; i <= n; ++i)
     {
       const TrackPoint& p = tp[i % n];
-      ZPoint z(0, 0, 1);
+      HVectorD z(0, 0, 1);
       z -= p.x * z.Dot(p.x);
       z.Normalize();
       add_point(line, frame(p.pos * m, p.x, z), 0.1, i < n ? p.dt : 1);
@@ -375,17 +375,17 @@ namespace
     // Banking: the felt force a - g, normal to the tangent, from the centre
     // line's own motion, averaged across each point. Where it is weak or pulls
     // out of the seat, as over a crest, the bank stays: airtime, not a roll.
-    std::vector<ZPoint> up(n);
+    std::vector<HVectorD> up(n);
     Double_t time = 0;
     for (int i = 0; i < n; ++i)
     {
-      ZPoint pos, vel, a1, a2;
+      HVectorD pos, vel, a1, a2;
       line->MotionAtTime(TMath::Max(0.0, time - 1e-4), pos, vel, a1);
       line->MotionAtTime(time + 1e-4, pos, vel, a2);
-      ZPoint f = (a1 + a2) * (0.5 / m);
+      HVectorD f = (a1 + a2) * (0.5 / m);
       f.z += g;
       f -= tp[i].x * f.Dot(tp[i].x);
-      ZPoint prev = i ? up[i - 1] : ZPoint(0, 0, 1);
+      HVectorD prev = i ? up[i - 1] : HVectorD(0, 0, 1);
       prev -= tp[i].x * prev.Dot(tp[i].x);
       prev.Normalize();
       up[i] = f.Dot(prev) > 0.3 * g ? f * (1 / f.Mag()) : prev;
@@ -394,7 +394,7 @@ namespace
     C.lap = time;
     for (int pass = 0; pass < 3; ++pass)
     {
-      std::vector<ZPoint> s(n);
+      std::vector<HVectorD> s(n);
       for (int i = 0; i < n; ++i)
       {
         s[i] = up[(i - 1 + n) % n] + up[i] * 2.0 + up[(i + 1) % n];
@@ -419,7 +419,7 @@ namespace
     for (int k = 0; k <= n; ++k)
     {
       const TrackPoint& p = tp[k % n];
-      const ZPoint y = p.z.Cross(p.x);
+      const HVectorD y = p.z.Cross(p.x);
       add_point(rail_l, frame((p.pos + y * 0.6) * m, p.x, p.z), 0.06*m, 1);
       add_point(rail_r, frame((p.pos - y * 0.6) * m, p.x, p.z), 0.06*m, 1);
       add_point(spine,  frame((p.pos - p.z * 0.35) * m, p.x, p.z), 0.18*m, 1);
@@ -454,7 +454,7 @@ namespace
   void coaster_ground(Coaster& C)
   {
     const Double_t m = C.m;
-    const ZPoint& sun_dir = C.sun_dir;
+    const HVectorD& sun_dir = C.sun_dir;
     const std::vector<TrackPoint>& tp = C.tp;
     const int n = tp.size();
     HeightGrid hg;
@@ -507,7 +507,7 @@ namespace
     for (int iy = 0; iy < nc; ++iy)
       for (int ix = 0; ix < nc; ++ix)
       {
-        ZPoint q(hg.x0 + ix * hg.dc, hg.y0 + iy * hg.dc, hg.h[iy * nc + ix] + 0.05);
+        HVectorD q(hg.x0 + ix * hg.dc, hg.y0 + iy * hg.dc, hg.h[iy * nc + ix] + 0.05);
         for (int k = 0; k < 160 && lit[iy * nc + ix] == 1; ++k)
         {
           q += sun_dir * 2.0;
@@ -527,7 +527,7 @@ namespace
                          + ay * ((1 - ax) * lit[(iy + 1) * nc + ix] + ax * lit[(iy + 1) * nc + ix + 1]);
         lm[r * nl + a] = UChar_t(255 * v);
       }
-    auto stamp = [&](const ZPoint& p, Double_t radius, Double_t dark) {
+    auto stamp = [&](const HVectorD& p, Double_t radius, Double_t dark) {
       Double_t t = 0;
       for (int k = 0; k < 4; ++k) t = (p.z - hg.at(p.x - t * sun_dir.x, p.y - t * sun_dir.y)) / sun_dir.z;
       int a0, r0;
@@ -540,10 +540,10 @@ namespace
     };
     for (int k = 0; k < n; ++k)
     {
-      const ZPoint &p = tp[k].pos, &q = tp[(k + 1) % n].pos;
+      const HVectorD &p = tp[k].pos, &q = tp[(k + 1) % n].pos;
       for (int j = 0; j < 7; ++j) stamp(p + (q - p) * (j / 7.0), 0.75, shade);
       if (coaster_pillar(tp, k))
-        for (Double_t z = 0.5; z < p.z; z += 0.3) stamp(ZPoint(p.x, p.y, z), 0.2, shade);
+        for (Double_t z = 0.5; z < p.z; z += 0.3) stamp(HVectorD(p.x, p.y, z), 0.2, shade);
     }
     for (const Puff& c : C.clouds)
       if (c.kind == 0) stamp(c.c, 0.9 * c.rx, 0.72);
@@ -638,7 +638,7 @@ namespace
     cumulus_mod->SetLiMoTwoSide(true);
     cumulus_mod->SetShadeModelOp(ZRnrModBase::O_On);
     cumulus_mod->SetFaceCullOp(ZRnrModBase::O_Off);
-    const ZPoint sun_at = coaster_centre + C.sun_dir * 560.0;
+    const HVectorD sun_at = coaster_centre + C.sun_dir * 560.0;
     CREATE_ADD_GLASS(sun_disc, SMorph, C.scene, "SunDisc", 0);
     sun_disc->SetPos(sun_at.x*m, sun_at.y*m, sun_at.z*m);
     sun_disc->SetScale(18*m);

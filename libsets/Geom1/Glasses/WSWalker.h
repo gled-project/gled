@@ -40,7 +40,7 @@ protected:
   // Local cache
   Double_t m_last_time;  //!
   ZTrans   m_last_trans; //!
-  ZPoint   m_up;         //!
+  HVectorD m_up;         //!
   Bool_t   m_up_ok;      //!
 
 

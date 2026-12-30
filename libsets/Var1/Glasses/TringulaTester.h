@@ -26,8 +26,8 @@ protected:
 
   Bool_t                  bRnrRay;      // X{GS}   7 Bool(-join=>1)
   Float_t                 mRayLen;      // X{GS}   7 Value(-range=>[0,10000,1,100])
-  ZPoint                  mRayPos;      // X{GSRr} 7 ZPoint()
-  ZPoint                  mRayDir;      // X{GSRr} 7 ZPoint()
+  HVectorD                mRayPos;      // X{GSRr} 7 HVectorD()
+  HVectorD                mRayDir;      // X{GSRr} 7 HVectorD()
   Opcode::CollisionFaces  mRayColFaces; //!
 
   Bool_t                  bRnrItsLines; // X{GS} 7 Bool() Intersection lines
@@ -37,7 +37,7 @@ public:
   TringulaTester(const Text_t* n="TringulaTester", const Text_t* t=0);
   virtual ~TringulaTester();
 
-  void SetRayVectors(const ZPoint& pos, const ZPoint& dir);
+  void SetRayVectors(const HVectorD& pos, const HVectorD& dir);
 
   void RayCollideTerrain(); // X{ED} 7 MButt()
 

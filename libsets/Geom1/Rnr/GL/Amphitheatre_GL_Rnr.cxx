@@ -97,7 +97,7 @@ void Amphitheatre_GL_Rnr::Draw(RnrDriver* rd)
         i != A.mChairs.end(); ++i)
       {
         glPushMatrix();
-        ZPoint& p( i->fPos );
+        HVectorD& p( i->fPos );
         Double_t phi = TMath::ATan2(p.y, p.x) * TMath::RadToDeg();
         glTranslated(p.x, p.y, p.z);
         glRotated(phi, 0, 0, 1);
@@ -149,7 +149,7 @@ bool Amphitheatre_GL_Rnr::Fabricate(RnrDriver* rd)
   {
     for (Amphitheatre::lChair_i i = A.mChairs.begin(); i != A.mChairs.end(); ++i)
     {
-      const ZPoint &p = i->fPos;
+      const HVectorD &p = i->fPos;
       parts.emplace_back(&*mChairMesh, Renderable::K_LitTriangles, this);
       parts.back().fMeshStamp = mChairMeshStamp;
       parts.back().fColor     = A.mChairCol;

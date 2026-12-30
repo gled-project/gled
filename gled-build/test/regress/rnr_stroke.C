@@ -81,13 +81,13 @@ namespace
 
   // A point at pos whose x axis is dir, rolled by roll about it from the frame whose z is nearest to z up;
   // spread is the sheath's opening angle, in degrees.
-  WSPoint* rs_point(WSSeed* s, const ZPoint& pos, ZPoint dir, Float_t w, Float_t spread = 0, Float_t tension = 1,
+  WSPoint* rs_point(WSSeed* s, const HVectorD& pos, HVectorD dir, Float_t w, Float_t spread = 0, Float_t tension = 1,
                     Double_t roll = 0)
   {
     dir.Normalize();
-    ZPoint z(0, 0, 1);
+    HVectorD z(0, 0, 1);
     z -= dir * z.Dot(dir);
-    if (z.Mag() < 1e-6) z = ZPoint(0, 1, 0) - dir * dir.y;
+    if (z.Mag() < 1e-6) z = HVectorD(0, 1, 0) - dir * dir.y;
     z.Normalize();
     ZTrans t;
     t.SetBaseVec(1, dir);
@@ -114,8 +114,8 @@ namespace
     for (int i = 0; i < n; ++i)
     {
       const Double_t x = -5 + 10.0 * i / (n - 1), ph = 1.3 * x;
-      const ZPoint   pos(x, y0 + amp * std::sin(ph), z0 + lift * amp * std::cos(0.7 * ph));
-      const ZPoint   dir(1, 1.3 * amp * std::cos(ph), -lift * 0.7 * 1.3 * amp * std::sin(0.7 * ph));
+      const HVectorD pos(x, y0 + amp * std::sin(ph), z0 + lift * amp * std::cos(0.7 * ph));
+      const HVectorD dir(1, 1.3 * amp * std::cos(ph), -lift * 0.7 * 1.3 * amp * std::sin(0.7 * ph));
       ps.push_back(rs_point(s, pos, dir, w, 0, tension, roll_step * i));
     }
     return ps;
@@ -150,10 +150,10 @@ namespace
   {
     WSSeed *a = rs_seed(sc, "Straight", 0.9, 0.5, 0.3);
     const Float_t w[] = { 0.3, 0.7, 0.4, 0.9, 0.5 }, sp[] = { 0, 27, -23, 14, -9 };
-    for (int i = 0; i < 5; ++i) rs_point(a, ZPoint(-5 + 2.5 * i, 2.5, 0), ZPoint(1, 0, 0), w[i], sp[i]);
+    for (int i = 0; i < 5; ++i) rs_point(a, HVectorD(-5 + 2.5 * i, 2.5, 0), HVectorD(1, 0, 0), w[i], sp[i]);
     WSSeed *b = rs_seed(sc, "StraightClosed", 0.4, 0.7, 0.9, 12, 24);
     const Float_t w2[] = { 0, 0.8, 0.3, 1, 0 }, sp2[] = { 62, 0, 23, -18, -62 };
-    for (int i = 0; i < 5; ++i) rs_point(b, ZPoint(-5 + 2.5 * i, -1.5, 0), ZPoint(1, 0, 0), w2[i], sp2[i]);
+    for (int i = 0; i < 5; ++i) rs_point(b, HVectorD(-5 + 2.5 * i, -1.5, 0), HVectorD(1, 0, 0), w2[i], sp2[i]);
   }
 
   // Opening angles at points with unequal distances to their neighbours, where the slope per unit of the
@@ -163,11 +163,11 @@ namespace
     WSSeed *a = rs_seed(sc, "OpeningStraight", 0.9, 0.7, 0.3);
     const Float_t x[] = { -6, -5.4, -2.5, -1.9, 2.5, 6 }, w[] = { 0.2, 0.4, 0.5, 0.6, 0.4, 0.2 },
                   sp[] = { 40, 30, -20, 25, -35, -30 };
-    for (int i = 0; i < 6; ++i) rs_point(a, ZPoint(x[i], 2.5, 0), ZPoint(1, 0, 0), w[i], sp[i]);
+    for (int i = 0; i < 6; ++i) rs_point(a, HVectorD(x[i], 2.5, 0), HVectorD(1, 0, 0), w[i], sp[i]);
     WSSeed *b = rs_seed(sc, "OpeningWave", 0.4, 0.8, 0.9);
     const Float_t xb[] = { -6, -4.8, -4.3, -1, 0.2, 4.5, 6 };
     for (int i = 0; i < 7; ++i)
-      rs_point(b, ZPoint(xb[i], -1.5 + std::sin(0.8 * xb[i]), 0), ZPoint(1, 0.8 * std::cos(0.8 * xb[i]), 0),
+      rs_point(b, HVectorD(xb[i], -1.5 + std::sin(0.8 * xb[i]), 0), HVectorD(1, 0.8 * std::cos(0.8 * xb[i]), 0),
                0.35 + 0.1 * (i % 3), (i % 2) ? 30 : -30);
   }
 
@@ -363,8 +363,8 @@ namespace
       for (int i = 0; i < 6; ++i)
       {
         const Double_t x = -5 + 2 * i;
-        rs_point(s, ZPoint(x, std::sin(x), 0), ZPoint(1, std::cos(x), 0), 0.5);
-        if (s == rs_dup_b && i == 2) rs_point(s, ZPoint(x, std::sin(x), 0), ZPoint(1, std::cos(x), 0), 0.5);
+        rs_point(s, HVectorD(x, std::sin(x), 0), HVectorD(1, std::cos(x), 0), 0.5);
+        if (s == rs_dup_b && i == 2) rs_point(s, HVectorD(x, std::sin(x), 0), HVectorD(1, std::cos(x), 0), 0.5);
       }
     }
     rs_dup_b->SetRnrSelf(false);
@@ -377,8 +377,8 @@ namespace
   void rs_hairpin_scene(ZNode* sc)
   {
     rs_hairpin = rs_seed(sc, "Hairpin", 0.6, 0.9, 0.5, 2, 48);
-    rs_point(rs_hairpin, ZPoint(-2, -1, 0), ZPoint(1, 0, 0), 0.5);
-    rs_point(rs_hairpin, ZPoint(-2,  2, 0), ZPoint(-1, 0, 0), 0.5);
+    rs_point(rs_hairpin, HVectorD(-2, -1, 0), HVectorD(1, 0, 0), 0.5);
+    rs_point(rs_hairpin, HVectorD(-2,  2, 0), HVectorD(-1, 0, 0), 0.5);
   }
 
   //----------------------------------------------------------------------------

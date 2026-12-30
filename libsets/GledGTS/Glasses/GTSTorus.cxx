@@ -56,7 +56,7 @@ Double_t GTSTorus::GTSIsoFunc(Double_t x, Double_t y, Double_t z)
   return - mRminvsqr * (r*r + z*z);
 }
 
-Double_t GTSTorus::GTSIsoGradient(Double_t x, Double_t y, Double_t z, HPointD& g)
+Double_t GTSTorus::GTSIsoGradient(Double_t x, Double_t y, Double_t z, HVectorD& g)
 {
   const Double_t xy = TMath::Sqrt(x*x + y*y);
   const Double_t r  = xy - mRM;

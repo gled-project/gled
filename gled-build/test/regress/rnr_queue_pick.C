@@ -27,7 +27,7 @@ namespace
   struct QpRay
   {
     TString  fName;
-    ZPoint   fFrom, fTo;
+    HVectorD fFrom, fTo;
     TString  fExpect = "served";
     ZGlass  *fNode = 0, *fRefused = 0, *fNot = 0;
   };
@@ -66,7 +66,7 @@ namespace
     return g;
   }
 
-  QpRay& qp_ray(const char* name, const ZPoint& from, const ZPoint& to, ZGlass* node = 0)
+  QpRay& qp_ray(const char* name, const HVectorD& from, const HVectorD& to, ZGlass* node = 0)
   {
     QpRay r;
     r.fName = name;
@@ -197,7 +197,7 @@ void rnr_queue_pick_tick()
     std::vector<Double_t> v;
     for (const QpRay &r : qp_rays)
     {
-      ZPoint d = r.fTo - r.fFrom;
+      HVectorD d = r.fTo - r.fFrom;
       d.Normalize();
       v.insert(v.end(), { r.fFrom.x, r.fFrom.y, r.fFrom.z, d.x, d.y, d.z });
     }
@@ -327,26 +327,26 @@ void rnr_queue_pick()
   qp_hudbox->SetABC(0.4, 0.4, 0.4);
 
   // The rays, from a hand in front of the camera, right and below.
-  const ZPoint hand(0.2, -11.4, 3.75);
+  const HVectorD hand(0.2, -11.4, 3.75);
   for (int i = 0; i < 5; ++i)
   {
     const Double_t x = -4 + 2 * i;
-    qp_ray(GForm("collar %d", i), hand, ZPoint(x, 0, 1.45), points[i]);
-    if (i % 2) qp_ray(GForm("hole %d", i), hand, ZPoint(x, 0, 1), points[i]);
-    if (i < 4) qp_ray(GForm("tube %d", i), hand, ZPoint(x + 1, 0, 1), seed);
+    qp_ray(GForm("collar %d", i), hand, HVectorD(x, 0, 1.45), points[i]);
+    if (i % 2) qp_ray(GForm("hole %d", i), hand, HVectorD(x, 0, 1), points[i]);
+    if (i < 4) qp_ray(GForm("tube %d", i), hand, HVectorD(x + 1, 0, 1), seed);
   }
   for (Double_t t : { 0.4, 0.5, 0.6 })
-    qp_ray(GForm("thin %.2f", t), hand, ZPoint(-5 + 10 * t, 6, 0.5 + 2.5 * t));
-  qp_ray("marker", hand, ZPoint(6, 2, 0.5), marker);
-  qp_ray("region", hand, ZPoint(7.2, 2, 0.6)).fNot = marker;
-  qp_ray("puff", hand, ZPoint(-6, 3, 1.5), puff);
-  qp_ray("rider", hand, ZPoint(6, -2, 1)).fRefused = qp_rider;
-  qp_ray("floor 1", hand, ZPoint(-2, -5, 0), floor);
-  qp_ray("floor 2", hand, ZPoint(3, -3, 0), floor);
-  qp_ray("sky", hand, ZPoint(0, 20, 30));
-  qp_ray("below", ZPoint(0, -11.7, 3.3), ZPoint(2, 0, 1));
-  qp_ray("out up", ZPoint(0, -11.7, 4.5), ZPoint(0, -11.69, 50)).fExpect = "out of view";
-  qp_ray("out back", ZPoint(0, -12.3, 4), ZPoint(0, -50, 4)).fExpect = "out of view";
+    qp_ray(GForm("thin %.2f", t), hand, HVectorD(-5 + 10 * t, 6, 0.5 + 2.5 * t));
+  qp_ray("marker", hand, HVectorD(6, 2, 0.5), marker);
+  qp_ray("region", hand, HVectorD(7.2, 2, 0.6)).fNot = marker;
+  qp_ray("puff", hand, HVectorD(-6, 3, 1.5), puff);
+  qp_ray("rider", hand, HVectorD(6, -2, 1)).fRefused = qp_rider;
+  qp_ray("floor 1", hand, HVectorD(-2, -5, 0), floor);
+  qp_ray("floor 2", hand, HVectorD(3, -3, 0), floor);
+  qp_ray("sky", hand, HVectorD(0, 20, 30));
+  qp_ray("below", HVectorD(0, -11.7, 3.3), HVectorD(2, 0, 1));
+  qp_ray("out up", HVectorD(0, -11.7, 4.5), HVectorD(0, -11.69, 50)).fExpect = "out of view";
+  qp_ray("out back", HVectorD(0, -12.3, 4), HVectorD(0, -50, 4)).fExpect = "out of view";
 
   eye(true, false); // Without the renders per second, which change from run to run.
   g_pupil->SetZFov(60);

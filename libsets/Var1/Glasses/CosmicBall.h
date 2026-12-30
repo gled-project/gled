@@ -19,12 +19,12 @@ private:
 
 protected:
   Double_t      mM; // X{GS}   7 Value()
-  HPointD       mV; // X{GSRr} 7 HPointD()
+  HVectorD      mV; // X{GSRr} 7 HVectorD()
 
   // Hack for orbit switching.
   Double_t      mDesiredR; // X{GS} 7 Value()
 
-  std::vector<HPointF> mHistory;       //!
+  std::vector<HVectorF> mHistory;       //!
   Int_t           mHistorySize;   //!
   Int_t           mHistoryFirst;  //!
   Int_t           mHistoryStored; //!

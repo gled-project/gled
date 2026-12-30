@@ -209,7 +209,7 @@ Double_t LegendreCoefs::Eval(Double_t cos_theta, Double_t phi, Int_t l_max) cons
   return sum;
 }
 
-Double_t LegendreCoefs::Eval(const HPointD& vec, Int_t l_max) const
+Double_t LegendreCoefs::Eval(const HVectorD& vec, Int_t l_max) const
 {
   return Eval(vec.CosTheta(), vec.Phi(), l_max);
 }
@@ -352,7 +352,7 @@ Double_t LegendreCoefs::Evaluator::Eval(Double_t cos_theta, Double_t phi) const
   return fScale * fCoefs->Eval(cos_theta, phi, fLMax);
 }
 
-Double_t LegendreCoefs::Evaluator::Eval(const HPointD& vec) const
+Double_t LegendreCoefs::Evaluator::Eval(const HVectorD& vec) const
 {
   return Eval(vec.CosTheta(), vec.Phi());
 }

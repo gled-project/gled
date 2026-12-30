@@ -20,7 +20,7 @@ using namespace gled;
 
 namespace
 {
-  ZPoint axis_of(const ZTrans& t, int i) { return ZPoint(t.CM(0, i), t.CM(1, i), t.CM(2, i)); }
+  HVectorD axis_of(const ZTrans& t, int i) { return HVectorD(t.CM(0, i), t.CM(1, i), t.CM(2, i)); }
 }
 
 UChar_t HoldIntentio::Hold::HandleState() const
@@ -169,7 +169,7 @@ void HoldIntentio::place_readout(const Impressio& imp)
     H.fAt = t.GetPos();
     if (H.bLaser)
     {
-      ZPoint z = t.GetBaseVec(3);
+      HVectorD z = t.GetBaseVec(3);
       z.Normalize();
       H.fAt -= z * H.fLen;
     }
@@ -178,9 +178,9 @@ void HoldIntentio::place_readout(const Impressio& imp)
   if ( ! head.Valid(0)) return;
 
   const ZTrans &h = head.fPose[0];
-  ZPoint r = h.GetBaseVec(1), u = h.GetBaseVec(2), f = h.GetBaseVec(3);
+  HVectorD r = h.GetBaseVec(1), u = h.GetBaseVec(2), f = h.GetBaseVec(3);
   r.Normalize(); u.Normalize(); f.Normalize();
-  ZPoint v = H.fAt;
+  HVectorD v = H.fAt;
   v -= h.GetPos();
   const Double_t ahead = -v.Dot(f), b = std::tan(5 * TMath::DegToRad());
   if (ahead < 0.05) return;
@@ -317,7 +317,7 @@ void HoldIntentio::adjust(Cortex& cx, const ZTrans& aim, bool aim_valid)
   ZGlass *lens = cx.Fx().Lens(H.fId);
   if ( ! lens) { H.fId = 0; return; }
 
-  const ZPoint f = axis_of(aim, 2) * -1.0, x = axis_of(aim, 0), y = axis_of(aim, 1);
+  const HVectorD f = axis_of(aim, 2) * -1.0, x = axis_of(aim, 0), y = axis_of(aim, 1);
   const Double_t q[3] = { aim.CM(1, 3), std::asin(TMath::Range(-1.0, 1.0, f.y)), -std::atan2(x.y, y.y) };
   for (int i = 0; i < 3; ++i)
   {

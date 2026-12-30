@@ -70,7 +70,7 @@ void Amphitheatre::CreateChairs(Float_t radius, Float_t xoffset, Float_t z,
   for (int i=0; i<nchair; ++i)
   {
     Float_t p = phi0 + i*step;
-    ZPoint pos(radius*TMath::Cos(p), radius*TMath::Sin(p), z);
+    HVectorD pos(radius*TMath::Cos(p), radius*TMath::Sin(p), z);
     pos[0] += xoffset;
     mChairs.push_back(Chair(pos));
   }
@@ -131,7 +131,7 @@ void Amphitheatre::ClearAmphitheatre()
 /**************************************************************************/
 /**************************************************************************/
 
-Amphitheatre::Chair* Amphitheatre::closest_free_chair(const ZPoint& pos)
+Amphitheatre::Chair* Amphitheatre::closest_free_chair(const HVectorD& pos)
 {
   if (mNumChFree <= 0)
     return 0;
@@ -142,7 +142,7 @@ Amphitheatre::Chair* Amphitheatre::closest_free_chair(const ZPoint& pos)
   {
     if (i->freep())
     {
-      ZPoint dr(i->fPos - pos);
+      HVectorD dr(i->fPos - pos);
       Double_t r2 = dr.Mag2();
       if (r2 < min_r2)
       {
@@ -182,7 +182,7 @@ void Amphitheatre::chair_hunt(Double_t t, Double_t dt)
     if(mNumChFree <= 0)
       break;
 
-    ZPoint x     = node->RefTrans().GetPos();
+    HVectorD x     = node->RefTrans().GetPos();
     Chair* chair = closest_free_chair(x);
 
     x = chair->fPos - x;
@@ -219,14 +219,14 @@ void Amphitheatre::chair_hunt(Double_t t, Double_t dt)
 
   for (lpZNode_i n=nodes.begin(); n!=nodes.end(); ++n)
   {
-    ZPoint f;
+    HVectorD f;
     ZNode* node = *n;
-    ZPoint x(node->RefTrans().GetPos());
+    HVectorD x(node->RefTrans().GetPos());
     // loop over rivals
     for (lpZNode_i o=nodes.begin(); o!=nodes.end(); ++o)
     {
       if(o == n) continue;
-      ZPoint y = (*o)->RefTrans().GetPos();
+      HVectorD y = (*o)->RefTrans().GetPos();
       y -= x;
       Double_t d = y.Mag();
       if (d < rxM)
@@ -241,7 +241,7 @@ void Amphitheatre::chair_hunt(Double_t t, Double_t dt)
     {
       if (! i->freep())
       {
-        ZPoint y = i->fNode->RefTrans().GetPos();
+        HVectorD y = i->fNode->RefTrans().GetPos();
         y -= x;
         Double_t d = y.Mag();
         if (d < rxM)

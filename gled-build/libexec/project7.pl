@@ -104,15 +104,11 @@ for $ls (@{$resolver->{LibName2LibSpecs}{$LibSetName}{Deps}}, $LibSetName)
 		 SetArgs=>'Double_t x, Double_t y, Double_t z',
                  ByRef  =>1
 	       },
-  'HPointF' => { SetMeth=>'.Set(x,y,z)',
+  'HVectorF' => { SetMeth=>'.Set(x,y,z)',
                  SetArgs=>'Float_t x, Float_t y, Float_t z',
                  ByRef  =>1
                },
-  'HPointD' => { SetMeth=>'.Set(x,y,z)',
-                 SetArgs=>'Double_t x, Double_t y, Double_t z',
-                 ByRef  =>1
-               },
-  'ZPoint'  => { SetMeth=>'.Set(x,y,z)',
+  'HVectorD' => { SetMeth=>'.Set(x,y,z)',
                  SetArgs=>'Double_t x, Double_t y, Double_t z',
                  ByRef  =>1
                },

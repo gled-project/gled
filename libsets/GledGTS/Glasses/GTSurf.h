@@ -109,7 +109,7 @@ public:
   void MakeZSplitSurfaces(Double_t z_split=0, const TString& stem="split",
                           Bool_t save_p=false); //! X{ED} 7 MCWButt()
 
-  TTree* MakeHPointDTree(const TString& name="T", const TString& title="");
+  TTree* MakeVertexTree(const TString& name="T", const TString& title="");
 
   TTree* MakeMultiEvalTree(const TString& name="T", const TString& title="");
 

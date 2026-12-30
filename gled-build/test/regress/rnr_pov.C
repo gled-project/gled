@@ -270,19 +270,19 @@ namespace
   void rp_project(int w, int h, int n, std::vector<Double_t>& px)
   {
     ZTrans *ct = rp_cam->ToMFR();
-    const ZPoint pos = ct->GetPos(), up0 = ct->GetBaseVec(3);
-    ZPoint fwd = ct->GetBaseVec(1);
+    const HVectorD pos = ct->GetPos(), up0 = ct->GetBaseVec(3);
+    HVectorD fwd = ct->GetBaseVec(1);
     delete ct;
     fwd.Normalize();
-    ZPoint s = fwd.Cross(up0);
+    HVectorD s = fwd.Cross(up0);
     s.Normalize();
-    const ZPoint u = s.Cross(fwd);
+    const HVectorD u = s.Cross(fwd);
     const Double_t th = std::tan(0.5 * TMath::DegToRad() * g_pupil->GetZFov()), asp = (Double_t) w / h;
     px.clear();
     for (Sphere *sp : rp_spheres)
     {
       ZTrans *t = sp->ToMFR();
-      ZPoint  d = t->GetPos() - pos;
+      HVectorD  d = t->GetPos() - pos;
       Double_t scale = 0;
       for (int i = 1; i <= 3; ++i) scale = std::max(scale, (Double_t) t->GetBaseVec(i).Mag());
       delete t;
@@ -508,12 +508,12 @@ void rnr_pov(const char* keep_dir = 0, int breakage = 0)
   rp_cam = rp_lens<ZNode>("Cam");
   sc->Add(rp_cam);
   // Looking at the scene's middle from in front and above; x forward, z up.
-  const ZPoint pos(0, -12, 12), at(0, 0.5, 0);
-  ZPoint fwd = at - pos;
+  const HVectorD pos(0, -12, 12), at(0, 0.5, 0);
+  HVectorD fwd = at - pos;
   fwd.Normalize();
-  ZPoint side = ZPoint(0, 0, 1).Cross(fwd);
+  HVectorD side = HVectorD(0, 0, 1).Cross(fwd);
   side.Normalize();
-  const ZPoint up = fwd.Cross(side);
+  const HVectorD up = fwd.Cross(side);
   ZTrans t;
   t.SetBaseVec(1, fwd);
   t.SetBaseVec(2, side);

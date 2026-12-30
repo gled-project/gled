@@ -55,7 +55,7 @@ protected:
 
   void calculate_qubic_coeffs(const vSTabletPoint_t& vec, Int_t i, CCoefs& c);
 
-  void distance_derivatives(Float_t t, const HPointF& P, const CCoefs& c,
+  void distance_derivatives(Float_t t, const HVectorF& P, const CCoefs& c,
                             Float_t& d1, Float_t& d2);
 
   bool find_closest_points(Double_t x, Double_t y, Double_t z,
@@ -69,7 +69,7 @@ protected:
                          Int_t id[2], Double_t vm[2],
                          Double_t& value, STabletPoint* point=0);
 
-  void add_gradient(HPointD& g, Double_t x, Double_t y, Double_t z,
+  void add_gradient(HVectorD& g, Double_t x, Double_t y, Double_t z,
                     Double_t value, STabletPoint* point);
 
   TH1I *mHN;             //!
@@ -91,7 +91,7 @@ public:
   // --- GTSIsoMakerFunctor ---
   virtual void     GTSIsoBegin(GTSIsoMaker* maker, Double_t iso_value);
   virtual Double_t GTSIsoFunc(Double_t x, Double_t y, Double_t z);
-  virtual Double_t GTSIsoGradient(Double_t x, Double_t y, Double_t z, HPointD& g);
+  virtual Double_t GTSIsoGradient(Double_t x, Double_t y, Double_t z, HVectorD& g);
   virtual void     GTSIsoEnd();
 
 #include "TabletStrokeList.h7"

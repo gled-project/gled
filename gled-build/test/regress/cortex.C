@@ -37,14 +37,14 @@ namespace
   enum { Push = 1, Release = 2 };
 
   ZTrans at(Double_t x, Double_t y, Double_t z)
-  { ZTrans t; t.SetBaseVec(4, ZPoint(x, y, z)); return t; }
+  { ZTrans t; t.SetBaseVec(4, HVectorD(x, y, z)); return t; }
 
   // A pose at o whose -z points at p.
-  ZTrans aim_at(const ZPoint& o, const ZPoint& p)
+  ZTrans aim_at(const HVectorD& o, const HVectorD& p)
   {
-    ZPoint z(o); z -= p; z.Normalize();
-    ZPoint x = ZPoint(0, 1, 0).Cross(z); x.Normalize();
-    ZPoint y = z.Cross(x);
+    HVectorD z(o); z -= p; z.Normalize();
+    HVectorD x = HVectorD(0, 1, 0).Cross(z); x.Normalize();
+    HVectorD y = z.Cross(x);
     ZTrans t;
     t.SetBaseVec(1, x); t.SetBaseVec(2, y); t.SetBaseVec(3, z); t.SetBaseVec(4, o);
     return t;
@@ -251,7 +251,7 @@ void cortex()
   // outward.
   auto side = [&](int h, int x, int y) { return hs.H(h).fReadoutSide[0] == x && hs.H(h).fReadoutSide[1] == y; };
   check("readout: the point right of and below the line of sight, it goes up and left",
-        side(R, -1, 1) && hs.H(R).fHeldAt.Distance(ZPoint(0.3, 1.2, -0.3)) < 1e-9);
+        side(R, -1, 1) && hs.H(R).fHeldAt.Distance(HVectorD(0.3, 1.2, -0.3)) < 1e-9);
   hs.fGrip[R] = at(-0.02, 1.2, -0.3);
   hs.Step();
   check("readout: the point 4 degrees across the line, it stays", side(R, -1, 1));
@@ -442,8 +442,8 @@ void cortex()
   // The panel above the left hand; the right laser on it works the overlay.
   fx.fEvents.clear();
   fx.bOverlay = true;
-  const ZPoint c(-0.2, 1.2 + 0.08 + 0.075, -0.3);
-  hs.fAim[R] = aim_at(ZPoint(0.2, 1.2, 0), c);
+  const HVectorD c(-0.2, 1.2 + 0.08 + 0.075, -0.3);
+  hs.fAim[R] = aim_at(HVectorD(0.2, 1.2, 0), c);
   hs.Step();
   check("panel: shown, the right laser on it", hs.fImp->bPanel && hs.Holder(R, Impressio::P_Aim) == Panel &&
                                                hs.H(R).fLaserLen < 1);
@@ -622,8 +622,8 @@ void cortex()
     ZTrans wfr = hs.fCx.fRig.RefFromWorld();
     wfr.Invert();
     ZTrans up = at(0, 1.6, -1);
-    up.SetBaseVec(2, ZPoint(0, 0, -1));
-    up.SetBaseVec(3, ZPoint(0, 1, 0));
+    up.SetBaseVec(2, HVectorD(0, 0, -1));
+    up.SetBaseVec(3, HVectorD(0, 1, 0));
     fx.fMarkers.push_back({ mid, wfr * up, 0.3, 1, 1 });
   }
   auto has = [](const std::vector<ID_t>& v, ID_t id) { return v.size() == 1 && v[0] == id; };
@@ -700,13 +700,13 @@ void cortex()
   {
     const ZTrans &mf  = fx.fMarkers[0].fFrame;
     const ZTrans  rfw = hs.fCx.fRig.RefFromWorld();
-    ZPoint p(mf.CM(0, 3), mf.CM(1, 3), mf.CM(2, 3)), x(mf.CM(0, 0), mf.CM(1, 0), mf.CM(2, 0));
+    HVectorD p(mf.CM(0, 3), mf.CM(1, 3), mf.CM(2, 3)), x(mf.CM(0, 0), mf.CM(1, 0), mf.CM(2, 0));
     rfw.MultiplyIP(p);
     rfw.RotateIP(x);
     x.y = 0;
     x.Normalize();
     check("place: A held, the marker's place under the head", std::hypot(p.x - 1.5, p.z - 2) < 1e-6);
-    check("place: A held, the marker's x along the gaze", x.Distance(ZPoint(0, 0, -1)) < 1e-6);
+    check("place: A held, the marker's x along the gaze", x.Distance(HVectorD(0, 0, -1)) < 1e-6);
   }
 
   // Losing focus lets go of everything.

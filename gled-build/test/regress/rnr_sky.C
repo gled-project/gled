@@ -242,23 +242,23 @@ namespace
   }
 
   // The direction of a pixel's centre, x right and y down in the picture, for the camera at yaw and pitch.
-  ZPoint rs_dir(int x, int y, int w, int h, Float_t yaw, Float_t pitch)
+  HVectorD rs_dir(int x, int y, int w, int h, Float_t yaw, Float_t pitch)
   {
     const Double_t t  = std::tan(0.5 * rs_zfov * TMath::DegToRad());
     const Double_t ex = (2 * (x + 0.5) / w - 1) * t * w / h, ey = (1 - 2 * (y + 0.5) / h) * t;
     ZTrans c;
     c.SetRotByAngles(yaw * TMath::DegToRad(), pitch * TMath::DegToRad(), 0);
     // The camera looks along its x, z up; the picture's right is its -y.
-    ZPoint d = c.GetBaseVec(1) + c.GetBaseVec(2) * (-ex) + c.GetBaseVec(3) * ey;
+    HVectorD d = c.GetBaseVec(1) + c.GetBaseVec(2) * (-ex) + c.GetBaseVec(3) * ey;
     d.Normalize();
     return d;
   }
 
   // From the global frame to the sky's: the inverse of a rotation.
-  ZPoint rs_to_sky(const ZBigSky* s, const ZPoint& d)
+  HVectorD rs_to_sky(const ZBigSky* s, const HVectorD& d)
   {
     const ZTrans &r = s->RefRot();
-    return ZPoint(r.CM(0,0) * d.x + r.CM(1,0) * d.y + r.CM(2,0) * d.z,
+    return HVectorD(r.CM(0,0) * d.x + r.CM(1,0) * d.y + r.CM(2,0) * d.z,
                   r.CM(0,1) * d.x + r.CM(1,1) * d.y + r.CM(2,1) * d.z,
                   r.CM(0,2) * d.x + r.CM(1,2) * d.y + r.CM(2,2) * d.z);
   }
@@ -272,7 +272,7 @@ namespace
     for (int y = 10; y < p.h; y += p.h / 8)
       for (int x = 10; x < p.w; x += p.w / 8)
       {
-        const ZPoint s  = rs_to_sky(rs_grad, rs_dir(x, y, p.w, p.h, yaw, pitch));
+        const HVectorD s  = rs_to_sky(rs_grad, rs_dir(x, y, p.w, p.h, yaw, pitch));
         const Double_t el = std::asin(std::max(-1.0, std::min(1.0, (Double_t) s.z)));
         if (std::abs(el) < TMath::DegToRad()) continue;
         const ZColor   c  = rs_grad->GradientAt(el);
@@ -294,7 +294,7 @@ namespace
     for (int y = 6; y < p.h; y += p.h / 12)
       for (int x = 6; x < p.w; x += p.w / 16)
       {
-        const ZPoint s = rs_to_sky(rs_img, rs_dir(x, y, p.w, p.h, yaw, pitch));
+        const HVectorD s = rs_to_sky(rs_img, rs_dir(x, y, p.w, p.h, yaw, pitch));
         // The middle column along +x, u rising from +x towards -y; v 0 at the nadir.
         Double_t u = 0.5 + std::atan2(-s.y, s.x) / TMath::TwoPi();
         u -= std::floor(u);

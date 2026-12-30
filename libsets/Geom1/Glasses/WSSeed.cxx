@@ -277,9 +277,9 @@ void WSSeed::TransAtTime(ZTrans& lcf, Double_t time, Bool_t repeat_p, Bool_t rei
 
   if(bUpFromPoints) {
     const Double_t *za = a->RefTrans().ArrZ(), *zb = a->mNextPoint->RefTrans().ArrZ();
-    ZPoint x(Axe[0], Axe[1], Axe[2]);
+    HVectorD x(Axe[0], Axe[1], Axe[2]);
     x.Normalize();
-    ZPoint z((1-t)*za[0] + t*zb[0], (1-t)*za[1] + t*zb[1], (1-t)*za[2] + t*zb[2]);
+    HVectorD z((1-t)*za[0] + t*zb[0], (1-t)*za[1] + t*zb[1], (1-t)*za[2] + t*zb[2]);
     z -= x * z.Dot(x);
     z.Normalize();
     lcf.SetBaseVec(1, x);
@@ -290,7 +290,7 @@ void WSSeed::TransAtTime(ZTrans& lcf, Double_t time, Bool_t repeat_p, Bool_t rei
   }
 }
 
-void WSSeed::MotionAtTime(Double_t time, ZPoint& pos, ZPoint& vel, ZPoint& acc,
+void WSSeed::MotionAtTime(Double_t time, HVectorD& pos, HVectorD& vel, HVectorD& acc,
                           Bool_t repeat_p)
 {
   // Position, velocity and acceleration at time; a segment takes its first

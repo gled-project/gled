@@ -1,7 +1,7 @@
-alt AddClassAlternate("gled::HPoint<double>","gled::HPoint<Double_t>")
-alt AddClassAlternate("gled::HPoint<float>","gled::HPoint<Float_t>")
 alt AddClassAlternate("gled::HTrans<double>","gled::HTrans<Double_t>")
 alt AddClassAlternate("gled::HTrans<float>","gled::HTrans<Float_t>")
+alt AddClassAlternate("gled::HVector<double>","gled::HVector<Double_t>")
+alt AddClassAlternate("gled::HVector<float>","gled::HVector<Float_t>")
 alt AddClassAlternate("gled::ODEStorageT<double>","gled::ODEStorageT<Double_t>")
 alt AddClassAlternate("gled::ODEStorageT<float>","gled::ODEStorageT<Float_t>")
 alt AddClassAlternate("gled::SDesireVar<double>","gled::SDesireVar<Double_t>")
@@ -86,15 +86,15 @@ class gled::GlobalLamps ver=::gled::GlobalLamps::Class_Version() SetDelete SetDe
 class gled::GravData ver=::gled::GravData::Class_Version() SetDelete SetDeleteArray SetDestructor SetNew SetNewArray
 class gled::GravPlotter ver=::gled::GravPlotter::Class_Version() SetDelete SetDeleteArray SetDestructor SetNew SetNewArray
 class gled::GuiPupilInfo ver=::gled::GuiPupilInfo::Class_Version() SetDelete SetDeleteArray SetDestructor SetNew SetNewArray
-class gled::HPoint<double> ver="Stones/HTrans.h" SetDelete SetDeleteArray SetDestructor SetNew SetNewArray
-class gled::HPoint<float> ver="Stones/HTrans.h" SetDelete SetDeleteArray SetDestructor SetNew SetNewArray
-class gled::HPointD ver=::gled::HPointD::Class_Version() SetDelete SetDeleteArray SetDestructor SetNew SetNewArray
-class gled::HPointF ver=::gled::HPointF::Class_Version() SetDelete SetDeleteArray SetDestructor SetNew SetNewArray
 class gled::HTrans<double> ver="Stones/HTrans.h" SetDelete SetDeleteArray SetDestructor SetNew SetNewArray
 class gled::HTrans<float> ver="Stones/HTrans.h" SetDelete SetDeleteArray SetDestructor SetNew SetNewArray
 class gled::HTransD ver=::gled::HTransD::Class_Version() SetDelete SetDeleteArray SetDestructor SetNew SetNewArray
 class gled::HTransF ver=::gled::HTransF::Class_Version() SetDelete SetDeleteArray SetDestructor SetNew SetNewArray
 class gled::HTriMesh ver=::gled::HTriMesh::Class_Version() SetDelete SetDeleteArray SetDestructor SetNew SetNewArray
+class gled::HVector<double> ver="Stones/HTrans.h" SetDelete SetDeleteArray SetDestructor SetNew SetNewArray
+class gled::HVector<float> ver="Stones/HTrans.h" SetDelete SetDeleteArray SetDestructor SetNew SetNewArray
+class gled::HVectorD ver=::gled::HVectorD::Class_Version() SetDelete SetDeleteArray SetDestructor SetNew SetNewArray
+class gled::HVectorF ver=::gled::HVectorF::Class_Version() SetDelete SetDeleteArray SetDestructor SetNew SetNewArray
 class gled::KeyHandling ver=0 /*version*/ 
 class gled::KeyHandling::KeyInfo ver=::gled::KeyHandling::KeyInfo::Class_Version() SetDelete SetDeleteArray SetDestructor
 class gled::Lamp ver=::gled::Lamp::Class_Version() SetDelete SetDeleteArray SetDestructor SetNew SetNewArray
@@ -398,7 +398,6 @@ class gled::ZMirFilter ver=::gled::ZMirFilter::Class_Version() SetDelete SetDele
 class gled::ZNameMap ver=::gled::ZNameMap::Class_Version() SetDelete SetDeleteArray SetDestructor SetNew SetNewArray
 class gled::ZNode ver=::gled::ZNode::Class_Version() SetDelete SetDeleteArray SetDestructor SetNew SetNewArray
 class gled::ZNodeLink ver=::gled::ZNodeLink::Class_Version() SetDelete SetDeleteArray SetDestructor SetNew SetNewArray
-class gled::ZPoint ver=::gled::ZPoint::Class_Version() SetDelete SetDeleteArray SetDestructor SetNew SetNewArray
 class gled::ZQueen ver=::gled::ZQueen::Class_Version() SetDelete SetDeleteArray SetDestructor SetNew SetNewArray
 class gled::ZQueen::LensDetails ver="Glasses/ZQueen.h" SetDelete SetDeleteArray SetDestructor
 class gled::ZRlFont ver=::gled::ZRlFont::Class_Version() SetDelete SetDeleteArray SetDestructor SetNew SetNewArray

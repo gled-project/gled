@@ -11,7 +11,7 @@ void _dse_init_orto_base(gled::ZList* cbs, gled::ZList* cis, Float_t z_size,
 {
   using namespace gled;
 
-  ZPoint p_vec, x_vec, y_vec, z_vec;
+  HVectorD p_vec, x_vec, y_vec, z_vec;
 
   CREATE_ADD_GLASS(base, Sphere, cbs, bname, 0);
   int up_coord = up_axis;
@@ -58,7 +58,7 @@ void dse_make_camera_bases(gled::ZList* cont, gled::ZNode* up_ref, Int_t up_axis
 
   {
     CREATE_ADD_GLASS(base, Sphere, cbs, "", "");
-    ZPoint p_vec, x_vec, y_vec, z_vec;
+    HVectorD p_vec, x_vec, y_vec, z_vec;
     p_vec.Set(px, py, pz);
     x_vec = p_vec; x_vec.Normalize(-1);
     z_vec[up_axis - 1] = 1;

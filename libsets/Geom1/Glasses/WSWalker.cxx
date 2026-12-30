@@ -54,16 +54,16 @@ void WSWalker::fly(Double_t t)
 {
   // Under the seed's lock: replaces the up of m_last_trans.
 
-  ZPoint pos, vel, acc;
+  HVectorD pos, vel, acc;
   mSeed->MotionAtTime(t, pos, vel, acc, bLoop);
 
   const Double_t *ax = m_last_trans.ArrX(), *az = m_last_trans.ArrZ();
-  const ZPoint x(ax[0], ax[1], ax[2]);
-  ZPoint up = m_up_ok ? m_up : ZPoint(az[0], az[1], az[2]);
+  const HVectorD x(ax[0], ax[1], ax[2]);
+  HVectorD up = m_up_ok ? m_up : HVectorD(az[0], az[1], az[2]);
 
   // Where the felt force is weak or pulls out of the seat, as over a crest,
   // the up stays: airtime, not a roll.
-  ZPoint f = acc;
+  HVectorD f = acc;
   f.z += mGravity;
   f -= x * f.Dot(x);
   if(f.Dot(up) > 0.2*mGravity) {

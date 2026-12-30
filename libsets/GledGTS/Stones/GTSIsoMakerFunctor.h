@@ -19,7 +19,7 @@ public:
   virtual void     GTSIsoBegin(GTSIsoMaker* maker, Double_t iso_value) {}
   // A potential: the inside is where it exceeds the iso value.
   virtual Double_t GTSIsoFunc(Double_t x, Double_t y, Double_t z) = 0;
-  virtual Double_t GTSIsoGradient(Double_t x, Double_t y, Double_t z, HPointD& g) = 0;
+  virtual Double_t GTSIsoGradient(Double_t x, Double_t y, Double_t z, HVectorD& g) = 0;
   virtual void     GTSIsoEnd() {}
 
 #include "GTSIsoMakerFunctor.h7"

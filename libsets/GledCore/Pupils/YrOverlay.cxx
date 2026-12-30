@@ -19,8 +19,8 @@ using namespace gled;
 
 namespace
 {
-  ZPoint pos_of(const ZTrans& t) { return ZPoint(t.CM(0, 3), t.CM(1, 3), t.CM(2, 3)); }
-  ZPoint axis_of(const ZTrans& t, int i) { return ZPoint(t.CM(0, i), t.CM(1, i), t.CM(2, i)); }
+  HVectorD pos_of(const ZTrans& t) { return HVectorD(t.CM(0, 3), t.CM(1, 3), t.CM(2, 3)); }
+  HVectorD axis_of(const ZTrans& t, int i) { return HVectorD(t.CM(0, i), t.CM(1, i), t.CM(2, i)); }
 }
 
 YrOverlay::~YrOverlay()
@@ -70,7 +70,7 @@ void YrOverlay::Draw(const Impressio& now, const Memoria& memoria, const Look& l
     // The lasers, in the handle style's colour of the hold, of hover on a
     // node it would take, or of free with the trigger down; else grey.
     const Impressio::Hand &H = now.fHand[h];
-    const ZPoint a = pos_of(d.fPose[1]), dir = axis_of(d.fPose[1], 2) * -H.fLaserLen;
+    const HVectorD a = pos_of(d.fPose[1]), dir = axis_of(d.fPose[1], 2) * -H.fLaserLen;
     ZColor c(0.7f, 0.7f, 0.7f);
     if      (H.fHeld)    c = look.fColor[H.fState];
     else if (H.fHover)   c = look.fColor[ZRlHandleStyle::S_Hover];
@@ -102,17 +102,17 @@ void YrOverlay::draw_hover(int h, const Impressio& now, const Look& look)
   const Datum          &D = now.fData[h];
   if ( ! H.fHover || H.fHeld || ! D.Valid(1)) return;
 
-  ZPoint e = axis_of(D.fPose[1], 2) * -H.fLaserLen;
+  HVectorD e = axis_of(D.fPose[1], 2) * -H.fLaserLen;
   e += pos_of(D.fPose[1]);
-  ZPoint z = pos_of(now.fData[Datum::S_Head].fPose[0]);
+  HVectorD z = pos_of(now.fData[Datum::S_Head].fPose[0]);
   z -= e;
   const Double_t dist = z.Mag();
   if (dist < 0.01) return;
   z *= 1 / dist;
-  ZPoint x = ZPoint(0, 1, 0).Cross(z);
+  HVectorD x = HVectorD(0, 1, 0).Cross(z);
   if (x.Mag2() < 1e-6) x.Set(1, 0, 0);
   x.Normalize();
-  ZPoint y = z.Cross(x);
+  HVectorD y = z.Cross(x);
   ZTrans fr;
   fr.SetBaseVec(1, x); fr.SetBaseVec(2, y); fr.SetBaseVec(3, z); fr.SetBaseVec(4, e);
 
@@ -188,14 +188,14 @@ void YrOverlay::draw_readout(int h, const Impressio& now, const Memoria& memoria
   // Without a located head, or with the point behind it, above the hand.
   const Double_t row = 0.026, w = 0.22, hh = 0.5 * row * n + 0.006;
   const Datum   &E = now.fData[Datum::S_Head];
-  ZPoint c = pos_of(D.fPose[0]);
+  HVectorD c = pos_of(D.fPose[0]);
   c.y += 0.08 + hh;
   if (E.Valid(0))
   {
-    const ZPoint head = pos_of(E.fPose[0]);
-    ZPoint r = axis_of(E.fPose[0], 0), u = axis_of(E.fPose[0], 1), f = axis_of(E.fPose[0], 2);
+    const HVectorD head = pos_of(E.fPose[0]);
+    HVectorD r = axis_of(E.fPose[0], 0), u = axis_of(E.fPose[0], 1), f = axis_of(E.fPose[0], 2);
     r.Normalize(); u.Normalize(); f.Normalize(); f *= -1;
-    ZPoint v = H.fHeldAt, hand = pos_of(D.fPose[0]);
+    HVectorD v = H.fHeldAt, hand = pos_of(D.fPose[0]);
     v -= head; hand -= head;
     const Double_t ahead = v.Dot(f);
     if (ahead > 0.05)
@@ -203,21 +203,21 @@ void YrOverlay::draw_readout(int h, const Impressio& now, const Memoria& memoria
       const Double_t dist = TMath::Range(0.35, 0.7, hand.Mag()), gap = std::tan(5 * TMath::DegToRad());
       const Double_t cx = TMath::Range(-0.7,  0.7,  v.Dot(r) / ahead + H.fReadoutSide[0] * (0.5 * w / dist + gap));
       const Double_t cy = TMath::Range(-0.58, 0.58, v.Dot(u) / ahead + H.fReadoutSide[1] * (hh / dist + gap));
-      ZPoint dir = f;
+      HVectorD dir = f;
       dir += r * cx; dir += u * cy;
       dir.Normalize();
       c = head;
       c += dir * dist;
     }
   }
-  ZPoint z = pos_of(E.fPose[0]);
+  HVectorD z = pos_of(E.fPose[0]);
   z -= c;
   if (z.Mag2() < 1e-6) z.Set(0, 0, 1);
   z.Normalize();
-  ZPoint x = ZPoint(0, 1, 0).Cross(z);
+  HVectorD x = HVectorD(0, 1, 0).Cross(z);
   if (x.Mag2() < 1e-6) x.Set(1, 0, 0);
   x.Normalize();
-  ZPoint y = z.Cross(x);
+  HVectorD y = z.Cross(x);
   ZTrans fr;
   fr.SetBaseVec(1, x); fr.SetBaseVec(2, y); fr.SetBaseVec(3, z); fr.SetBaseVec(4, c);
 

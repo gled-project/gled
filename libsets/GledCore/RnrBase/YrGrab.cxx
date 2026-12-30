@@ -8,7 +8,7 @@ using namespace gled;
 
 namespace
 {
-  ZPoint pos_of(const ZTrans& t) { return ZPoint(t.CM(0, 3), t.CM(1, 3), t.CM(2, 3)); }
+  HVectorD pos_of(const ZTrans& t) { return HVectorD(t.CM(0, 3), t.CM(1, 3), t.CM(2, 3)); }
 }
 
 void YrGrab::Take(const ZTrans& pose, const ZTrans& ref_from_world,

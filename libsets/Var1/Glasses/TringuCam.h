@@ -193,8 +193,8 @@ protected:
   Int_t     mStampCount;        //!
   Double_t  mHeight;            //  Height above tringula. X{GS} 7 Value(-range=>[-1e5, 1e5, 1, 100])
 
-  ZPoint    mMouseRayPos;
-  ZPoint    mMouseRayDir;
+  HVectorD  mMouseRayPos;
+  HVectorD  mMouseRayDir;
 
   Opcode::RayCollider    mRayColl;    //!
   Opcode::CollisionFaces mCollFaces;  //!

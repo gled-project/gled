@@ -147,7 +147,7 @@ void SolarSystem::ODEStart(Double_t y[], Double_t& x1, Double_t& x2)
   while (stepper.step())
   {
     const Double_t *P = stepper->RefTrans().ArrT();
-    const HPointD  &V = stepper->RefV();
+    const HVectorD &V = stepper->RefV();
 
     y[i++] = P[0]; y[i++] = P[1]; y[i++] = P[2];
     y[i++] = V.x;  y[i++] = V.y;  y[i++] = V.z;
@@ -171,7 +171,7 @@ void SolarSystem::ODEDerivatives(Double_t x, const Double_t y[], Double_t d[])
     d[i+5] = 0;
   }
 
-  HPointD delta;
+  HVectorD delta;
 
   // Between cosmic balls: m * kappa / r^2
   // Sum contributions from the tail of mBalls as the biggest
@@ -233,7 +233,7 @@ void SolarSystem::CalculateEnergy(Double_t /*x*/, const Double_t y[],
 {
   kinetic = potential = 0;
 
-  HPointD delta;
+  HVectorD delta;
 
   const Int_t iMax = mBalls->Size() - 1;
   for (Int_t i = iMax; i >= 0; --i)
@@ -348,7 +348,7 @@ void SolarSystem::TimeTick(Double_t t, Double_t dt)
               mBalls->SetElementById(cb, idx);
 
               const Double_t *T = cb->RefTrans().ArrT();
-              const HPointD  &V = cb->RefV();
+              const HVectorD &V = cb->RefV();
               const Int_t     i = 6*idx;
               arr[i]   = T[0]; arr[i+1] = T[1]; arr[i+2] = T[2];
               arr[i+3] = V.x;  arr[i+4] = V.y;  arr[i+5] = V.z;
@@ -725,7 +725,7 @@ CosmicBall* SolarSystem::RandomPlanetoid(const TString& name)
   Double_t theta_orb = DegToRad() * mPlanetRnd.Uniform(-mMaxTheta, mMaxTheta);
   Double_t cos_theta = Cos(theta_orb);
 
-  const HPointD pos(r_orb * cos_theta * Cos(phi_orb),
+  const HVectorD pos(r_orb * cos_theta * Cos(phi_orb),
                     r_orb * cos_theta * Sin(phi_orb),
                     r_orb * Sin(theta_orb));
   cb->SetPos(pos.x, pos.y, pos.z);
@@ -739,8 +739,8 @@ CosmicBall* SolarSystem::RandomPlanetoid(const TString& name)
   // Older calculation with random phi velocity.
   //
   // Double_t phi_vel = mPlanetRnd.Uniform(0, TwoPi());
-  // HPointD xplane(pos.Orthogonal());
-  // HPointD yplane(pos.Cross(xplane));
+  // HVectorD xplane(pos.Orthogonal());
+  // HVectorD yplane(pos.Cross(xplane));
   // xplane *= vel_mag * Cos(phi_vel);
   // yplane *= vel_mag * Sin(phi_vel);
   // cb->SetV(xplane.x + yplane.x, xplane.y + yplane.y, xplane.z + yplane.z);

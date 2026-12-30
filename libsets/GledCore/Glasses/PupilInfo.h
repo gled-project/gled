@@ -163,8 +163,8 @@ protected:
   Int_t    mMouseY;      //! X{G}
   Int_t    mMouseDragDX; //! X{G}
   Int_t    mMouseDragDY; //! X{G}
-  ZPoint   mMouseRayPos; //! X{R}
-  ZPoint   mMouseRayDir; //! X{R}
+  HVectorD mMouseRayPos; //! X{R}
+  HVectorD mMouseRayDir; //! X{R}
 
 public:
   // Headset thumbsticks, left x, y, right x, y, while a headset session runs.
@@ -199,7 +199,7 @@ public:
   ZTrans* ToPupilFrame(ZNode* node);
   ZTrans* ToCameraFrame(ZNode* node);
 
-  Bool_t  TransformMouseRayVectors(ZNode* ref, ZPoint& pos, ZPoint& dir);
+  Bool_t  TransformMouseRayVectors(ZNode* ref, HVectorD& pos, HVectorD& dir);
 
   void EmitResizeRay();           // X{E} 7 MButt(-join=>1)
   void EmitCameraHomeRay();       // X{E} 7 MButt()

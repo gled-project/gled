@@ -213,7 +213,7 @@ namespace
 
   void vertex_iso_fixer(gts::Vec3& p, iso_fix_arg* arg)
   {
-    HPointD  g;
+    HVectorD g;
     Double_t f, d, k;
     Int_t N = 0;
     do

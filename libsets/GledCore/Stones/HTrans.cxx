@@ -12,13 +12,13 @@ using namespace gled;
 
 
 //==============================================================================
-// HPoint
+// HVector
 //==============================================================================
 
 template<typename TT>
-TT HPoint<TT>::Eta() const
+TT HVector<TT>::Eta() const
 {
-  static const Exc_t _eh("HPoint<TT>::Eta ");
+  static const Exc_t _eh("HVector<TT>::Eta ");
 
   TT cosTheta = CosTheta();
   if (cosTheta*cosTheta < 1) return -0.5* TMath::Log( (1.0-cosTheta)/(1.0+cosTheta) );
@@ -27,7 +27,7 @@ TT HPoint<TT>::Eta() const
 }
 
 template<typename TT>
-TT HPoint<TT>::Normalize(TT length)
+TT HVector<TT>::Normalize(TT length)
 {
    // Normalize the vector to length if current length is non-zero.
    // Returns the old magnitude.
@@ -42,7 +42,7 @@ TT HPoint<TT>::Normalize(TT length)
 }
 
 template<typename TT>
-HPoint<TT> HPoint<TT>::Orthogonal() const
+HVector<TT> HVector<TT>::Orthogonal() const
 {
    // Returns an orthogonal vector (not normalized).
 
@@ -50,14 +50,14 @@ HPoint<TT> HPoint<TT>::Orthogonal() const
    Float_t yy = y < 0 ? -y : y;
    Float_t zz = z < 0 ? -z : z;
    if (xx < yy) {
-      return xx < zz ? HPoint<TT>(0,z,-y) : HPoint<TT>(y,-x,0);
+      return xx < zz ? HVector<TT>(0,z,-y) : HVector<TT>(y,-x,0);
    } else {
-      return yy < zz ? HPoint<TT>(-z,0,x) : HPoint<TT>(y,-x,0);
+      return yy < zz ? HVector<TT>(-z,0,x) : HVector<TT>(y,-x,0);
    }
 }
 
 template<typename TT>
-void HPoint<TT>::OrthoNormBase(HPoint<TT>& a, HPoint<TT>& b) const
+void HVector<TT>::OrthoNormBase(HVector<TT>& a, HVector<TT>& b) const
 {
    // Set vectors a and b to be normal to this and among themselves,
    // both of length 1.
@@ -71,13 +71,13 @@ void HPoint<TT>::OrthoNormBase(HPoint<TT>& a, HPoint<TT>& b) const
 //==============================================================================
 
 template<class TT>
-void HPoint<TT>::Print() const
+void HVector<TT>::Print() const
 {
   printf("%8.3lf %8.3lf %8.3lf\n", x, y, z);
 }
 
 template<class TT>
-std::ostream& operator<<(std::ostream& s, const HPoint<TT>& t)
+std::ostream& operator<<(std::ostream& s, const HVector<TT>& t)
 {
   s.setf(std::ios::fixed, std::ios::floatfield); s.precision(3);
   s << t.x <<"\t"<< t.y <<"\t"<< t.z <<"\n";
@@ -528,7 +528,7 @@ TT HTrans<TT>::Unscale()
 /**************************************************************************/
 
 template<class TT>
-void HTrans<TT>::MultiplyIP(HPoint<TT>& v, TT w) const
+void HTrans<TT>::MultiplyIP(HVector<TT>& v, TT w) const
 {
   v.Set(M[F00]*v.x + M[F01]*v.y + M[F02]*v.z + M[F03]*w,
         M[F10]*v.x + M[F11]*v.y + M[F12]*v.z + M[F13]*w,
@@ -536,7 +536,7 @@ void HTrans<TT>::MultiplyIP(HPoint<TT>& v, TT w) const
 }
 
 template<class TT>
-void HTrans<TT>::RotateIP(HPoint<TT>& v) const
+void HTrans<TT>::RotateIP(HVector<TT>& v) const
 {
   v.Set(M[F00]*v.x + M[F01]*v.y + M[F02]*v.z,
         M[F10]*v.x + M[F11]*v.y + M[F12]*v.z,
@@ -544,17 +544,17 @@ void HTrans<TT>::RotateIP(HPoint<TT>& v) const
 }
 
 template<class TT>
-HPoint<TT> HTrans<TT>::Multiply(const HPoint<TT>& v, TT w) const
+HVector<TT> HTrans<TT>::Multiply(const HVector<TT>& v, TT w) const
 {
-  return HPoint<TT>(M[F00]*v.x + M[F01]*v.y + M[F02]*v.z + M[F03]*w,
+  return HVector<TT>(M[F00]*v.x + M[F01]*v.y + M[F02]*v.z + M[F03]*w,
                     M[F10]*v.x + M[F11]*v.y + M[F12]*v.z + M[F13]*w,
                     M[F20]*v.x + M[F21]*v.y + M[F22]*v.z + M[F23]*w);
 }
 
 template<class TT>
-HPoint<TT> HTrans<TT>::Rotate(const HPoint<TT>& v) const
+HVector<TT> HTrans<TT>::Rotate(const HVector<TT>& v) const
 {
-  return HPoint<TT>(M[F00]*v.x + M[F01]*v.y + M[F02]*v.z,
+  return HVector<TT>(M[F00]*v.x + M[F01]*v.y + M[F02]*v.z,
                     M[F10]*v.x + M[F11]*v.y + M[F12]*v.z,
                     M[F20]*v.x + M[F21]*v.y + M[F22]*v.z);
 }
@@ -873,8 +873,8 @@ std::ostream& operator<<(std::ostream& s, const HTrans<TT>& t)
 
 //==============================================================================
 
-template class HPoint<Float_t>;
-template class HPoint<Double_t>;
+template class HVector<Float_t>;
+template class HVector<Double_t>;
 
 template class HTrans<Float_t>;
 template class HTrans<Double_t>;

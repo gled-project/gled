@@ -555,10 +555,10 @@ void Pupil::SetAbsRelCamera()
   }
 
   // Construct fwd/up vectors ... consider LookAt and UpReference.
-  ZPoint c_pos( z.GetBaseVec(4) );
-  ZPoint x_vec( z.GetBaseVec(1) ); // Forward vector
-  ZPoint z_vec( z.GetBaseVec(3) ); // Up vector
-  ZPoint y_vec;                    // Deduced from x and z vecs at the end.
+  HVectorD c_pos( z.GetBaseVec(4) );
+  HVectorD x_vec( z.GetBaseVec(1) ); // Forward vector
+  HVectorD z_vec( z.GetBaseVec(3) ); // Up vector
+  HVectorD y_vec;                    // Deduced from x and z vecs at the end.
   bool abs_cam_changed = false;
   bool look_at_p       = false;
 
@@ -567,7 +567,7 @@ void Pupil::SetAbsRelCamera()
     std::unique_ptr<ZTrans> t( ToPupilFrame(look_at) );
     if (t.get() != 0)
     {
-      ZPoint o_pos((*t)(1,4), (*t)(2,4), (*t)(3,4));
+      HVectorD o_pos((*t)(1,4), (*t)(2,4), (*t)(3,4));
       x_vec = (o_pos - c_pos);
       Double_t min_dist = mInfo->GetLookAtMinDist();
       if (min_dist != 0)
@@ -615,7 +615,7 @@ void Pupil::SetAbsRelCamera()
       if (mInfo->GetUpRefLockDir() && look_at_p == false)
       {
         Double_t sgn_mdp = TMath::Sign(max_dp, xz_dp);
-        ZPoint   ortog = (x_vec - xz_dp*z_vec);
+        HVectorD ortog = (x_vec - xz_dp*z_vec);
         ortog.Normalize();
         x_vec  = sgn_mdp*z_vec + TMath::Sqrt(1 - max_dp*max_dp)*ortog;
         x_vec.Normalize();
@@ -663,9 +663,9 @@ void Pupil::SetAbsRelCamera()
 void Pupil::SetCameraView()
 {
   // As gluLookAt makes it, in doubles: the camera looks along its x axis with its z axis up.
-  ZPoint fwd(mCamAbsTrans.ArrX()), up(mCamAbsTrans.ArrZ()), pos(mCamAbsTrans.ArrT());
+  HVectorD fwd(mCamAbsTrans.ArrX()), up(mCamAbsTrans.ArrZ()), pos(mCamAbsTrans.ArrT());
   fwd.Normalize();
-  ZPoint side = fwd.Cross(up);
+  HVectorD side = fwd.Cross(up);
   side.Normalize();
   up = side.Cross(fwd);
 
@@ -712,13 +712,13 @@ ZTrans Pupil::RideFrame()
   }
   else
   {
-    ZPoint fwd(cam.CM(0, 0), cam.CM(1, 0), 0);
+    HVectorD fwd(cam.CM(0, 0), cam.CM(1, 0), 0);
     if (fwd.Mag2() < 1e-12) fwd.Set(1, 0, 0);
     fwd.Normalize();
     b.SetBaseVec(1, fwd);
-    b.SetBaseVec(2, ZPoint(-fwd.y, fwd.x, 0));
-    b.SetBaseVec(3, ZPoint(0, 0, 1));
-    b.SetBaseVec(4, ZPoint(cam.CM(0, 3), cam.CM(1, 3), cam.CM(2, 3)));
+    b.SetBaseVec(2, HVectorD(-fwd.y, fwd.x, 0));
+    b.SetBaseVec(3, HVectorD(0, 0, 1));
+    b.SetBaseVec(4, HVectorD(cam.CM(0, 3), cam.CM(1, 3), cam.CM(2, 3)));
   }
   return b;
 }
@@ -749,10 +749,10 @@ void Pupil::TurnCamTowards(ZGlass* lens, Float_t max_dist)
   std::unique_ptr<ZTrans> t( mInfo->ToCameraFrame(node) );
   if(t.get() == 0) return;
 
-  ZPoint x = t->GetPos() - mCamera->RefTrans().GetPos();
+  HVectorD x = t->GetPos() - mCamera->RefTrans().GetPos();
   Double_t dist = x.Normalize();
 
-  ZPoint y = mCamera->RefTrans().GetBaseVec(2);
+  HVectorD y = mCamera->RefTrans().GetBaseVec(2);
   y -= (y.Dot(x))*x;
   y.Normalize();
 
@@ -1320,9 +1320,9 @@ void Pupil::serve_queue_picks()
     mDriver->SetQueuePickable(false);
 
     // The laser's pose at the ray's point, its -z along the ray.
-    ZPoint o(rays[r], rays[r + 1], rays[r + 2]), z(-rays[r + 3], -rays[r + 4], -rays[r + 5]);
+    HVectorD o(rays[r], rays[r + 1], rays[r + 2]), z(-rays[r + 3], -rays[r + 4], -rays[r + 5]);
     z.Normalize();
-    ZPoint x = (std::abs(z.z) < 0.9 ? ZPoint(0, 0, 1) : ZPoint(1, 0, 0)).Cross(z);
+    HVectorD x = (std::abs(z.z) < 0.9 ? HVectorD(0, 0, 1) : HVectorD(1, 0, 0)).Cross(z);
     x.Normalize();
     ZTrans view;
     view.SetBaseVec(1, x);
@@ -2588,7 +2588,7 @@ void Pupil::smooth_camera_home_cb(smooth_camera_home_data* data)
     float    t = data->time;
     float  pos = data->distance*(1 - 0.75*((t - t*t*t/3) + 0.666666667));
     ZTrans&  T = P->mCamera->ref_trans();
-    ZPoint   v = T.GetPos();
+    HVectorD v = T.GetPos();
     Double_t m2 = v.Mag2();
     // printf("t=%f pos=%f dist=%f m2=%lf\n", t, pos, data->distance, m2);
     if(m2 < 1e-5) {

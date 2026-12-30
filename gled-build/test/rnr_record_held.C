@@ -36,7 +36,7 @@ namespace
     return v[std::min(k, v.size()) - 1];
   }
 
-  ZPoint rrh_pos(const ZTrans& t) { return ZPoint(t.CM(0, 3), t.CM(1, 3), t.CM(2, 3)); }
+  HVectorD rrh_pos(const ZTrans& t) { return HVectorD(t.CM(0, 3), t.CM(1, 3), t.CM(2, 3)); }
 
   // Whether two transforms agree in their rotation and translation, to rounding.
   bool rrh_same(const ZTrans& a, const ZTrans& b)
@@ -182,8 +182,8 @@ void rnr_record_held(const char* file)
       const Datum &a = *d[i - 1], &b = *d[i], &c = *d[i + 1];
       if ( ! a.Valid(0) || ! b.Valid(0) || ! c.Valid(0) || b.fTime <= a.fTime || c.fTime <= b.fTime) continue;
       const double dt = 1e-9 * (c.fTime - a.fTime), f = (double) (b.fTime - a.fTime) / (c.fTime - a.fTime);
-      const ZPoint pa = rrh_pos(a.fPose[0]), pb = rrh_pos(b.fPose[0]), pc = rrh_pos(c.fPose[0]);
-      ZPoint q = pc;
+      const HVectorD pa = rrh_pos(a.fPose[0]), pb = rrh_pos(b.fPose[0]), pc = rrh_pos(c.fPose[0]);
+      HVectorD q = pc;
       q -= pa;
       if (q.Mag() / dt <= 0.02) continue;
       q *= f;

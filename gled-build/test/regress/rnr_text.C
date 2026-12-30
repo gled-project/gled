@@ -709,11 +709,11 @@ namespace
   }
 
   // The window pixel of a point, y down, as the pupil's perspective camera of tt_cam shows it.
-  void tt_pixel(const ZPoint& at, Int_t& x, Int_t& y, Double_t fov)
+  void tt_pixel(const HVectorD& at, Int_t& x, Int_t& y, Double_t fov)
   {
     ZTrans t = tt_cam->RefTrans();
     t.Invert();
-    ZPoint c = at;
+    HVectorD c = at;
     t.MultiplyIP(c);
     const Double_t ty = std::tan(0.5 * fov * TMath::DegToRad()), tx = ty * tt_w / tt_h;
     x = std::lround(tt_w / 2 * (1 - c.y / c.x / tx));
@@ -1149,7 +1149,7 @@ void rnr_text(const char* keep_dir = 0, const char* only = 0, const char* pov_di
     TtPick p;
     p.fName = "label";
     p.fLens = tt_label_node;
-    tt_pixel(ZPoint(3.5, 0, 1.2), p.fX, p.fY, fov);
+    tt_pixel(HVectorD(3.5, 0, 1.2), p.fX, p.fY, fov);
     tt_picks.push_back(p);
     const Double_t asc = tt_ascent(16, tt_font), scale = 16 / asc, h_box = asc + tt_descent(16, tt_font);
     p.fName = "ScreenText";
@@ -1159,7 +1159,7 @@ void rnr_text(const char* keep_dir = 0, const char* only = 0, const char* pov_di
     tt_picks.push_back(p);
     p.fName = "world Text";
     p.fLens = tt_world_text;
-    tt_pixel(ZPoint(-2, -1, -2.2 + 0.25), p.fX, p.fY, fov);
+    tt_pixel(HVectorD(-2, -1, -2.2 + 0.25), p.fX, p.fY, fov);
     tt_picks.push_back(p);
   }
 

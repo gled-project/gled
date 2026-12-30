@@ -160,8 +160,8 @@ namespace
     for (int i = 0; i < 6; ++i) std::copy(p[from[i]][i], p[from[i]][i] + 4, planes[i]);
   }
 
-  ZPoint pos_of(const ZTrans& t) { return ZPoint(t.CM(0, 3), t.CM(1, 3), t.CM(2, 3)); }
-  ZPoint axis_of(const ZTrans& t, int i) { return ZPoint(t.CM(0, i), t.CM(1, i), t.CM(2, i)); }
+  HVectorD pos_of(const ZTrans& t) { return HVectorD(t.CM(0, 3), t.CM(1, 3), t.CM(2, 3)); }
+  HVectorD axis_of(const ZTrans& t, int i) { return HVectorD(t.CM(0, i), t.CM(1, i), t.CM(2, i)); }
 
   // The markers drawn under node, with their frames in gled's world; the
   // frames are made as ZNode's renderer makes them, with the ridden nodes'
@@ -1089,7 +1089,7 @@ int PupilXr::laser_event(int ev, int button, const ZTrans& aim)
 
   ZTrans inv = M.fCortex.fRig.RefFromWorld() * M.fBase;
   inv.Invert();
-  ZPoint pos = pos_of(aim), dir = axis_of(aim, 2) * -1.0;
+  HVectorD pos = pos_of(aim), dir = axis_of(aim, 2) * -1.0;
   inv.MultiplyIP(pos);
   inv.RotateIP(dir);
   dir.Normalize();
@@ -1384,7 +1384,7 @@ void PupilXr::frame()
   {
     ZTrans world_from_ref = M.fCortex.fRig.RefFromWorld();
     world_from_ref.Invert();
-    const ZPoint head = world_from_ref.Multiply(M.fCur->fData[Datum::S_Head].fPose[0].GetPos());
+    const HVectorD head = world_from_ref.Multiply(M.fCur->fData[Datum::S_Head].fPose[0].GetPos());
     M.fHeadAt[0] = head.x; M.fHeadAt[1] = head.y; M.fHeadAt[2] = head.z;
     M.bHeadAt = true;
   }

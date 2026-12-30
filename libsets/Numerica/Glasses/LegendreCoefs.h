@@ -11,7 +11,7 @@ class TTree;
 
 namespace gled {
 
-class HPointD;
+class HVectorD;
 
 class LegendreCoefs : public ZGlass
 {
@@ -28,7 +28,7 @@ public:
       fCoefs(lc), fScale(s), fLMax(lm) {}
 
     Double_t Eval(Double_t cos_theta, Double_t phi) const;
-    Double_t Eval(const HPointD& vec) const;
+    Double_t Eval(const HVectorD& vec) const;
   };
 
   struct MultiEval
@@ -82,7 +82,7 @@ public:
   Double_t Coef(Int_t l, Int_t m) const { return mC[l*l + l + m]; }
 
   Double_t Eval(Double_t cos_theta, Double_t phi, Int_t l_max=-1) const;
-  Double_t Eval(const HPointD& vec, Int_t l_max=-1) const;
+  Double_t Eval(const HVectorD& vec, Int_t l_max=-1) const;
 
   void EvalMulti(MultiEval& me, Int_t l_max) const;
 

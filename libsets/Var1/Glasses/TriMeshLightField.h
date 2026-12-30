@@ -25,7 +25,7 @@ protected:
   Float_t    mAmbiShadowed; // X{GS} 7 Value(-range=>[0,1, 1,1000])
   Float_t    mAmbiBackFace; // X{GS} 7 Value(-range=>[0,1, 1,1000])
 
-  ZPoint     mLampPos;      // X{GSR} 7 ZPoint()
+  HVectorD   mLampPos;      // X{GSR} 7 HVectorD()
   Bool_t     bDirectional;  // X{GS}  7 Bool()
 
 public:

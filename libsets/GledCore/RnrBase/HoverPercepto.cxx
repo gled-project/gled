@@ -44,7 +44,7 @@ void HoverPercepto::Perceive(Impressio& imp, Cortex& cx)
       const ZTrans  rfw = cx.fRig.RefFromWorld();
       ZTrans last(rfw);
       last *= mAim;
-      ZPoint a = last.GetBaseVec(3), b = aim.GetBaseVec(3);
+      HVectorD a = last.GetBaseVec(3), b = aim.GetBaseVec(3);
       a.Normalize(); b.Normalize();
       if (imp.fFrame - mFrame >= 30 || last.GetPos().Distance(aim.GetPos()) > 0.003 ||
           a.Dot(b) < std::cos(0.3 * TMath::DegToRad()))

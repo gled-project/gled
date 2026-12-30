@@ -62,10 +62,10 @@ namespace
   }
 
   // spread is the sheath's opening angle, in degrees.
-  WSPoint* ps_point(WSSeed* s, const ZPoint& pos, ZPoint dir, Float_t w, Float_t spread = 0, Double_t roll = 0)
+  WSPoint* ps_point(WSSeed* s, const HVectorD& pos, HVectorD dir, Float_t w, Float_t spread = 0, Double_t roll = 0)
   {
     dir.Normalize();
-    ZPoint z(0, 0, 1);
+    HVectorD z(0, 0, 1);
     z -= dir * z.Dot(dir);
     z.Normalize();
     ZTrans t;
@@ -97,7 +97,7 @@ namespace
     for (int i = 0; i < 7; ++i)
     {
       const Double_t x = -6 + 2 * i;
-      WSPoint *p = ps_point(a, ZPoint(x, 3.5 + 0.8 * std::sin(x), 0), ZPoint(1, 0.8 * std::cos(x), 0),
+      WSPoint *p = ps_point(a, HVectorD(x, 3.5 + 0.8 * std::sin(x), 0), HVectorD(1, 0.8 * std::cos(x), 0),
                             0.3 + 0.08 * (i % 3), (i % 2) ? 12 : -12, ps_scales ? 0.5 * i : 0);
       if (i == 3) ps_moved = p;
     }
@@ -117,14 +117,14 @@ namespace
     // A straight one, closed at both ends.
     WSSeed *c = ps_seed(sc, "Straight", 0.5, 0.8, 0.4);
     const Float_t w[] = { 0, 0.6, 0.3, 0.7, 0 }, sp[] = { 44, 0, 15, -11, -44 };
-    for (int i = 0; i < 5; ++i) ps_point(c, ZPoint(-6 + 3 * i, -3.5, 0), ZPoint(1, 0, 0), w[i], sp[i]);
+    for (int i = 0; i < 5; ++i) ps_point(c, HVectorD(-6 + 3 * i, -3.5, 0), HVectorD(1, 0, 0), w[i], sp[i]);
     // A point given twice: a segment of length zero, which draws nothing.
     WSSeed *d = ps_seed(sc, "Double", 0.8, 0.8, 0.3);
     for (int i = 0; i < 5; ++i)
     {
       const Double_t x = 1 + 1.2 * i;
-      ps_point(d, ZPoint(x, -0.5 + 0.5 * std::cos(x), 0.5), ZPoint(1, -0.5 * std::sin(x), 0), 0.3);
-      if (i == 2) ps_point(d, ZPoint(x, -0.5 + 0.5 * std::cos(x), 0.5), ZPoint(1, -0.5 * std::sin(x), 0), 0.3);
+      ps_point(d, HVectorD(x, -0.5 + 0.5 * std::cos(x), 0.5), HVectorD(1, -0.5 * std::sin(x), 0), 0.3);
+      if (i == 2) ps_point(d, HVectorD(x, -0.5 + 0.5 * std::cos(x), 0.5), HVectorD(1, -0.5 * std::sin(x), 0), 0.3);
     }
     // Under a parent scaled unevenly and turned.
     ZNode *p = ps_node(sc, "ScaledTurned");
@@ -136,7 +136,7 @@ namespace
     for (int i = 0; i < 5; ++i)
     {
       const Double_t x = -2 + i;
-      ps_point(e, ZPoint(x, 0.6 * std::sin(1.5 * x), 0.3 * std::cos(x)), ZPoint(1, 0.9 * std::cos(1.5 * x), 0), 0.25);
+      ps_point(e, HVectorD(x, 0.6 * std::sin(1.5 * x), 0.3 * std::cos(x)), HVectorD(1, 0.9 * std::cos(1.5 * x), 0), 0.25);
     }
   }
 
@@ -399,12 +399,12 @@ void rnr_pov_stroke(const char* keep_dir = 0, bool breakage = false, bool scales
   ps_cam = ps_lens<ZNode>("Cam");
   sc->Add(ps_cam);
   // Looking at the scene's middle from in front and above; x forward, z up.
-  const ZPoint pos(0, -12, 12), at(0, 0, 0);
-  ZPoint fwd = at - pos;
+  const HVectorD pos(0, -12, 12), at(0, 0, 0);
+  HVectorD fwd = at - pos;
   fwd.Normalize();
-  ZPoint side = ZPoint(0, 0, 1).Cross(fwd);
+  HVectorD side = HVectorD(0, 0, 1).Cross(fwd);
   side.Normalize();
-  const ZPoint up = fwd.Cross(side);
+  const HVectorD up = fwd.Cross(side);
   ZTrans t;
   t.SetBaseVec(1, fwd);
   t.SetBaseVec(2, side);

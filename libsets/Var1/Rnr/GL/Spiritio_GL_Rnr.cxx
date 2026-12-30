@@ -445,7 +445,7 @@ void Spiritio_GL_Rnr::hud_quad(const ZTrans& t, std::initializer_list<Float_t> x
   RD::Entry &pos = m.NewEntry("pos", RD::EType::kF32, 3).Role(RD::ERole::kVertex);
   for (const Float_t *p = xy.begin(); p + 1 < xy.end(); p += 2)
   {
-    const ZPoint q = t.Multiply(ZPoint(p[0], p[1], 0));
+    const HVectorD q = t.Multiply(HVectorD(p[0], p[1], 0));
     pos.Push((Float_t) q.x, (Float_t) q.y, (Float_t) q.z);
   }
   RD::Entry &idx = m.NewEntry("idx", RD::EType::kU32, 3).Role(RD::ERole::kIndex).Prim(RD::EPrim::kTriangles);
@@ -469,7 +469,7 @@ void Spiritio_GL_Rnr::hud_lines(const ZTrans& t, std::initializer_list<Float_t> 
   UInt_t n = 0;
   for (const Float_t *p = xy.begin(); p + 1 < xy.end(); p += 2)
   {
-    const ZPoint q = t.Multiply(ZPoint(p[0], p[1], 0));
+    const HVectorD q = t.Multiply(HVectorD(p[0], p[1], 0));
     pos.Push((Float_t) q.x, (Float_t) q.y, (Float_t) q.z);
     idx.Push(n++);
   }

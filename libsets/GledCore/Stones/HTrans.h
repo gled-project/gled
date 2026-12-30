@@ -22,19 +22,19 @@ namespace gled {
 template<class TT> class HTrans;
 
 //==============================================================================
-// HPoint -- a simple 3D point
+// HVector -- a simple 3D vector
 //==============================================================================
 
 template<class TT>
-class HPoint
+class HVector
 {
 public:
   TT x, y, z;
 
-  HPoint() : x(0), y(0), z(0) {}
-  HPoint(const Float_t* p)  : x(p[0]), y(p[1]), z(p[2]) {}
-  HPoint(const Double_t* p) : x(p[0]), y(p[1]), z(p[2]) {}
-  HPoint(TT _x, TT _y, TT _z) : x(_x), y(_y), z(_z) {}
+  HVector() : x(0), y(0), z(0) {}
+  HVector(const Float_t* p)  : x(p[0]), y(p[1]), z(p[2]) {}
+  HVector(const Double_t* p) : x(p[0]), y(p[1]), z(p[2]) {}
+  HVector(TT _x, TT _y, TT _z) : x(_x), y(_y), z(_z) {}
 
   operator const TT*() const { return &x; }
   operator       TT*()       { return &x; }
@@ -50,22 +50,22 @@ public:
   void Set(const Double_t* p)   { x = p[0]; y = p[1]; z = p[2]; }
   void Zero()                   { x = y = z = 0; }
 
-  HPoint& Neg() { x = -x; y = -y; z = -z; return *this; }
+  HVector& Neg() { x = -x; y = -y; z = -z; return *this; }
 
-  HPoint& Add(TT _x, TT _y, TT _z) { x += _x; y += _y; z += _z; return *this; }
+  HVector& Add(TT _x, TT _y, TT _z) { x += _x; y += _y; z += _z; return *this; }
 
-  HPoint& operator+=(const HPoint& a)   { x += a.x;  y += a.y;  z += a.z;  return *this; }
-  HPoint& operator+=(const Float_t*  v) { x += v[0]; y += v[1]; z += v[2]; return *this; }
-  HPoint& operator+=(const Double_t* v) { x += v[0]; y += v[1]; z += v[2]; return *this; }
+  HVector& operator+=(const HVector& a)   { x += a.x;  y += a.y;  z += a.z;  return *this; }
+  HVector& operator+=(const Float_t*  v) { x += v[0]; y += v[1]; z += v[2]; return *this; }
+  HVector& operator+=(const Double_t* v) { x += v[0]; y += v[1]; z += v[2]; return *this; }
 
-  HPoint& operator-=(const HPoint& a)   { x -= a.x;  y -= a.y;  z -= a.z;  return *this; }
-  HPoint& operator-=(const Float_t*  v) { x -= v[0]; y -= v[1]; z -= v[2]; return *this; }
-  HPoint& operator-=(const Double_t* v) { x -= v[0]; y -= v[1]; z -= v[2]; return *this; }
+  HVector& operator-=(const HVector& a)   { x -= a.x;  y -= a.y;  z -= a.z;  return *this; }
+  HVector& operator-=(const Float_t*  v) { x -= v[0]; y -= v[1]; z -= v[2]; return *this; }
+  HVector& operator-=(const Double_t* v) { x -= v[0]; y -= v[1]; z -= v[2]; return *this; }
 
-  HPoint& operator*=(TT f) { x *= f; y *= f; z *= f; return *this; }
-  HPoint& operator/=(TT d) { return operator*=(1/d); }
+  HVector& operator*=(TT f) { x *= f; y *= f; z *= f; return *this; }
+  HVector& operator/=(TT d) { return operator*=(1/d); }
 
-  TT Dot(const HPoint& v)   const { return x*v.x  + y*v.y  + z*v.z;  }
+  TT Dot(const HVector& v)   const { return x*v.x  + y*v.y  + z*v.z;  }
   TT Dot(const Float_t* v)  const { return x*v[0] + y*v[1] + z*v[2]; }
   TT Dot(const Double_t* v) const { return x*v[0] + y*v[1] + z*v[2]; }
 
@@ -84,14 +84,14 @@ public:
 
   TT Normalize(TT length=1);
 
-  TT SquareDistance(const HPoint& v) const;
-  TT Distance(const HPoint& v) const;
+  TT SquareDistance(const HVector& v) const;
+  TT Distance(const HVector& v) const;
 
-  HPoint& Cross(const HPoint& a, const HPoint& b);
-  HPoint  Cross(const HPoint& b) const;
+  HVector& Cross(const HVector& a, const HVector& b);
+  HVector Cross(const HVector& b) const;
 
-  HPoint  Orthogonal() const;
-  void    OrthoNormBase(HPoint& a, HPoint& b) const;
+  HVector Orthogonal() const;
+  void    OrthoNormBase(HVector& a, HVector& b) const;
 
   void Print() const;
 
@@ -99,12 +99,12 @@ public:
 };
 
 template<class TT>
-std::ostream& operator<<(std::ostream& s, const HPoint<TT>& t);
+std::ostream& operator<<(std::ostream& s, const HVector<TT>& t);
 
 //------------------------------------------------------------------------------
 
 template<typename TT>
-inline TT HPoint<TT>::SquareDistance(const HPoint& b) const
+inline TT HVector<TT>::SquareDistance(const HVector& b) const
 {
    return ((x - b.x) * (x - b.x) +
            (y - b.y) * (y - b.y) +
@@ -112,21 +112,21 @@ inline TT HPoint<TT>::SquareDistance(const HPoint& b) const
 }
 
 template<typename TT>
-inline TT HPoint<TT>::Distance(const HPoint& b) const
+inline TT HVector<TT>::Distance(const HVector& b) const
 {
   return TMath::Sqrt(SquareDistance(b));
 }
 
 template<typename TT>
-HPoint<TT> HPoint<TT>::Cross(const HPoint<TT>& b) const
+HVector<TT> HVector<TT>::Cross(const HVector<TT>& b) const
 {
-  return HPoint<TT>(y * b.z - z * b.y,
+  return HVector<TT>(y * b.z - z * b.y,
                     z * b.x - x * b.z,
                     x * b.y - y * b.x);
 }
 
 template<typename TT>
-HPoint<TT>& HPoint<TT>::Cross(const HPoint<TT>& a, const HPoint<TT>& b)
+HVector<TT>& HVector<TT>::Cross(const HVector<TT>& a, const HVector<TT>& b)
 {
   x = a.y * b.z - a.z * b.y;
   y = a.z * b.x - a.x * b.z;
@@ -137,81 +137,81 @@ HPoint<TT>& HPoint<TT>::Cross(const HPoint<TT>& a, const HPoint<TT>& b)
 //------------------------------------------------------------------------------
 
 template<typename TT>
-inline HPoint<TT> operator+(const HPoint<TT>& a, const HPoint<TT>& b)
+inline HVector<TT> operator+(const HVector<TT>& a, const HVector<TT>& b)
 {
-   HPoint<TT> r(a);
+   HVector<TT> r(a);
    return r += b;
 }
 
 template<typename TT>
-inline HPoint<TT> operator-(const HPoint<TT>& a, const HPoint<TT>& b)
+inline HVector<TT> operator-(const HVector<TT>& a, const HVector<TT>& b)
 {
-   HPoint<TT> r(a);
+   HVector<TT> r(a);
    return r -= b;
 }
 
 template<typename TT>
-inline HPoint<TT> operator*(const HPoint<TT>& a, TT b)
+inline HVector<TT> operator*(const HVector<TT>& a, TT b)
 {
-   HPoint<TT> r(a);
+   HVector<TT> r(a);
    return r *= b;
 }
 
 template<typename TT>
-inline HPoint<TT> operator*(TT b, const HPoint<TT>& a)
+inline HVector<TT> operator*(TT b, const HVector<TT>& a)
 {
-   HPoint<TT> r(a);
+   HVector<TT> r(a);
    return r *= b;
 }
 
 template<typename TT>
-inline HPoint<TT> operator/(const HPoint<TT>& a, TT b)
+inline HVector<TT> operator/(const HVector<TT>& a, TT b)
 {
-   HPoint<TT> r(a);
+   HVector<TT> r(a);
    return r /= b;
 }
 
 //------------------------------------------------------------------------------
-// HPointF
+// HVectorF
 //------------------------------------------------------------------------------
 
-class HPointF : public HPoint<Float_t>
+class HVectorF : public HVector<Float_t>
 {
-  typedef HPoint<Float_t> TP;
+  typedef HVector<Float_t> TP;
 
 public:
-  HPointF() : TP() {}
-  HPointF(const Float_t* p)  : TP(p) {}
-  HPointF(const Double_t* p) : TP(p) {}
-  HPointF(Float_t _x, Float_t _y, Float_t _z) : TP(_x, _y, _z) {}
+  HVectorF() : TP() {}
+  HVectorF(const Float_t* p)  : TP(p) {}
+  HVectorF(const Double_t* p) : TP(p) {}
+  HVectorF(Float_t _x, Float_t _y, Float_t _z) : TP(_x, _y, _z) {}
   template <typename OO>
-  HPointF(const HPoint<OO>& v) : TP(v.x, v.y, v.z) {}
+  HVectorF(const HVector<OO>& v) : TP(v.x, v.y, v.z) {}
 
   operator Opcode::Point* () { return  (Opcode::Point*) &x; }
   operator Opcode::Point& () { return *(Opcode::Point*) &x; }
   operator const Opcode::Point* () const { return  (Opcode::Point*) &x; }
   operator const Opcode::Point& () const { return *(Opcode::Point*) &x; }
 
-  ClassDefNV(HPointF, 1); // Simple, streamable 3D point.
+  ClassDefNV(HVectorF, 1); // Simple, streamable 3D vector.
 };
 
 //------------------------------------------------------------------------------
-// HPointD
+// HVectorD
 //------------------------------------------------------------------------------
 
-class HPointD : public HPoint<Double_t>
+class HVectorD : public HVector<Double_t>
 {
-  typedef HPoint<Double_t> TP;
+  typedef HVector<Double_t> TP;
 
 public:
-  HPointD() : TP() {}
-  HPointD(const Float_t* p)  : TP(p) {}
-  HPointD(const Double_t* p) : TP(p) {}
-  HPointD(Double_t _x, Double_t _y, Double_t _z) : TP(_x, _y, _z) {}
+  HVectorD() : TP() {}
+  HVectorD(const Float_t* p)  : TP(p) {}
+  HVectorD(const Double_t* p) : TP(p) {}
+  HVectorD(Double_t _x, Double_t _y, Double_t _z) : TP(_x, _y, _z) {}
   template <typename OO>
-  HPointD(const HPoint<OO>& v) : TP(v.x, v.y, v.z) {}
+  HVectorD(const HVector<OO>& v) : TP(v.x, v.y, v.z) {}
 
-  ClassDefNV(HPointD, 1); // Simple, streamable 3D point.
+  ClassDefNV(HVectorD, 1); // Simple, streamable 3D vector.
 };
 
 
@@ -306,7 +306,7 @@ public:
   { TT* C = M + 4*--b; C[0] = x; C[1] = y; C[2] = z; }
 
   template <typename OO>
-  void SetBaseVec(Int_t b, const HPoint<OO>& v)
+  void SetBaseVec(Int_t b, const HVector<OO>& v)
   { SetBaseVec(b, v.x, v.y, v.z); }
 
   void SetBaseVec(Int_t b, Float_t* x)
@@ -324,8 +324,8 @@ public:
   TT*       PtrBaseVecZ()             { return &M[8]; }
   const TT* PtrBaseVecZ()       const { return &M[8]; }
 
-  HPoint<TT> GetBaseVec(Int_t b) const
-  { const TT* C = M + 4*--b; return HPoint<TT>(C[0], C[1], C[2]); }
+  HVector<TT> GetBaseVec(Int_t b) const
+  { const TT* C = M + 4*--b; return HVector<TT>(C[0], C[1], C[2]); }
 
   void GetBaseVec(Int_t b, Float_t* x) const
   { const TT* C = M + 4*--b; x[0] = C[0], x[1] = C[1], x[2] = C[2]; }
@@ -338,13 +338,13 @@ public:
 
   void SetPos(TT x, TT y, TT z) { M[12] = x; M[13] = y; M[14] = z; }
   template <typename OO>
-  void SetPos(const HPoint<OO>& v) { SetPos(v.x,   v.y,   v.z);   }
+  void SetPos(const HVector<OO>& v) { SetPos(v.x,   v.y,   v.z);   }
   void SetPos(const Float_t* x)    { SetPos(x[0],  x[1],  x[2]);  }
   void SetPos(const Double_t* x)   { SetPos(x[0],  x[1],  x[2]);  }
   void SetPos(const HTrans& t)     { SetPos(t[12], t[13], t[14]); }
 
   void GetPos(TT& x, TT& y, TT& z) const { x = M[12]; y = M[13]; z = M[14];  }
-  HPoint<TT> GetPos()              const { return HPoint<TT>(M[12], M[13], M[14]); }
+  HVector<TT> GetPos()              const { return HVector<TT>(M[12], M[13], M[14]); }
   void GetPos(Float_t* x)          const { x[0] = M[12]; x[1] = M[13]; x[2] = M[14]; }
   void GetPos(Double_t* x)         const { x[0] = M[12]; x[1] = M[13]; x[2] = M[14]; }
   TT*  PtrPos()                          { return &M[12]; }
@@ -367,11 +367,11 @@ public:
 
   // Operations on vectors
 
-  void MultiplyIP(HPoint<TT>& v, TT w=1) const;
-  void RotateIP(HPoint<TT>& v) const;
+  void MultiplyIP(HVector<TT>& v, TT w=1) const;
+  void RotateIP(HVector<TT>& v) const;
 
-  HPoint<TT> Multiply(const HPoint<TT>& v, TT w=1) const;
-  HPoint<TT> Rotate(const HPoint<TT>& v) const;
+  HVector<TT> Multiply(const HVector<TT>& v, TT w=1) const;
+  HVector<TT> Rotate(const HVector<TT>& v) const;
 
   void MultiplyVec3IP(TT* in, TT w) const;
   void MultiplyVec3(const TT* in, TT w, TT* out) const;

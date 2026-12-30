@@ -46,7 +46,7 @@ struct Impressio
     ID_t     fHeld     = 0;      // The node the hand holds, or 0,
     UChar_t  fState    = 0;      // as a ZRlHandleStyle::State_e,
     bool     bLaser    = false;  // on its laser, else at the hand.
-    ZPoint   fHeldAt;            // Where it is held, the hand or the laser's end, in the reference space,
+    HVectorD fHeldAt;            // Where it is held, the hand or the laser's end, in the reference space,
     Char_t   fReadoutSide[2] = { 1, 1 };  // and its readout's side of that: right 1, left -1; up 1, down -1.
     ZTrans   fHeldLocal;         // The held node's transform in its parent, as the hold last set it.
     bool     bHeldSent = false;  // The hold sent fHeldLocal in this frame.

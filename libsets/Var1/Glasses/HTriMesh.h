@@ -30,7 +30,7 @@ public:
 
   struct HNode
   {
-    HPointF fHighestV;
+    HVectorF fHighestV;
     Int_t   fHighestVT;
 
     // Triangle representing this node in h-mesh

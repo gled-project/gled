@@ -422,7 +422,7 @@ int Extendio::intersect_extendios(Extendio* ext0, Extendio* ext1,
 
 void Extendio::CollisionSegments::calculate_center()
 {
-  HPointD sum;
+  HVectorD sum;
   for (iterator s = begin(); s != end(); ++s)
   {
     sum += s->mP0;

@@ -29,14 +29,14 @@ void PlacePercepto::Perceive(Impressio& imp, Cortex& cx)
 
   ZTrans world_from_ref = cx.fRig.RefFromWorld();
   world_from_ref.Invert();
-  const ZPoint head = world_from_ref.Multiply(imp.fData[Datum::S_Head].fPose[0].GetPos());
+  const HVectorD head = world_from_ref.Multiply(imp.fData[Datum::S_Head].fPose[0].GetPos());
 
   auto has = [](const std::vector<ID_t>& v, ID_t id) { return std::find(v.begin(), v.end(), id) != v.end(); };
   std::vector<ID_t> in;
   for (size_t i = 0; i < mMarkers.size(); ++i)
   {
     const Intentio::Effector::Marker &m = mMarkers[i];
-    const ZPoint   p = mFromWorld[i].Multiply(head);
+    const HVectorD p = mFromWorld[i].Multiply(head);
     const Double_t e = has(mIn, m.fID) ? 0.05 * m.fRegion : 0;
     if (std::sqrt(p.x*p.x + p.y*p.y) < m.fRegion + e && p.z > -m.fBelow - e && p.z < m.fAbove + e)
       in.push_back(m.fID);

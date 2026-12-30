@@ -44,8 +44,8 @@ void WS_gallery_tunnel(const char* tex="stars-muted.png")
   // In a headset the textures step every 11 ms, once per frame at 90 frames per second.
   const UInt_t   anim_ms = RnrEnvFlag("GLED_XR", false) ? 11 : 40;
 
-  auto centre  = [&](Double_t t) { return ZPoint(B*cos(t), A*sin(t), 0); };
-  auto heading = [&](Double_t t) { return ZPoint(-B*sin(t), A*cos(t), 0); };
+  auto centre  = [&](Double_t t) { return HVectorD(B*cos(t), A*sin(t), 0); };
+  auto heading = [&](Double_t t) { return HVectorD(-B*sin(t), A*cos(t), 0); };
 
   Scene* gallery = new Scene("Tunnel Gallery");
   g_queen->CheckIn(gallery);
@@ -114,7 +114,7 @@ void WS_gallery_tunnel(const char* tex="stars-muted.png")
   const Float_t lamp_c[4][3] = { { 1, 0.95, 0.85 }, { 0.85, 0.9, 1 }, { 0.95, 0.9, 1 }, { 0.9, 1, 0.95 } };
   for (int i = 0; i < 4; ++i)
   {
-    const ZPoint c = centre(TMath::PiOver4() * (2*i + 1));
+    const HVectorD c = centre(TMath::PiOver4() * (2*i + 1));
     CREATE_ADD_GLASS(lamp, Lamp, loop, GForm("Lamp %d", i + 1), 0);
     lamp->SetPos(c.x, c.y, c.z + 4);
     lamp->SetDiffuse(lamp_c[i][0], lamp_c[i][1], lamp_c[i][2]);
@@ -159,13 +159,13 @@ void WS_gallery_tunnel(const char* tex="stars-muted.png")
     // Upright and facing the centre line: y along it, x across it to the
     // right of the heading.
     const Double_t t    = TMath::TwoPi() * (k + 0.5) / n_symbols;
-    const ZPoint   d    = heading(t);
+    const HVectorD d    = heading(t);
     const Double_t side = (k % 2) ? -1 : 1;
-    ZPoint out(d.y, -d.x, 0); out.Normalize();
+    HVectorD out(d.y, -d.x, 0); out.Normalize();
     ZTrans frame;
     frame.SetBaseVec(1, out);
-    frame.SetBaseVec(2, ZPoint(-out.y, out.x, 0));
-    frame.SetBaseVec(3, ZPoint(0, 0, 1));
+    frame.SetBaseVec(2, HVectorD(-out.y, out.x, 0));
+    frame.SetBaseVec(3, HVectorD(0, 0, 1));
     frame.SetBaseVec(4, centre(t) + (5.5 * side) * out);
 
     CREATE_ADD_GLASS(seed, WSSeed, loop, GForm("Lissajou %d:%d %s", s.wy, s.wz, k < 12 ? "deep" : "normal"), 0);
@@ -183,12 +183,12 @@ void WS_gallery_tunnel(const char* tex="stars-muted.png")
     // its region reaching down to the floor. Its x along the tunnel is the
     // heading that holding A returns to.
     const Double_t tm = t - 1 / d.Mag();
-    ZPoint mx = heading(tm); mx.Normalize();
+    HVectorD mx = heading(tm); mx.Normalize();
     ZTrans mframe;
     mframe.SetBaseVec(1, mx);
-    mframe.SetBaseVec(2, ZPoint(-mx.y, mx.x, 0));
-    mframe.SetBaseVec(3, ZPoint(0, 0, 1));
-    mframe.SetBaseVec(4, centre(tm) + ZPoint(0, 0, -1.1));
+    mframe.SetBaseVec(2, HVectorD(-mx.y, mx.x, 0));
+    mframe.SetBaseVec(3, HVectorD(0, 0, 1));
+    mframe.SetBaseVec(4, centre(tm) + HVectorD(0, 0, -1.1));
     CREATE_ADD_GLASS(marker, WGlMarker, loop, GForm("Station %d", k + 1), 0);
     marker->SetTrans(mframe);
     marker->SetColor(c[0], c[1], c[2]);

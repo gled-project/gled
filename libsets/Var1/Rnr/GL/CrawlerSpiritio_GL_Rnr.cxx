@@ -34,11 +34,11 @@ namespace
   const ZTrans laser_charge_place = bar_place(0.6f,  0.0f,  0.125f, 0.25f);
 
   // Returns the bar's value at the hit point h, given in the spiritio's frame, from where h lies along the bar.
-  Float_t bar_value(const SDesireVarF& v, const ZTrans& place, const ZPoint& h, bool vertical)
+  Float_t bar_value(const SDesireVarF& v, const ZTrans& place, const HVectorD& h, bool vertical)
   {
     ZTrans to_bar(place);
     to_bar.Invert();
-    const ZPoint   u = to_bar.Multiply(h);
+    const HVectorD u = to_bar.Multiply(h);
     const Double_t f = std::clamp((vertical ? u.y : u.x) + 0.5, 0.0, 1.0);
     return v.GetMin() + f * (v.GetMax() - v.GetMin());
   }

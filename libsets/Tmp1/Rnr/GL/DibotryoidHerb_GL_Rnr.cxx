@@ -45,9 +45,9 @@ void DibotryoidHerb_GL_Rnr::DrawStep(RnrDriver* rd, Turtle& turtle, GrowingPlant
 { 
   rd->GL()->Color(mDibotryoidHerb->GetLineColor());
   
-  ZPoint pos0 = turtle.mTrans.GetPos();
-  ZPoint dir  = turtle.mTrans.GetBaseVec(1);
-  ZPoint pos1 = pos0 + dir;
+  HVectorD pos0 = turtle.mTrans.GetPos();
+  HVectorD dir  = turtle.mTrans.GetBaseVec(1);
+  HVectorD pos1 = pos0 + dir;
   
   rd->GL()->LineWidth(kLineWidth);
   glBegin(GL_LINES);
@@ -62,7 +62,7 @@ void DibotryoidHerb_GL_Rnr::DrawStep(RnrDriver* rd, Turtle& turtle, GrowingPlant
   // param2 == -1 main, else lateral
   float delay = p.mParam2 == -1 ? mDibotryoidHerb->GetSignalDelayMainAxis() :  mDibotryoidHerb->GetSignalDelayLateralAxis();
   double f = p.mParam1*1.0f/delay;
-  ZPoint pos2 = pos0;
+  HVectorD pos2 = pos0;
   pos2 += f*dir;
   glVertex3dv(&pos2[0]);
   glEnd(); 

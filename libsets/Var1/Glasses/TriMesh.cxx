@@ -120,7 +120,7 @@ void TriMesh::ResetTTvorDependants()
 
 namespace
 {
-inline void add_Js(HPointF& J, HPointF& ND, const Opcode::Point& r, Float_t m)
+inline void add_Js(HVectorF& J, HVectorF& ND, const Opcode::Point& r, Float_t m)
 {
   const Float_t xs = r.x*r.x, ys = r.y*r.y, zs = r.z*r.z;
   J.x += m * (ys + zs);  ND.x -= m * r.y*r.z;
@@ -195,7 +195,7 @@ void TriMesh::SetMassAndSpeculate(Float_t mass, Float_t mass_frac_on_mesh)
     // 2. setup mesh-to-extendio transform
     //    extendio specific, once special loads are allowed
 
-    HPointF I, J; // diagonal, off-diagonal elements
+    HVectorF I, J; // diagonal, off-diagonal elements
 
     Float_t mpso3 = Opcode::INV3 * mass_frac_on_mesh * mass / mSurface; // mass per surface over 3
     Float_t mptv; // mass per triangle vertex

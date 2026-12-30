@@ -11,18 +11,18 @@
 
 namespace gled {
 
-class STabletPoint : public HPointF
+class STabletPoint : public HVectorF
 {
 public:
   Float_t t, p;
 
-  STabletPoint() : HPointF(), t(0), p(0) {}
+  STabletPoint() : HVectorF(), t(0), p(0) {}
   STabletPoint(Float_t _x, Float_t _y, Float_t _z, Float_t _t, Float_t _p) :
-    HPointF(_x, _y, _z), t(_t), p(_p) {}
+    HVectorF(_x, _y, _z), t(_t), p(_p) {}
 
-  STabletPoint& operator+=(const STabletPoint& a) { HPointF::operator+=(a); t += a.t; p += a.p; return *this; }
-  STabletPoint& operator-=(const STabletPoint& a) { HPointF::operator-=(a); t -= a.t; p -= a.p; return *this; }
-  STabletPoint& operator*=(Float_t f)             { HPointF::operator*=(f); t *= f;   p *= f;   return *this; }
+  STabletPoint& operator+=(const STabletPoint& a) { HVectorF::operator+=(a); t += a.t; p += a.p; return *this; }
+  STabletPoint& operator-=(const STabletPoint& a) { HVectorF::operator-=(a); t -= a.t; p -= a.p; return *this; }
+  STabletPoint& operator*=(Float_t f)             { HVectorF::operator*=(f); t *= f;   p *= f;   return *this; }
   STabletPoint& operator/=(Float_t d)             { return operator*=(1/d); }
 
   void Print() const;

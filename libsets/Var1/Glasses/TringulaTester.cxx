@@ -42,7 +42,7 @@ TringulaTester::~TringulaTester()
 
 //==============================================================================
 
-void TringulaTester::SetRayVectors(const ZPoint& pos, const ZPoint& dir)
+void TringulaTester::SetRayVectors(const HVectorD& pos, const HVectorD& dir)
 {
   mRayPos = pos;
   mRayDir = dir;

@@ -133,11 +133,11 @@ void stroke_speed(int n = 100, int m = 50, int tl = 8, int pl = 12, int secs = 0
     {
       const Double_t x = -0.5 * len + len * j / (m - 1), ph = 1.1 * x + 0.3 * i;
       ZTrans t;
-      ZPoint dir(1, 0.3 * 1.1 * std::cos(ph), 0);
+      HVectorD dir(1, 0.3 * 1.1 * std::cos(ph), 0);
       dir.Normalize();
       t.SetBaseVec(1, dir);
-      t.SetBaseVec(2, ZPoint(0, 0, 1).Cross(dir));
-      t.SetBaseVec(3, ZPoint(0, 0, 1));
+      t.SetBaseVec(2, HVectorD(0, 0, 1).Cross(dir));
+      t.SetBaseVec(3, HVectorD(0, 0, 1));
       t.SetPos(x, y0 + 0.3 * std::sin(ph), 0);
       WSPoint *p = new WSPoint(GForm("S%d P%d", i, j));
       p->SetTrans(t);

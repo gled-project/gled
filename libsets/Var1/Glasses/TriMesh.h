@@ -158,9 +158,9 @@ protected:
 
   Float_t                 mM;          // X{GS} 7 ValOut(-join=>1)
   Float_t                 mSurface;    // X{GS} 7 ValOut()
-  HPointF                 mSection;    // X{RS} 7 HPointF(-const=>1)
-  HPointF                 mCOM;        // X{RS} 7 HPointF(-const=>1)
-  HPointF                 mJ;          // X{RS} 7 HPointF(-const=>1)
+  HVectorF                mSection;    // X{RS} 7 HVectorF(-const=>1)
+  HVectorF                mCOM;        // X{RS} 7 HVectorF(-const=>1)
+  HVectorF                mJ;          // X{RS} 7 HVectorF(-const=>1)
 
   std::vector<TriMesh::VertexData>   mVDataVec;  //! X{R}
   std::vector<TriMesh::EdgeData>     mEDataVec;  //! X{R}

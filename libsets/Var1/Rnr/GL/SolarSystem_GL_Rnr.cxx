@@ -69,7 +69,7 @@ void SolarSystem_GL_Rnr::Draw(RnrDriver* rd)
   while (stepper.step())
   {
     const Double_t *P = stepper->RefTrans().ArrT();
-    const HPointD  &V = stepper->RefV();
+    const HVectorD &V = stepper->RefV();
     glVertex3d(P[0], P[1], P[2]);
     glVertex3d(P[0] + 100*V.x, P[1] + 100*V.y, P[2] + 100*V.z);
   }
@@ -148,7 +148,7 @@ bool SolarSystem_GL_Rnr::Fabricate(RnrDriver* rd)
     while (stepper.step())
     {
       const Double_t *P = stepper->RefTrans().ArrT();
-      const HPointD  &V = stepper->RefV();
+      const HVectorD &V = stepper->RefV();
       pos.Push((Float_t) P[0], (Float_t) P[1], (Float_t) P[2]);
       pos.Push((Float_t) (P[0] + 100*V.x), (Float_t) (P[1] + 100*V.y), (Float_t) (P[2] + 100*V.z));
     }

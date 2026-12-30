@@ -1,9 +1,9 @@
 // gled_mk_dict_gen.pl merges these rules into dict/GledCore_LinkDef.h.
 
-#pragma link C++ class gled::HPoint<Float_t>+;
-#pragma link C++ class gled::HPoint<Double_t>+;
-#pragma link C++ class gled::HPointF+;
-#pragma link C++ class gled::HPointD+;
+#pragma link C++ class gled::HVector<Float_t>+;
+#pragma link C++ class gled::HVector<Double_t>+;
+#pragma link C++ class gled::HVectorF+;
+#pragma link C++ class gled::HVectorD+;
 #pragma link C++ class gled::HTrans<Float_t>+;
 #pragma link C++ class gled::HTrans<Double_t>+;
 #pragma link C++ class gled::HTransF+;
@@ -51,5 +51,4 @@
 #pragma link C++ class gled::ZHistoManager+;
 #pragma link C++ class gled::ZMIR+;
 #pragma link C++ class gled::ZMIR_Result_Report;
-#pragma link C++ class gled::ZPoint+;
 #pragma link C++ class gled::ZTrans+;

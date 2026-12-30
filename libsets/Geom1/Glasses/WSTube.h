@@ -63,7 +63,7 @@ protected:
 
   TRandom       mRnd;
 
-  void define_direction(ZTrans& t, const ZPoint& dr,
+  void define_direction(ZTrans& t, const HVectorD& dr,
                         const TLorentzVector& vec, const TLorentzVector& sgm);
 
 public:

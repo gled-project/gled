@@ -32,8 +32,8 @@ protected:
   // No ... force ... mass is eventually variable.
   // Then need "engine type"; min/max F, max dF/dt
 
-  HPointF         mVVec;       // X{RS}  7 HPointF()
-  HPointF         mWVec;       // X{RS}  7 HPointF()
+  HVectorF        mVVec;       // X{RS}  7 HVectorF()
+  HVectorF        mWVec;       // X{RS}  7 HVectorF()
 
   Float_t         mSafety;     //! Safe distance to tringula boundaries.
   Float_t         mExtraStep;  //! Extra distance traveled due collisions etc.

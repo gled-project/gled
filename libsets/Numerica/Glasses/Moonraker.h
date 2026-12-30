@@ -45,7 +45,7 @@ protected:
   Double_t      mV0;            // X{gS} 7 Value(-range=>[0,10,1,10000])
 
   void MoonPos(Double_t* x, Double_t t) const;
-  void MoonPos(HPointD&  x, Double_t t) const;
+  void MoonPos(HVectorD&  x, Double_t t) const;
 
 public:
   Moonraker(const Text_t* n="Moonraker", const Text_t* t=0) : ZNode(n,t)

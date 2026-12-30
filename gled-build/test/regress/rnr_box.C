@@ -133,29 +133,29 @@ namespace
   }
 
   // The track of coaster.C in small: a closed curve, banked, a tie every second point, a pillar every fifth.
-  struct RbPoint { ZPoint pos, x, z; };
+  struct RbPoint { HVectorD pos, x, z; };
   std::vector<RbPoint> rb_track(int n)
   {
     std::vector<RbPoint> tp(n);
     for (int k = 0; k < n; ++k)
     {
       const Double_t t = TMath::TwoPi() * k / n, dt = 1e-3;
-      auto at = [](Double_t u) { return ZPoint(12 * std::cos(u), 7 * std::sin(u), 4 + 1.5 * std::sin(2 * u)); };
-      ZPoint x = at(t + dt) - at(t - dt);
+      auto at = [](Double_t u) { return HVectorD(12 * std::cos(u), 7 * std::sin(u), 4 + 1.5 * std::sin(2 * u)); };
+      HVectorD x = at(t + dt) - at(t - dt);
       x.Normalize();
       // Banked about the tangent.
       const Double_t bank = 0.35 * std::sin(t);
-      ZPoint up(0, 0, 1);
+      HVectorD up(0, 0, 1);
       up = up - x * up.Dot(x);
       up.Normalize();
-      ZPoint side = up.Cross(x);
-      ZPoint z = up * std::cos(bank) + side * std::sin(bank);
+      HVectorD side = up.Cross(x);
+      HVectorD z = up * std::cos(bank) + side * std::sin(bank);
       tp[k] = { at(t), x, z };
     }
     return tp;
   }
 
-  ZTrans rb_frame(const ZPoint& pos, const ZPoint& x, const ZPoint& z)
+  ZTrans rb_frame(const HVectorD& pos, const HVectorD& x, const HVectorD& z)
   {
     ZTrans t;
     t.SetBaseVec(1, x);

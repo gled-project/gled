@@ -23,7 +23,7 @@ namespace
 
   // The corners of a perspective camera's volume in the global frame, the near ones first, each far one 4 after its
   // near one, and the ends of its axis.
-  void volume(const RnrCamera& c, ZPoint corner[8], ZPoint axis[2])
+  void volume(const RnrCamera& c, HVectorD corner[8], HVectorD axis[2])
   {
     ZTrans inv(c.fView);
     inv.Invert();
@@ -31,16 +31,16 @@ namespace
     for (int k = 0; k < 8; ++k)
     {
       const Double_t z = k < 4 ? F.fNear : F.fFar, s = z / F.fNear;
-      corner[k] = inv.Multiply(ZPoint((k & 1 ? F.fRight : F.fLeft) * s, (k & 2 ? F.fTop : F.fBottom) * s, -z));
+      corner[k] = inv.Multiply(HVectorD((k & 1 ? F.fRight : F.fLeft) * s, (k & 2 ? F.fTop : F.fBottom) * s, -z));
     }
-    axis[0] = inv.Multiply(ZPoint(0, 0, -F.fNear));
-    axis[1] = inv.Multiply(ZPoint(0, 0, -F.fFar));
+    axis[0] = inv.Multiply(HVectorD(0, 0, -F.fNear));
+    axis[1] = inv.Multiply(HVectorD(0, 0, -F.fFar));
   }
 
-  Double_t side(const Double_t* p, const ZPoint& x) { return p[0]*x.x + p[1]*x.y + p[2]*x.z + p[3]; }
+  Double_t side(const Double_t* p, const HVectorD& x) { return p[0]*x.x + p[1]*x.y + p[2]*x.z + p[3]; }
 
   // Whether a part of the segment from a to b is inside all planes, by clipping it to each.
-  bool segment_in(const Double_t planes[6][4], const ZPoint& a, const ZPoint& b)
+  bool segment_in(const Double_t planes[6][4], const HVectorD& a, const HVectorD& b)
   {
     Double_t t0 = 0, t1 = 1;
     for (int i = 0; i < 6; ++i)
@@ -113,7 +113,7 @@ void GLQueuePick::free_slot(Slot& s)
 bool GLQueuePick::part_in_view(const RnrCamera& c) const
 {
   // The axis and the four edges.
-  ZPoint corner[8], axis[2];
+  HVectorD corner[8], axis[2];
   volume(c, corner, axis);
   if (segment_in(mPlanes, axis[0], axis[1])) return true;
   for (int k = 0; k < 4; ++k)
@@ -123,7 +123,7 @@ bool GLQueuePick::part_in_view(const RnrCamera& c) const
 
 bool GLQueuePick::whole_in_view(const RnrCamera& c) const
 {
-  ZPoint corner[8], axis[2];
+  HVectorD corner[8], axis[2];
   volume(c, corner, axis);
   for (int k = 0; k < 8; ++k)
     for (int i = 0; i < 6; ++i)

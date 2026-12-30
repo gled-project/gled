@@ -6,7 +6,6 @@
 #define Tmp1_TernaryTree_H
 
 #include <Glasses/MonopodialTree.h>
-//#include <Glasses/ZPoint.h>
 
 namespace gled {
 
@@ -25,8 +24,8 @@ protected:
   float  mDivergenceAngle1;          // X{GST} 7 Value(-range=>[0, 360, 1])
   float  mDivergenceAngle2;          // X{GST} 7 Value(-range=>[0, 360, 1])
   float  mSusceptibility;            // X{GST} 7 Value(-range=>[0, 1, 1, 100])
-  ZPoint mTorsion;                   // X{GETR} 7 ZPoint()  
-  ZPoint mTorsionNormalized;
+  HVectorD mTorsion;                   // X{GETR} 7 HVectorD()  
+  HVectorD mTorsionNormalized;
     
     
 public:

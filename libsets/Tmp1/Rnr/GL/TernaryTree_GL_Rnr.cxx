@@ -79,17 +79,17 @@ void TernaryTree_GL_Rnr::DrawStep(Turtle& turtle, TwoParam& p, bool draw)
   if (1)
   {
     // base vector is 'torsion' system
-    ZPoint v1 = turtle.mTrans.GetBaseVec(1).Cross(mTT->mTorsionNormalized);
+    HVectorD v1 = turtle.mTrans.GetBaseVec(1).Cross(mTT->mTorsionNormalized);
     float ang = mTT->GetSusceptibility() * TMath::ASin(v1.Mag());
     
     float dot = turtle.mTrans.GetBaseVec(1).Dot(v1);
-    ZPoint vP = v1;
+    HVectorD vP = v1;
     vP *= dot;
-    ZPoint vT = turtle.mTrans.GetBaseVec(1) - vP;
+    HVectorD vT = turtle.mTrans.GetBaseVec(1) - vP;
     float vTMag = vT.Mag();
     vT *= 1/vTMag;
     
-    ZPoint vRot = vT*TMath::Cos(ang) + mTT->mTorsionNormalized*TMath::Sin(ang);
+    HVectorD vRot = vT*TMath::Cos(ang) + mTT->mTorsionNormalized*TMath::Sin(ang);
     vRot *= vTMag;
     vRot += vP;
     

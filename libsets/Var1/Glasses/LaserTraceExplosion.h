@@ -15,8 +15,8 @@ class LaserTraceExplosion : public Explosion
   MAC_RNR_FRIENDS(LaserTraceExplosion);
 
 protected:
-  HPointF      mA;         // X{r}
-  HPointF      mB;         // X{r}
+  HVectorF     mA;         // X{r}
+  HVectorF     mB;         // X{r}
   Float_t      mEndRadius; // X{gs}
 
 public:

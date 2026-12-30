@@ -117,7 +117,7 @@ namespace
   WSPoint* ln_point(WSSeed* s, Double_t x, Double_t y, Double_t z, Double_t dx, Double_t dy, Float_t stretch,
                     Float_t twist)
   {
-    ZPoint dir(dx, dy, 0), up(0, 0, 1);
+    HVectorD dir(dx, dy, 0), up(0, 0, 1);
     dir.Normalize();
     ZTrans t;
     t.SetBaseVec(1, dir);

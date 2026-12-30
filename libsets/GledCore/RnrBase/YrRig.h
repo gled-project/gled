@@ -20,11 +20,11 @@ class YrRig
   ZTrans    fLook;
   ZTrans    fAt;           // Where a recentering puts the head, in gled's world, with bAt.
   bool      bRecenter, bAt, bRealign, bLevel, bKeepUp;
-  ZPoint    fUp;           // The world's up kept in level mode, in world coordinates.
+  HVectorD  fUp;           // The world's up kept in level mode, in world coordinates.
 
   Int_t     fGrabMask;     // Hands holding: 1 left, 2 right; -1 to re-anchor.
   ZTrans    fW0;           // fW when the hands took hold,
-  ZPoint    fMid0;         // and their position or midpoint, distance and heading.
+  HVectorD  fMid0;         // and their position or midpoint, distance and heading.
   Double_t  fDist0, fYaw0;
 
   Double_t  fSpeed;        // Flying along the gaze, in metres per second.

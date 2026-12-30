@@ -67,7 +67,7 @@ protected:
   std::vector<UInt_t>       mPickNames;
   std::vector<GLRenderQueue::PickFound> mPickFound; // The items the ID pass found.
   // The point that the last pick by the pointer rule found, valid when bHitPoint.
-  ZPoint                    mHitPoint;
+  HVectorD                  mHitPoint;
   bool                      bHitPoint;
   // Sets mHitPoint from pixel (x, y) of the w by h pick target at window depth z on the item of slot, unprojected
   // through its camera into its lens's frame, or into window pixels for P_Pixels. False for other places.
@@ -103,8 +103,8 @@ protected:
   Int_t                     mMDragDX;    // X{g}
   Int_t                     mMDragDY;    // X{g}
 
-  ZPoint                    mMouseRayPos; // X{R}
-  ZPoint                    mMouseRayDir; // X{R}
+  HVectorD                  mMouseRayPos; // X{R}
+  HVectorD                  mMouseRayDir; // X{R}
   bool                      bFixedMouseRay; // Set by a headset pupil, not from the mouse.
 
   //--------------------------------
@@ -280,7 +280,7 @@ public:
   GLQueuePick&       QueuePick() { return *mQueuePick; }
 
   // A ray in the camera-base frame that events use in place of the mouse's.
-  void SetFixedMouseRay(const ZPoint& pos, const ZPoint& dir)
+  void SetFixedMouseRay(const HVectorD& pos, const HVectorD& dir)
   { mMouseRayPos = pos; mMouseRayDir = dir; bFixedMouseRay = true; }
   void ReleaseFixedMouseRay() { bFixedMouseRay = false; }
 
@@ -327,7 +327,7 @@ public:
   Int_t      PickById(UInt_t* buf, UInt_t size, Int_t n, Int_t w, Int_t h, bool pointer = false);
   // Gives the point on a renderable that the last pick by the pointer rule found, as Fl_Event::fPickHitPoint has it:
   // under the pointer, or at the element's pixel nearest it. False when the last pick gave no point.
-  bool       HitPoint(ZPoint& p) const { p = mHitPoint; return bHitPoint; }
+  bool       HitPoint(HVectorD& p) const { p = mHitPoint; return bHitPoint; }
   // A window depth in [0, 1] as GL_SELECT writes it, scaled to the unsigned integers.
   static UInt_t SelectDepth(Float_t z);
 

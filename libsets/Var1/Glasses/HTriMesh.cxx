@@ -267,9 +267,9 @@ Int_t HTriMesh::TringTvorSubdivider::SubdivideEdge(Int_t v0, Int_t v1)
   if (i != fEdgeMap.end())
     return i->second;
 
-  HPointF &p0 = * (HPointF*) fTvor.Vertex(v0);
-  HPointF &p1 = * (HPointF*) fTvor.Vertex(v1);
-  HPointF &m  = * (HPointF*) fTvor.Vertex(fCurV);
+  HVectorF &p0 = * (HVectorF*) fTvor.Vertex(v0);
+  HVectorF &p1 = * (HVectorF*) fTvor.Vertex(v1);
+  HVectorF &m  = * (HVectorF*) fTvor.Vertex(fCurV);
 
   m = 0.5f * (p0 + p1);
 

@@ -18,7 +18,7 @@ namespace
     if ( ! (dev < tol)) ++n_failed;
   }
 
-  ZPoint col(const ZTrans& t, int i) { return ZPoint(t.CM(0, i), t.CM(1, i), t.CM(2, i)); }
+  HVectorD col(const ZTrans& t, int i) { return HVectorD(t.CM(0, i), t.CM(1, i), t.CM(2, i)); }
 
   // A horizontal circle of n points, banked by bank(i) about the tangent,
   // each segment taking dur(i) seconds.
@@ -30,13 +30,13 @@ namespace
     for (int i = 0; i <= n; ++i)
     {
       const Double_t phi = 2 * TMath::Pi() * i / n, b = bank(i);
-      const ZPoint x(-std::sin(phi), std::cos(phi), 0), in(-std::cos(phi), -std::sin(phi), 0);
-      const ZPoint z = ZPoint(0, 0, 1) * std::cos(b) + in * std::sin(b);
+      const HVectorD x(-std::sin(phi), std::cos(phi), 0), in(-std::cos(phi), -std::sin(phi), 0);
+      const HVectorD z = HVectorD(0, 0, 1) * std::cos(b) + in * std::sin(b);
       ZTrans t;
       t.SetBaseVec(1, x);
       t.SetBaseVec(2, z.Cross(x));
       t.SetBaseVec(3, z);
-      t.SetBaseVec(4, ZPoint(r * std::cos(phi), r * std::sin(phi), 0));
+      t.SetBaseVec(4, HVectorD(r * std::cos(phi), r * std::sin(phi), 0));
       WSPoint* p = new WSPoint(GForm("%s %d", name, i));
       p->SetTrans(t);
       p->SetStretch(dur(i));
@@ -63,7 +63,7 @@ void ws_motion()
   for (Double_t t = 0.11; t < 3.5; t += 0.37)
   {
     const Double_t h = 1e-4;
-    ZPoint p0, v0, a0, pm, vm, am, pp, vp, ap;
+    HVectorD p0, v0, a0, pm, vm, am, pp, vp, ap;
     s1->MotionAtTime(t, p0, v0, a0);
     s1->MotionAtTime(t - h, pm, vm, am);
     s1->MotionAtTime(t + h, pp, vp, ap);
@@ -108,9 +108,9 @@ void ws_motion()
   for (Double_t t = 0.05; t < 6; t += 0.29)
   {
     w->SetTime(t);
-    const ZPoint up = col(car->RefTrans(), 2);
-    const ZPoint pos = col(car->RefTrans(), 3);
-    const ZPoint in = ZPoint(-pos.x, -pos.y, 0) * (1 / std::hypot(pos.x, pos.y));
+    const HVectorD up = col(car->RefTrans(), 2);
+    const HVectorD pos = col(car->RefTrans(), 3);
+    const HVectorD in = HVectorD(-pos.x, -pos.y, 0) * (1 / std::hypot(pos.x, pos.y));
     db = TMath::Max(db, std::abs(std::atan2(up.Dot(in), up.z) - expect));
   }
   check("flight: the bank of a coordinated turn, in degrees", db * 180 / TMath::Pi(), 1);

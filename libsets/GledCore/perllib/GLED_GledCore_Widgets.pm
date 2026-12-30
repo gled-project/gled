@@ -991,7 +991,7 @@ sub make_weed_update {
 
 ########################################################################
 
-package GLED::Widgets::HPointBase; @ISA = ('GLED::Widgets');
+package GLED::Widgets::HVectorBase; @ISA = ('GLED::Widgets');
 
 sub new
 {
@@ -1051,37 +1051,25 @@ sub make_weed_update
 
 #-----------------------------------------------------------------------
 
-package GLED::Widgets::HPointF; @ISA = ('GLED::Widgets::HPointBase');
+package GLED::Widgets::HVectorF; @ISA = ('GLED::Widgets::HVectorBase');
 
 sub new
 {
   my $proto = shift;
   my $S = $proto->SUPER::new(@_);
-  $S->{Type} = "HPointF";
+  $S->{Type} = "HVectorF";
   return $S;
 }
 
 #-----------------------------------------------------------------------
 
-package GLED::Widgets::HPointD; @ISA = ('GLED::Widgets::HPointBase');
+package GLED::Widgets::HVectorD; @ISA = ('GLED::Widgets::HVectorBase');
 
 sub new
 {
   my $proto = shift;
   my $S = $proto->SUPER::new(@_);
-  $S->{Type} = "HPointD";
-  return $S;
-}
-
-#-----------------------------------------------------------------------
-
-package GLED::Widgets::ZPoint; @ISA = ('GLED::Widgets::HPointBase');
-
-sub new
-{
-  my $proto = shift;
-  my $S = $proto->SUPER::new(@_);
-  $S->{Type} = "ZPoint";
+  $S->{Type} = "HVectorD";
   return $S;
 }
 

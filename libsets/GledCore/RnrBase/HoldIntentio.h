@@ -45,7 +45,7 @@ class HoldIntentio : public Intentio
     ZTrans fLocal;                       // Its transform as last sent.
     bool   bSent   = false;              // The transform was sent in this frame.
     Double_t fLen  = 0;                  // From the hand, for the laser.
-    ZPoint   fAt;                        // The hand, or the laser's end,
+    HVectorD fAt;                        // The hand, or the laser's end,
     Char_t   fSide[2] = { 1, 1 };        // and the readout's side of it.
     Knob   fKnobs[3];
     YrDial fDials[3];                    // The aim's height, pitch and roll; set up at the take.

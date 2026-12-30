@@ -11,26 +11,6 @@ namespace gled {
 
 
 //==============================================================================
-// ZPoint
-//==============================================================================
-
-class ZPoint : public HPoint<Double_t>
-{
-  typedef HPoint<Double_t> TP;
-
-public:
-  ZPoint() : TP() {}
-  ZPoint(const Float_t* p)  : TP(p) {}
-  ZPoint(const Double_t* p) : TP(p) {}
-  ZPoint(Double_t _x, Double_t _y, Double_t _z) : TP(_x, _y, _z) {}
-  template <typename OO>
-  ZPoint(const HPoint<OO>& v) : TP(v.x, v.y, v.z) {}
-
-  ClassDefNV(ZPoint, 1); // Simple, streamable 3D point.
-};
-
-
-//==============================================================================
 // ZTrans -- 3D transformation in generalised coordinates
 //==============================================================================
 
@@ -47,7 +27,7 @@ public:
 
   // Add this explicit setter -- otherwise CINT can't do it.
   using HTrans<Double_t>::SetBaseVec;
-  void SetBaseVec(Int_t b, const ZPoint& v)
+  void SetBaseVec(Int_t b, const HVectorD& v)
   { SetBaseVec(b, v.x, v.y, v.z); }
 
   ZTrans operator*(const ZTrans& t);

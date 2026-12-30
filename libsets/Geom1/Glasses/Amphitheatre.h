@@ -23,11 +23,11 @@ private:
 public:
   struct Chair
   {
-    ZPoint   fPos;
+    HVectorD fPos;
     ZNode*   fNode;
 
     Chair() : fPos(), fNode(0) {}
-    Chair(const ZPoint& p, ZNode* n=0) : fPos(p), fNode(n) {}
+    Chair(const HVectorD& p, ZNode* n=0) : fPos(p), fNode(n) {}
 
     bool freep() { return fNode == 0; }
   };
@@ -57,7 +57,7 @@ protected:
   Bool_t                bChairHunt;    // X{GS} 7 BoolOut(-join=>1)
   Bool_t                bInnerHunt;    // X{GS} 7 Bool()
 
-  Chair* closest_free_chair(const ZPoint& pos);
+  Chair* closest_free_chair(const HVectorD& pos);
 
   void   chair_hunt(Double_t t, Double_t dt); // X{E}
   void   chair_hunt_emit_mir(Double_t t, Double_t dt);

@@ -28,8 +28,8 @@ namespace
     return d;
   }
 
-  ZPoint pos_of(const ZTrans& t) { return ZPoint(t.CM(0, 3), t.CM(1, 3), t.CM(2, 3)); }
-  ZPoint axis_of(const ZTrans& t, int i) { return ZPoint(t.CM(0, i), t.CM(1, i), t.CM(2, i)); }
+  HVectorD pos_of(const ZTrans& t) { return HVectorD(t.CM(0, 3), t.CM(1, 3), t.CM(2, 3)); }
+  HVectorD axis_of(const ZTrans& t, int i) { return HVectorD(t.CM(0, i), t.CM(1, i), t.CM(2, i)); }
 
   // Deviation of the rotation part from orthonormal.
   Double_t non_ortho(const ZTrans& t)
@@ -47,7 +47,7 @@ namespace
     t.RotateLF(1, 2, a1);
     t.RotateLF(2, 3, a2);
     t.RotateLF(3, 1, a3);
-    t.SetBaseVec(4, ZPoint(x, y, z));
+    t.SetBaseVec(4, HVectorD(x, y, z));
     return t;
   }
 

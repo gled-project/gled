@@ -45,9 +45,9 @@ namespace
   {
     TString              fName;
     ZNode               *fGroup;      // Shown alone.
-    ZPoint               fAt;         // Global; with bOrtho, in the frame of a true-aspect ZGlPerspective.
+    HVectorD             fAt;         // Global; with bOrtho, in the frame of a true-aspect ZGlPerspective.
     bool                 bOrtho = false;
-    ZPoint               fCamPos;     // The camera's place and its yaw and pitch, in degrees.
+    HVectorD             fCamPos;     // The camera's place and its yaw and pitch, in degrees.
     Double_t             fYaw = 90, fPitch = 0;
     ZGlass              *fTop;        // The lens expected on top.
     std::vector<ZGlass*> fList;       // The lenses expected in the list mode; empty for the old way's.
@@ -117,7 +117,7 @@ namespace
     return x_;
   }
 
-  RpPick& rp_pick(const char* name, ZNode* group, const ZPoint& at, ZGlass* top, const ZPoint& cam, Double_t pitch)
+  RpPick& rp_pick(const char* name, ZNode* group, const HVectorD& at, ZGlass* top, const HVectorD& cam, Double_t pitch)
   {
     RpPick p;
     p.fName   = name;
@@ -160,7 +160,7 @@ namespace
       t = rp_cam->RefTrans();
     }
     t.Invert();
-    ZPoint c = p.fAt;
+    HVectorD c = p.fAt;
     t.MultiplyIP(c);
     if (c.x <= 0) return false;
     const Double_t ty = std::tan(0.5 * rp_fov * TMath::DegToRad()), tx = ty * W / H;
@@ -455,12 +455,12 @@ void rnr_pick()
   button->SetPos(3, 3, 0.2);
   button->SetRotByDegrees(0, 0, 90);
   rp_node(nested, "Panel")->Add(button);
-  const ZPoint nested_cam(0, -10, 7);
-  rp_pick("ball",   nested, ZPoint(-3, 0, 0.5), ball,   nested_cam, -30);
-  rp_pick("crate",  nested, ZPoint(0, 0, 0.6),  crate,  nested_cam, -30);
-  rp_pick("can",    nested, ZPoint(3, 0, 0.8),  can,    nested_cam, -30);
-  rp_pick("scoped", nested, ZPoint(0, 3, 0.8),  scoped, nested_cam, -30);
-  rp_pick("button", nested, ZPoint(3.7, 3, 0.6), button, nested_cam, -30);
+  const HVectorD nested_cam(0, -10, 7);
+  rp_pick("ball",   nested, HVectorD(-3, 0, 0.5), ball,   nested_cam, -30);
+  rp_pick("crate",  nested, HVectorD(0, 0, 0.6),  crate,  nested_cam, -30);
+  rp_pick("can",    nested, HVectorD(3, 0, 0.8),  can,    nested_cam, -30);
+  rp_pick("scoped", nested, HVectorD(0, 3, 0.8),  scoped, nested_cam, -30);
+  rp_pick("button", nested, HVectorD(3.7, 3, 0.6), button, nested_cam, -30);
 
   // On the view's axis, a glass in front of another: the old way before a renderable, a renderable before the old
   // way, and two renderables. The list holds both, hidden or not.
@@ -473,10 +473,10 @@ void rnr_pick()
   Box    *old_back  = rp_box(tex, "OldBack", 0, 3, 2, 2, 1, 2);
   Sphere *front     = rp_sphere(overlap, "Front", 3, 0, 2);
   Box    *back      = rp_box(overlap, "Back", 3, 3, 2, 2, 1, 2);
-  const ZPoint overlap_cam(100, -10, 2);
-  rp_pick("old_front", overlap, ZPoint(97, 0, 2),  old_front, overlap_cam, 0).fList = { old_front, new_back };
-  rp_pick("new_front", overlap, ZPoint(100, 0, 2), new_front, overlap_cam, 0).fList = { new_front, old_back };
-  rp_pick("hidden",    overlap, ZPoint(103, 0, 2), front,     overlap_cam, 0).fList = { front, back };
+  const HVectorD overlap_cam(100, -10, 2);
+  rp_pick("old_front", overlap, HVectorD(97, 0, 2),  old_front, overlap_cam, 0).fList = { old_front, new_back };
+  rp_pick("new_front", overlap, HVectorD(100, 0, 2), new_front, overlap_cam, 0).fList = { new_front, old_back };
+  rp_pick("hidden",    overlap, HVectorD(103, 0, 2), front,     overlap_cam, 0).fList = { front, back };
 
   // A box under a ZGlPerspective, drawn with the camera it pushes, before a wall of the scene.
   ZGlPerspective *ortho = rp_lens<ZGlPerspective>("Ortho");
@@ -489,11 +489,11 @@ void rnr_pick()
   Box   *hud   = rp_box(rp_node(rp_node(persp, "PerspScope", ortho), "Hud", 0, 0.4, 0.3, 0), "HudBox", 0, 0, 0,
                         0.4, 0.4, 0.4);
   hud->SetRotByDegrees(30, 20, 10);
-  const ZPoint persp_cam(200, -10, 2);
-  RpPick &ph = rp_pick("hud", persp, ZPoint(0.4, 0.3, 0), hud, persp_cam, 0);
+  const HVectorD persp_cam(200, -10, 2);
+  RpPick &ph = rp_pick("hud", persp, HVectorD(0.4, 0.3, 0), hud, persp_cam, 0);
   ph.bOrtho = true;
   ph.fList  = { hud, wall };
-  rp_pick("wall", persp, ZPoint(197, 4.5, 3), wall, persp_cam, 0).fList = { wall };
+  rp_pick("wall", persp, HVectorD(197, 4.5, 3), wall, persp_cam, 0).fList = { wall };
 
   // A seed of four segments: the part is the segment under the pick.
   ZNode  *tubes = rp_group("Tubes");
@@ -511,9 +511,9 @@ void rnr_pick()
     p->SetW(0.4);
     seed->Add(p);
   }
-  const ZPoint tubes_cam(300, -10, 3);
-  rp_pick("segment1", tubes, ZPoint(299, 0, 1), seed, tubes_cam, -10).fInstance = 1;
-  rp_pick("segment3", tubes, ZPoint(303, 0, 1), seed, tubes_cam, -10).fInstance = 3;
+  const HVectorD tubes_cam(300, -10, 3);
+  rp_pick("segment1", tubes, HVectorD(299, 0, 1), seed, tubes_cam, -10).fInstance = 1;
+  rp_pick("segment3", tubes, HVectorD(303, 0, 1), seed, tubes_cam, -10).fInstance = 3;
 
   // A terrain of 7 by 5 cells of 1 m, nearly flat: the part is the triangle under the pick, in its cell. Cell (i, j)
   // spans i - 1 to i in x and j - 1 to j in y.
@@ -528,12 +528,12 @@ void rnr_pick()
   terrain->SetRnrMode(RectTerrain::RM_FlatTring);
   terrain->SetMinCol(0.5, 0.7, 0.4);
   fields->Add(terrain);
-  const ZPoint fields_cam(403.5, -5, 8);
+  const HVectorD fields_cam(403.5, -5, 8);
   const Int_t  cells[2][2] = { { 3, 2 }, { 6, 4 } };
   for (int c = 0; c < 2; ++c)
   {
     const Int_t i = cells[c][0], j = cells[c][1];
-    RpPick &p = rp_pick(GForm("cell%d%d", i, j), fields, ZPoint(400 + i - 0.5, j - 0.5, 0), terrain, fields_cam, -45);
+    RpPick &p = rp_pick(GForm("cell%d%d", i, j), fields, HVectorD(400 + i - 0.5, j - 0.5, 0), terrain, fields_cam, -45);
     p.fList     = { terrain };
     p.fInstance = 0;
     p.fTerrain  = terrain;

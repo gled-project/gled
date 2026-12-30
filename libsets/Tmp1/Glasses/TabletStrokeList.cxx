@@ -193,17 +193,17 @@ namespace
   Double_t sqr(Double_t x) { return x*x; }
 }
 
-void TabletStrokeList::distance_derivatives(Float_t t, const HPointF& P, const CCoefs& c,
+void TabletStrokeList::distance_derivatives(Float_t t, const HVectorF& P, const CCoefs& c,
                                             Float_t& d1, Float_t& d2)
 {
-  const HPointF &A = c.A, &B = c.B, &C = c.C, &D = c.D;
-  const HPointF At  = A  * t;
-  const HPointF At2 = At * t;
-  const HPointF Bt  = B  * t;
+  const HVectorF &A = c.A, &B = c.B, &C = c.C, &D = c.D;
+  const HVectorF At  = A  * t;
+  const HVectorF At2 = At * t;
+  const HVectorF Bt  = B  * t;
 
-  const HPointF pmP = t * (At2 + Bt + C) + D - P;
-  const HPointF pd1 = 3.0f * At2 + 2.0f * Bt + C;
-  const HPointF pd2 = 6.0f * At  + 2.0f * B;
+  const HVectorF pmP = t * (At2 + Bt + C) + D - P;
+  const HVectorF pd1 = 3.0f * At2 + 2.0f * Bt + C;
+  const HVectorF pd2 = 6.0f * At  + 2.0f * B;
 
   d1 = pmP.Dot(pd1);
   d2 = pmP.Dot(pd2) + pd1.Dot(pd1);
@@ -256,9 +256,9 @@ void TabletStrokeList::get_linear_approx(Double_t x, Double_t y, Double_t z,
   // Stroke boundary?
   if (a.t > b.t) return;
 
-  HPointF      P(x, y, z);
+  HVectorF     P(x, y, z);
   STabletPoint atob = b - a;
-  HPointF      atop = P - a;
+  HVectorF     atop = P - a;
   Float_t      f    = atob.Dot(atop) / atob.Mag2();
 
   // Check if we are off one or the other edge:
@@ -290,9 +290,9 @@ void TabletStrokeList::get_cubic_approx(Double_t x, Double_t y, Double_t z,
   if (a.t > b.t) return;
 
   // Use "linear" time as starting approximation.
-  HPointF      P(x, y, z);
+  HVectorF     P(x, y, z);
   STabletPoint atob = b - a;
-  HPointF      atop = P - a;
+  HVectorF     atop = P - a;
   Float_t      f    = atob.Dot(atop) / atob.Mag2();
 
   CCoefs &c = mCCoefs[id[0]];
@@ -331,7 +331,7 @@ void TabletStrokeList::get_cubic_approx(Double_t x, Double_t y, Double_t z,
   if (point) *point = p;
 }
 
-void TabletStrokeList::add_gradient(HPointD& g, Double_t x, Double_t y, Double_t z,
+void TabletStrokeList::add_gradient(HVectorD& g, Double_t x, Double_t y, Double_t z,
                                     Double_t value, STabletPoint* point)
 {
   const Double_t Dsqr = sqr(x - point->x) + sqr(y - point->y) + sqr(z - point->z);
@@ -380,7 +380,7 @@ Double_t TabletStrokeList::GTSIsoFunc(Double_t x, Double_t y, Double_t z)
   return 0;
 }
 
-Double_t TabletStrokeList::GTSIsoGradient(Double_t x, Double_t y, Double_t z, HPointD& g)
+Double_t TabletStrokeList::GTSIsoGradient(Double_t x, Double_t y, Double_t z, HVectorD& g)
 {
   g.Zero();
 

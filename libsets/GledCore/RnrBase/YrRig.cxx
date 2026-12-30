@@ -13,7 +13,7 @@ using namespace gled;
 
 namespace
 {
-  ZPoint pos_of(const ZTrans& t) { return ZPoint(t.CM(0, 3), t.CM(1, 3), t.CM(2, 3)); }
+  HVectorD pos_of(const ZTrans& t) { return HVectorD(t.CM(0, 3), t.CM(1, 3), t.CM(2, 3)); }
 
   // A stick's axis past its dead zone, from 0 at the zone's edge to 1 at full push.
   Double_t past_dead(Double_t v, Double_t dead)
@@ -23,7 +23,7 @@ namespace
   }
 
   // The rotation taking the unit vector u to +y, about the axis u x y.
-  ZTrans to_up(const ZPoint& u)
+  ZTrans to_up(const HVectorD& u)
   {
     ZTrans t;
     const Double_t a[3] = { -u.z, 0, u.x }, s2 = a[0]*a[0] + a[2]*a[2], c = u.y;
@@ -105,7 +105,7 @@ void YrRig::SetLevel(bool level)
 
 void YrRig::Follow(const ZTrans& look, const ZTrans& head)
 {
-  const ZPoint h = pos_of(head);
+  const HVectorD h = pos_of(head);
   fLook   = look;
   bPlaced = true;
   if (bRecenter || bKeepUp)
@@ -124,7 +124,7 @@ void YrRig::Follow(const ZTrans& look, const ZTrans& head)
     if (bAt)
     {
       // fAt's place and x in the ridden frame's eye coordinates, where -z is forward.
-      ZPoint p = pos_of(fAt), x(fAt.CM(0, 0), fAt.CM(1, 0), fAt.CM(2, 0));
+      HVectorD p = pos_of(fAt), x(fAt.CM(0, 0), fAt.CM(1, 0), fAt.CM(2, 0));
       fLook.MultiplyIP(p);
       fLook.RotateIP(x);
       fW  = fW * Yaw(-std::atan2(-x.x, -x.z)) * Translation(-p.x, 0, -p.z);
@@ -136,7 +136,7 @@ void YrRig::Follow(const ZTrans& look, const ZTrans& head)
   else if (bLevel)
   {
     // Undo the tilt about the ridden frame's place: the up of recentering stays up.
-    ZPoint u(fUp), c = pos_of(fW);
+    HVectorD u(fUp), c = pos_of(fW);
     (fW * fLook).RotateIP(u);
     u.Normalize();
     fW = Translation(c.x, c.y, c.z) * to_up(u) * Translation(-c.x, -c.y, -c.z) * fW;
@@ -155,7 +155,7 @@ bool YrRig::Grab(const ZTrans* hands[2])
   const Int_t mask = (hands[0] ? 1 : 0) | (hands[1] ? 2 : 0);
   if (mask) fSpeed = 0;
 
-  ZPoint   pl, pr, mid;
+  HVectorD pl, pr, mid;
   Double_t dist = 0, ang = 0;
   if (mask == 3)
   {
@@ -223,7 +223,7 @@ void YrRig::Fly(const ZTrans& head, const Float_t stick[4], Double_t dt)
   ZTrans move = Translation(f * sa - s * ca, u, f * ca + s * sa);
   if (turn != 0)
   {
-    const ZPoint h = pos_of(head);
+    const HVectorD h = pos_of(head);
     move = Translation(h.x, h.y, h.z) * Yaw(turn * dt) * Translation(-h.x, -h.y, -h.z) * move;
   }
   fW = move * fW;

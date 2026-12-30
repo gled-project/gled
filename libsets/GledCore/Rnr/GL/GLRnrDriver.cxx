@@ -1273,7 +1273,7 @@ bool GLRnrDriver::hit_point(UInt_t slot, Int_t x, Int_t y, Float_t z, Int_t w, I
     ZTrans to_lens(r.fGlobal);
     to_lens.Invert();
     to_lens.MultLeft(r.fLocal);
-    mHitPoint = to_lens.Multiply(ZPoint(g[0] / g[3], g[1] / g[3], g[2] / g[3]));
+    mHitPoint = to_lens.Multiply(HVectorD(g[0] / g[3], g[1] / g[3], g[2] / g[3]));
     bHitPoint = true;
   }
   catch (Exc_t&)

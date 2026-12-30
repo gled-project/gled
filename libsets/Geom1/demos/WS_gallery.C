@@ -84,10 +84,10 @@ void WS_gallery()
 
     // The marker's x along the corridor is the heading that holding A returns to.
     ZTrans mframe;
-    mframe.SetBaseVec(1, ZPoint(0, 1, 0));
-    mframe.SetBaseVec(2, ZPoint(-1, 0, 0));
-    mframe.SetBaseVec(3, ZPoint(0, 0, 1));
-    mframe.SetBaseVec(4, ZPoint(0, y, 0.9));
+    mframe.SetBaseVec(1, HVectorD(0, 1, 0));
+    mframe.SetBaseVec(2, HVectorD(-1, 0, 0));
+    mframe.SetBaseVec(3, HVectorD(0, 0, 1));
+    mframe.SetBaseVec(4, HVectorD(0, y, 0.9));
     CREATE_ADD_GLASS(marker, WGlMarker, gallery, GForm("Station %d", k + 1), 0);
     marker->SetTrans(mframe);
     marker->SetColor(s.c[0], s.c[1], s.c[2]);

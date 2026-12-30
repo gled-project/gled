@@ -95,7 +95,7 @@ public:
 
   void TransAtTime(ZTrans& lcf, Double_t time,
                    Bool_t repeat_p=false, Bool_t reinit_trans_p=false);
-  void MotionAtTime(Double_t time, ZPoint& pos, ZPoint& vel, ZPoint& acc,
+  void MotionAtTime(Double_t time, HVectorD& pos, HVectorD& vel, HVectorD& acc,
                     Bool_t repeat_p=false);
 
   // TimeMakerClient
