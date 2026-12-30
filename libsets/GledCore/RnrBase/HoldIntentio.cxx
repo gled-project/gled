@@ -107,9 +107,10 @@ void HoldIntentio::Intend(Impressio& imp, Cortex& cx)
 
 void HoldIntentio::Act(Impressio& imp, Cortex& cx)
 {
-  Hold            &H = mHold;
+  Hold &H = mHold;
   Impressio::Hand &I = imp.fHand[mHand];
-  const Datum     &d = imp.fData[mHand];
+  const Datum &d = imp.fData[mHand];
+  bWaiting = false;
   if (imp.bFocused && imp.Located())
   {
     // The trigger takes on its laser what the panel and the scene left.
@@ -121,14 +122,46 @@ void HoldIntentio::Act(Impressio& imp, Cortex& cx)
     const int pose = H.bLaser ? 1 : 0;
     if (H.fId && d.Valid(pose))
     {
-      if (H.bTake && ! take(cx, d.fPose[pose])) H.fId = 0;
-      else if (H.bAdjust)                     adjust(cx, d.fPose[1], d.Valid(1));
-      else                                    move(cx, d.fPose[pose]);
+      ZNode *node = 0;
+      if (H.bTake && ! take(cx, d.fPose[pose]))
+      {
+        H.fId = 0;
+      }
+      else if (H.bAdjust)
+      {
+        adjust(cx, d.fPose[1], d.Valid(1));
+      }
+      else if (mOther && mOther->mActed != imp.fFrame &&
+               (node = dynamic_cast<ZNode*>(cx.Fx().Lens(H.fId))) && other_ancestor(node))
+      {
+        // The other hand acts later in this frame and holds an ancestor: move
+        // after it, from the ancestor's place it sends.
+        bWaiting = true;
+        mWaitPose = d.fPose[pose];
+      }
+      else
+      {
+        move(cx, d.fPose[pose], imp.fFrame);
+      }
     }
     if ( ! H.fId) let_go(cx);
   }
 
+  report(imp);
+  mActed = imp.fFrame;
+  if (mOther && mOther->bWaiting)
+  {
+    mOther->bWaiting = false;
+    mOther->move(cx, mOther->mWaitPose, imp.fFrame);
+    mOther->report(imp);
+  }
+}
+
+void HoldIntentio::report(Impressio& imp)
+{
   // What the hold came to, for the overlay and the memory.
+  Hold &H = mHold;
+  Impressio::Hand &I = imp.fHand[mHand];
   if (H.fId) I.fLaserLen = H.bLaser ? H.fLen : 0.1;
   if ( ! H.fId || H.bTake) return;
   I.fHeld  = H.fId;
@@ -300,16 +333,42 @@ bool HoldIntentio::take(Cortex& cx, const HTransD& pose)
   return true;
 }
 
-void HoldIntentio::move(Cortex& cx, const HTransD& pose)
+ZNode* HoldIntentio::other_ancestor(ZNode* node) const
+{
+  // The node's ancestor that the other hand holds, or 0.
+  if ( ! mOther || ! mOther->mHold.fId) return 0;
+  for (ZNode *p = node->GetParent(); p; p = p->GetParent())
+    if (p->GetSaturnID() == mOther->mHold.fId) return p;
+  return 0;
+}
+
+void HoldIntentio::move(Cortex& cx, const HTransD& pose, Long64_t frame)
 {
   // The held node follows the hand or the laser, rigidly. Unless carried, it
   // is taken again at every frame, so a change of the placement leaves it.
-  Hold  &H = mHold;
+  Hold &H = mHold;
   ZNode *node = dynamic_cast<ZNode*>(cx.Fx().Lens(H.fId));
   if ( ! node || ! node->GetParent()) { H.fId = 0; return; }
 
   std::unique_ptr<HTransD> pw(cx.Fx().ToPupilFrame(node->GetParent()));
   if ( ! pw) return;
+  // An ancestor the other hand moved in this frame may not be at its new place
+  // in the lenses yet: the parent is moved by the ancestor's motion from where
+  // the lenses have it.
+  ZNode *a = other_ancestor(node);
+  std::unique_ptr<HTransD> ap(a && mOther->mMoved == frame ? cx.Fx().ToPupilFrame(a->GetParent()) : 0);
+  if (ap)
+  {
+    {
+      GLensReadHolder _lck(a);
+      *ap *= a->RefTrans();
+    }
+    ap->Invert();
+    HTransD moved(mOther->mHold.fGrab.World());
+    moved *= *ap;
+    moved *= *pw;
+    *pw = moved;
+  }
   const HTransD rfw = cx.fRig.RefFromWorld();
   if (H.bRetake)       { H.fGrab.Take(pose, rfw, *pw, H.fLocal); H.bRetake = false; }
   else if ( ! H.bCarry) H.fGrab.Stay(rfw);
@@ -317,6 +376,7 @@ void HoldIntentio::move(Cortex& cx, const HTransD& pose)
   std::unique_ptr<ZMIR> mir(node->S_SetTrans(H.fLocal));
   cx.Fx().Send(*mir);
   H.bSent = true;
+  mMoved = frame;
 }
 
 void HoldIntentio::adjust(Cortex& cx, const HTransD& aim, bool aim_valid)

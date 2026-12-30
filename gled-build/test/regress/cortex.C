@@ -68,7 +68,11 @@ namespace
     bool Spirit() override      { return false; }
     ZGlass* Lens(ID_t id) override { return Gled::theOne->GetSaturn()->DemangleID(id); }
     // A transform sent to a node, and a Sphere's LOD set by a knob, are
-    // applied at once through Saturn; the transforms are counted.
+    // applied at once through Saturn; the transforms are counted. With
+    // bTransLate the transforms are kept and applied by ApplyLate, at the next
+    // frame's start, as the lenses lag the sent transforms by about a frame.
+    bool bTransLate = false;
+    std::vector<std::pair<ID_t, HTransD>> fTransLate;
     void Send(ZMIR& mir) override
     {
       ++nSend;
@@ -78,7 +82,21 @@ namespace
       if ( ! mir.IsMatching(ZNode::FID(), set_trans)) return;
       ++nTrans;
       fTransTo.insert(mir.fAlphaID);
-      g_saturn->PostMIR(&mir);
+      if ( ! bTransLate)
+      {
+        g_saturn->PostMIR(&mir);
+        return;
+      }
+      mir.WriteHeader();   // As Saturn does before it reads the arguments.
+      mir.RewindToData();
+      std::unique_ptr<HTransD> t(mir.ReadArg<HTransD>(false));
+      fTransLate.emplace_back(mir.fAlphaID, *t);
+    }
+    void ApplyLate()
+    {
+      for (auto &[id, t] : fTransLate)
+        if (ZNode *n = dynamic_cast<ZNode*>(Lens(id))) n->SetTrans(t);
+      fTransLate.clear();
     }
     ZNode* Pick(const HTransD&, bool, ZNode** refused, Double_t* dist) override
     { ++nPick; if (refused) *refused = fSkipped; if (dist) *dist = fDist; return fPick; }
@@ -170,6 +188,7 @@ namespace
         }
         imp.fData[Datum::S_Head].SetPose(0, fHead, true);
         fFx.fFrame = imp.fFrame;
+        fFx.ApplyLate();
         fFx.Deliver();
         fCx.Perceive(imp);
         fFx.fTransTo.clear();
@@ -180,7 +199,7 @@ namespace
         for (const Impressio::Hand &h : imp.fHand)
         {
           if (h.bHeldSent) flagged.insert(h.fHeld);
-          if (ZNode *n = h.fHeld ? dynamic_cast<ZNode*>(fFx.Lens(h.fHeld)) : 0)
+          if (ZNode *n = h.fHeld && ! fFx.bTransLate ? dynamic_cast<ZNode*>(fFx.Lens(h.fHeld)) : 0)
             if ( ! std::equal(h.fHeldLocal.Array(), h.fHeldLocal.Array() + 16, n->RefTrans().Array())) ++nSentWrong;
         }
         if (flagged != fFx.fTransTo) ++nSentWrong;
@@ -360,6 +379,51 @@ void cortex()
     hs.fSqueeze[L] = 0;
     hs.Step(2);
     hs.fGrip[L] = at(-0.2, 1.2, -0.3);
+    fx.fPick = node;
+  }
+
+  // The same with the lenses a frame behind the sent transforms, as Saturn has
+  // them: once a frame's transforms are in, the node has not moved in the
+  // world. The parent in either hand, so that the node's hold acts before the
+  // parent's or after it.
+  {
+    ZNode *kid = new ZNode("Kid2");
+    g_queen->CheckIn(kid);
+    other->Add(kid);
+    for (int c = 0; c < 2; ++c)
+    {
+      const int pa = 1 - c;
+      const HTransD grip = hs.fGrip[pa];
+      fx.bTransLate = true;
+      fx.fPick = kid;
+      hs.fTrigger[c] = 1;
+      hs.Step();
+      fx.fPick = other;
+      hs.fSqueeze[pa] = 1;
+      hs.Step();
+      fx.ApplyLate();
+      const bool both = hs.H(c).fHeld == kid->GetSaturnID() && hs.H(pa).fHeld == other->GetSaturnID();
+      std::unique_ptr<HTransD> kid0(pupil->ToPupilFrame(kid)), other0(pupil->ToPupilFrame(other));
+      Double_t off = 0;
+      for (int n = 1; n <= 10; ++n)
+      {
+        hs.fGrip[pa] = at(grip.CM(0, 3) + 0.01 * n, grip.CM(1, 3) + 0.005 * n, grip.CM(2, 3));
+        hs.Step();
+        fx.ApplyLate();
+        std::unique_ptr<HTransD> kid1(pupil->ToPupilFrame(kid));
+        off = std::max(off, kid1->GetPos().Distance(kid0->GetPos()));
+      }
+      std::unique_ptr<HTransD> other1(pupil->ToPupilFrame(other));
+      check(c == R ? "two hands, lenses a frame late: the left grip moves the parent, the right laser's node stays"
+                   : "two hands, lenses a frame late: the right grip moves the parent, the left laser's node stays",
+            both && other1->GetPos().Distance(other0->GetPos()) > 1e-3 && off < 1e-9);
+      hs.fTrigger[c] = 0;
+      hs.fSqueeze[pa] = 0;
+      hs.Step(2);
+      fx.ApplyLate();
+      fx.bTransLate = false;
+      hs.fGrip[pa] = grip;
+    }
     fx.fPick = node;
   }
 

@@ -1403,7 +1403,8 @@ for a moved laser is still to come. Adjusting works the members that
 XrKnobs names: a Sphere's LOD moves in whole steps up to its range's top of
 100, and lowering the hand from there lowers it at once; a name the class
 lacks gives no knob. A node held on one laser stays there while the other
-hand's grip moves its parent. A hold's readout goes beside the held point, on its side toward the head's
+hand's grip moves its parent, also when the transforms reach the lenses a
+frame after they are sent, with the parent in either hand. A hold's readout goes beside the held point, on its side toward the head's
 line of sight, keeps that side within 5 degrees of the line, and goes
 outward when both hands hold. A hold says in which frames it sent the node's
 transform, and gives the transform as it set it, which equals the node's once

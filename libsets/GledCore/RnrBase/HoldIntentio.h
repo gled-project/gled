@@ -64,12 +64,17 @@ class HoldIntentio : public Intentio
   Hold          mHold;
   bool          bHandDown = false;   // The grip, as last seen.
   bool          bUpper    = false;   // B or Y went down while the hand held, until it is up.
+  Long64_t      mActed    = -1;      // The frame this hold last acted in,
+  Long64_t      mMoved    = -1;      // and the one its move last sent its node a transform in.
+  bool          bWaiting  = false;   // Its move waits for the other hand's, which holds an ancestor,
+  HTransD       mWaitPose;           // with this pose.
 
   bool take_on_laser(const Impressio& imp, Cortex& cx);
   bool start(Cortex& cx, ZNode* node, bool laser, bool other_down);
   void refuse(Cortex& cx, bool laser, ZNode* node, const char* why);
   bool take(Cortex& cx, const HTransD& pose);
-  void move(Cortex& cx, const HTransD& pose);
+  ZNode* other_ancestor(ZNode* node) const;
+  void move(Cortex& cx, const HTransD& pose, Long64_t frame);
   void adjust(Cortex& cx, const HTransD& aim, bool aim_valid);
   void upper(Cortex& cx, const Impressio::Press& p);
   void push_state();
@@ -78,6 +83,7 @@ class HoldIntentio : public Intentio
   void possess(Cortex& cx);
   void let_go(Cortex& cx);
   void place_readout(const Impressio& imp);
+  void report(Impressio& imp);
 
 public:
   HoldIntentio(int hand) : mHand(hand) {}

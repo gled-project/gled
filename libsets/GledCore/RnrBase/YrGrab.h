@@ -34,6 +34,9 @@ public:
   // without scale; len, when given, gets the distance from the pose to the node.
   HTransD Local(const HTransD& pose, const HTransD& ref_from_world,
                const HTransD& parent, Double_t* len=0);
+
+  // The node in gled's world, as of the last Take or Local.
+  const HTransD& World() const { return fWorld; }
 };
 
 } // endnamespace gled
