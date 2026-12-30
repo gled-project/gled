@@ -1104,11 +1104,11 @@ signalled, without waiting, and the hover gets the answer before the cortex perc
 rule: of the hits within 5 cm of the nearest, the node deepest in the tree, the nodes the headset rides skipped. A
 hit's node comes from the lens of the item's renderer and that lens's parents, where the old pick reads the name stack.
 The queue refuses an ask when no render to pick from is noted, when a render ran since, when that render drew the old
-way, when no part of the laser's volume is in the view it culled by, when its readback slots are all pending, or when
-the ID pass cannot run. The old pick then runs, after every other ask of the frame. An answer not read back by the
-second input step after its ask is dropped. In the eye render made for these picks, `WSPoint`'s disk and sphere and
-`WGlMarker`'s pick sphere are listed and not drawn (`Renderable::bPickOnly`), and the marker's drawn parts are never
-picked (`bNoPick`).
+way, when that render culled a lens or a part and no part of the laser's volume is in the view it culled by, when its
+readback slots are all pending, or when the ID pass cannot run. The old pick then runs, after every other ask of the
+frame. An answer not read back by the second input step after its ask is dropped. In the eye render made for these
+picks, `WSPoint`'s disk and sphere and `WGlMarker`'s pick sphere are listed and not drawn (`Renderable::bPickOnly`), and
+the marker's drawn parts are never picked (`bNoPick`).
 `GLED_XR_QUEUE_PICK=0` gives the hover the old pick. `GLED_XR_PICK_CHECK=1` makes the old pick too at each ask, and
 prints each ask whose node, refused node or distance, by more than 0.5%, differ. Every 600 frames `PupilXr` prints the
 queue's asks: served, late, dropped, let go before their answer, refused by reason, not wholly in view, and those the
@@ -1120,10 +1120,11 @@ waits for the readback, then picks the old way. `QueuePickResult` returns a line
 along 24 rays: at the collars of a seed and through their holes, at its tube, at a thin tube, at a marker and its
 region's wall, at a blended puff, at the floor's grid and at a ridden sphere, into empty space, from a hand below the
 view, and two out of the view. Where the queue serves, both picks must give the same node, refused node and distance
-within 0.5%, and the queue the node expected. The two rays out of view must be refused. With a glass drawn the old way
-shown, every ray must be refused for it, and the old pick must give what it gave before. With a box under a
-`ZGlPerspective` shown, the queue must give what it gave before; the old pick draws that box into its whole target with
-the camera the perspective pushes, and takes it along every ray. It must print `rnr_queue_pick: all passed`:
+within 0.5%, and the queue the node expected. The two rays out of view must be served, as the scene has no lens or part
+that the render culls. With a glass drawn the old way shown, every ray must be refused for it, and the old pick must
+give what it gave before. With a box under a `ZGlPerspective` shown, the queue must give what it gave before; the old
+pick draws that box into its whole target with the camera the perspective pushes, and takes it along every ray. It must
+print `rnr_queue_pick: all passed`:
 
 ```sh
 cd $GLEDSYS/demos/GledCore

@@ -345,8 +345,9 @@ void rnr_queue_pick()
   qp_ray("floor 2", hand, HVectorD(3, -3, 0), floor);
   qp_ray("sky", hand, HVectorD(0, 20, 30));
   qp_ray("below", HVectorD(0, -11.7, 3.3), HVectorD(2, 0, 1));
-  qp_ray("out up", HVectorD(0, -11.7, 4.5), HVectorD(0, -11.69, 50)).fExpect = "out of view";
-  qp_ray("out back", HVectorD(0, -12.3, 4), HVectorD(0, -50, 4)).fExpect = "out of view";
+  // Out of the view: served, as the render culled no lens and no part.
+  qp_ray("out up", HVectorD(0, -11.7, 4.5), HVectorD(0, -11.69, 50));
+  qp_ray("out back", HVectorD(0, -12.3, 4), HVectorD(0, -50, 4));
 
   eye(true, false); // Without the renders per second, which change from run to run.
   g_pupil->SetZFov(60);

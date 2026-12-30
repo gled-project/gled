@@ -23,8 +23,9 @@ class GLRnrDriver;
 class GLQueuePick
 {
 public:
-  // Why an ask is refused: no render to pick from is noted; a render ran since; it drew the old way; no part of the
-  // laser's volume is in its view; every slot holds an ask not collected yet; the ID pass cannot run.
+  // Why an ask is refused: no render to pick from is noted; a render ran since; it drew the old way; it culled a lens
+  // or a part and no part of the laser's volume is in its view; every slot holds an ask not collected yet; the ID pass
+  // cannot run.
   enum Refusal_e { R_NoRender, R_Stale, R_OldDraws, R_OutOfView, R_Busy, R_NoPass, R_N };
 
   // A hit as the rule of 5 cm takes it: its distance along the laser in metres; the node its lenses give, 0 for none,
@@ -40,7 +41,8 @@ public:
   GLQueuePick(GLRnrDriver& rd);
   ~GLQueuePick();
 
-  // Notes a render to pick from, at its end: its count, old draws, and the planes it culled its camera's draws by.
+  // Notes a render to pick from, at its end: its count, old draws, whether it culled a lens or a part, and the planes
+  // it culled its camera's draws by.
   void   NoteRender();
   // Forgets the noted render, as when the Eye may have deleted renderers since.
   void   Forget() { mRender = 0; }
@@ -76,7 +78,7 @@ public:
 private:
   GLRnrDriver &fRD;
 
-  // The noted render: its count, 0 for none; whether it culled, and by which planes; its old draws.
+  // The noted render: its count, 0 for none; whether it culled a lens or a part, and its planes; its old draws.
   UInt_t      mRender;
   bool        bCulled;
   RnrFrustum  mPlanes;

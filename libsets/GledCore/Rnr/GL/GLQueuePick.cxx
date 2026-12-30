@@ -77,7 +77,7 @@ void GLQueuePick::NoteRender()
 {
   mRender = fRD.mRnrCount;
   mOldDraws = fRD.mOldDraws;
-  bCulled = fRD.CullingActive();
+  bCulled = fRD.CullingActive() && fRD.mCullCount + fRD.mCullPartCount > 0;
   if (fRD.bCullPlanes)
   {
     mPlanes = fRD.mCullPlanes;
