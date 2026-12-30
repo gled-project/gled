@@ -370,7 +370,7 @@ public:
   void SetFrustum(const HTransD& clip_from_global);
   // The planes of clip_from_global's view volume in the global frame, normals inwards: left, right, bottom, top, near
   // and far.
-  static void ClipPlanes(const HTransD& clip_from_global, Double_t planes[6][4]);
+  static void FrustumPlanes(const HTransD& clip_from_global, Double_t planes[6][4]);
   bool IsVisible(const Float_t* ctr_ext);
 
   bool CullingActive() const { return bCulling && bFrustumOK; }

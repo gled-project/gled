@@ -160,7 +160,7 @@ namespace
     for (int e = 0; e < 2; ++e)
     {
       const RnrCamera c = eye_camera(v[e], ref_from_world);
-      RnrDriver::ClipPlanes(c.fFrustum.ProjectionMatrix() * c.fView, p[e]);
+      RnrDriver::FrustumPlanes(c.fFrustum.ProjectionMatrix() * c.fView, p[e]);
     }
     const int from[6] = { 0, 1, v[0].fov.angleDown < v[1].fov.angleDown ? 0 : 1,
                           v[0].fov.angleUp > v[1].fov.angleUp ? 0 : 1, 1, 1 };
@@ -333,13 +333,15 @@ struct PupilXr::Impl
 
   // While the render record is on: the stamps of the frame's steps, in the order of RnrRecord::Headset's times. A
   // step's stamp stands for the later steps until they are stamped.
-  GTime           fSteps[8];
+  enum FrameStep_e { FS_WaitStart, FS_WaitEnd, FS_InputEnd, FS_ActEnd, FS_PanelEnd, FS_EyesEnd, FS_HandOver,
+                     FS_AfterEnd, FS_N };
+  GTime           fSteps[FS_N];
 
   void step(int i)
   {
     if ( ! fPupil->mDriver->GetScribe()) return;
     const GTime t = GTime::Now();
-    for (int j = i; j < 8; ++j) fSteps[j] = t;
+    for (int j = i; j < FS_N; ++j) fSteps[j] = t;
   }
 
   // Watches the frame's held nodes, so that the record keeps the transforms the eyes draw them with.
@@ -361,9 +363,9 @@ struct PupilXr::Impl
     h.fDisplayTime   = fs.predictedDisplayTime;
     h.fDisplayPeriod = fs.predictedDisplayPeriod;
     h.bShouldRender  = fs.shouldRender;
-    Double_t *t[8] = { &h.fWaitStart, &h.fWaitEnd, &h.fInputEnd, &h.fActEnd, &h.fPanelEnd, &h.fEyesEnd,
-                       &h.fHandOver, &h.fAfterEnd };
-    for (int i = 0; i < 8; ++i) *t[i] = s.Clock(fSteps[i]);
+    Double_t *t[FS_N] = { &h.fWaitStart, &h.fWaitEnd, &h.fInputEnd, &h.fActEnd, &h.fPanelEnd, &h.fEyesEnd,
+                          &h.fHandOver, &h.fAfterEnd };
+    for (int i = 0; i < FS_N; ++i) *t[i] = s.Clock(fSteps[i]);
     h.fMetresPerUnit = fCortex.fRig.Scale();
     h.fCollectTime   = 1000 * fCollectTime;
     h.fCollectBytes  = fCollectBytes;
@@ -1352,12 +1354,12 @@ void PupilXr::frame()
 
   XrFrameWaitInfo wi { XR_TYPE_FRAME_WAIT_INFO };
   XrFrameState    fs { XR_TYPE_FRAME_STATE };
-  M.step(0);
+  M.step(Impl::FS_WaitStart);
   {
     GLED_PROF_ZONE("xr wait");
     if ( ! M.ok(xrWaitFrame(M.fSession, &wi, &fs), "xrWaitFrame")) return;
   }
-  M.step(1);
+  M.step(Impl::FS_WaitEnd);
   const GTime t1 = GTime::Now();
   M.fWaitSum += (t1 - t0).ToDouble();
   M.fPeriod   = fs.predictedDisplayPeriod;
@@ -1424,12 +1426,12 @@ void PupilXr::frame()
     GLED_PROF_ZONE("xr input");
     read_input(t);
   }
-  M.step(2);
+  M.step(Impl::FS_InputEnd);
   {
     GLED_PROF_ZONE("xr act");
     act(dt);
   }
-  M.step(3);
+  M.step(Impl::FS_ActEnd);
 
   // Both eyes take the head as the rig placed it this frame, and one time.
   // A head not located keeps the last one, held here because the desktop
@@ -1455,7 +1457,7 @@ void PupilXr::frame()
     // Every xrBeginFrame needs its xrEndFrame.
     try { render_panel(); }
     catch (Exc_t& exc) { printf("PupilXr: panel render failed: %s.\n", exc.Data()); }
-    M.step(4);
+    M.step(Impl::FS_PanelEnd);
     for (int e = 0; e < 2; ++e)
     {
       try { render_eye(e); }
@@ -1467,7 +1469,7 @@ void PupilXr::frame()
       pv[e].subImage.swapchain        = M.fEyes[e].fSwapchain;
       pv[e].subImage.imageRect.extent = { M.fEyes[e].fW, M.fEyes[e].fH };
     }
-    M.step(5);
+    M.step(Impl::FS_EyesEnd);
     layer.space     = M.fSpace;
     layer.viewCount = 2;
     layer.views     = pv;
@@ -1480,7 +1482,7 @@ void PupilXr::frame()
   ei.layerCount           = n_layers;
   ei.layers               = layers;
   M.ok(xrEndFrame(M.fSession, &ei), "xrEndFrame");
-  M.step(6);
+  M.step(Impl::FS_HandOver);
   GLED_PROF_FRAME();
   if (M.bCopyEye) P.redraw();
 
@@ -1504,7 +1506,7 @@ void PupilXr::frame()
     M.fPickSum   = picking;
     M.fAfterSum += (GTime::Now() - M.fFrameEnd).ToDouble();
   }
-  M.step(7);
+  M.step(Impl::FS_AfterEnd);
   // Every 600 frames, prints the rates and times per frame, and the counts of the picks from the queue.
   if (M.fFrames++ % 600 == 0) report();
   if (RnrRecord::Scribe *s = P.mDriver->GetScribe())

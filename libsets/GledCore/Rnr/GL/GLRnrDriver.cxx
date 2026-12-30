@@ -110,7 +110,7 @@ GLRnrDriver::GLRnrDriver(Eye* e, const TString& r) : RnrDriver(e, r), mStateTrac
   mPickMode       = PM_Top;
   bNamesRecorded  = false;
   bQueuePickable  = false;
-  bPickQueue      = false;
+  bQueueFromPick  = false;
 
   mFocus = 0;
   bFixedMouseRay = false;
@@ -304,7 +304,7 @@ void GLRnrDriver::BeginRender()
   }
   
   RnrDriver::BeginRender();
-  bPickQueue = bInPicking;
+  bQueueFromPick = bInPicking;
 
   if (mStatsEvery > 0 && bCountedRender) mStatsStart.SetNow();
   if ( ! bCountedRender)
@@ -750,8 +750,8 @@ bool GLRnrDriver::BindRenderTarget(Int_t i)
   glViewport(0, 0, t.GetW(), t.GetH());
   mRenderTarget = i;
   // Binding the frame's target starts a frame, in which a target over it is cleared when first bound.
-  if (i == 0) mTargetBound.assign(mRenderTargets.size(), false);
-  const bool clear = i > 0 && ! mTargetBound[i];
+  if (i == RT_World) mTargetBound.assign(mRenderTargets.size(), false);
+  const bool clear = i > RT_World && ! mTargetBound[i];
   mTargetBound[i]  = true;
   // The render block carries the flag of lit colours, so the queue writes the block anew for the next batch.
   bFloatRange   = t.GetFormat() == GL_RGBA16F;
@@ -783,8 +783,8 @@ void GLRnrDriver::CompositeRenderTargets(Int_t w, Int_t h)
 {
   for (Int_t i = 0; i < (Int_t) mRenderTargets.size(); ++i)
   {
-    if (mRenderTargets[i] && (i == 0 || mTargetBound[i]))
-      FullWindowPass(mRenderTargets[i]->ResultColor(), w, h, i > 0);
+    if (mRenderTargets[i] && (i == RT_World || mTargetBound[i]))
+      FullWindowPass(mRenderTargets[i]->ResultColor(), w, h, i > RT_World);
   }
 }
 
@@ -1376,7 +1376,7 @@ Int_t GLRnrDriver::PickById(UInt_t* buf, UInt_t size, Int_t n, Int_t w, Int_t h,
   }
   std::vector<GLRenderQueue::PickFound> &found = mPickFound;
   found.clear();
-  const bool by_id = bPickQueue && ! mItemStacks.empty() && w > 0 && h > 0 &&
+  const bool by_id = bQueueFromPick && ! mItemStacks.empty() && w > 0 && h > 0 &&
                      mGLRenderQueue.PickItems(w, h, mPickMode == PM_List, found);
   if ( ! by_id && ! pointer) return n;
 

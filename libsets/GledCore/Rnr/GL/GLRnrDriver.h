@@ -230,7 +230,7 @@ protected:
   // The render queue holds the items of a pick render, and each its name stack when it was listed, an index into
   // mPickStacks; a stack is a run of names in mPickNames, outermost first.
   struct PickStack { UInt_t fFirst, fCount; };
-  bool                      bPickQueue; // Set from bInPicking at BeginRender; PickById reads it after EndPick.
+  bool                      bQueueFromPick; // Set from bInPicking at BeginRender; PickById reads it after EndPick.
   std::vector<Int_t>        mItemStacks;
   std::vector<PickStack>    mPickStacks;
   std::vector<UInt_t>       mPickNames;
@@ -359,6 +359,8 @@ public:
   // With over, blends it as colour premultiplied by alpha. Leaves the GL state as it found it, and needs GL 4.5.
   void         FullWindowPass(GLuint texture, Int_t w, Int_t h, bool over = false);
 
+  // The indices of a pupil's targets in SetRenderTargets: the frame's own, and the overlay's over it.
+  enum RenderTarget_e { RT_World = 0, RT_Overlay = 1 };
   // Sets the targets of a pupil's frame: the frame's first, then those composited over it in their order, as colour
   // premultiplied by alpha. A null entry is a target not in use, and an empty list clears them. Until set again.
   void         SetRenderTargets(std::vector<GLFrameTarget*> targets);
@@ -366,7 +368,7 @@ public:
   // with its depth, at its first bind since the frame's. Returns false in picking or without target i.
   bool         BindRenderTarget(Int_t i);
   // True while a target over the frame's is bound.
-  bool         InTargetOver() const { return mRenderTarget > 0; }
+  bool         InTargetOver() const { return mRenderTarget > RT_World; }
   // Draws the frame's target, and the targets over it that the frame bound, into the bound framebuffer, w by h.
   void         CompositeRenderTargets(Int_t w, Int_t h);
   // Calls glBlendFunc, or in a target over the frame's glBlendFuncSeparate with the alpha factors of OverAlphaFactors.

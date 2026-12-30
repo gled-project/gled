@@ -477,11 +477,11 @@ void RnrDriver::op_sort_point(A_Rnr* rnr, PMSEntry* entry)
 
 void RnrDriver::SetFrustum(const HTransD& m)
 {
-  ClipPlanes(m, mFrustum);
+  FrustumPlanes(m, mFrustum);
   bFrustumOK = true;
 }
 
-void RnrDriver::ClipPlanes(const HTransD& m, Double_t planes[6][4])
+void RnrDriver::FrustumPlanes(const HTransD& m, Double_t planes[6][4])
 {
   // Gribb and Hartmann: plane = row 3 +- row i of the clip matrix.
   for (int i = 0; i < 3; ++i)

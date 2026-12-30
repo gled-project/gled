@@ -864,7 +864,7 @@ void Pupil::Render(bool rnr_self, bool rnr_overlay)
   if (bShowOverlay && rnr_overlay && mOverlayImg)
   {
     // Draws into the overlay's target when the pupil has one, otherwise in place.
-    mDriver->BindRenderTarget(1);
+    mDriver->BindRenderTarget(GLRnrDriver::RT_Overlay);
     const Int_t first = mDriver->RenderQueueSize();
     try
     {
@@ -1407,19 +1407,19 @@ void Pupil::draw()
 
   // Mono frames go through the frame target unless GLED_PUPIL_FRAMEBUFFER=0, and dumps always do. Without the target,
   // as in a context without GL 4.5, everything goes to the window.
-  const bool   frames = bFrameTarget && ! bStereo;
-  const GLenum format = frames && mInfo->GetColorRange() == PupilInfo::CR_Float ? GL_RGBA16F : GL_RGBA8;
+  const bool frames_in_target = bFrameTarget && ! bStereo;
+  const GLenum format = frames_in_target && mInfo->GetColorRange() == PupilInfo::CR_Float ? GL_RGBA16F : GL_RGBA8;
   const GLenum rgba8  = GL_RGBA8;
-  bool         target = false;
-  if (frames || bDumpImage)
+  bool target_ok = false;
+  if (frames_in_target || bDumpImage)
   {
     // A pupil that draws its frames into the window dumps in RGBA8 with one sample, as the window has one.
-    const Int_t             samples = frames ? mInfo->GetSamples() : 1;
+    const Int_t             samples = frames_in_target ? mInfo->GetSamples() : 1;
     GLFrameTarget::Status_e status  = mTarget->Setup(w(), h(), samples, &format, 1);
-    if (status == GLFrameTarget::S_Ok && frames) status = mOverlayTarget->Setup(w(), h(), 1, &rgba8, 1);
-    target = status == GLFrameTarget::S_Ok;
+    if (status == GLFrameTarget::S_Ok && frames_in_target) status = mOverlayTarget->Setup(w(), h(), 1, &rgba8, 1);
+    target_ok = status == GLFrameTarget::S_Ok;
     static bool s_said = false;
-    if ( ! target && ! s_said)
+    if ( ! target_ok && ! s_said)
     {
       printf("%sthe frame target is %s; the pupils draw into their windows.\n", _eh.Data(),
              GLFrameTarget::StatusName(status));
@@ -1427,20 +1427,20 @@ void Pupil::draw()
     }
   }
   // The overlay has a target of its own when the frames go through the frame target; otherwise it draws in place.
-  if (target) mDriver->SetRenderTargets({ mTarget, frames ? mOverlayTarget : nullptr });
+  if (target_ok) mDriver->SetRenderTargets({ mTarget, frames_in_target ? mOverlayTarget : nullptr });
   // Renders into the frame target and the overlay's and resolves the frame's samples, or renders into the window.
   auto render = [&](bool fake_overlay, Int_t n_tiles, Int_t xi, Int_t yi) -> GTime
   {
-    if ( ! mDriver->BindRenderTarget(0)) glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    if ( ! mDriver->BindRenderTarget(GLRnrDriver::RT_World)) glBindFramebuffer(GL_FRAMEBUFFER, 0);
     GTime t = rnr_standard(fake_overlay, n_tiles, xi, yi);
-    if (target) mTarget->Resolve();
+    if (target_ok) mTarget->Resolve();
     return t;
   };
   // A dump reads the composite that the full-window passes draw into mDumpTarget, or the frame target alone when
   // mDumpTarget cannot be made.
   auto dump_fb = [&]() -> GLuint
   {
-    if ( ! target) return 0;
+    if ( ! target_ok) return 0;
     if (mDumpTarget->Setup(w(), h(), 1, &rgba8, 1, false) != GLFrameTarget::S_Ok) return mTarget->ResultFramebuffer();
     mDumpTarget->Bind();
     mDriver->CompositeRenderTargets(w(), h());
@@ -1481,15 +1481,15 @@ void Pupil::draw()
     }
     // With frames in the target, the window shows the dump, or the last tile of a tiled dump. A fake overlay that the
     // dump left out is drawn into the overlay's target first, when the pupil has one.
-    if (target && (frames || bCopyToScreen))
+    if (target_ok && (frames_in_target || bCopyToScreen))
     {
-      if ( ! fake && frames) rnr_fake_overlay(rnr_time);
+      if ( ! fake && frames_in_target) rnr_fake_overlay(rnr_time);
       copy_to_window();
     }
     bCopyToScreen = false;
     bDumpImage    = false;
   }
-  else if (frames && target)
+  else if (frames_in_target && target_ok)
   {
     render(true, 1, 0, 0);
     copy_to_window();
@@ -1507,7 +1507,7 @@ void Pupil::draw()
   // FLTK's flush calls glDrawBuffer(GL_BACK) on whatever is bound, so draw() must return with framebuffer 0 bound.
   glBindFramebuffer(GL_FRAMEBUFFER, 0);
   // The read waits for a frame that is not a dump, as without the frame target a dump does not draw the window.
-  if ( ! dump) serve_window_read(frames && target);
+  if ( ! dump) serve_window_read(frames_in_target && target_ok);
 
   if (bSignalDumpFinish)
   {
@@ -1716,7 +1716,7 @@ void Pupil::rnr_fake_overlay(GTime& rnr_time)
 
   // Submits the fake overlay into the overlay's target in an uncounted render of its own when the pupil has that
   // target and the renderables are on. It draws the old way otherwise, and when that render does not take it.
-  if (mDriver->BindRenderTarget(1) && mDriver->RenderablesOn())
+  if (mDriver->BindRenderTarget(GLRnrDriver::RT_Overlay) && mDriver->RenderablesOn())
   {
     PupilInfo_GL_Rnr* pupil_rnr = dynamic_cast<PupilInfo_GL_Rnr*>(mDriver->GetRnr(fImg));
     mDriver->SetSceneRender(false);

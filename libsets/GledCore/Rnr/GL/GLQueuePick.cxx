@@ -89,7 +89,7 @@ void GLQueuePick::NoteRender()
     const GLRnrDriver::RenderCamera &c = fRD.mRenderCameras[0];
     HTransD clip(c.fProj);
     clip *= c.fCamera.fView;
-    RnrDriver::ClipPlanes(clip, mPlanes);
+    RnrDriver::FrustumPlanes(clip, mPlanes);
   }
 }
 
