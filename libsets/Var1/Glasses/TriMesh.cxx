@@ -327,6 +327,12 @@ void TriMesh::BuildPatches(Int_t faces_per_patch)
 
   GLensWriteHolder _wlck(this);
   mTTvor->MakePatches(tring_patch, np, &tree);
+  // MakePatches reorders the triangles, to which Opcode's tree refers by index.
+  if (mOPCModel)
+  {
+    ISwarn(_eh + "Opcode's structures were built before the patches; rebuilding them.");
+    BuildOpcStructs();
+  }
   mStampReqTring = Stamp(FID());
 }
 
